@@ -1,0 +1,175 @@
+// Unit tests for the post form's rules: what is still missing, how a price is read, and the listing it makes.
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lcm/features/listings/data/demo_listings.dart';
+import 'package:lcm/features/listings/data/listing.dart';
+import 'package:lcm/features/listings/data/listing_categories.dart';
+import 'package:lcm/features/listings/data/listing_draft.dart';
+import 'package:lcm/features/listings/data/listing_photo.dart';
+import 'package:lcm/features/listings/data/listings_providers.dart';
+import 'package:lcm/features/listings/data/pickup_spots.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../support/test_container.dart';
+
+void main() {
+  test('a chosen photo goes onto the listing, is kept by an edit, and Remove takes it off', () {
+    final ListingPhoto photo = ListingPhoto(Uint8List.fromList(<int>[1, 2, 3]), name: 'a.jpg');
+    final ListingDraft draft =
+        const ListingDraft(title: 'Guitar', category: ListingCategory.other, priceText: '240').copyWith(photo: photo);
+    final Listing listing = draft.toListing(
+      id: 'new-1',
+      seller: currentStudent,
+      now: DateTime(2026, 9, 30),
+      pickupFallback: pickupSpots.first,
+    );
+    expect(listing.photo, photo);
+    expect(listing.photoCount, 1);
+    // Editing starts from the listing, photo and all; changing the title does not drop it.
+    expect(ListingDraft.fromListing(listing).copyWith(title: 'Archtop guitar').photo, photo);
+    expect(draft.copyWith(removePhoto: true).photo, isNull);
+    // The same bytes are the same photo; a fresh copy of them is a different pick.
+    expect(ListingPhoto(photo.bytes, name: 'a.jpg'), photo);
+    expect(ListingPhoto(Uint8List.fromList(<int>[1, 2, 3]), name: 'a.jpg') == photo, isFalse);
+  });
+
+  test('an empty form needs a title, a category and a price, and says so in one sentence', () {
+    const ListingDraft draft = ListingDraft();
+    expect(draft.isReady, isFalse);
+    expect(draft.missing, <String>['a title', 'a category', 'a price, or Free']);
+    expect(draft.missingSentence, 'Still needed: a title, a category and a price, or Free.');
+  });
+
+  test('each thing filled in leaves the sentence shorter, until nothing is missing', () {
+    ListingDraft draft = const ListingDraft(title: 'Desk lamp');
+    expect(draft.missingSentence, 'Still needed: a category and a price, or Free.');
+    draft = draft.copyWith(category: ListingCategory.appliances);
+    expect(draft.missingSentence, 'Still needed: a price, or Free.');
+    draft = draft.copyWith(priceText: '12');
+    expect(draft.isReady, isTrue);
+    expect(draft.missingSentence, isEmpty);
+  });
+
+  test('a title of spaces is not a title', () {
+    expect(const ListingDraft(title: '   ').missing, contains('a title'));
+  });
+
+  test('Free stands in for a price, but an auction cannot be free', () {
+    const ListingDraft free = ListingDraft(title: 'Chairs', category: ListingCategory.other, free: true);
+    expect(free.isReady, isTrue);
+    final ListingDraft auction = free.copyWith(saleKind: SaleKind.auction);
+    expect(auction.isFree, isFalse);
+    expect(auction.missing, <String>['a starting bid']);
+  });
+
+  test('a price is read as whole dollars; zero, words and huge numbers are refused', () {
+    int? priceOf(String text) => ListingDraft(priceText: text).price;
+    expect(priceOf('12'), 12);
+    expect(priceOf(' \$1,200 '), 1200);
+    expect(priceOf('12.60'), 13);
+    expect(priceOf('0'), isNull);
+    expect(priceOf(''), isNull);
+    expect(priceOf('twelve'), isNull);
+    expect(priceOf('-5'), isNull);
+    expect(priceOf('99999999'), isNull);
+  });
+
+  test('a finished draft becomes a listing by the signed-in student, posted now', () {
+    const ListingDraft draft = ListingDraft(
+      title: '  Organic Chemistry, 3rd ed  ',
+      category: ListingCategory.textbooks,
+      condition: ListingCondition.likeNew,
+      priceText: '40',
+      course: 'chm 201',
+      majors: <String>{'Biology'},
+      description: ' Clean copy. ',
+    );
+    final Listing listing = draft.toListing(
+      id: 'new-1',
+      seller: currentStudent,
+      now: testNow,
+      pickupFallback: pickupSpots.first,
+    );
+    expect(listing.title, 'Organic Chemistry, 3rd ed');
+    expect(listing.price, 40);
+    expect(listing.course, 'CHM 201');
+    expect(listing.majors, <String>['Biology']);
+    expect(listing.description, 'Clean copy.');
+    expect(listing.seller, currentStudent);
+    expect(listing.postedAt, testNow);
+    expect(listing.pickupSpot, pickupSpots.first);
+    expect(listing.auction, isNull);
+    expect(listing.isFree, isFalse);
+  });
+
+  test('an auction draft opens at its starting bid with no bids, and closes when its length runs out', () {
+    const ListingDraft draft = ListingDraft(
+      title: 'Mini fridge',
+      category: ListingCategory.appliances,
+      saleKind: SaleKind.auction,
+      priceText: '30',
+      auctionLength: AuctionLength.threeDays,
+      pickupSpot: 'Lander lobby',
+    );
+    final Listing listing = draft.toListing(id: 'new-1', seller: currentStudent, now: testNow, pickupFallback: 'x');
+    expect(listing.auction, isNotNull);
+    expect(listing.auction!.currentBid, 30);
+    expect(listing.auction!.bidCount, 0);
+    expect(listing.auction!.endsAt, testNow.add(const Duration(days: 3)));
+    expect(listing.currentPrice, 30);
+    expect(listing.pickupSpot, 'Lander lobby');
+  });
+
+  group('posted listings (kept in memory)', () {
+    test('a posted listing joins the list at the front and can be found by its id', () async {
+      final ProviderContainer c = await makeContainer();
+      final int before = c.read(allListingsProvider).length;
+      final PostedListings posted = c.read(postedListingsProvider.notifier);
+      expect(posted.nextId(), 'new-1');
+      final Listing listing = const ListingDraft(
+        title: 'Desk lamp',
+        category: ListingCategory.appliances,
+        priceText: '12',
+      ).toListing(id: posted.nextId(), seller: currentStudent, now: testNow, pickupFallback: 'Lander lobby');
+      posted.add(listing);
+
+      expect(c.read(allListingsProvider).length, before + 1);
+      expect(c.read(allListingsProvider).first, listing);
+      expect(c.read(listingByIdProvider('new-1')), listing);
+      expect(posted.nextId(), 'new-2');
+      // It shows up in search like any other listing.
+      c.read(listingSearchQueryProvider.notifier).set('desk lamp');
+      expect(c.read(visibleListingsProvider).map((Listing l) => l.id), contains('new-1'));
+    });
+
+    test('it is the student\'s own, so the recommendation rows leave it out', () async {
+      final ProviderContainer c = await makeContainer();
+      c.read(postedListingsProvider.notifier).add(
+            const ListingDraft(
+              title: 'Java notes',
+              category: ListingCategory.textbooks,
+              priceText: '5',
+              majors: <String>{'Computer Science'},
+            ).toListing(id: 'new-1', seller: currentStudent, now: testNow, pickupFallback: 'Lander lobby'),
+          );
+      final rows = c.read(homeRowsProvider);
+      expect(rows[0].listings.any((Listing l) => l.id == 'new-1'), isFalse);
+      expect(rows[1].listings.any((Listing l) => l.id == 'new-1'), isFalse);
+      // But it is in its category's row, where every textbook is.
+      expect(rows[3].listings.first.id, 'new-1');
+      expect(rows[3].kickerWords, '13 books');
+    });
+  });
+
+  test('recent searches: the last five, newest first, a repeat moves to the front', () async {
+    final ProviderContainer c = await makeContainer();
+    final RecentSearches recent = c.read(recentSearchesProvider.notifier);
+    for (final String q in <String>['desk', 'lamp', '  ', 'suit', 'fridge', 'bike', 'DESK']) {
+      recent.record(q);
+    }
+    expect(c.read(recentSearchesProvider), <String>['DESK', 'bike', 'fridge', 'suit', 'lamp']);
+    recent.clear();
+    expect(c.read(recentSearchesProvider), isEmpty);
+  });
+}

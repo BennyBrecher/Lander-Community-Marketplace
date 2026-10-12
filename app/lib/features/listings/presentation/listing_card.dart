@@ -1,0 +1,530 @@
+// The listing card: ONE widget, FOUR shapes (spec 4.3). Each row of Home has its own shape, so the page does
+// not look like the same white box repeated:
+//   feature  - row 01: a big picture with the title under it
+//   standard - every ordinary row, and (a little wider) the two-column grids
+//   ticket   - row 03, auctions: a square picture, the countdown, and a bar showing the time left
+//   shelf    - row 04, textbooks: a book cover standing on its own
+//
+// A card has NO box, border or shadow around it: the picture and the type are the card. Every card carries the
+// save (bookmark) disc, except the post form's preview of a listing that does not exist yet. Tapping a card
+// opens the listing's page, and its picture travels there.
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/router/route_paths.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/badge.dart';
+import '../../../core/widgets/price_tag.dart';
+import '../../../core/widgets/whole_word_text.dart';
+import '../data/listing.dart';
+import '../data/listing_words.dart';
+import '../data/listings_providers.dart';
+import 'save_disc.dart';
+import 'tiles/listing_tile.dart';
+import 'tiles/tile_look.dart';
+
+enum CardShape { feature, standard, grid, ticket, shelf }
+
+class ListingCard extends ConsumerWidget {
+  const ListingCard({
+    required this.listing,
+    required this.shape,
+    required this.source,
+    this.stockIndex,
+    this.showCategory = true,
+    this.width,
+    this.priceWords,
+    this.showSave = true,
+    super.key,
+  });
+
+  final Listing listing;
+  final CardShape shape;
+
+  /// Words to show where the price goes, in grey, when there is no price yet. Only the post form's preview
+  /// uses it ("Price"), so an unfinished listing is not shown as "Free".
+  final String? priceWords;
+
+  /// How wide to draw the card. Null = the shape's own width ([widthOf]). A page that stacks tickets one
+  /// above the other passes the page's width here.
+  final double? width;
+
+  /// Where this card is: a row's id ("auctions") or "results". It goes into the picture's travel tag and into
+  /// the card's key, because one listing can be on the screen twice.
+  final String source;
+
+  /// Which paper the picture is cut from. A row passes it so that no two neighbours match.
+  final int? stockIndex;
+
+  /// False in a row that is already all one category: the small line then gives only the condition.
+  final bool showCategory;
+
+  /// False leaves the save (bookmark) disc off. Only the post form's preview uses it: a listing that does not
+  /// exist yet cannot be saved, so it must not carry a button that looks as if it could.
+  final bool showSave;
+
+  /// How wide a card of [shape] is.
+  static double widthOf(CardShape shape) => switch (shape) {
+    CardShape.feature => AppCards.featureWidth,
+    CardShape.standard => AppCards.standardWidth,
+    CardShape.grid => AppCards.gridWidth,
+    CardShape.ticket => AppCards.ticketWidth,
+    CardShape.shelf => AppCards.shelfWidth,
+  };
+
+  /// How tall a card of [shape] is. The pictures are fixed; the lines of text grow with the phone's text size,
+  /// so a row grows with them and nothing is cut.
+  static double heightOf(CardShape shape, TextScaler scaler) {
+    double text(double points) => scaler.scale(points);
+    return switch (shape) {
+      CardShape.feature => AppCards.featureTileHeight + AppCards.tileToText + text(14) + 4 + text(50) + 4 + text(24),
+      CardShape.standard => AppCards.standardTileHeight + AppCards.tileToText + text(14) + 2 + text(40) + 4 + text(22),
+      CardShape.grid => AppCards.gridTileHeight + AppCards.tileToText + text(14) + 2 + text(40) + 4 + text(22),
+      CardShape.ticket => _ticketHeight(scaler),
+      CardShape.shelf => AppCards.shelfCoverHeight + AppCards.tileToText + text(14) + 2 + text(22) + text(18),
+    };
+  }
+
+  static double _ticketHeight(TextScaler scaler) {
+    final double words = scaler.scale(14) + scaler.scale(28) + 4 + scaler.scale(20) + 2 + scaler.scale(18);
+    final double needed = AppCards.ticketPadding + words + AppSpace.s8 + AppCards.timeBarHeight;
+    return needed < AppCards.ticketHeight ? AppCards.ticketHeight : needed;
+  }
+
+  /// The picture's paper: the one the row asked for, or the one the listing's id picks.
+  int get _stock => stockIndex ?? TileLook.forId(listing.id).stockIndex;
+
+  void _open(BuildContext context) => context.push(RoutePaths.listing(listing.id, from: source, stock: _stock));
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    final DateTime now = ref.watch(listingsNowProvider);
+    final Auction? auction = listing.auction;
+    final bool live = auction?.isLiveAt(now) ?? false;
+    final Duration left = auction == null ? Duration.zero : auction.endsAt.difference(now);
+
+    final Widget body = switch (shape) {
+      CardShape.ticket => _Ticket(listing: listing, stock: _stock, source: source, now: now, left: left),
+      CardShape.shelf => _Shelf(listing: listing, source: source, live: live, left: left),
+      CardShape.feature || CardShape.standard || CardShape.grid => _Stacked(
+        listing: listing,
+        shape: shape,
+        stock: _stock,
+        source: source,
+        showCategory: showCategory,
+        live: live,
+        left: left,
+        priceWords: priceWords,
+      ),
+    };
+
+    return SizedBox(
+      key: Key('card-$source-${listing.id}'),
+      width: width ?? widthOf(shape),
+      height: heightOf(shape, scaler),
+      child: Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: _Pressable(label: spokenSummary(listing, now), onTap: () => _open(context), child: body),
+          ),
+          // The save disc is a separate layer over the card, so pressing it never presses the card.
+          if (showSave) _saveDisc(),
+        ],
+      ),
+    );
+  }
+
+  Widget _saveDisc() {
+    // A 36 disc in a 44 tap area: placing the tap area 4 in puts the disc itself 8 in (spec 4.3).
+    const double inset = AppCards.saveDiscInset - (AppMetrics.minTapTarget - AppCards.saveDisc) / 2;
+    final SaveDisc disc = SaveDisc(
+      key: Key('save-$source-${listing.id}'),
+      listingId: listing.id,
+      title: listing.title,
+      onPicture: shape != CardShape.shelf && shape != CardShape.ticket,
+    );
+    return switch (shape) {
+      // A ticket's picture is a small square, and a disc on it would cover the drawing. The disc sits in the
+      // ticket's top-right corner instead, on the white.
+      CardShape.ticket => Positioned(top: inset, right: inset, child: disc),
+      // A book cover is lettered right up to its corner, so the disc sits beside the words under it.
+      CardShape.shelf => Positioned(right: 0, top: AppCards.shelfCoverHeight + AppCards.tileToText, child: disc),
+      CardShape.feature || CardShape.standard || CardShape.grid => Positioned(top: inset, right: inset, child: disc),
+    };
+  }
+
+  /// The whole card as one sentence, for VoiceOver: a card is ONE stop, read as a sentence (spec 7).
+  static String spokenSummary(Listing listing, DateTime now) {
+    final Auction? auction = listing.auction;
+    final String price = PriceTag.format(listing.currentPrice.toDouble(), perMonth: pricedPerMonth(listing.category));
+    final List<String> parts = <String>[
+      listing.title,
+      if (auction != null) 'Auction, top bid $price, ${countdownSpoken(auction.endsAt.difference(now))}' else price,
+      '${listing.category.label}, ${listing.condition.label}',
+    ];
+    return '${parts.join('. ')}.';
+  }
+}
+
+/// Shrinks a little while a finger is on it (to 97 %, in 120 ms) and runs [onTap] when the finger lifts.
+class _Pressable extends StatefulWidget {
+  const _Pressable({required this.label, required this.onTap, required this.child});
+
+  final String label;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<_Pressable> {
+  bool _down = false;
+
+  void _set(bool down) {
+    if (_down != down) setState(() => _down = down);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool still = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      button: true,
+      label: widget.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        onTapDown: (_) => _set(true),
+        onTapUp: (_) => _set(false),
+        onTapCancel: () => _set(false),
+        child: AnimatedScale(
+          scale: _down && !still ? 0.97 : 1,
+          duration: AppMotion.press,
+          curve: AppMotion.pressCurve,
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+/// The small line of capitals on a card: "ELECTRONICS · LIKE NEW". When that is too long for the card it is
+/// NOT cut: the card shows the next shorter choice in [choices] that fits whole.
+class _FittedKicker extends StatelessWidget {
+  const _FittedKicker({required this.choices});
+
+  /// Longest first. The last one is used when nothing fits.
+  final List<String> choices;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final TextScaler scaler = MediaQuery.textScalerOf(context);
+        final TextStyle style = DefaultTextStyle.of(context).style.merge(AppType.kicker);
+        String shown = choices.last;
+        for (final String choice in choices) {
+          final TextPainter painter = TextPainter(
+            text: TextSpan(text: choice, style: style),
+            textDirection: TextDirection.ltr,
+            textScaler: scaler,
+            maxLines: 1,
+          )..layout();
+          final bool fits = painter.width <= constraints.maxWidth;
+          painter.dispose();
+          if (fits) {
+            shown = choice;
+            break;
+          }
+        }
+        return Text(shown, maxLines: 1, softWrap: false, overflow: TextOverflow.clip, style: AppType.kicker);
+      },
+    );
+  }
+}
+
+/// The choices for a card's small line, longest first, in capitals.
+List<String> kickerChoices(Listing listing, {required bool showCategory}) {
+  final String category = listing.category.label.toUpperCase();
+  final String condition = listing.condition.label.toUpperCase();
+  // A room has no "condition" worth printing.
+  if (pricedPerMonth(listing.category)) return <String>[category];
+  if (!showCategory) return <String>[condition];
+  return <String>['$category · $condition', category];
+}
+
+/// The title as a card shows it: without the course code the demo titles carry after a long dash, and with a
+/// one- or two-letter last word kept on the line before it ("size M" never leaves "M" alone).
+String cardTitle(Listing listing) => keepLastWordAttached(displayTitle(listing));
+
+/// The title as a ticket shows it, on its one line: up to the first comma. "Standing fan, 16 inch,
+/// oscillating" gives "Standing fan". The details are one tap away, on the listing's page.
+String ticketTitle(Listing listing) => displayTitle(listing).split(', ').first;
+
+/// The feature, standard and grid shapes: a picture, then the small line, the title and the price.
+class _Stacked extends StatelessWidget {
+  const _Stacked({
+    required this.listing,
+    required this.shape,
+    required this.stock,
+    required this.source,
+    required this.showCategory,
+    required this.live,
+    required this.left,
+    this.priceWords,
+  });
+
+  final Listing listing;
+  final CardShape shape;
+  final int stock;
+  final String source;
+  final bool showCategory;
+  final bool live;
+  final Duration left;
+  final String? priceWords;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    final bool feature = shape == CardShape.feature;
+    final double tileHeight = switch (shape) {
+      CardShape.feature => AppCards.featureTileHeight,
+      CardShape.grid => AppCards.gridTileHeight,
+      _ => AppCards.standardTileHeight,
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SizedBox(
+          height: tileHeight,
+          child: Stack(
+            children: <Widget>[
+              Positioned.fill(
+                child: Hero(
+                  tag: tileHeroTag(listing.id, source),
+                  flightShuttleBuilder: tileFlightShuttle,
+                  child: ListingTile(
+                    listing: listing,
+                    stockIndex: stock,
+                    corners: BorderRadius.circular(feature ? AppRadius.feature : AppRadius.tile),
+                  ),
+                ),
+              ),
+              if (listing.auction != null)
+                Positioned(
+                  left: AppSpace.s8,
+                  bottom: AppSpace.s8,
+                  child: LcmBadge(label: live ? countdownWords(left) : 'Ended', tone: BadgeTone.timed),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppCards.tileToText),
+        SizedBox(
+          height: scaler.scale(14),
+          child: _FittedKicker(choices: kickerChoices(listing, showCategory: showCategory)),
+        ),
+        SizedBox(height: feature ? 4 : 2),
+        // The title takes one line or two; the price follows straight after it. (The card keeps room for two
+        // lines, so every card in a row is the same height.)
+        WholeWordText(cardTitle(listing), maxLines: 2, style: feature ? AppType.title3 : AppType.subheadStrong),
+        const SizedBox(height: 4),
+        if (priceWords != null)
+          Text(
+            priceWords!,
+            maxLines: 1,
+            style: (feature ? AppType.price : AppType.priceSmall).copyWith(color: AppColors.inkSecondary),
+          )
+        else
+          PriceTag(
+            amount: listing.currentPrice.toDouble(),
+            size: feature ? PriceSize.regular : PriceSize.small,
+            perMonth: pricedPerMonth(listing.category),
+          ),
+      ],
+    );
+  }
+}
+
+/// The ticket: an auction. The countdown is the biggest thing on it, because time is the point.
+class _Ticket extends StatelessWidget {
+  const _Ticket({
+    required this.listing,
+    required this.stock,
+    required this.source,
+    required this.now,
+    required this.left,
+  });
+
+  final Listing listing;
+  final int stock;
+  final String source;
+  final DateTime now;
+  final Duration left;
+
+  @override
+  Widget build(BuildContext context) {
+    final Auction auction = listing.auction!;
+    final bool live = auction.isLiveAt(now);
+    final String bids = auction.bidCount == 0
+        ? 'Starts at ${PriceTag.format(listing.currentPrice.toDouble())} · ${bidCountWords(0)}'
+        : 'Top bid ${PriceTag.format(listing.currentPrice.toDouble())} · ${bidCountWords(auction.bidCount)}';
+
+    return DecoratedBox(
+      decoration: const ShapeDecoration(
+        color: AppColors.surface,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.all(Radius.circular(AppRadius.panel)),
+          side: BorderSide(color: AppColors.separator),
+        ),
+      ),
+      child: ClipRSuperellipse(
+        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.panel)),
+        child: Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  SizedBox(
+                    width: AppCards.ticketHeight,
+                    child: Hero(
+                      tag: tileHeroTag(listing.id, source),
+                      flightShuttleBuilder: tileFlightShuttle,
+                      child: ListingTile(listing: listing, stockIndex: stock, corners: BorderRadius.zero),
+                    ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      // The save disc sits in the top-right corner. The two short lines beside it (the
+                      // small capitals and the countdown) never reach that far; the lines below it are
+                      // free to use the ticket's whole width.
+                      padding: const EdgeInsets.fromLTRB(
+                        AppCards.ticketPadding,
+                        AppCards.ticketPadding,
+                        AppCards.ticketPadding,
+                        AppCards.timeBarHeight,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(live ? 'ENDS IN' : 'AUCTION', style: AppType.kicker),
+                          Text(live ? countdownWords(left) : 'Ended', maxLines: 1, style: AppType.countdown),
+                          const SizedBox(height: 4),
+                          WholeWordText(ticketTitle(listing), maxLines: 1, style: AppType.subheadStrong),
+                          const SizedBox(height: 2),
+                          Text(bids, maxLines: 1, softWrap: false, style: AppType.footnote),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Positioned(left: 0, right: 0, bottom: 0, child: TimeBar(share: shareOfTimeLeft(listing, now))),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The bar along the bottom of an auction: a dark track with a flame-yellow fill as long as the share of time
+/// that is left. Flame means "time is running out" everywhere in LCM (spec 1, principle 3).
+class TimeBar extends StatelessWidget {
+  const TimeBar({required this.share, this.rounded = false, super.key});
+
+  /// From 1 (just posted) down to 0 (ended).
+  final double share;
+
+  /// True gives the bar round ends (on the listing's page, where it stands alone).
+  final bool rounded;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool still = MediaQuery.disableAnimationsOf(context);
+    final BorderRadius ends = rounded ? BorderRadius.circular(AppCards.timeBarHeight / 2) : BorderRadius.zero;
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: AppCards.timeBarHeight,
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: AppColors.brandBlueDeep, borderRadius: ends),
+          // When the clock ticks, the fill slides to its new length over 600 ms (spec 6).
+          child: AnimatedFractionallySizedBox(
+            duration: still ? Duration.zero : const Duration(milliseconds: 600),
+            curve: AppMotion.moveCurve,
+            alignment: Alignment.centerLeft,
+            widthFactor: share.clamp(0.0, 1.0),
+            heightFactor: 1,
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: AppColors.brandFlame, borderRadius: ends),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The shelf: a textbook's cover standing on its own, with its course code, price and condition under it.
+class _Shelf extends StatelessWidget {
+  const _Shelf({required this.listing, required this.source, required this.live, required this.left});
+
+  final Listing listing;
+  final String source;
+  final bool live;
+  final Duration left;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    final String course = (listing.course ?? '').trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SizedBox(
+          height: AppCards.shelfCoverHeight,
+          child: Stack(
+            children: <Widget>[
+              Positioned.fill(
+                child: Hero(
+                  tag: tileHeroTag(listing.id, source),
+                  flightShuttleBuilder: tileFlightShuttle,
+                  child: StandingCover(listing: listing),
+                ),
+              ),
+              if (listing.auction != null)
+                Positioned(
+                  left: AppSpace.s8,
+                  bottom: AppSpace.s8,
+                  child: LcmBadge(label: live ? countdownWords(left) : 'Ended', tone: BadgeTone.timed),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppCards.tileToText),
+        // Room is left on the right for the save disc, which sits beside these lines.
+        Padding(
+          padding: const EdgeInsets.only(right: AppMetrics.minTapTarget),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              SizedBox(
+                height: scaler.scale(14),
+                // A sefer (a Jewish religious book) has no course code; the line says what it is instead.
+                child: _FittedKicker(choices: <String>[if (course.isEmpty) 'SEFARIM' else course.toUpperCase()]),
+              ),
+              const SizedBox(height: 2),
+              PriceTag(amount: listing.currentPrice.toDouble()),
+              Text(listing.condition.label, maxLines: 1, style: AppType.footnote),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

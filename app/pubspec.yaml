@@ -1,0 +1,31 @@
+name: lcm
+description: "LCM (Lander Community Marketplace): buy/sell listings plus a services corkboard for the Lander College community."
+# Never uploaded to pub.dev (the public Dart package site); this is an app, not a package.
+publish_to: 'none'
+
+# version: <what people see>+<build number the app stores count up>.
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.13.2
+
+# Every version below is PINNED (an exact number, no ^ caret). A caret would let `flutter pub get` quietly pick
+# a newer release; pinning means the app builds the same way on every machine until we choose to upgrade.
+# app/README.md says in one line why each one is here.
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: 1.0.9
+  liquid_glass_widgets: 1.8.0
+  flutter_riverpod: 3.4.3
+  go_router: 18.0.2
+  shared_preferences: 2.5.5
+  image_picker: 1.2.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: 6.0.0
+
+flutter:
+  uses-material-design: true
