@@ -43,7 +43,7 @@ bool postEnabled(WidgetTester tester) =>
 
 /// Opens the form the way a student does while the Post circle is off: Account, then "Post a listing".
 Future<void> openForm(WidgetTester tester) async {
-  await pumpApp(tester, savedEmail: testEmail);
+  await pumpApp(tester, signedIn: true);
   await tester.tap(find.byKey(const Key('shell-account')));
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('account-post')));
@@ -51,14 +51,17 @@ Future<void> openForm(WidgetTester tester) async {
 }
 
 void main() {
-  testOnPhone('Post a listing opens the form over the tabs, with Cancel and a greyed Post listing button', (
+  testOnPhone('Post a listing opens the form over the tabs, with Cancel, what is still needed, and the button', (
     WidgetTester tester,
   ) async {
     await openForm(tester);
     expect(titlePill('New listing'), findsOneWidget);
     expect(find.byKey(const Key('post-cancel')), findsOneWidget);
-    expect(postEnabled(tester), isFalse);
+    // SRS slice 2 (4.1.1): the button is never grey; pressing it with something missing names each wrong field.
+    expect(postEnabled(tester), isTrue);
     expect(find.text('Still needed: a title, a category and a price, or Free.'), findsOneWidget);
+    // There is nothing to delete on a new listing.
+    expect(find.byKey(const Key('post-delete')), findsNothing);
     expect(find.byKey(const Key('shell-tab-bar')).hitTestable(), findsNothing);
     // The preview card is there before anything is typed, saying "Your title" and "Price".
     final Finder preview = find.byKey(const Key('post-preview'));
@@ -100,7 +103,7 @@ void main() {
     expect(find.text('Still needed: a price, or Free.'), findsOneWidget);
   });
 
-  testOnPhone('the button turns on when title, category and price are filled, and posting opens the listing', (
+  testOnPhone('the line says Ready once title, category and price are filled, and posting opens the listing', (
     WidgetTester tester,
   ) async {
     await openForm(tester);
@@ -108,7 +111,7 @@ void main() {
     await scrollFormTo(tester, find.byKey(const Key('post-category-appliances')));
     await tester.tap(find.byKey(const Key('post-category-appliances')));
     await tester.pumpAndSettle();
-    expect(postEnabled(tester), isFalse);
+    expect(find.text('Still needed: a price, or Free.'), findsOneWidget);
     await scrollFormTo(tester, find.byKey(const Key('post-price')));
     await tester.enterText(find.byKey(const Key('post-price')), '14');
     await tester.pumpAndSettle();
@@ -155,27 +158,27 @@ void main() {
     await scrollFormTo(tester, find.byKey(const Key('post-category-other')));
     await tester.tap(find.byKey(const Key('post-category-other')));
     await tester.pumpAndSettle();
-    await scrollFormTo(tester, find.byKey(const Key('post-free')));
-    await tester.tap(find.byKey(const Key('post-free')));
+    // SRS slice 2: Free is one of the three segments (Price · Free · Auction), not a switch under the price.
+    await scrollFormTo(tester, find.byKey(const Key('post-sale-kind')));
+    await tester.tap(find.descendant(of: find.byKey(const Key('post-sale-kind')), matching: find.text('Free')));
     await tester.pumpAndSettle();
-    expect(postEnabled(tester), isTrue);
+    expect(find.text('Ready to post. It will show on Home at once.'), findsOneWidget);
     await scrollFormTo(tester, find.byKey(const Key('post-preview')));
     expect(find.descendant(of: find.byKey(const Key('post-preview')), matching: find.text('Free')), findsOneWidget);
 
-    // Switch to an auction: Free no longer applies, a starting bid is needed, and the length chips appear.
+    // Switch to an auction: a starting bid is needed, and the length chips appear.
     await scrollFormTo(tester, find.byKey(const Key('post-sale-kind')));
-    await tester.tap(find.text('Auction'));
+    await tester.tap(find.descendant(of: find.byKey(const Key('post-sale-kind')), matching: find.text('Auction')));
     await tester.pumpAndSettle();
-    expect(postEnabled(tester), isFalse);
     expect(find.text('Still needed: a starting bid.'), findsOneWidget);
-    expect(find.text('Starting bid'), findsOneWidget);
-    expect(find.byKey(const Key('post-free')), findsNothing);
+    expect(find.text('Starting bid  Required', findRichText: true), findsOneWidget);
+    expect(find.byKey(const Key('post-free-note')), findsNothing);
     await scrollFormTo(tester, find.byKey(const Key('post-length-threeDays')));
     await tester.tap(find.byKey(const Key('post-length-threeDays')));
     await scrollFormTo(tester, find.byKey(const Key('post-price')));
     await tester.enterText(find.byKey(const Key('post-price')), '20');
     await tester.pumpAndSettle();
-    expect(postEnabled(tester), isTrue);
+    expect(find.text('Ready to post. It will show on Home at once.'), findsOneWidget);
     await tester.tap(find.byKey(const Key('post-submit')));
     await tester.pumpAndSettle();
     final Listing posted = containerOf(tester).read(postedListingsProvider).single;

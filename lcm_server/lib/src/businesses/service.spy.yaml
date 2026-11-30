@@ -1,0 +1,32 @@
+# A student-run business shown as a poster in the Service Hub after staff approval.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: Service
+table: service
+serverOnly: true
+fields:
+  collegeId: int, relation(parent=college, onDelete=NoAction), column=college_id
+  ownerId: int, relation(parent=student, onDelete=NoAction), column=owner_id
+  categoryId: int, relation(parent=category, onDelete=NoAction), column=category_id
+  name: String
+  description: String
+  contactNote: String?, column=contact_note
+  posterPhotoId: int?, relation(parent=photo, onDelete=NoAction), column=poster_photo_id
+  status: ServiceStatus, default=pending_review
+  reviewedBy: int?, relation(parent=student, onDelete=NoAction), column=reviewed_by
+  reviewedAt: DateTime?, column=reviewed_at
+  unlistedAt: DateTime?, column=unlisted_at
+  deleteAfter: DateTime?, column=delete_after
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  service_college_status_idx:
+    fields: collegeId, status
+  service_delete_after_idx:
+    fields: deleteAfter
+  service_owner_id_idx:
+    fields: ownerId
+  service_category_id_idx:
+    fields: categoryId
+  service_poster_photo_id_idx:
+    fields: posterPhotoId
+  service_reviewed_by_idx:
+    fields: reviewedBy

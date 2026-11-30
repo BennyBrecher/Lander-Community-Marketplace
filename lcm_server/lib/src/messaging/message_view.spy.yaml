@@ -1,0 +1,8 @@
+# One chat message as the app sees it: ID, sender, text, time (SDD table T-tbmethods, getMessages).
+class: MessageView
+fields:
+  id: int
+  conversationId: int
+  senderId: int
+  body: String
+  createdAt: DateTime

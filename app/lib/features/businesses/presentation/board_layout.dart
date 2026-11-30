@@ -25,18 +25,12 @@ import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect, Size;
 
 import '../../../core/util/seed.dart';
+import '../../../core/widgets/corkboard/cork_pieces.dart';
 import '../data/business.dart';
 
-/// Which paper a card is cut from (design spec 2.3).
-enum PaperKind { white, blue, yellow }
-
-/// A pushpin's colour: Lander blue through a business card, flame through the pieces that head the board (the
-/// masthead, a label strip, the featured card) and through a business the student pinned. The original Goal
-/// Billboard used red pins and brass ones for these two jobs; these are the same two jobs in Lander colours.
-enum PinKind { blue, flame }
-
-/// A strip of tape's colour.
-enum TapeKind { flame, white }
+// The pins, tape, strings and paper kinds are shared with the Bounty Board, so they live in core (moved in SRS
+// slice 5). Exported here so a file that lays out or tests this board still gets them from this one import.
+export '../../../core/widgets/corkboard/cork_pieces.dart';
 
 /// The names the board gives its pieces of paper, so a pin and a string can say which piece they belong to.
 abstract final class BoardPiece {
@@ -47,65 +41,6 @@ abstract final class BoardPiece {
 
   /// The card that says there is nothing to pin up.
   static const String empty = 'empty';
-}
-
-/// One pushpin: where its middle is, its colour, how big its ball is, and which piece of paper it goes through.
-class BoardPin {
-  const BoardPin({required this.at, required this.kind, required this.piece, this.size = BoardMetrics.pinSize});
-
-  final Offset at;
-  final PinKind kind;
-  final double size;
-
-  /// The piece of paper this pin holds up (a [BoardPiece] name). A piece has exactly one pin, so this is unique.
-  final String piece;
-}
-
-/// One strip of tape: its middle, its colour, and the angle it is stuck at (in radians, Flutter's unit).
-class BoardTape {
-  const BoardTape({required this.centre, required this.kind, required this.angle});
-
-  final Offset centre;
-  final TapeKind kind;
-  final double angle;
-
-  Size get size => kind == TapeKind.flame ? BoardMetrics.tapeFlame : BoardMetrics.tapeWhite;
-}
-
-/// One string, tied between the pins of two DIFFERENT pieces of paper. It is drawn as a curve pulled towards
-/// [control] (a quadratic Bezier curve: it starts at one pin, bends towards the pull point, and ends at the other
-/// pin), so it hangs below the straight line between its pins, the way a real string sags.
-class ThreadSpan {
-  ThreadSpan._(this.from, this.to, this.control)
-      : assert(from.piece != to.piece, 'A string ties two different pieces of paper together.');
-
-  /// Between two cards side by side, whose pins are at about the same height: the pull point is half way along
-  /// and [BoardMetrics.threadSag] below the lower pin, so the string hangs in a shallow curve whose lowest point
-  /// leans towards the lower pin, as a real one does.
-  factory ThreadSpan.across(BoardPin from, BoardPin to) => ThreadSpan._(
-        from,
-        to,
-        Offset((from.at.dx + to.at.dx) / 2, math.max(from.at.dy, to.at.dy) + BoardMetrics.threadSag),
-      );
-
-  /// From a label strip down to the card below it: the pull point sits close under the label's pin, so the
-  /// string drops out of the strip almost straight down, clear of the strip's words, then swings across to the
-  /// card's pin.
-  factory ThreadSpan.drop(BoardPin from, BoardPin to) => ThreadSpan._(
-        from,
-        to,
-        Offset(from.at.dx + (to.at.dx - from.at.dx) * BoardMetrics.dropReach, to.at.dy + BoardMetrics.threadSag),
-      );
-
-  final BoardPin from;
-  final BoardPin to;
-  final Offset control;
-
-  /// The point [t] of the way along the string (0 at [from], 1 at [to]).
-  Offset at(double t) {
-    final double u = 1 - t;
-    return from.at * (u * u) + control * (2 * u * t) + to.at * (t * t);
-  }
 }
 
 /// One business card on the board, before its tilt is applied: [rect] is where it would sit if it hung straight,
@@ -168,14 +103,14 @@ class BoardFeatured {
 
 /// The board's fixed sizes. Everything else is worked out from the board's width and the phone's text size.
 abstract final class BoardMetrics {
-  /// The frame's thickness on every side.
-  static const double frame = 14;
+  /// The frame's thickness on every side (shared with every board: CorkMetrics).
+  static const double frame = CorkMetrics.frame;
 
   /// The bare cork between the frame and the content.
-  static const double corkPadding = 14;
+  static const double corkPadding = CorkMetrics.corkPadding;
 
   /// The outer corner of the board, and the inner corner of the frame.
-  static const double outerRadius = 10;
+  static const double outerRadius = CorkMetrics.outerRadius;
 
   /// The gap between the two columns of cards.
   static const double columnGap = 12;
@@ -202,9 +137,9 @@ abstract final class BoardMetrics {
   static const double clearBand = 28;
 
   /// A card's pin is centred, with its middle this far below the top edge.
-  static const double pinInset = 10;
+  static const double pinInset = CorkMetrics.pinInset;
 
-  static const double pinSize = 16;
+  static const double pinSize = CorkMetrics.pinSize;
 
   /// The masthead: the paper at the very top that says what the board is.
   static const double mastheadTopGap = 18;
@@ -231,15 +166,15 @@ abstract final class BoardMetrics {
 
   /// How far a string's pull point sits below its lower pin. The string's lowest point then hangs a few points
   /// below that pin: a gentle sag that stays inside the cards' clear bands.
-  static const double threadSag = 8;
+  static const double threadSag = CorkMetrics.threadSag;
 
   /// How far along from a label's pin (0) towards the card's pin (1) the pull point of the label's string sits.
   /// A tenth of the way keeps the string steep where it leaves the strip, so it is below the strip's icon and
   /// words before it reaches them, even when the first card is a whole-width one (large text).
-  static const double dropReach = 0.1;
+  static const double dropReach = CorkMetrics.dropReach;
 
-  static const Size tapeFlame = Size(64, 20);
-  static const Size tapeWhite = Size(44, 16);
+  static const Size tapeFlame = CorkMetrics.tapeFlame;
+  static const Size tapeWhite = CorkMetrics.tapeWhite;
 
   /// A card's tape is centred this far in from the card's outer side edge, and this far below its top edge:
   /// about half of it on the paper, half on the cork, the way tape holds a corner down.
@@ -529,15 +464,7 @@ class BoardLayout {
   }
 }
 
-/// Degrees to radians (the unit Flutter turns things in).
-double _degrees(double degrees) => degrees * math.pi / 180;
+/// Degrees to radians, and a point turned with its piece of paper: the shared helpers in cork_pieces.dart.
+double _degrees(double degrees) => degreesToRadians(degrees);
 
-/// Where [point] ends up when everything is turned by [angle] about [centre]. Used to put a pin on a card that
-/// hangs at a tilt: the pin is worked out on the straight card, then turned with it.
-Offset _turned(Offset point, Offset centre, double angle) {
-  final double dx = point.dx - centre.dx;
-  final double dy = point.dy - centre.dy;
-  final double cos = math.cos(angle);
-  final double sin = math.sin(angle);
-  return Offset(centre.dx + dx * cos - dy * sin, centre.dy + dx * sin + dy * cos);
-}
+Offset _turned(Offset point, Offset centre, double angle) => turnedAbout(point, centre, angle);

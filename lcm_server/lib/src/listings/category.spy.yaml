@@ -1,0 +1,21 @@
+# The shared taxonomy for items, services and Looking For posts; identical for every college.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: Category
+table: category
+serverOnly: true
+fields:
+  parentId: int?, relation(parent=category, onDelete=NoAction), column=parent_id
+  kind: CategoryKind
+  # A fixed lowercase key; code, icons and addresses use it, so a rename never breaks them.
+  slug: String
+  name: String
+  sortOrder: int, column=sort_order
+  freeOnly: bool, default=false, column=free_only
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  category_slug_idx:
+    fields: slug
+    unique: true
+  category_parent_name_idx:
+    fields: parentId, name
+    unique: true

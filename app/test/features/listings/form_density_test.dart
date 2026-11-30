@@ -36,9 +36,9 @@ void main() {
       expect(rect.top, greaterThan(phoneSafeTop + AppMetrics.headerHeight), reason: '$key under the header');
       expect(rect.bottom, lessThanOrEqualTo(clearBottom), reason: '$key reaches into the fade above the button');
     }
-    // The labels of all three are on the first screen too.
-    for (final String label in const <String>['Title', 'Category', 'Condition']) {
-      expect(tester.getRect(find.text(label)).bottom, lessThanOrEqualTo(clearBottom), reason: label);
+    // The labels of all three are on the first screen too (Title and Category carry "Required" since SRS slice 2).
+    for (final String label in const <String>['Title  Required', 'Category  Required', 'Condition']) {
+      expect(tester.getRect(find.text(label, findRichText: true)).bottom, lessThanOrEqualTo(clearBottom), reason: label);
     }
   });
 
@@ -46,7 +46,7 @@ void main() {
     WidgetTester tester,
   ) async {
     final FakePhotoPicker picker = FakePhotoPicker(ListingPhoto(testPhotoBytes, name: 'IMG_0007.png'));
-    await pumpApp(tester, savedEmail: testEmail, overrides: [photoPickerProvider.overrideWithValue(picker)]);
+    await pumpApp(tester, signedIn: true, overrides: [photoPickerProvider.overrideWithValue(picker)]);
     await tester.tap(find.byKey(const Key('shell-account')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('account-post')));
@@ -76,14 +76,14 @@ void main() {
   testOnPhone('the filters sheet rests with every heading on show above one whole row, and nothing half-hidden', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     await tester.tap(find.byKey(const Key('home-filters')));
     await tester.pumpAndSettle();
     final Finder list = find.descendant(of: find.byType(FiltersSheet), matching: find.byType(Scrollable)).first;
     final double clearBottom = tester.getRect(list).bottom - AppMetrics.chromeFade;
     // Each heading with the first control under it.
     const Map<String, Key> firstControl = <String, Key>{
-      'SORT BY': Key('sort-newest'),
+      'SORT BY': Key('sort-bestMatch'),
       'CATEGORY': Key('filter-category-textbooks'),
       'PRICE': Key('filter-price-any'),
       'MAJOR': Key('filter-major-Accounting'),
@@ -101,7 +101,9 @@ void main() {
         reason: '${section.key} has no whole row of controls under it',
       );
     }
-    // Sort by, Category and Price are all on show at rest.
-    expect(headingsOnShow, greaterThanOrEqualTo(3));
+    // Sort by and Category are on show at rest. (Price was too until SRS slice 2 gave the sort list a fifth row,
+    // Best match, and the price section its two boxes; the sheet now rests after the Category chips, and Price and
+    // Format are one short scroll away.)
+    expect(headingsOnShow, greaterThanOrEqualTo(2));
   });
 }

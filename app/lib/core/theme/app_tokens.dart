@@ -110,6 +110,32 @@ abstract final class AppColors {
   /// The soft shade across the top of a seller's photo on the listing's page (the same blue at 40 %), so the
   /// white clock and battery icons read on any photo. It fades to [shadowClear].
   static const Color photoShade = Color(0x66000A28);
+
+  /// The veil laid over the picture of a bookmarked listing that was deleted (SRS 3.2: "a semi-transparent
+  /// obfuscation overlay"): the page colour at 85 %, so the picture shows only faintly and the ink words on it
+  /// ("Item No Longer Available") read at over 12 to 1 on any picture.
+  static const Color unavailableVeil = Color(0xD9F4F6FA);
+
+  // SRS slice 4: chats and notifications (spec 4.14, added by the SRS, 2026-10-25).
+
+  /// A message you sent: the pale blue of the emblem disc, with ink words (16.4 to 1). Pale, not solid blue, so
+  /// a long chat does not turn the page blue (spec 1, "blue is an event").
+  static const Color bubbleMine = Color(0xFFE3EBFA);
+
+  /// A message from the other student: white paper with a one-point [separator] outline on the pale page.
+  static const Color bubbleTheirs = surface;
+
+  /// The swipe action that pins a chat: flame, the colour that means "this is pinned" (spec 2.4), with
+  /// [brandBlueDeep] words on it (the only text colour allowed on yellow).
+  static const Color pinAction = brandFlame;
+
+  /// The swipe action that deletes a chat: the danger red with white words (9.49 to 1).
+  static const Color deleteAction = danger;
+
+  /// A rating's star and a chosen star when rating someone (SRS slice 5): the flame pin's own dark gold, so it reads
+  /// as gold and still stands out from white paper and the pale page (4.6 to 1 on white). A star is never alone: the
+  /// number and the words ("4.6 from 5 students") always sit beside it (spec 7).
+  static const Color ratingStar = Color(0xFF8C6900);
 }
 
 /// Spec 2.2: one "paper stock" - the set of colours a drawn picture (a tile) is cut from.
@@ -614,6 +640,17 @@ abstract final class AppMetrics {
   static const double tabBarHeight = 64;
   static const double tabBarSideInset = 20;
 
+  /// How far the row of tabs is inset from each end of the pill. The glass package's default is 4, but it insets
+  /// only the row of plain labels and not the selected tab's white copy drawn over the pill, so with five tabs the
+  /// two copies of an end tab's label sat 3 points apart ("Bookmarks" read as "3ookmarks", simulator capture
+  /// srs-s1/11, 2026-10-25). At 0 both copies line up exactly.
+  static const double tabBarRowPadding = 0;
+
+  /// The corner radius of the selected tab's pill. A full capsule (28 on the 56-tall pill) curves in so far at
+  /// the bottom that, in a fifth of the bar, it cut the foot of the "B" in "Bookmarks" (simulator capture
+  /// srs-s1/11, 2026-10-25); at 22 the pill still reads as a pill and the longest label sits inside it.
+  static const double tabIndicatorRadius = 22;
+
   /// How far the tab bar's bottom edge floats above the bottom of the screen.
   static const double tabBarBottomGap = 20;
 
@@ -720,6 +757,35 @@ abstract final class AppCards {
 
   /// Saved's stacked auction tickets are as wide as the page between its gutters (spec 4.10).
   static const double savedTicketWidth = 400;
+
+  // SRS slice 4 (spec 4.14): Chat Archives, a conversation, the count badges and the notification banner.
+
+  /// One conversation's row in Chat Archives: at least this tall (it grows with large text).
+  static const double chatRow = 76;
+
+  /// The picture or initials at the start of a chat row.
+  static const double chatAvatar = 48;
+
+  /// Each button the swipe reveals at the end of a chat row (Pin or Unpin, Delete).
+  static const double swipeAction = 84;
+
+  /// A message bubble is at most this share of the page's width, so the side it sits on is always clear.
+  static const double bubbleMaxShare = 0.78;
+
+  /// The corner of a message bubble.
+  static const double bubbleRadius = 18;
+
+  /// The round Send button beside the conversation's text box, and the box's least height.
+  static const double sendButton = 44;
+
+  /// The smallest a count badge is (one digit); more digits make it wider, never taller.
+  static const double countBadge = 18;
+
+  /// The white ring around a count badge, so it reads on the blue tab pill as well as on white glass.
+  static const double countBadgeRing = 2;
+
+  /// The notification banner's least height.
+  static const double bannerHeight = 72;
 }
 
 /// Spec 4.1: the sign-in gate. Deep blue at the top shading to Lander blue, with three drawn pictures drifting
@@ -747,11 +813,17 @@ abstract final class AppGate {
 
 /// Spec 2.7: the icons the shell uses. Outline when off, filled when on.
 abstract final class AppIcons {
-  // The whiteboard drew a handshake for Services, a house for Home and a bookmark for Saved. Never a heart.
+  // The whiteboard drew a handshake for Services, a house for Home and a bookmark for Saved (now Bookmarks). Never
+  // a heart. The SRS adds two tabs: a magnifying glass for the Bounty Board (manage_search, a magnifier over lines,
+  // so it is not mistaken for Home's plain search button) and a chat bubble for the Chat Archives.
   static const IconData servicesOff = Icons.handshake_outlined;
   static const IconData servicesOn = Icons.handshake_rounded;
+  static const IconData bountiesOff = Icons.manage_search_outlined;
+  static const IconData bountiesOn = Icons.manage_search_rounded;
   static const IconData homeOff = Icons.home_outlined;
   static const IconData homeOn = Icons.home_rounded;
+  static const IconData chatsOff = Icons.chat_bubble_outline_rounded;
+  static const IconData chatsOn = Icons.chat_bubble_rounded;
   static const IconData savedOff = Icons.bookmark_border_rounded;
   static const IconData savedOn = Icons.bookmark_rounded;
 
@@ -794,6 +866,49 @@ abstract final class AppIcons {
   static const IconData team = Icons.groups_outlined;
   static const IconData demoData = Icons.science_outlined;
   static const IconData server = Icons.cloud_outlined;
+
+  // SRS slice 2: deleting a listing, the camera, an auction's end time, a listing that is no longer available,
+  // and the Demo controls in Settings (the pretend connection and the clock jump).
+  static const IconData delete = Icons.delete_outline_rounded;
+  static const IconData camera = Icons.photo_camera_outlined;
+  static const IconData endTime = Icons.schedule_rounded;
+  static const IconData unavailable = Icons.visibility_off_outlined;
+  static const IconData connection = Icons.wifi_rounded;
+  static const IconData clockJump = Icons.fast_forward_rounded;
+
+  // Signing in and the create-an-account wizard.
+  static const IconData username = Icons.person_outline_rounded;
+  static const IconData college = Icons.account_balance_outlined;
+  static const IconData demoPerson = Icons.person_rounded;
+
+  // SRS slice 3: services (create, the Business Owner chip), the admin dashboard (its role, the review queue,
+  // approve and turn down) and the Bookmarks tabs.
+  static const IconData createService = Icons.add_business_outlined;
+  static const IconData businessOwner = Icons.storefront_rounded;
+  static const IconData admin = Icons.admin_panel_settings_outlined;
+  static const IconData reviewQueue = Icons.pending_actions_rounded;
+  static const IconData approve = Icons.check_circle_outline_rounded;
+  static const IconData reject = Icons.block_rounded;
+  static const IconData items = Icons.sell_outlined;
+  static const IconData services = Icons.handshake_outlined;
+
+  // SRS slice 4: the notification bell, sending a message, pinning a chat, and a message that did not send.
+  static const IconData notifications = Icons.notifications_none_rounded;
+  static const IconData notificationsOn = Icons.notifications_rounded;
+  static const IconData send = Icons.arrow_upward_rounded;
+  static const IconData retry = Icons.refresh_rounded;
+  static const IconData unpin = Icons.push_pin_rounded;
+
+  // SRS slice 5: the Bounty Board (post a request, claim one, settle one, take one down) and ratings.
+  static const IconData postRequest = Icons.post_add_rounded;
+  static const IconData claim = Icons.front_hand_outlined;
+  static const IconData settle = Icons.task_alt_rounded;
+  static const IconData takeDown = Icons.remove_circle_outline_rounded;
+  static const IconData rating = Icons.star_rounded;
+  static const IconData ratingOff = Icons.star_border_rounded;
+
+  /// A choice not yet made in a list where one is picked (who helped you, when settling a request).
+  static const IconData choiceOff = Icons.radio_button_unchecked_rounded;
 }
 
 /// Spec 6: how long things take to move, and the shape of the movement (its "curve").

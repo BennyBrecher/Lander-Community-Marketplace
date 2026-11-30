@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'core/backend/backend.dart';
 import 'core/glass/glass.dart';
 import 'core/storage/preferences.dart';
+import 'server_build.dart';
 
 Future<void> main() async {
   // Lets main() use Flutter services (shaders, storage) before runApp starts drawing.
@@ -23,7 +25,11 @@ Future<void> main() async {
       // Dark Mode while the pages stayed light.
       brightnessResolver: (_) => Brightness.light,
       child: ProviderScope(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          // A build made for the real server plugs in Keycloak sign-in and the Serverpod services (server_build.dart).
+          if (usesServer) ...serverBuildOverrides(),
+        ],
         child: const LcmApp(),
       ),
     ),

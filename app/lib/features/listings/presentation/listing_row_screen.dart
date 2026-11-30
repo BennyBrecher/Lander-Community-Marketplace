@@ -19,7 +19,7 @@ import 'tiles/tile_look.dart';
 /// The rows as "See all" shows them: the same rows as Home, but a recommendation row is not cut off at eight.
 final Provider<List<HomeRow>> fullRowsProvider = Provider<List<HomeRow>>((Ref ref) {
   final List<HomeRow> rows = ref.watch(homeRowsProvider);
-  final List<Listing> all = ref.watch(allListingsProvider);
+  final List<Listing> all = ref.watch(browsableListingsProvider);
   final Seller student = ref.watch(currentStudentProvider);
   final List<String> history = ref.watch(viewingHistoryProvider);
   // "No limit" is written as the number of listings there are.

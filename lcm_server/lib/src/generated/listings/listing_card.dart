@@ -1,0 +1,248 @@
+/* AUTOMATICALLY GENERATED CODE DO NOT MODIFY */
+/*   To generate run: "serverpod generate"    */
+
+// ignore_for_file: implementation_imports
+// ignore_for_file: library_private_types_in_public_api
+// ignore_for_file: non_constant_identifier_names
+// ignore_for_file: public_member_api_docs
+// ignore_for_file: type_literal_in_constant_pattern
+// ignore_for_file: use_super_parameters
+// ignore_for_file: invalid_use_of_internal_member
+
+// ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:serverpod/serverpod.dart' as _is;
+import '../listings/listing_condition.dart' as _iwr4nkao;
+import '../listings/listing_status.dart' as _im2ghcvf;
+import '../listings/sale_format.dart' as _ii4pdk42;
+
+abstract class ListingCard
+    implements _is.SerializableModel, _is.ProtocolSerialization {
+  ListingCard._({
+    required this.id,
+    required this.title,
+    required this.categorySlug,
+    required this.condition,
+    required this.saleFormat,
+    required this.status,
+    this.priceCents,
+    this.startingPriceCents,
+    this.currentBidCents,
+    this.auctionEndsAt,
+    this.coverThumbUrl,
+    required this.sellerId,
+    required this.createdAt,
+  });
+
+  factory ListingCard({
+    required int id,
+    required String title,
+    required String categorySlug,
+    required _iwr4nkao.ListingCondition condition,
+    required _ii4pdk42.SaleFormat saleFormat,
+    required _im2ghcvf.ListingStatus status,
+    int? priceCents,
+    int? startingPriceCents,
+    int? currentBidCents,
+    DateTime? auctionEndsAt,
+    String? coverThumbUrl,
+    required int sellerId,
+    required DateTime createdAt,
+  }) = _ListingCardImpl;
+
+  factory ListingCard.fromJson(Map<String, dynamic> jsonSerialization) {
+    return ListingCard(
+      id: jsonSerialization['id'] as int,
+      title: jsonSerialization['title'] as String,
+      categorySlug: jsonSerialization['categorySlug'] as String,
+      condition: _iwr4nkao.ListingCondition.fromJson(
+        (jsonSerialization['condition'] as String),
+      ),
+      saleFormat: _ii4pdk42.SaleFormat.fromJson(
+        (jsonSerialization['saleFormat'] as String),
+      ),
+      status: _im2ghcvf.ListingStatus.fromJson(
+        (jsonSerialization['status'] as String),
+      ),
+      priceCents: jsonSerialization['priceCents'] as int?,
+      startingPriceCents: jsonSerialization['startingPriceCents'] as int?,
+      currentBidCents: jsonSerialization['currentBidCents'] as int?,
+      auctionEndsAt: jsonSerialization['auctionEndsAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(
+              jsonSerialization['auctionEndsAt'],
+            ),
+      coverThumbUrl: jsonSerialization['coverThumbUrl'] as String?,
+      sellerId: jsonSerialization['sellerId'] as int,
+      createdAt: _is.DateTimeJsonExtension.fromJson(
+        jsonSerialization['createdAt'],
+      ),
+    );
+  }
+
+  int id;
+
+  String title;
+
+  String categorySlug;
+
+  _iwr4nkao.ListingCondition condition;
+
+  _ii4pdk42.SaleFormat saleFormat;
+
+  _im2ghcvf.ListingStatus status;
+
+  int? priceCents;
+
+  int? startingPriceCents;
+
+  int? currentBidCents;
+
+  DateTime? auctionEndsAt;
+
+  String? coverThumbUrl;
+
+  int sellerId;
+
+  DateTime createdAt;
+
+  /// Returns a shallow copy of this [ListingCard]
+  /// with some or all fields replaced by the given arguments.
+  @_is.useResult
+  ListingCard copyWith({
+    int? id,
+    String? title,
+    String? categorySlug,
+    _iwr4nkao.ListingCondition? condition,
+    _ii4pdk42.SaleFormat? saleFormat,
+    _im2ghcvf.ListingStatus? status,
+    int? priceCents,
+    int? startingPriceCents,
+    int? currentBidCents,
+    DateTime? auctionEndsAt = const _is.$UndefinedDateTime(),
+    String? coverThumbUrl,
+    int? sellerId,
+    DateTime? createdAt,
+  });
+  @override
+  Map<String, dynamic> toJson() {
+    return {
+      '__className__': 'ListingCard',
+      'id': id,
+      'title': title,
+      'categorySlug': categorySlug,
+      'condition': condition.toJson(),
+      'saleFormat': saleFormat.toJson(),
+      'status': status.toJson(),
+      if (priceCents != null) 'priceCents': priceCents,
+      if (startingPriceCents != null) 'startingPriceCents': startingPriceCents,
+      if (currentBidCents != null) 'currentBidCents': currentBidCents,
+      if (auctionEndsAt != null) 'auctionEndsAt': auctionEndsAt?.toJson(),
+      if (coverThumbUrl != null) 'coverThumbUrl': coverThumbUrl,
+      'sellerId': sellerId,
+      'createdAt': createdAt.toJson(),
+    };
+  }
+
+  @override
+  Map<String, dynamic> toJsonForProtocol() {
+    return {
+      '__className__': 'ListingCard',
+      'id': id,
+      'title': title,
+      'categorySlug': categorySlug,
+      'condition': condition.toJson(),
+      'saleFormat': saleFormat.toJson(),
+      'status': status.toJson(),
+      if (priceCents != null) 'priceCents': priceCents,
+      if (startingPriceCents != null) 'startingPriceCents': startingPriceCents,
+      if (currentBidCents != null) 'currentBidCents': currentBidCents,
+      if (auctionEndsAt != null) 'auctionEndsAt': auctionEndsAt?.toJson(),
+      if (coverThumbUrl != null) 'coverThumbUrl': coverThumbUrl,
+      'sellerId': sellerId,
+      'createdAt': createdAt.toJson(),
+    };
+  }
+
+  @override
+  String toString() {
+    return _is.SerializationManager.encode(this);
+  }
+}
+
+class _Undefined {}
+
+class _ListingCardImpl extends ListingCard {
+  _ListingCardImpl({
+    required int id,
+    required String title,
+    required String categorySlug,
+    required _iwr4nkao.ListingCondition condition,
+    required _ii4pdk42.SaleFormat saleFormat,
+    required _im2ghcvf.ListingStatus status,
+    int? priceCents,
+    int? startingPriceCents,
+    int? currentBidCents,
+    DateTime? auctionEndsAt,
+    String? coverThumbUrl,
+    required int sellerId,
+    required DateTime createdAt,
+  }) : super._(
+         id: id,
+         title: title,
+         categorySlug: categorySlug,
+         condition: condition,
+         saleFormat: saleFormat,
+         status: status,
+         priceCents: priceCents,
+         startingPriceCents: startingPriceCents,
+         currentBidCents: currentBidCents,
+         auctionEndsAt: auctionEndsAt,
+         coverThumbUrl: coverThumbUrl,
+         sellerId: sellerId,
+         createdAt: createdAt,
+       );
+
+  /// Returns a shallow copy of this [ListingCard]
+  /// with some or all fields replaced by the given arguments.
+  @_is.useResult
+  @override
+  ListingCard copyWith({
+    int? id,
+    String? title,
+    String? categorySlug,
+    _iwr4nkao.ListingCondition? condition,
+    _ii4pdk42.SaleFormat? saleFormat,
+    _im2ghcvf.ListingStatus? status,
+    Object? priceCents = _Undefined,
+    Object? startingPriceCents = _Undefined,
+    Object? currentBidCents = _Undefined,
+    DateTime? auctionEndsAt = const _is.$UndefinedDateTime(),
+    Object? coverThumbUrl = _Undefined,
+    int? sellerId,
+    DateTime? createdAt,
+  }) {
+    return ListingCard(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      categorySlug: categorySlug ?? this.categorySlug,
+      condition: condition ?? this.condition,
+      saleFormat: saleFormat ?? this.saleFormat,
+      status: status ?? this.status,
+      priceCents: priceCents is int? ? priceCents : this.priceCents,
+      startingPriceCents: startingPriceCents is int?
+          ? startingPriceCents
+          : this.startingPriceCents,
+      currentBidCents: currentBidCents is int?
+          ? currentBidCents
+          : this.currentBidCents,
+      auctionEndsAt: auctionEndsAt is _is.UndefinedSentinel
+          ? this.auctionEndsAt
+          : auctionEndsAt,
+      coverThumbUrl: coverThumbUrl is String?
+          ? coverThumbUrl
+          : this.coverThumbUrl,
+      sellerId: sellerId ?? this.sellerId,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+}

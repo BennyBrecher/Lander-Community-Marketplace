@@ -2,6 +2,10 @@
 //
 // "Pure" functions (the output depends only on the inputs, nothing else is touched) are easy to test: a test
 // passes in a list and some filters and checks what comes back.
+//
+// SRS 3.3 (Search): the results are "ranked by relevancy". SRS 3.3 (Filter): a price range, one or more
+// categories, a buying format (priced / auction / free) and a sort order. Nothing here names a category: every
+// rule works for whatever list listing_categories.dart holds.
 import 'package:flutter/foundation.dart';
 
 import 'listing.dart';
@@ -9,6 +13,8 @@ import 'listing_categories.dart';
 
 /// The orders the list can be sorted in.
 enum ListingSort {
+  /// The most relevant first while words are typed (see [relevance]); newest first while nothing is typed.
+  bestMatch('Best match'),
   newest('Newest'),
   priceLowToHigh('Price: low to high'),
   priceHighToLow('Price: high to low'),
@@ -26,30 +32,38 @@ class ListingFilters {
     this.categories = const <ListingCategory>{},
     this.minPrice,
     this.maxPrice,
+    this.formats = const <SaleFormat>{},
     this.conditions = const <ListingCondition>{},
     this.majors = const <String>{},
-    this.sort = ListingSort.newest,
+    this.sort = ListingSort.bestMatch,
   });
 
-  /// No filters at all: everything shows, newest first.
+  /// No filters at all: everything shows, best match first (newest first until words are typed).
   static const ListingFilters none = ListingFilters();
 
   final Set<ListingCategory> categories;
 
-  /// Whole dollars, compared with what a buyer pays today (the current bid for an auction).
+  /// Whole dollars, compared with what a buyer pays today (the current bid for an auction). Both ends count:
+  /// a $20 item is inside "$10 to $20".
   final int? minPrice;
   final int? maxPrice;
+
+  /// Priced, Free, Auction: any number of them.
+  final Set<SaleFormat> formats;
   final Set<ListingCondition> conditions;
   final Set<String> majors;
   final ListingSort sort;
 
+  bool get hasPriceRange => minPrice != null || maxPrice != null;
+
   /// How many filter controls differ from [none] (for a badge on the filter button).
   int get activeCount =>
       (categories.isEmpty ? 0 : 1) +
-      (minPrice == null && maxPrice == null ? 0 : 1) +
+      (hasPriceRange ? 1 : 0) +
+      (formats.isEmpty ? 0 : 1) +
       (conditions.isEmpty ? 0 : 1) +
       (majors.isEmpty ? 0 : 1) +
-      (sort == ListingSort.newest ? 0 : 1);
+      (sort == ListingSort.bestMatch ? 0 : 1);
 
   @override
   bool operator ==(Object other) =>
@@ -57,6 +71,7 @@ class ListingFilters {
       setEquals(other.categories, categories) &&
       other.minPrice == minPrice &&
       other.maxPrice == maxPrice &&
+      setEquals(other.formats, formats) &&
       setEquals(other.conditions, conditions) &&
       setEquals(other.majors, majors) &&
       other.sort == sort;
@@ -66,10 +81,21 @@ class ListingFilters {
         Object.hashAllUnordered(categories),
         minPrice,
         maxPrice,
+        Object.hashAllUnordered(formats),
         Object.hashAllUnordered(conditions),
         Object.hashAllUnordered(majors),
         sort,
       );
+}
+
+/// The words for a price range: "Free", "Under $20" (when the top is one dollar under a round band), "$10 to $50",
+/// "$10 and up", "Up to $35". Null when there is no range.
+String? priceRangeWords(int? min, int? max) {
+  if (min == null && max == null) return null;
+  if (max == 0 && (min == null || min == 0)) return 'Free';
+  if (min == null || min == 0) return 'Up to \$$max';
+  if (max == null) return '\$$min and up';
+  return '\$$min to \$$max';
 }
 
 /// Every major any listing is tagged with, A to Z, each once: the choices the "major" filter offers.
@@ -79,26 +105,83 @@ List<String> distinctMajors(Iterable<Listing> listings) {
   return majors;
 }
 
-/// True if [query] (already lower-cased and trimmed) appears in the listing's title, description, course,
-/// category or seller name. An empty query matches everything.
-bool matchesQuery(Listing listing, String query) {
-  if (query.isEmpty) return true;
-  final String haystack = <String>[
-    listing.title,
-    listing.description,
-    listing.course ?? '',
-    listing.category.label,
-    listing.seller.name,
-  ].join(' ').toLowerCase();
-  return haystack.contains(query);
+/// The typed search split into lower-case words: "  Desk LAMP " gives ["desk", "lamp"].
+List<String> searchWords(String query) =>
+    query.trim().toLowerCase().split(RegExp(r'\s+')).where((String w) => w.isNotEmpty).toList();
+
+/// How much a word found in each part of a listing counts, best first (SRS 3.3, "ranked by relevancy"): the title
+/// counts most, then the course code, the category, the description, and the seller's name least.
+const List<int> _fieldWeights = <int>[16, 8, 4, 2, 1];
+
+/// Each listing's five parts in small letters, worked out the first time the listing is searched and remembered
+/// after that. An Expando is a side table that hangs a value on an object without changing it; a listing never
+/// changes (an edit makes a new one), so what is remembered is always right, and typing a search letter by letter
+/// does not lower-case the whole catalogue again on every keystroke.
+final Expando<List<String>> _loweredFields = Expando<List<String>>('search fields');
+
+List<String> _searchFields(Listing listing) => _loweredFields[listing] ??= <String>[
+      listing.title.toLowerCase(),
+      (listing.course ?? '').toLowerCase(),
+      listing.category.label.toLowerCase(),
+      listing.description.toLowerCase(),
+      listing.seller.name.toLowerCase(),
+    ];
+
+/// How well [listing] matches the search [words]: 0 means it does not match at all.
+///
+/// Every word must be found somewhere (in any of the five parts), or the listing does not match. Each word then
+/// scores the weight of the BEST part it was found in, so a word in the title beats the same word in the
+/// description. Two extras: the whole search found as it was typed in the title (+8), and a title that starts
+/// with the first word (+4). Plain arithmetic, so it is easy to explain and to test.
+int relevance(Listing listing, List<String> words) {
+  if (words.isEmpty) return 1;
+  final List<String> fields = _searchFields(listing);
+  int score = 0;
+  for (final String word in words) {
+    int best = 0;
+    // The parts are in weight order, so the first part the word is in is its best.
+    for (int i = 0; i < fields.length; i++) {
+      if (fields[i].contains(word)) {
+        best = _fieldWeights[i];
+        break;
+      }
+    }
+    if (best == 0) return 0; // one word found nowhere: not a match
+    score += best;
+  }
+  final String title = fields.first;
+  if (words.length > 1 && title.contains(words.join(' '))) score += 8;
+  if (title.startsWith(words.first)) score += 4;
+  return score;
 }
 
+/// True if every word of [query] is found in the listing's title, course, category, description or seller name.
+/// Capitals and outer spaces do not matter. An empty query matches everything.
+bool matchesQuery(Listing listing, String query) => relevance(listing, searchWords(query)) > 0;
+
 /// Returns a NEW sorted list (the input is never changed). [now] decides which auctions are still live for
-/// "ending soon".
-List<Listing> sortListings(Iterable<Listing> listings, ListingSort sort, {required DateTime now}) {
+/// "ending soon". [words] are the search words, for "best match"; with none it is newest first.
+List<Listing> sortListings(
+  Iterable<Listing> listings,
+  ListingSort sort, {
+  required DateTime now,
+  List<String> words = const <String>[],
+  Map<String, int>? scores,
+}) {
   int newestFirst(Listing a, Listing b) => b.postedAt.compareTo(a.postedAt);
   final List<Listing> copy = listings.toList();
   switch (sort) {
+    case ListingSort.bestMatch:
+      if (words.isEmpty) {
+        copy.sort(newestFirst);
+      } else {
+        // Each score worked out once (or handed in by applyFilters), not again at every comparison.
+        final Map<String, int> score = scores ?? <String, int>{for (final Listing l in copy) l.id: relevance(l, words)};
+        copy.sort((Listing a, Listing b) {
+          final int byScore = score[b.id]!.compareTo(score[a.id]!);
+          return byScore != 0 ? byScore : newestFirst(a, b);
+        });
+      }
     case ListingSort.newest:
       copy.sort(newestFirst);
     case ListingSort.priceLowToHigh:
@@ -125,6 +208,17 @@ List<Listing> sortListings(Iterable<Listing> listings, ListingSort sort, {requir
   return copy;
 }
 
+/// True if [listing] passes every filter in [filters] (the search words aside).
+bool passesFilters(Listing listing, ListingFilters filters) {
+  if (filters.categories.isNotEmpty && !filters.categories.contains(listing.category)) return false;
+  if (filters.minPrice != null && listing.currentPrice < filters.minPrice!) return false;
+  if (filters.maxPrice != null && listing.currentPrice > filters.maxPrice!) return false;
+  if (filters.formats.isNotEmpty && !filters.formats.contains(listing.format)) return false;
+  if (filters.conditions.isNotEmpty && !filters.conditions.contains(listing.condition)) return false;
+  if (filters.majors.isNotEmpty && !listing.majors.any(filters.majors.contains)) return false;
+  return true;
+}
+
 /// Search text and filters applied together. Returns a new, sorted list.
 List<Listing> applyFilters(
   Iterable<Listing> listings,
@@ -132,16 +226,18 @@ List<Listing> applyFilters(
   String query, {
   required DateTime now,
 }) {
-  final String q = query.trim().toLowerCase();
-  final Iterable<Listing> kept = listings.where((Listing l) {
-    if (filters.categories.isNotEmpty && !filters.categories.contains(l.category)) return false;
-    if (filters.minPrice != null && l.currentPrice < filters.minPrice!) return false;
-    if (filters.maxPrice != null && l.currentPrice > filters.maxPrice!) return false;
-    if (filters.conditions.isNotEmpty && !filters.conditions.contains(l.condition)) return false;
-    if (filters.majors.isNotEmpty && !l.majors.any(filters.majors.contains)) return false;
-    return matchesQuery(l, q);
-  });
-  return sortListings(kept, filters.sort, now: now);
+  final List<String> words = searchWords(query);
+  // One pass: each listing's score is worked out once, and kept for "best match".
+  final Map<String, int> scores = <String, int>{};
+  final List<Listing> kept = <Listing>[];
+  for (final Listing l in listings) {
+    if (!passesFilters(l, filters)) continue;
+    final int score = relevance(l, words);
+    if (score == 0) continue;
+    scores[l.id] = score;
+    kept.add(l);
+  }
+  return sortListings(kept, filters.sort, now: now, words: words, scores: scores);
 }
 
 /// Auctions still taking bids at [now], the one closing soonest first.

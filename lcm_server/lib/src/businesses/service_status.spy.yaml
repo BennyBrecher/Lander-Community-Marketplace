@@ -1,0 +1,8 @@
+# A student business's place in staff review and its life after (SDD 5.3, service.status).
+enum: ServiceStatus
+serialized: byName
+values:
+  - pending_review
+  - available
+  - rejected
+  - unlisted

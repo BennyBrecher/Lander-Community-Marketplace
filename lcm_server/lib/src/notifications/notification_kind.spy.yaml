@@ -1,0 +1,12 @@
+# Why a student was notified (SDD 5.3, notification.kind).
+enum: NotificationKind
+serialized: byName
+values:
+  - message
+  - bookmark
+  - bounty_claim
+  - outbid
+  - auction_won
+  - auction_closed
+  - auction_canceled
+  - service_reviewed

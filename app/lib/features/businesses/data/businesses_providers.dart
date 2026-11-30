@@ -1,22 +1,135 @@
-// The Riverpod providers for the services corkboard: the businesses, the category filter, and pinned businesses.
+// The Riverpod providers for services (businesses): the catalogue, what each kind of person may see of it, the
+// corkboard's filters, bookmarked services, the signed-in student's own services, and the admins' views.
 //
-// Everything here is about businesses only. The Saved tab's listing ids live in the listings feature; the pinned
-// business ids live HERE, under their own storage key, so the two never share data.
+// Everything here is about businesses only. The listings' bookmarks live in the listings feature; the bookmarked
+// business ids live HERE, under their own storage key, so the two never share data (AGENTS.md rule 7).
+//
+// WHO SEES WHAT (SRS 1.2 tenants, 3.4, 4.1.3, 4.1.4):
+//   - a student BROWSES (Service Hub, search) the Available services of their own college;
+//   - a student can still OPEN a delisted service of their college for 30 days, through a bookmark;
+//   - an owner sees all their own services, whatever the status, on Account;
+//   - college staff see their own college's services in the admin dashboard, a developer every college's.
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/demo/demo_clock.dart';
+import '../../../core/router/route_paths.dart';
 import '../../../core/storage/preferences.dart';
+import '../../auth/data/account.dart';
+import '../../auth/data/ratings.dart';
+import '../../auth/data/session.dart';
+import '../../auth/data/tenants.dart';
+import '../../notifications/data/notifications_repository.dart';
 import 'business.dart';
 import 'businesses_repository.dart';
+
+// ─── The catalogue ────────────────────────────────────────────────────────────
 
 /// Where businesses come from. Today the demo data; later the AWS-backed repository replaces this one line.
 final Provider<BusinessesRepository> businessesRepositoryProvider =
     Provider<BusinessesRepository>((Ref ref) => const DemoBusinessesRepository());
 
-/// Every business, unfiltered.
-final Provider<List<Business>> allBusinessesProvider =
-    Provider<List<Business>>((Ref ref) => ref.watch(businessesRepositoryProvider).all());
+/// Services written from this phone since the app started, newest first: the ones created here, and a copy of every
+/// service edited, reviewed or delisted here (that copy then wins over the repository's; see allBusinessesProvider).
+///
+/// IN MEMORY ONLY. There is no backend yet, so this is the pretend server's store: everything in it is gone when the
+/// app is closed. Screens never call `add`; they go through ServiceWrites (service_writes.dart), which checks the
+/// connection, who is asking and the rules first.
+class ServiceStore extends Notifier<List<Business>> {
+  @override
+  List<Business> build() => const <Business>[];
+
+  /// Puts [business] at the front. A business with the same id replaces the old one.
+  void add(Business business) {
+    state = List<Business>.unmodifiable(<Business>[
+      business,
+      ...state.where((Business b) => b.id != business.id),
+    ]);
+  }
+
+  /// An id no service uses yet: "svc-1", "svc-2", ...
+  String nextId() => 'svc-${state.where((Business b) => b.id.startsWith('svc-')).length + 1}';
+}
+
+final NotifierProvider<ServiceStore, List<Business>> serviceStoreProvider =
+    NotifierProvider<ServiceStore, List<Business>>(ServiceStore.new);
+
+/// Every business of every college in every status: the ones written on this phone first, then the repository's.
+/// A business written here (edited, reviewed, delisted) is kept under its own id, so this copy wins.
+final Provider<List<Business>> allBusinessesProvider = Provider<List<Business>>((Ref ref) {
+  final List<Business> written = ref.watch(serviceStoreProvider);
+  final Set<String> writtenIds = <String>{for (final Business b in written) b.id};
+  return List<Business>.unmodifiable(<Business>[
+    ...written,
+    ...ref.watch(businessesRepositoryProvider).all().where((Business b) => !writtenIds.contains(b.id)),
+  ]);
+});
+
+/// "What time is it now?" for the services side: the demo clock (the real time plus Settings' "Jump ahead 31
+/// days"), read from core/demo and never from the listings' clock, so the two worlds stay apart.
+///
+/// It is worked out again when the clock jumps (which is what moves a delisted service through its 30 days in a
+/// demo), after every write (so a service delisted a moment ago never counts from an older "now"), and once a
+/// minute. Only the pages that count days (Bookmarks' Services tab, the admin dashboard) watch it.
+final Provider<DateTime> servicesNowProvider = Provider<DateTime>((Ref ref) {
+  ref.watch(serviceStoreProvider);
+  final DateTime now = ref.watch(demoClockProvider)();
+  // invalidateSelf throws this value away, so the next read works it out afresh.
+  final Timer tick = Timer(const Duration(minutes: 1), ref.invalidateSelf);
+  ref.onDispose(tick.cancel);
+  return now;
+});
+
+/// The signed-in student's college. Nobody signed in only happens on the login screen; Lander stands in then.
+final Provider<String> serviceTenantIdProvider =
+    Provider<String>((Ref ref) => ref.watch(currentAccountProvider)?.tenantId ?? landerCollegeId);
+
+/// The services a student can BROWSE (the Service Hub, search): Available ones of their own college. A service
+/// waiting for review, turned down or delisted, and every other college's, never shows (SRS 4.1.3: "an unavailable
+/// service shall not appear in the hub at all").
+final Provider<List<Business>> browsableBusinessesProvider = Provider<List<Business>>((Ref ref) {
+  final String tenant = ref.watch(serviceTenantIdProvider);
+  return List<Business>.unmodifiable(
+    ref.watch(allBusinessesProvider).where((Business b) => b.tenantId == tenant && b.isAvailable),
+  );
+});
+
+/// The services a student can still OPEN from a bookmark: Available ones of their college, and delisted ones inside
+/// their 30 days (SRS 3.4: "still openable by any users who had the service bookmarked for the next 30 days").
+final Provider<List<Business>> openableBusinessesProvider = Provider<List<Business>>((Ref ref) {
+  final String tenant = ref.watch(serviceTenantIdProvider);
+  final DateTime now = ref.watch(servicesNowProvider);
+  return List<Business>.unmodifiable(
+    ref.watch(allBusinessesProvider).where(
+          (Business b) =>
+              b.tenantId == tenant &&
+              (b.isAvailable || (b.status == BusinessStatus.unlisted && !b.isPurgedAt(now))),
+        ),
+  );
+});
+
+/// One service by id, for its flyer, or null when the signed-in person may not see it: what a student can open
+/// (above), plus their OWN services whatever the status (so an owner can look at one waiting for review), and, for
+/// an admin, any service of a college they administer. A service delisted more than 30 days ago is gone for all.
+final businessByIdProvider = Provider.family<Business?, String>((Ref ref, String id) {
+  Business? found;
+  for (final Business b in ref.watch(allBusinessesProvider)) {
+    if (b.id == id) {
+      found = b;
+      break;
+    }
+  }
+  if (found == null || found.isPurgedAt(ref.watch(servicesNowProvider))) return null;
+  final Account? me = ref.watch(currentAccountProvider);
+  if (me != null && me.role.isAdmin) return me.administers(found.tenantId) ? found : null;
+  if (found.tenantId != ref.watch(serviceTenantIdProvider)) return null;
+  if (found.isAvailable || found.status == BusinessStatus.unlisted) return found;
+  return me != null && found.ownerId == me.id ? found : null;
+});
+
+// ─── The corkboard's filters ──────────────────────────────────────────────────
 
 /// The category the corkboard is showing, or null for "all categories".
 class BusinessCategoryFilter extends Notifier<BusinessCategory?> {
@@ -36,81 +149,209 @@ final NotifierProvider<BusinessCategoryFilter, BusinessCategory?> businessCatego
 final Provider<List<Business>> visibleBusinessesProvider = Provider<List<Business>>((Ref ref) {
   final BusinessCategory? category = ref.watch(businessCategoryFilterProvider);
   final List<Business> shown = ref
-      .watch(allBusinessesProvider)
+      .watch(browsableBusinessesProvider)
       .where((Business b) => category == null || b.category == category)
       .toList();
   shown.sort((Business a, Business b) => b.vouchCount.compareTo(a.vouchCount));
   return shown;
 });
 
-/// Whether the corkboard shows only the businesses the student pinned. Off by default.
+/// Whether the corkboard shows only the businesses the student bookmarked. Off by default.
 ///
-/// It is a separate switch from the category filter: "Pinned" is a chip on the same strip as the categories,
-/// so choosing a category turns this off, and choosing Pinned clears the category (services_screen.dart does
+/// It is a separate switch from the category filter: "Bookmarked" is a chip on the same strip as the categories,
+/// so choosing a category turns this off, and choosing Bookmarked clears the category (services_screen.dart does
 /// both taps in one place).
-class PinnedOnlyFilter extends Notifier<bool> {
+class BookmarkedOnlyFilter extends Notifier<bool> {
   @override
   bool build() => false;
 
-  void set({required bool pinnedOnly}) => state = pinnedOnly;
+  void set({required bool bookmarkedOnly}) => state = bookmarkedOnly;
 }
 
-final NotifierProvider<PinnedOnlyFilter, bool> pinnedOnlyProvider =
-    NotifierProvider<PinnedOnlyFilter, bool>(PinnedOnlyFilter.new);
+final NotifierProvider<BookmarkedOnlyFilter, bool> bookmarkedOnlyProvider =
+    NotifierProvider<BookmarkedOnlyFilter, bool>(BookmarkedOnlyFilter.new);
 
-/// What the corkboard pins up: the visible businesses (category filter applied), cut down to the pinned ones
-/// when the Pinned chip is on.
+/// What the corkboard pins up: the visible businesses (category filter applied), cut down to the bookmarked ones
+/// when the Bookmarked chip is on.
 final Provider<List<Business>> boardBusinessesProvider = Provider<List<Business>>((Ref ref) {
   final List<Business> visible = ref.watch(visibleBusinessesProvider);
-  if (!ref.watch(pinnedOnlyProvider)) return visible;
-  final Set<String> pinned = ref.watch(pinnedBusinessIdsProvider);
-  return visible.where((Business b) => pinned.contains(b.id)).toList();
+  if (!ref.watch(bookmarkedOnlyProvider)) return visible;
+  final Set<String> bookmarked = ref.watch(bookmarkedBusinessIdsProvider);
+  return visible.where((Business b) => bookmarked.contains(b.id)).toList();
 });
+
+/// True when [a] (its owner rated [ra]) belongs higher in the spotlight than [b] (rated [rb]): a rated owner beats an
+/// unrated one; then the higher average; then more ratings; then, as before slice 5, more vouches.
+bool ranksAboveForSpotlight(Business a, RatingSummary? ra, Business b, RatingSummary? rb) {
+  if ((ra == null) != (rb == null)) return ra != null;
+  if (ra != null && rb != null) {
+    if (ra.average != rb.average) return ra.average > rb.average;
+    if (ra.count != rb.count) return ra.count > rb.count;
+  }
+  return a.vouchCount > b.vouchCount;
+}
 
 /// The one business the board features at the top, or null when there is none to show.
 ///
-/// THE RULE IS A PLACEHOLDER: the business the most students vouched for. A real rule (paid placement, a
-/// weekly rotation, the newest business) is a decision for Benny. The board never shows the vouch count
-/// itself (design spec, section 10, question 2).
+/// THE TOP-RATED SERVICE (SRS 1.2: "we'll also shine a spotlight on the highest rated services"; the plan's default
+/// for open question 8: the service whose owner has the highest rating). Ratings come from settled Looking For posts
+/// (features/auth/data/ratings.dart), so settling a post with a service owner can change the spotlight at once. Ties
+/// go to more ratings, then to the old placeholder rule, the most vouches (which the board never shows, design spec
+/// section 10, question 2).
 ///
 /// A filter applies to the featured card too: with "Barbers" chosen, a sandwich business must not sit at the
-/// top of the board. So while a category (or Pinned) is on, the featured business shows only if the filter
+/// top of the board. So while a category (or Bookmarked) is on, the featured business shows only if the filter
 /// lets it through.
 final Provider<Business?> featuredBusinessProvider = Provider<Business?>((Ref ref) {
-  final List<Business> all = ref.watch(allBusinessesProvider);
+  final List<Business> all = ref.watch(browsableBusinessesProvider);
   if (all.isEmpty) return null;
   Business best = all.first;
+  RatingSummary? bestRating = ref.watch(ratingSummaryProvider(best.ownerId));
   for (final Business b in all) {
-    if (b.vouchCount > best.vouchCount) best = b;
+    final RatingSummary? rating = ref.watch(ratingSummaryProvider(b.ownerId));
+    if (ranksAboveForSpotlight(b, rating, best, bestRating)) {
+      best = b;
+      bestRating = rating;
+    }
   }
-  final bool filtered = ref.watch(businessCategoryFilterProvider) != null || ref.watch(pinnedOnlyProvider);
+  final bool filtered = ref.watch(businessCategoryFilterProvider) != null || ref.watch(bookmarkedOnlyProvider);
   if (filtered && !ref.watch(boardBusinessesProvider).contains(best)) return null;
   return best;
 });
 
-/// The storage key the pinned business ids live under. Only this file reads or writes it.
-const String pinnedBusinessIdsKey = 'lcm.businesses.pinned_ids';
+// ─── Bookmarked services (the Services tab of Bookmarks) ──────────────────────
 
-/// The businesses the student pinned on their corkboard, remembered on the phone across restarts.
-class PinnedBusinessIds extends Notifier<Set<String>> {
+/// Where slice 3 kept ONE list of bookmarked services for the whole phone, so a second student signing in on the same
+/// phone saw the first one's bookmarks. It moves to the student's own key in slice 5 (takePerPhoneList).
+const String perPhoneBookmarkedBusinessIdsKey = 'lcm.businesses.bookmarked_ids';
+
+/// The storage key the student [accountId]'s bookmarked services live under. Only this file reads or writes it.
+String bookmarkedBusinessIdsKeyFor(String accountId) => '$perPhoneBookmarkedBusinessIdsKey.$accountId';
+
+/// Where the same ids were kept while a bookmark was still called a "pin" (before slice 3). They move to the
+/// student's own list the same way, so nothing a student kept is lost.
+const String retiredPinnedBusinessIdsKey = 'lcm.businesses.pinned_ids';
+
+/// The services the signed-in student bookmarked (SRS 3.3 "Bookmarking An Item Listing Or A Service": kept in "the
+/// user's archive collection"), in the order they were bookmarked, remembered on the phone across restarts, one list
+/// per student. Empty while nobody (or an admin) is signed in.
+class BookmarkedBusinessIds extends Notifier<Set<String>> {
   @override
   Set<String> build() {
-    final List<String> stored =
-        ref.watch(sharedPreferencesProvider).getStringList(pinnedBusinessIdsKey) ?? const <String>[];
-    return Set<String>.unmodifiable(stored);
+    final SharedPreferences prefs = ref.watch(sharedPreferencesProvider);
+    final String? student = ref.watch(signedInStudentIdProvider);
+    if (student == null) return const <String>{};
+    final String key = bookmarkedBusinessIdsKeyFor(student);
+    takePerPhoneList(prefs, perPhoneKey: retiredPinnedBusinessIdsKey, accountKey: key);
+    final List<String> stored = takePerPhoneList(prefs, perPhoneKey: perPhoneBookmarkedBusinessIdsKey, accountKey: key);
+    // A service created on this phone lives in memory only, so after a restart its bookmark would point at
+    // nothing, and the next service created would be handed the same id ("svc-1") already bookmarked. So a
+    // bookmark whose service is not in the catalogue when the app opens is dropped (a gone service leaves no trace).
+    final BusinessesRepository catalogue = ref.read(businessesRepositoryProvider);
+    final List<String> kept = <String>[for (final String id in stored) if (catalogue.byId(id) != null) id];
+    if (kept.length != stored.length) unawaited(prefs.setStringList(key, kept));
+    return Set<String>.unmodifiable(kept);
   }
 
-  bool isPinned(String businessId) => state.contains(businessId);
+  bool isBookmarked(String businessId) => state.contains(businessId);
 
-  /// Pins the business if it is not pinned, un-pins it if it is.
+  /// Bookmarks the service if it is not bookmarked, removes the bookmark if it is (SRS 3.6, Unbookmarking: the same
+  /// button does both). Bookmarking tells the service's owner (SRS 3.3: "The Owner of the post you bookmarked is also
+  /// simultaneously notified"). Nothing happens while no student is signed in.
   void toggle(String businessId) {
-    final Set<String> next = state.contains(businessId)
-        ? (Set<String>.of(state)..remove(businessId))
-        : <String>{...state, businessId};
+    final String? student = ref.read(signedInStudentIdProvider);
+    if (student == null) return;
+    final bool adding = !state.contains(businessId);
+    final Set<String> next = adding ? <String>{...state, businessId} : (Set<String>.of(state)..remove(businessId));
     state = Set<String>.unmodifiable(next);
-    unawaited(ref.read(sharedPreferencesProvider).setStringList(pinnedBusinessIdsKey, next.toList()));
+    unawaited(ref.read(sharedPreferencesProvider).setStringList(bookmarkedBusinessIdsKeyFor(student), next.toList()));
+    final Account? me = ref.read(currentAccountProvider);
+    final Business? service = ref.read(businessByIdProvider(businessId));
+    if (adding && me != null && service != null) {
+      ref.read(notificationsStoreProvider.notifier).bookmarked(
+            ownerId: service.ownerId,
+            actorId: me.id,
+            actorName: me.displayName,
+            what: 'service',
+            title: service.name,
+            route: RoutePaths.service(service.id),
+          );
+    }
   }
 }
 
-final NotifierProvider<PinnedBusinessIds, Set<String>> pinnedBusinessIdsProvider =
-    NotifierProvider<PinnedBusinessIds, Set<String>>(PinnedBusinessIds.new);
+final NotifierProvider<BookmarkedBusinessIds, Set<String>> bookmarkedBusinessIdsProvider =
+    NotifierProvider<BookmarkedBusinessIds, Set<String>>(BookmarkedBusinessIds.new);
+
+/// The bookmarked services that can still be opened, oldest bookmark first. A delisted one stays for its 30 days
+/// (covered, "Service No Longer Available"); after that, or when it belongs to no service of the student's college,
+/// it is skipped without a trace.
+final Provider<List<Business>> bookmarkedBusinessesProvider = Provider<List<Business>>((Ref ref) {
+  final Map<String, Business> byId = <String, Business>{
+    for (final Business b in ref.watch(openableBusinessesProvider)) b.id: b,
+  };
+  return List<Business>.unmodifiable(<Business>[
+    for (final String id in ref.watch(bookmarkedBusinessIdsProvider)) ?byId[id],
+  ]);
+});
+
+// ─── The signed-in student's own services (Account) ───────────────────────────
+
+/// The signed-in student's services that have not been delisted, newest first (SRS 4.1.4, owner management: each
+/// with its status). A delisted one leaves this list at once; other students' bookmarks keep it for 30 days.
+final Provider<List<Business>> myServicesProvider = Provider<List<Business>>((Ref ref) {
+  final Account? me = ref.watch(currentAccountProvider);
+  if (me == null) return const <Business>[];
+  final List<Business> mine = ref
+      .watch(allBusinessesProvider)
+      .where((Business b) => b.ownerId == me.id && b.tenantId == me.tenantId && b.status != BusinessStatus.unlisted)
+      .toList()
+    // Newest first; the demo's own services have no creation time and go last.
+    ..sort((Business a, Business b) {
+      final DateTime? x = a.createdAt;
+      final DateTime? y = b.createdAt;
+      if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
+      return y.compareTo(x);
+    });
+  return List<Business>.unmodifiable(mine);
+});
+
+/// True once the signed-in student owns at least one approved service: SRS 3.4, "this user is now recognized as a
+/// Business Owner". It is worked out from the services, so delisting the last one takes the title away again.
+final Provider<bool> isBusinessOwnerProvider =
+    Provider<bool>((Ref ref) => ref.watch(myServicesProvider).any((Business b) => b.isAvailable));
+
+// ─── The admins' views (the admin dashboard) ──────────────────────────────────
+
+/// The services an admin may see, narrowed to the college [tenantFilter] (null = every college they may see):
+/// college staff only ever get their own college's, a developer any college's (SRS 2.3 C; 4.1.4, administrative
+/// context). Empty for a student. Services delisted more than 30 days ago are gone for admins too.
+final adminServicesProvider = Provider.family<List<Business>, String?>((Ref ref, String? tenantFilter) {
+  final Account? me = ref.watch(currentAccountProvider);
+  if (me == null || !me.role.isAdmin) return const <Business>[];
+  final DateTime now = ref.watch(servicesNowProvider);
+  return List<Business>.unmodifiable(
+    ref.watch(allBusinessesProvider).where(
+          (Business b) =>
+              me.administers(b.tenantId) &&
+              (tenantFilter == null || b.tenantId == tenantFilter) &&
+              !b.isPurgedAt(now),
+        ),
+  );
+});
+
+/// The review queue: services waiting for review that the admin may approve, oldest first ("the global service
+/// queue", SRS 3.4). The demo's own waiting services have no creation time and count as the oldest.
+final reviewQueueProvider = Provider.family<List<Business>, String?>((Ref ref, String? tenantFilter) {
+  final List<Business> waiting = ref
+      .watch(adminServicesProvider(tenantFilter))
+      .where((Business b) => b.status == BusinessStatus.waiting)
+      .toList()
+    ..sort((Business a, Business b) {
+      final DateTime? x = a.createdAt;
+      final DateTime? y = b.createdAt;
+      if (x == null || y == null) return x == null ? (y == null ? 0 : -1) : 1;
+      return x.compareTo(y);
+    });
+  return List<Business>.unmodifiable(waiting);
+});

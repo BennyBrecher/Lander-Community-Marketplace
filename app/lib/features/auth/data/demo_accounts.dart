@@ -1,0 +1,42 @@
+// The one-tap demo sign-ins on the login screen's "Try the demo" sheet.
+//
+// A demo account has NO password at all: it cannot be reached through the username form, so no password for it
+// is written anywhere (not in the code, not on the phone). The entries exist only while appIsDemo is true.
+// Since slice 3 the sheet also offers the two demo admins (SRS 2.3 C): "Lander College staff" and "Developer (all
+// colleges)". They open the admin dashboard instead of the student app.
+import 'package:flutter/foundation.dart';
+
+import '../../../core/app_info.dart';
+import 'people.dart';
+
+/// One entry on the sheet: who you become, and one line saying why you would pick them.
+@immutable
+class DemoSignIn {
+  const DemoSignIn({required this.accountId, required this.title, required this.detail});
+
+  final String accountId;
+  final String title;
+  final String detail;
+}
+
+/// The entries, in the sheet's order. Empty in a real release.
+const List<DemoSignIn> demoSignIns = <DemoSignIn>[
+  if (appIsDemo)
+    DemoSignIn(
+      accountId: demoStudentId,
+      title: 'Yoni Adler',
+      detail: 'A Lander student in Computer Science, selling three things.',
+    ),
+  if (appIsDemo)
+    DemoSignIn(
+      accountId: demoStaffId,
+      title: 'Lander College staff',
+      detail: "An admin for Lander only: reviews new services and sees Lander's data.",
+    ),
+  if (appIsDemo)
+    DemoSignIn(
+      accountId: demoDeveloperId,
+      title: 'Developer (all colleges)',
+      detail: "An admin for every college: sees each college's data, one college or all at once.",
+    ),
+];

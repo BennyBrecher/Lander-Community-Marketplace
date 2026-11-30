@@ -1,0 +1,33 @@
+# Production: the Serverpod container on the EC2 machine, behind Caddy (SDD 10.1, 10.2).
+#
+# Nothing secret is in this file. The container's environment file, which lives on the machine and never in the
+# repository, supplies the rest:
+#   SERVERPOD_DATABASE_HOST      the RDS endpoint
+#   SERVERPOD_DATABASE_PASSWORD  the password of the serverpod database login
+#   SERVERPOD_APPLY_MIGRATIONS   true, so each release brings the tables up to date at start
+#   LCM_KEYCLOAK_ISSUER          https://lcmarketplace.com/auth/realms/lcm
+#   LCM_KEYCLOAK_JWKS_URL        Keycloak's key address on the private network
+# An environment variable overrides the matching line below.
+
+apiServer:
+  port: 43891
+  publicHost: api.lcmarketplace.com
+  publicPort: 443
+  publicScheme: https
+
+database:
+  host: set-by-SERVERPOD_DATABASE_HOST
+  port: 5432
+  name: lcm
+  user: serverpod
+  requireSsl: true
+  maxConnectionCount: 10 # SDD decision D8: 10 pooled connections per Serverpod process.
+
+maxRequestSize: 524288 # The largest request body allowed, in bytes.
+
+# Serverpod's own per-request log tables stay off: its query log can hold SQL text, and LCM's rule is that logs
+# never contain message text (SDD 10.4). LCM writes its own one-line log entries to the console instead.
+sessionLogs:
+  persistentEnabled: false
+  consoleEnabled: true
+  consoleLogFormat: json

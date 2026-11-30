@@ -1,0 +1,6 @@
+# The answer of listMyPosts: the student's own listings with their status. Services and Looking For posts join
+# this class when those modules are built.
+class: MyPostsResult
+fields:
+  outcome: Outcome
+  listings: List<ListingCard>

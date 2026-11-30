@@ -1,0 +1,19 @@
+# One student's claim on a Looking For post, opened by a chat message. The SDD's key is (post_id, claimant_id); here a unique index.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: BountyClaim
+table: bounty_claim
+serverOnly: true
+fields:
+  postId: int, relation(parent=looking_for_post, onDelete=NoAction), column=post_id
+  claimantId: int, relation(parent=student, onDelete=NoAction), column=claimant_id
+  messageId: int, relation(parent=message, onDelete=NoAction), column=message_id
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  bounty_claim_post_claimant_idx:
+    fields: postId, claimantId
+    unique: true
+  bounty_claim_message_id_idx:
+    fields: messageId
+    unique: true
+  bounty_claim_claimant_id_idx:
+    fields: claimantId

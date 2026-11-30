@@ -8,6 +8,8 @@ import 'package:lcm/core/app_info.dart';
 import 'package:lcm/core/glass/lcm_glass.dart';
 import 'package:lcm/core/storage/preferences.dart';
 import 'package:lcm/core/widgets/haptics.dart';
+import 'package:lcm/features/auth/data/people.dart';
+import 'package:lcm/features/auth/data/session.dart';
 import 'package:lcm/features/listings/data/listings_providers.dart';
 import 'package:lcm/features/settings/data/notification_settings.dart';
 import 'package:lcm/features/settings/presentation/settings_screen.dart';
@@ -16,7 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../support/pump_app.dart';
 
 Future<void> openSettings(WidgetTester tester, {Map<String, Object> stored = const <String, Object>{}}) async {
-  await pumpApp(tester, savedEmail: testEmail, stored: stored);
+  await pumpApp(tester, signedIn: true, stored: stored);
   await tester.tap(find.byKey(const Key('shell-settings')));
   await tester.pumpAndSettle();
 }
@@ -24,8 +26,13 @@ Future<void> openSettings(WidgetTester tester, {Map<String, Object> stored = con
 Finder settingsScroll() =>
     find.descendant(of: find.byType(SettingsScreen), matching: find.byType(Scrollable)).first;
 
-Future<void> scrollSettingsTo(WidgetTester tester, Finder target) =>
-    tester.scrollUntilVisible(target, 300, scrollable: settingsScroll());
+/// Scrolls Settings until [target] is built, then brings it to the middle of the screen (scrollUntilVisible alone
+/// leaves it at the very top, under the glass header, once the page is long enough to scroll that far).
+Future<void> scrollSettingsTo(WidgetTester tester, Finder target) async {
+  await tester.scrollUntilVisible(target, 300, scrollable: settingsScroll());
+  await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
+  await tester.pumpAndSettle();
+}
 
 CupertinoSwitch switchIn(WidgetTester tester, Key row) =>
     tester.widget<CupertinoSwitch>(find.descendant(of: find.byKey(row), matching: find.byType(CupertinoSwitch)));
@@ -33,23 +40,29 @@ CupertinoSwitch switchIn(WidgetTester tester, Key row) =>
 void main() {
   testOnPhone('a whole switch row is one tap area, and the choice is saved on the phone', (WidgetTester tester) async {
     await openSettings(tester);
-    const Key bids = Key('settings-notify-bids');
-    expect(switchIn(tester, bids).value, isTrue);
+    // Changed by the SRS (slice 4, plan 2.8): the switches are the three kinds LCM really sends in the app.
+    expect(find.text('Messages'), findsOneWidget);
+    expect(find.text('Bookmarks on my posts'), findsOneWidget);
+    expect(find.text('Service approvals'), findsOneWidget);
+    expect(find.text('Bids on my listings'), findsNothing);
+    expect(find.text('Price drops'), findsNothing);
+    const Key bookmarks = Key('settings-notify-bookmarks');
+    expect(switchIn(tester, bookmarks).value, isTrue);
     // Tap the row's words, not the switch itself.
-    await tester.tap(find.text('Bids on my listings'));
+    await tester.tap(find.text('Bookmarks on my posts'));
     await tester.pumpAndSettle();
-    expect(switchIn(tester, bids).value, isFalse);
-    expect(containerOf(tester).read(notificationSwitchProvider(NotificationKind.bids)), isFalse);
+    expect(switchIn(tester, bookmarks).value, isFalse);
+    expect(containerOf(tester).read(notificationSwitchProvider(NotificationKind.bookmarks)), isFalse);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool(NotificationKind.bids.storageKey), isFalse);
+    expect(prefs.getBool(NotificationKind.bookmarks.storageKey), isFalse);
     // The other two are untouched.
     expect(switchIn(tester, const Key('settings-notify-messages')).value, isTrue);
-    expect(switchIn(tester, const Key('settings-notify-priceDrops')).value, isTrue);
+    expect(switchIn(tester, const Key('settings-notify-approvals')).value, isTrue);
   });
 
   testOnPhone('a switch turned off in an earlier run is still off', (WidgetTester tester) async {
-    await openSettings(tester, stored: <String, Object>{NotificationKind.priceDrops.storageKey: false});
-    expect(switchIn(tester, const Key('settings-notify-priceDrops')).value, isFalse);
+    await openSettings(tester, stored: <String, Object>{NotificationKind.approvals.storageKey: false});
+    expect(switchIn(tester, const Key('settings-notify-approvals')).value, isFalse);
   });
 
   testOnPhone('the usual pickup spot: Choose, then a sheet of the public spots, then the choice shows and is saved', (
@@ -88,11 +101,17 @@ void main() {
     expect(find.text(appVersionLabel), findsOneWidget);
     expect(find.text('Built for MCON 357'), findsOneWidget);
     expect(find.textContaining('Benny Brecher and Covy Stuhl'), findsOneWidget);
-    expect(find.text('The listings and businesses in this build are made-up demo data.'), findsOneWidget);
+    expect(
+      find.text(
+        'The listings, the businesses, the Looking For posts, the ratings and the students who answer your chats are '
+        'made-up demo data.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testOnPhone('choosing Solid turns the chrome opaque at once, and Frosted is remembered', (WidgetTester tester) async {
-    await pumpApp(tester, savedEmail: testEmail, mode: GlassMode.liquid);
+    await pumpApp(tester, signedIn: true, mode: GlassMode.liquid);
     await tester.tap(find.byKey(const Key('shell-settings')));
     await tester.pumpAndSettle();
     final ProviderContainer c = containerOf(tester);
@@ -107,7 +126,7 @@ void main() {
     WidgetTester tester,
   ) async {
     usePhoneScreen(tester);
-    SharedPreferences.setMockInitialValues(<String, Object>{'lcm.auth.email': testEmail});
+    SharedPreferences.setMockInitialValues(<String, Object>{sessionKey: demoStudentId});
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(
       ProviderScope(

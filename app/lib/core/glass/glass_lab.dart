@@ -143,7 +143,7 @@ class GlassLab extends ConsumerWidget {
                             height: 44,
                             onPressed: () => showLcmToast(
                               context,
-                              message: 'Removed from Saved',
+                              message: 'Removed from Bookmarks',
                               actionLabel: 'Undo',
                               onAction: () {},
                             ),

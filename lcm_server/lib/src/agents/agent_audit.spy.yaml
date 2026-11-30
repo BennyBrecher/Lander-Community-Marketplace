@@ -1,0 +1,18 @@
+# One line per agent tool call: who, which agent, which tool, what target, what outcome. Never message text.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: AgentAudit
+table: agent_audit
+serverOnly: true
+fields:
+  studentId: int, relation(parent=student, onDelete=NoAction), column=student_id
+  agentConnectionId: int, relation(parent=agent_connection, onDelete=NoAction), column=agent_connection_id
+  tool: String
+  targetKind: String?, column=target_kind
+  targetId: int?, column=target_id
+  outcome: String
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  agent_audit_student_idx:
+    fields: studentId, createdAt
+  agent_audit_agent_connection_id_idx:
+    fields: agentConnectionId

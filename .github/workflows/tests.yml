@@ -1,0 +1,93 @@
+# Runs the server's whole test suite on PostgreSQL 18.3, the exact version LCM's database on RDS runs.
+#
+# Why this exists: on a laptop the tests use the PostgreSQL that Serverpod starts by itself, and Serverpod 4.1
+# ships only version 16. A test that passes on 16 says nothing certain about 18. Here GitHub starts the official
+# postgres:18 image beside the tests and the tests are pointed at it (lcm_server/test/integration/support.dart
+# explains the switch), so a green tick on this workflow means: passed on the version production runs.
+#
+# What starts it: a push to main that changes the server, or by hand (Actions tab, "Server tests on PostgreSQL 18",
+# Run workflow). It is separate from "Build images" on purpose for now, so a problem in this new file cannot stop
+# an image from being built; once it has run green, the server image should be made to wait for it.
+
+name: Server tests on PostgreSQL 18
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "lcm_server/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server-tests:
+    name: dart test on PostgreSQL 18
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    # A throwaway PostgreSQL that lives only for this run, on GitHub's computer. Its password guards nothing:
+    # the database is empty, reachable only from this job, and deleted when the job ends.
+    services:
+      postgres:
+        # The exact version RDS answered with on 2026-11-30 (psql printed "server 18.3"). When RDS moves to a
+        # newer 18.x, change this number to match: RDS, Databases, lcm-prod, Configuration, Engine version.
+        image: postgres:18.3
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          POSTGRES_DB: lcm_test
+        ports:
+          - 5432:5432
+        # Wait until PostgreSQL answers before the tests start.
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install Dart
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: "3.13.2"
+
+      # The server and its generated client share one Dart workspace at the repository root.
+      - name: Download the packages
+        run: dart pub get
+
+      # Serverpod will not start without a passwords file, and that file is never in the repository.
+      # This writes one with random values that are used for nothing here.
+      - name: Write a local passwords file
+        working-directory: lcm_server
+        run: dart run tool/local_passwords.dart
+
+      - name: Check the code
+        working-directory: lcm_server
+        run: dart analyze
+
+      - name: Run every test against PostgreSQL 18
+        working-directory: lcm_server
+        env:
+          LCM_TEST_PG_HOST: localhost
+          LCM_TEST_PG_PORT: "5432"
+          LCM_TEST_PG_USER: postgres
+          LCM_TEST_PG_PASSWORD: ci-only-not-a-secret
+        run: dart test
+
+      # Proof in the log of which version the tests just ran on.
+      - name: Show the PostgreSQL version
+        env:
+          PGPASSWORD: ci-only-not-a-secret
+        run: psql -h localhost -U postgres -d lcm_test -At -c "select version()"

@@ -1,0 +1,6 @@
+# One page of the Chats list, pinned conversations first, then newest first.
+class: ConversationListResult
+fields:
+  outcome: Outcome
+  items: List<ConversationView>
+  nextCursor: String?

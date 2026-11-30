@@ -1,4 +1,5 @@
-// Widget tests for the app frame: the sign-in gate, the three tabs in order with Home first, and pages over the tabs.
+// Widget tests for the app frame: the login screen when nobody is signed in, the five tabs in the SRS's order with
+// Home selected, each tab's own page, and pages over the tabs.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/core/glass/lcm_glass.dart';
@@ -7,67 +8,67 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/pump_app.dart';
 
-/// Finds the sign-in gate by the "Sign in" title on its glass card.
-Finder gateTitle() => find.byKey(const Key('sign-in-title'));
+/// Finds the login screen by the "Sign in" title on its glass card.
+Finder loginTitle() => find.byKey(const Key('sign-in-title'));
 
 void main() {
-  testOnPhone('with nobody signed in, the app opens on the sign-in gate', (WidgetTester tester) async {
+  testOnPhone('with nobody signed in, the app opens on the login screen', (WidgetTester tester) async {
     await pumpApp(tester);
-    expect(gateTitle(), findsOneWidget);
+    expect(loginTitle(), findsOneWidget);
     expect(find.byType(LcmGlassTabBar), findsNothing);
   });
 
-  testOnPhone('a non-Lander email is refused and the gate stays', (WidgetTester tester) async {
-    await pumpApp(tester);
-    await tester.enterText(find.byKey(const Key('sign-in-email')), 'someone@gmail.com');
-    await tester.tap(find.byKey(const Key('sign-in-submit')));
-    await tester.pumpAndSettle();
-    expect(gateTitle(), findsOneWidget);
-    // Refused: an icon AND a sentence, never colour alone (spec 7).
-    expect(find.byKey(const Key('sign-in-error')), findsOneWidget);
-    expect(find.textContaining('That is not a Lander address'), findsOneWidget);
-  });
-
-  testOnPhone('a Lander email is accepted, remembered, and lands on Home', (WidgetTester tester) async {
-    await pumpApp(tester);
-    await tester.enterText(find.byKey(const Key('sign-in-email')), testEmail);
-    await tester.tap(find.byKey(const Key('sign-in-submit')));
-    await tester.pumpAndSettle();
-    expect(titlePill('Home'), findsOneWidget);
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(sessionEmailKey), testEmail);
-  });
-
-  testOnPhone('signed in: three tabs in the order Services, Home, Saved, with Home selected', (
+  testOnPhone('signed in: five tabs in the order Services, Bounties, Home, Chats, Bookmarks, with Home selected', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     final LcmGlassTabBar bar = tester.widget<LcmGlassTabBar>(find.byType(LcmGlassTabBar));
-    expect(<String>[for (final LcmTab t in bar.tabs) t.label], <String>['Services', 'Home', 'Saved']);
-    expect(bar.selectedIndex, 1);
+    expect(
+      <String>[for (final LcmTab t in bar.tabs) t.label],
+      <String>['Services', 'Bounties', 'Home', 'Chats', 'Bookmarks'],
+    );
+    expect(bar.selectedIndex, 2);
     expect(titlePill('Home'), findsOneWidget);
   });
 
-  testOnPhone('each tab shows its own page, wired to its own data', (WidgetTester tester) async {
-    await pumpApp(tester, savedEmail: testEmail);
+  testOnPhone('each tab shows its own page under its own title, wired to its own data', (WidgetTester tester) async {
+    await pumpApp(tester, signedIn: true);
     // Home is built from the listings: the first card of its first row is the newest listing in the demo data.
     expect(find.byKey(const Key('card-history-e7')), findsOneWidget);
-    // Services is the corkboard, built from the businesses: the featured card and the first business's card.
+    // Services is the Service Hub corkboard, built from the businesses: the featured card and the first business.
     await tester.tap(tab('Services'));
     await tester.pumpAndSettle();
-    expect(titlePill('Services'), findsOneWidget);
+    expect(titlePill('Service Hub'), findsOneWidget);
     expect(find.byKey(const Key('corkboard')), findsOneWidget);
     expect(find.byKey(const Key('business-featured')), findsOneWidget);
     expect(find.byKey(const Key('business-b01')), findsOneWidget);
-    // Saved is built from the saved ids: with none saved it shows its empty state.
-    await tester.tap(tab('Saved'));
+    // Bounties is the Bounty Board: on the board's blue wall, the Looking For notes of the student's college and the
+    // card that posts one (slice 5; until then an empty board, and this test said so).
+    await tester.tap(tab('Bounties'));
     await tester.pumpAndSettle();
-    expect(titlePill('Saved'), findsOneWidget);
+    expect(titlePill('Bounty Board'), findsOneWidget);
+    expect(find.byKey(const Key('bounty-board')), findsOneWidget);
+    expect(find.byKey(const Key('bounty-post')), findsOneWidget);
+    expect(find.byKey(const Key('bounty-note-lf-1')), findsOneWidget);
+    // Chats is the Chat Archives: empty until slice 4 brings messaging, and it says so without a button.
+    await tester.tap(tab('Chats'));
+    await tester.pumpAndSettle();
+    expect(titlePill('Chat Archives'), findsOneWidget);
+    expect(find.text('No conversations yet'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('chats-empty')), matching: find.byType(GestureDetector)),
+        findsNothing);
+    // Bookmarks is built from the bookmarked ids: with none it shows its empty state.
+    await tester.tap(tab('Bookmarks'));
+    await tester.pumpAndSettle();
+    expect(titlePill('Bookmarks'), findsOneWidget);
     expect(find.byKey(const Key('saved-empty')), findsOneWidget);
+    expect(find.text('No bookmarks yet'), findsOneWidget);
   });
 
-  testOnPhone('Account and Settings open over the tabs, and Sign out returns to the gate', (WidgetTester tester) async {
-    await pumpApp(tester, savedEmail: testEmail);
+  testOnPhone('Account and Settings open over the tabs, and Sign out returns to the login screen', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester, signedIn: true);
     await tester.tap(find.byKey(const Key('shell-account')));
     await tester.pumpAndSettle();
     expect(titlePill('Account'), findsOneWidget);
@@ -101,11 +102,20 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('sign-out-confirm')));
     await tester.pumpAndSettle();
-    expect(gateTitle(), findsOneWidget);
+    expect(loginTitle(), findsOneWidget);
   });
 
-  testOnPhone('a remembered address that fails today\'s rule counts as signed out', (WidgetTester tester) async {
-    await pumpApp(tester, savedEmail: 'someone@gmail.com');
-    expect(gateTitle(), findsOneWidget);
+  testOnPhone('a remembered account id that matches no account counts as signed out', (WidgetTester tester) async {
+    await pumpApp(tester, sessionId: 'acct-000000000000');
+    expect(loginTitle(), findsOneWidget);
+  });
+
+  testOnPhone('the first prototype\'s remembered email no longer signs anyone in, and is removed from the phone', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester, stored: <String, Object>{retiredEmailKey: testEmail});
+    expect(loginTitle(), findsOneWidget);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    expect(prefs.containsKey(retiredEmailKey), isFalse);
   });
 }

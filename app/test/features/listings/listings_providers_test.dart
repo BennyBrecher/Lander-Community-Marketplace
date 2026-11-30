@@ -1,6 +1,7 @@
 // Unit tests for the listings providers: search + filters wiring, viewing history, and saved ids that persist.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lcm/features/auth/data/people.dart';
 import 'package:lcm/features/listings/data/listing.dart';
 import 'package:lcm/features/listings/data/listing_categories.dart';
 import 'package:lcm/features/listings/data/listing_filters.dart';
@@ -10,9 +11,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../support/test_container.dart';
 
 void main() {
-  test('the visible list starts as every listing, and follows the search box and the filters', () async {
+  test('the visible list starts as every browsable listing, and follows the search box and the filters', () async {
     final ProviderContainer c = await makeContainer();
-    expect(c.read(visibleListingsProvider).length, c.read(allListingsProvider).length);
+    // Every listing of the student's own college (since SRS slice 2 the store also holds another college's).
+    expect(c.read(visibleListingsProvider).length, c.read(browsableListingsProvider).length);
 
     c.read(listingFiltersProvider.notifier).toggleCategory(ListingCategory.housing);
     expect(c.read(visibleListingsProvider).every((Listing l) => l.category == ListingCategory.housing), isTrue);
@@ -23,7 +25,7 @@ void main() {
 
     c.read(listingSearchQueryProvider.notifier).clear();
     c.read(listingFiltersProvider.notifier).reset();
-    expect(c.read(visibleListingsProvider).length, c.read(allListingsProvider).length);
+    expect(c.read(visibleListingsProvider).length, c.read(browsableListingsProvider).length);
   });
 
   test('filter notifier: toggling twice removes, price range keeps the other filters', () async {
@@ -87,7 +89,7 @@ void main() {
   });
 
   test('saved ids: toggle adds and removes, and are written to phone storage', () async {
-    final ProviderContainer c = await makeContainer();
+    final ProviderContainer c = await makeContainer(signedIn: true);
     final SavedListingIds saved = c.read(savedListingIdsProvider.notifier);
     saved.toggle('t1');
     saved.toggle('e2');
@@ -96,12 +98,12 @@ void main() {
     saved.toggle('t1');
     expect(c.read(savedListingIdsProvider), <String>{'e2'});
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    expect(prefs.getStringList(savedListingIdsKey), <String>['e2']);
+    expect(prefs.getStringList(savedListingIdsKeyFor(demoStudentId)), <String>['e2']);
   });
 
   test('saved ids survive a restart (a new container reading the same storage)', () async {
-    final ProviderContainer c = await makeContainer(stored: <String, Object>{
-      savedListingIdsKey: <String>['p1', 'c4'],
+    final ProviderContainer c = await makeContainer(signedIn: true, stored: <String, Object>{
+      savedListingIdsKeyFor(demoStudentId): <String>['p1', 'c4'],
     });
     expect(c.read(savedListingIdsProvider), <String>{'p1', 'c4'});
   });

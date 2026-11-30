@@ -1,0 +1,16 @@
+# What the listing form sends to createListing and updateMyListing.
+class: ListingDraft
+fields:
+  title: String
+  description: String
+  categorySlug: String
+  condition: ListingCondition
+  saleFormat: SaleFormat
+  # Fixed price only.
+  priceCents: int?
+  # Auction only.
+  startingPriceCents: int?
+  minIncrementCents: int?
+  auctionEndsAt: DateTime?
+  # Up to 5 photo IDs, cover first.
+  photoIds: List<int>

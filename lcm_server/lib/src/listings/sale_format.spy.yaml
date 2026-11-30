@@ -1,0 +1,7 @@
+# How a listing is sold (SDD 5.3, listing.sale_format).
+enum: SaleFormat
+serialized: byName
+values:
+  - fixed
+  - free
+  - auction

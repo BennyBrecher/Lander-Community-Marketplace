@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lcm/features/auth/data/tenants.dart';
 import 'package:lcm/features/businesses/data/business.dart';
 import 'package:lcm/features/businesses/data/demo_businesses.dart';
 import 'package:lcm/features/businesses/presentation/board_layout.dart';
@@ -12,10 +13,16 @@ import 'package:lcm/features/businesses/presentation/board_layout.dart';
 /// The reference phone: a 440-wide screen, the board 10 in from each side.
 const double boardWidth = 420;
 
-Business get mostVouched => demoBusinesses.reduce((Business a, Business b) => b.vouchCount > a.vouchCount ? b : a);
+/// The businesses on the Lander board: the 24 approved demo businesses. (Since slice 3 the demo data also holds one
+/// service waiting for review per college and two at the made-up Sample College, which the board never shows.)
+final List<Business> landerBoard = demoBusinesses
+    .where((Business b) => b.tenantId == landerCollegeId && b.status == BusinessStatus.available)
+    .toList(growable: false);
+
+Business get mostVouched => landerBoard.reduce((Business a, Business b) => b.vouchCount > a.vouchCount ? b : a);
 
 BoardLayout fullBoard({double textScale = 1}) =>
-    BoardLayout.compute(businesses: demoBusinesses, featured: mostVouched, width: boardWidth, textScale: textScale);
+    BoardLayout.compute(businesses: landerBoard, featured: mostVouched, width: boardWidth, textScale: textScale);
 
 /// The same boards with every card as tall as the words it holds would make it on the phone: here each card is
 /// given its own height (the smallest card plus 0 to 59, by its id), so rows start under their taller card.
@@ -25,9 +32,9 @@ double variedHeight(Business b, double cardWidth) =>
 /// The businesses the student has pinned, on the boards that have any (by the board's name below). Every card on a
 /// "Pinned" board is a pinned business; "all, two pinned" is the whole board with two of them pinned.
 final Map<String, Set<String>> pinnedOnBoard = <String, Set<String>>{
-  'pinned: one': <String>{demoBusinesses[1].id},
-  'pinned: two': <String>{demoBusinesses[8].id, demoBusinesses[16].id},
-  'all, two pinned': <String>{demoBusinesses[1].id, demoBusinesses[16].id},
+  'pinned: one': <String>{landerBoard[1].id},
+  'pinned: two': <String>{landerBoard[8].id, landerBoard[16].id},
+  'all, two pinned': <String>{landerBoard[1].id, landerBoard[16].id},
 };
 
 /// Every board the pin and string rules are checked on: the whole board at three text sizes, with even and uneven
@@ -51,23 +58,23 @@ List<(String, BoardLayout)> boardsToCheck() {
       );
   return <(String, BoardLayout)>[
     for (final double scale in <double>[1, 1.3, 2]) ...<(String, BoardLayout)>[
-      ('all at $scale', board(demoBusinesses, featured: mostVouched, textScale: scale)),
-      ('all at $scale, uneven cards', board(demoBusinesses, featured: mostVouched, textScale: scale, varied: true)),
+      ('all at $scale', board(landerBoard, featured: mostVouched, textScale: scale)),
+      ('all at $scale, uneven cards', board(landerBoard, featured: mostVouched, textScale: scale, varied: true)),
     ],
-    ('all, no featured card', board(demoBusinesses)),
-    ('all, two pinned', board(demoBusinesses, featured: mostVouched, pinnedFrom: 'all, two pinned')),
+    ('all, no featured card', board(landerBoard)),
+    ('all, two pinned', board(landerBoard, featured: mostVouched, pinnedFrom: 'all, two pinned')),
     for (final BusinessCategory c in BusinessCategory.values)
       (
         'only ${c.label}',
-        board(demoBusinesses.where((Business b) => b.category == c).toList(), featured: mostVouched, varied: true),
+        board(landerBoard.where((Business b) => b.category == c).toList(), featured: mostVouched, varied: true),
       ),
     ('pinned: none', board(const <Business>[])),
-    ('pinned: one', board(<Business>[demoBusinesses[1]], featured: demoBusinesses[1], pinnedFrom: 'pinned: one')),
+    ('pinned: one', board(<Business>[landerBoard[1]], featured: landerBoard[1], pinnedFrom: 'pinned: one')),
     (
       'pinned: two',
       board(
-        <Business>[demoBusinesses[8], demoBusinesses[16]],
-        featured: demoBusinesses[8],
+        <Business>[landerBoard[8], landerBoard[16]],
+        featured: landerBoard[8],
         varied: true,
         pinnedFrom: 'pinned: two',
       ),
@@ -107,12 +114,12 @@ void main() {
 
   test('every business hangs exactly once, under its own category, in the category list order', () {
     final BoardLayout layout = fullBoard();
-    expect(layout.cards.length, demoBusinesses.length);
-    expect(layout.cards.map((BoardCard c) => c.business.id).toSet().length, demoBusinesses.length);
-    final List<BusinessCategory> present = <BusinessCategory>{for (final Business b in demoBusinesses) b.category}.toList();
+    expect(layout.cards.length, landerBoard.length);
+    expect(layout.cards.map((BoardCard c) => c.business.id).toSet().length, landerBoard.length);
+    final List<BusinessCategory> present = <BusinessCategory>{for (final Business b in landerBoard) b.category}.toList();
     expect(layout.groups.map((BoardGroup g) => g.category).toList(), present);
     for (final BoardGroup group in layout.groups) {
-      expect(group.count, demoBusinesses.where((Business b) => b.category == group.category).length);
+      expect(group.count, landerBoard.where((Business b) => b.category == group.category).length);
     }
     // Every card of a group is below that group's label and above the next group's label.
     for (int g = 0; g < layout.groups.length; g++) {
@@ -276,7 +283,7 @@ void main() {
 
   test('a group of one card has one string, label to card; the third card of three has none; an empty board and the '
       'featured card have none', () {
-    final Business deli = demoBusinesses.firstWhere((Business b) => b.category == BusinessCategory.food);
+    final Business deli = landerBoard.firstWhere((Business b) => b.category == BusinessCategory.food);
     final BoardLayout one = BoardLayout.compute(businesses: <Business>[deli], featured: deli, width: boardWidth);
     expect(one.threads.length, 1);
     expect(one.threads.single.from.piece, BoardPiece.label(BusinessCategory.food));
@@ -286,7 +293,7 @@ void main() {
         isFalse);
 
     final List<Business> binding =
-        demoBusinesses.where((Business b) => b.category == BusinessCategory.bookBinding).toList();
+        landerBoard.where((Business b) => b.category == BusinessCategory.bookBinding).toList();
     expect(binding.length, 3);
     final BoardLayout three = BoardLayout.compute(businesses: binding, featured: null, width: boardWidth);
     expect(three.threads.length, 2);
@@ -355,7 +362,7 @@ void main() {
   });
 
   test('without a featured business the first group follows the masthead', () {
-    final BoardLayout layout = BoardLayout.compute(businesses: demoBusinesses, featured: null, width: boardWidth);
+    final BoardLayout layout = BoardLayout.compute(businesses: landerBoard, featured: null, width: boardWidth);
     expect(layout.featured, isNull);
     expect(layout.groups.first.labelTopLeft.dy, layout.masthead.bottom + BoardMetrics.groupTopGap);
   });
@@ -370,7 +377,7 @@ void main() {
   });
 
   test('a filtered board holds only that category, and closes up: no gap where the others were', () {
-    final List<Business> food = demoBusinesses.where((Business b) => b.category == BusinessCategory.food).toList();
+    final List<Business> food = landerBoard.where((Business b) => b.category == BusinessCategory.food).toList();
     final BoardLayout layout = BoardLayout.compute(businesses: food, featured: mostVouched, width: boardWidth);
     expect(layout.groups.length, 1);
     expect(layout.groups.single.category, BusinessCategory.food);

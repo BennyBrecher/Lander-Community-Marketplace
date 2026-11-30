@@ -1,28 +1,38 @@
-// Widget tests for the Services tab: the corkboard's contents, the filter chips (a category, Pinned, back to
-// All), the walk to the chosen group, the flyer and its two buttons, and that a pin never leaves this feature.
+// Widget tests for the Services tab: the corkboard's contents, the filter chips (a category, Bookmarked, back to
+// All), the walk to the chosen group, the flyer with its Message button and its bookmark (the "Pin to my board"
+// button until slice 3), and that a bookmarked service stays in this feature's own storage.
 //
 // The pretend phone is 440 x 956 (see pump_app.dart). The board is built from the 24 demo businesses.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/core/theme/app_tokens.dart';
+import 'package:lcm/core/widgets/corkboard/cork_painters.dart';
 import 'package:lcm/core/widgets/main_button.dart';
 import 'package:lcm/core/widgets/tab_page.dart';
 import 'package:lcm/core/widgets/whole_word_text.dart';
+import 'package:lcm/features/auth/data/people.dart';
+import 'package:lcm/features/auth/data/tenants.dart';
 import 'package:lcm/features/businesses/data/business.dart';
 import 'package:lcm/features/businesses/data/businesses_providers.dart';
 import 'package:lcm/features/businesses/data/demo_businesses.dart';
 import 'package:lcm/features/businesses/presentation/board_layout.dart';
-import 'package:lcm/features/businesses/presentation/board_painters.dart';
 import 'package:lcm/features/businesses/presentation/business_card.dart';
 import 'package:lcm/features/businesses/presentation/business_flyer.dart';
 import 'package:lcm/features/businesses/presentation/services_screen.dart';
-import 'package:lcm/features/listings/data/listings_providers.dart' show savedListingIdsKey;
+import 'package:lcm/features/listings/data/listings_providers.dart' show savedListingIdsKeyFor;
+import 'package:lcm/features/messages/data/messages_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/pump_app.dart';
 
 Finder card(String id) => find.byKey(Key('business-$id'));
+
+/// The businesses on the Lander board: the 24 approved demo businesses. (Since slice 3 the demo data also holds one
+/// service waiting for review per college and two at the made-up Sample College, which a Lander student never sees.)
+final List<Business> landerBoard = demoBusinesses
+    .where((Business b) => b.tenantId == landerCollegeId && b.status == BusinessStatus.available)
+    .toList(growable: false);
 
 /// A Text widget that carries [key] and says [text] (the key is on the Text itself, so the root must match).
 Finder keyedText(String key, String text) =>
@@ -32,10 +42,10 @@ Finder group(BusinessCategory c) => find.byKey(Key('board-group-${c.name}'));
 
 /// Opens Services (the app starts on Home) with the board at rest.
 Future<void> openServices(WidgetTester tester, {Map<String, Object> stored = const <String, Object>{}}) async {
-  await pumpApp(tester, savedEmail: testEmail, stored: stored);
+  await pumpApp(tester, signedIn: true, stored: stored);
   await tester.tap(tab('Services'));
   await tester.pumpAndSettle();
-  expect(titlePill('Services'), findsOneWidget);
+  expect(titlePill('Service Hub'), findsOneWidget);
 }
 
 /// Scrolls the strip until [key]'s chip is in view. The strip is a lazy list: a chip that has scrolled off the
@@ -44,7 +54,7 @@ Future<void> showChip(WidgetTester tester, String key) async {
   final Finder strip =
       find.descendant(of: find.byKey(const Key('board-filter-strip')), matching: find.byType(Scrollable)).first;
   // Back to the strip's start first (scrollUntilVisible only walks forwards), then forwards to the chip.
-  await tester.drag(strip, const Offset(1000, 0), warnIfMissed: false);
+  await tester.drag(strip, const Offset(3000, 0), warnIfMissed: false);
   await tester.pumpAndSettle();
   await tester.scrollUntilVisible(chip(key), 120, scrollable: strip);
   await tester.pumpAndSettle();
@@ -117,24 +127,26 @@ void expectNoLooseStrings(WidgetTester tester) {
 }
 
 void main() {
-  testOnPhone('the board holds the masthead, the most-vouched business as featured, a strip per category with its '
+  testOnPhone('the board holds the masthead, the top-rated business as featured, a strip per category with its '
       'count, and every one of the 24 businesses exactly once', (WidgetTester tester) async {
     await openServices(tester);
     expect(find.text('Run by students, for students.'), findsOneWidget);
     expect(find.text('Message them directly. Things for sale live on Home.'), findsOneWidget);
 
-    // Featured: the business the most students vouched for (a placeholder rule; the board never shows the count).
-    final Business mostVouched = demoBusinesses.reduce((Business a, Business b) => b.vouchCount > a.vouchCount ? b : a);
-    expect(mostVouched.name, 'Late Night Deli Run');
+    // Featured: since slice 5 the TOP-RATED service (SRS 1.2: "a spotlight on the highest rated services"), the one
+    // whose owner has the highest rating: Calc Clinic, 4.9 from 7 students in the demo ratings. (Until slice 5 it was
+    // the most-vouched business, a placeholder; this test changed with the rule.) The vouch count is never shown.
+    final Business topRated = containerOf(tester).read(featuredBusinessProvider)!;
+    expect(topRated.name, 'Calc Clinic');
     final Finder featured = find.byKey(const Key('business-featured'));
-    expect(find.descendant(of: featured, matching: find.text('FEATURED')), findsOneWidget);
-    // (The test font is wide, so the name may be cut to "Late Night Deli…" on the card; the start is enough.)
-    expect(find.descendant(of: featured, matching: find.textContaining('Late Night')), findsOneWidget);
-    expect(find.textContaining('44'), findsNothing, reason: 'the vouch count is never shown (spec 10, question 2)');
+    expect(find.descendant(of: featured, matching: find.text('TOP RATED')), findsOneWidget);
+    expect(find.descendant(of: featured, matching: find.text('4.9 from 7 students')), findsOneWidget);
+    expect(find.descendant(of: featured, matching: find.textContaining('Calc Clinic')), findsOneWidget);
+    expect(find.textContaining('${topRated.vouchCount}'), findsNothing, reason: 'the vouch count is never shown');
 
     // A label strip per category, in the file's order, each saying its count to a screen reader.
     for (final BusinessCategory c in BusinessCategory.values) {
-      final int count = demoBusinesses.where((Business b) => b.category == c).length;
+      final int count = landerBoard.where((Business b) => b.category == c).length;
       expect(group(c), findsOneWidget);
       expect(find.bySemanticsLabel('${c.label}, $count businesses'), findsOneWidget, reason: c.label);
     }
@@ -144,7 +156,7 @@ void main() {
     expect(stripTops, List<double>.of(stripTops)..sort());
 
     // Every business once, as one tap target that reads as one sentence.
-    for (final Business b in demoBusinesses) {
+    for (final Business b in landerBoard) {
       expect(card(b.id), findsOneWidget, reason: b.name);
     }
     expect(find.bySemanticsLabel(RegExp('^Fade Street, Barbers. Skin fades')), findsOneWidget);
@@ -154,8 +166,8 @@ void main() {
     expect(fadeStreet.width, greaterThanOrEqualTo(44));
     expect(fadeStreet.height, greaterThanOrEqualTo(44));
     final BoardCard first = BoardLayout.compute(
-      businesses: demoBusinesses,
-      featured: mostVouched,
+      businesses: landerBoard,
+      featured: topRated,
       width: phoneSize.width - 2 * boardSideInset,
     ).cards.first;
     expect(first.business.id, 'b01');
@@ -175,105 +187,115 @@ void main() {
     for (final BusinessCategory c in BusinessCategory.values) {
       if (c != BusinessCategory.techRepair) expect(group(c), findsNothing, reason: c.label);
     }
-    for (final Business b in demoBusinesses) {
+    for (final Business b in landerBoard) {
       expect(card(b.id), b.category == BusinessCategory.techRepair ? findsOneWidget : findsNothing, reason: b.name);
     }
     expect(containerOf(tester).read(boardBusinessesProvider).length, 4);
     // The board walked to the group: its label strip sits 12 under where content starts, not under the header.
     expect(tester.getTopLeft(group(BusinessCategory.techRepair)).dy, closeTo(contentTop(tester) + 12, 3));
-    // The featured business (a sandwich business) is not a tech-repair business, so the filter hides it too.
+    // The featured business (a tutoring business) is not a tech-repair business, so the filter hides it too.
     expect(find.byKey(const Key('business-featured')), findsNothing);
 
     await choose(tester, 'techRepair');
     expect(await isChosen(tester, 'all'), isTrue);
     expect(await isChosen(tester, 'techRepair'), isFalse);
     expect(find.byKey(const Key('board-group-barbers')), findsOneWidget);
-    expect(containerOf(tester).read(boardBusinessesProvider).length, demoBusinesses.length);
+    expect(containerOf(tester).read(boardBusinessesProvider).length, landerBoard.length);
     // Back at the top: the masthead is the first thing under the strip.
     expect(tester.getTopLeft(find.text('Run by students, for students.')).dy, lessThan(contentTop(tester) + 120));
   });
 
-  testOnPhone('Pinned with nothing pinned shows one card saying how to pin; the flyer\'s button pins and unpins, '
-      'the pinned card carries a badge, and the pin is remembered on the phone under its own key', (
+  testOnPhone('Bookmarked with nothing bookmarked shows one card saying how; the flyer\'s bookmark (top right) adds '
+      'and removes it, the card\'s pin turns flame, and the bookmark is remembered on the phone under its own key', (
     WidgetTester tester,
   ) async {
     await openServices(tester);
-    await choose(tester, 'pinned');
+    await choose(tester, 'bookmarked');
     expect(find.byKey(const Key('board-empty')), findsOneWidget);
-    expect(find.text('Nothing pinned here yet'), findsOneWidget);
-    expect(find.text('Open any business and tap "Pin to my board" to keep it here.'), findsOneWidget);
-    for (final Business b in demoBusinesses) {
+    expect(find.text('Nothing bookmarked here yet'), findsOneWidget);
+    expect(find.text('Open any business and tap the bookmark in its corner to keep it here.'), findsOneWidget);
+    for (final Business b in landerBoard) {
       expect(card(b.id), findsNothing);
     }
 
-    // Pin one from its flyer.
+    // Bookmark one from its flyer: the bookmark sits in the paper's top right corner (SRS 3.3).
     await choose(tester, 'all');
     await tester.tap(card('b02'));
     await tester.pumpAndSettle();
-    expect(find.text('Pin to my board'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('flyer-pin')));
+    final Rect paper = tester.getRect(find.byKey(const Key('flyer-paper')));
+    final Rect disc = tester.getRect(find.byKey(const Key('flyer-bookmark')));
+    expect(disc.right, closeTo(paper.right - 12, 1));
+    expect(disc.top, closeTo(paper.top + 12, 1));
+    expect(find.bySemanticsLabel('Bookmark The Thursday Chair'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('flyer-bookmark')));
     await tester.pumpAndSettle();
-    expect(find.text('Pinned on my board'), findsOneWidget);
+    expect(find.bySemanticsLabel('Remove The Thursday Chair from Bookmarks'), findsOneWidget);
     await tester.tap(find.byKey(const Key('flyer-close')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('flyer-name')), findsNothing);
 
-    // On the board the pinned card's one pin turns flame; every other card's pin stays blue, and no card carries a
-    // second pin symbol (no pushpin badge on the paper).
+    // On the board the bookmarked card's one pin turns flame; every other card's pin stays blue, and no card carries
+    // a second pin symbol (no pushpin badge on the paper).
     expect(flamePinnedCards(tester), <String>{'b02'});
     expect(find.descendant(of: find.byKey(const Key('corkboard')), matching: find.byIcon(AppIcons.pinned)),
         findsNothing);
-    // A screen reader still hears it: the card's one sentence ends in "Pinned.".
+    // A screen reader still hears it: the card's one sentence ends in "Bookmarked.".
     final Semantics said = tester.widget<Semantics>(find.ancestor(of: card('b02'), matching: find.byType(Semantics)).first);
-    expect(said.properties.label, endsWith(' Pinned.'));
-    await choose(tester, 'pinned');
+    expect(said.properties.label, endsWith(' Bookmarked.'));
+    await choose(tester, 'bookmarked');
     expect(card('b02'), findsOneWidget);
     expect(card('b01'), findsNothing);
     expect(find.byKey(const Key('board-empty')), findsNothing);
     expect(find.bySemanticsLabel('Barbers, 1 business'), findsOneWidget);
 
-    // Remembered under the businesses' own key, and nothing written under the listings' saved key.
+    // Remembered under the businesses' own key, and nothing written under the listings' bookmark key.
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    expect(prefs.getStringList(pinnedBusinessIdsKey), <String>['b02']);
-    expect(prefs.getStringList(savedListingIdsKey), isNull);
+    expect(prefs.getStringList(bookmarkedBusinessIdsKeyFor(demoStudentId)), <String>['b02']);
+    expect(prefs.getStringList(savedListingIdsKeyFor(demoStudentId)), isNull);
 
-    // Un-pin from the flyer: the Pinned board empties again.
+    // The same button takes it off again (SRS 3.6): the Bookmarked board empties.
     await tester.tap(card('b02'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('flyer-pin')));
+    await tester.tap(find.byKey(const Key('flyer-bookmark')));
     await tester.pumpAndSettle();
-    expect(find.text('Pin to my board'), findsOneWidget);
+    expect(find.bySemanticsLabel('Bookmark The Thursday Chair'), findsOneWidget);
     await tester.tap(find.byKey(const Key('flyer-close')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('board-empty')), findsOneWidget);
-    expect(prefs.getStringList(pinnedBusinessIdsKey), <String>[]);
+    expect(prefs.getStringList(bookmarkedBusinessIdsKeyFor(demoStudentId)), <String>[]);
   });
 
-  testOnPhone('a pin remembered from an earlier run is on the board at launch, and the Saved tab does not see it', (
-    WidgetTester tester,
-  ) async {
+  testOnPhone('a bookmark remembered from an earlier run is on the board at launch, and Bookmarks shows it in its '
+      'Services tab, never in the Items tab', (WidgetTester tester) async {
     await openServices(tester, stored: <String, Object>{
-      pinnedBusinessIdsKey: <String>['b09', 'b17'],
+      bookmarkedBusinessIdsKeyFor(demoStudentId): <String>['b09', 'b17'],
     });
     expect(flamePinnedCards(tester), <String>{'b09', 'b17'});
-    await choose(tester, 'pinned');
+    await choose(tester, 'bookmarked');
     expect(card('b09'), findsOneWidget);
     expect(card('b17'), findsOneWidget);
     expect(find.bySemanticsLabel('Sandwiches & food, 1 business'), findsOneWidget);
     expect(find.bySemanticsLabel('Book binding, 1 business'), findsOneWidget);
-    // Saved holds listings only: two pinned businesses leave it empty.
-    await tester.tap(tab('Saved'));
+    // The Items tab holds listings only: two bookmarked businesses leave it empty.
+    await tester.tap(tab('Bookmarks'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('saved-empty')), findsOneWidget);
-    expect(find.text('Nothing saved yet'), findsOneWidget);
+    expect(find.text('No bookmarks yet'), findsOneWidget);
+    // The Services tab holds them.
+    await tester.tap(find.byKey(const Key('bookmarks-tab-services')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('bookmarked-service-b09')), findsOneWidget);
+    expect(find.byKey(const Key('bookmarked-service-b17')), findsOneWidget);
   });
 
   testOnPhone('tapping a card opens its flyer: what they do, who runs it, price, hours, where; Message opens the '
-      'sheet, Send shows a confirmation and sends nothing, Done returns to the flyer', (WidgetTester tester) async {
+      'sheet, Send sends it into the Chat Archives with a confirmation, Done returns to the flyer', (
+    WidgetTester tester,
+  ) async {
     await openServices(tester);
     await tester.tap(card('b01'));
     await tester.pumpAndSettle();
-    final Business b = demoBusinesses.singleWhere((Business x) => x.id == 'b01');
+    final Business b = landerBoard.singleWhere((Business x) => x.id == 'b01');
     expect(find.byKey(const Key('flyer-category')), findsOneWidget);
     expect(find.text('BARBERS'), findsOneWidget);
     expect(keyedText('flyer-name', b.name), findsOneWidget);
@@ -284,29 +306,34 @@ void main() {
     expect(keyedText('flyer-area', b.area), findsOneWidget);
     expect(keyedText('flyer-owner', b.ownerName), findsOneWidget);
     expect(find.text('Class of ${b.classYear}'), findsOneWidget);
-    // Never on a flyer: a bookmark, a rating, "Book now", or anything that leads to a listing.
+    // Never on a flyer: "Book now", or anything that leads to a listing. Since slice 3 it carries the SRS bookmark
+    // (SRS 3.3), and the "Pin to my board" button is gone. Since slice 5 RUN BY gives the owner's rating, in words
+    // (SRS 3.7; until then the flyer had no rating at all, and this test said so).
     final Finder flyer = find.byType(BusinessFlyer);
     expect(find.descendant(of: flyer, matching: find.textContaining('Book now')), findsNothing);
     expect(find.descendant(of: flyer, matching: find.textContaining('listing', findRichText: true)), findsNothing);
-    expect(find.descendant(of: flyer, matching: find.byIcon(Icons.bookmark_outline_rounded)), findsNothing);
-    expect(find.descendant(of: flyer, matching: find.byIcon(Icons.star_rounded)), findsNothing);
+    expect(find.descendant(of: flyer, matching: find.byKey(const Key('flyer-owner-rating'))), findsOneWidget);
+    expect(find.descendant(of: flyer, matching: find.text('4.8 from 5 students')), findsOneWidget);
+    expect(find.descendant(of: flyer, matching: find.byKey(const Key('flyer-bookmark'))), findsOneWidget);
+    expect(find.descendant(of: flyer, matching: find.textContaining('Pin to my board')), findsNothing);
 
     // The tear-off strip is one button that opens the message sheet with the owner's and the business's names.
     expect(find.bySemanticsLabel('Message ${b.ownerName} about ${b.name}'), findsOneWidget);
     await tester.tap(find.byKey(const Key('flyer-message')));
     await tester.pumpAndSettle();
     expect(find.text('Message ${b.ownerName}'), findsOneWidget);
-    expect(find.text('About: ${b.name}'), findsOneWidget);
-    expect(find.text('Demo build — messages are not delivered yet.'), findsOneWidget);
+    // Since slice 4 the sheet names what the chat is about and says the owner is simulated (plan 2.7).
+    expect(find.text('Service · ${b.name}'), findsOneWidget);
+    expect(find.textContaining('${b.ownerName} is a simulated student'), findsOneWidget);
     expect(tester.widget<MainButton>(find.byKey(const Key('message-send'))).onPressed, isNull);
     await tester.enterText(find.byKey(const Key('message-box')), 'Any slots Thursday night?');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('message-send')));
+    await tester.pump(messageSendLatency);
     await tester.pumpAndSettle();
-    // A confirmation, and nothing else: no page changed, the flyer is still underneath.
+    // A confirmation on the sheet; no page changed, the flyer is still underneath.
     expect(find.byKey(const Key('sheet-confirmation')), findsOneWidget);
-    expect(find.text('Message written'), findsOneWidget);
-    expect(find.textContaining('Nothing was sent'), findsOneWidget);
+    expect(find.text('Message sent'), findsOneWidget);
     expect(find.byKey(const Key('flyer-name')), findsOneWidget);
     await tester.tap(find.byKey(const Key('sheet-done')));
     await tester.pumpAndSettle();
@@ -318,14 +345,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('flyer-name')), findsNothing);
     expect(find.byKey(const Key('corkboard')), findsOneWidget);
-    expect(titlePill('Services'), findsOneWidget);
+    expect(titlePill('Service Hub'), findsOneWidget);
   });
 
   testOnPhone('the featured card opens the same flyer; tapping the dimmed board closes it', (WidgetTester tester) async {
     await openServices(tester);
     await tester.tap(find.byKey(const Key('business-featured')));
     await tester.pumpAndSettle();
-    expect(keyedText('flyer-name', 'Late Night Deli Run'), findsOneWidget);
+    expect(keyedText('flyer-name', 'Calc Clinic'), findsOneWidget);
     // The dimmed board is one "Close" stop for a screen reader; a tap on it closes the flyer.
     await tester.tapAt(const Offset(220, 900));
     await tester.pumpAndSettle();
@@ -384,22 +411,22 @@ void main() {
   ) async {
     await openServices(tester);
     final Business featured = containerOf(tester).read(featuredBusinessProvider)!;
-    expect(featured.name, 'Late Night Deli Run');
-    expect(featured.category, BusinessCategory.food);
+    expect(featured.name, 'Calc Clinic');
+    expect(featured.category, BusinessCategory.tutoring);
     expect(find.byKey(const Key('business-featured')), findsOneWidget);
 
-    // Barbers: a sandwich business must not sit on top of the barbers.
+    // Barbers: a tutoring business must not sit on top of the barbers.
     await choose(tester, 'barbers');
     expect(containerOf(tester).read(featuredBusinessProvider), isNull);
     expect(find.byKey(const Key('business-featured')), findsNothing);
-    expect(find.text('Late Night Deli Run'), findsNothing);
+    expect(find.text('Calc Clinic'), findsNothing);
 
     // Its own category: it is featured again.
-    await choose(tester, 'food');
+    await choose(tester, 'tutoring');
     expect(containerOf(tester).read(featuredBusinessProvider), featured);
 
-    // Pinned, with nothing pinned: the filter lets nothing through, the featured card included.
-    await choose(tester, 'pinned');
+    // Bookmarked, with nothing bookmarked: the filter lets nothing through, the featured card included.
+    await choose(tester, 'bookmarked');
     expect(containerOf(tester).read(featuredBusinessProvider), isNull);
 
     // All: back at the top of the board.
@@ -411,7 +438,7 @@ void main() {
     late double short;
     late double long;
     late double narrow;
-    final Business b = demoBusinesses.first;
+    final Business b = landerBoard.first;
     await tester.pumpWidget(
       Directionality(
         textDirection: TextDirection.ltr,
@@ -423,6 +450,8 @@ void main() {
                 id: b.id,
                 name: b.name,
                 category: b.category,
+                ownerId: b.ownerId,
+                tenantId: b.tenantId,
                 ownerName: b.ownerName,
                 classYear: b.classYear,
                 description: '${b.description} ${b.description}',
@@ -450,7 +479,7 @@ void main() {
     await openServices(tester);
     final Finder board = find.byKey(const Key('corkboard'));
     final double smallest = BoardMetrics.cardFixedHeight + BoardMetrics.cardTextHeight;
-    for (final Business b in demoBusinesses) {
+    for (final Business b in landerBoard) {
       if (card(b.id).evaluate().isEmpty) continue; // the featured business sits on its own wide card
       Finder words(String text) => find.descendant(
             of: card(b.id),
@@ -496,7 +525,7 @@ void main() {
     await openServices(tester);
     await tester.tap(card('b01'));
     await tester.pumpAndSettle();
-    final Business b = demoBusinesses.singleWhere((Business x) => x.id == 'b01');
+    final Business b = landerBoard.singleWhere((Business x) => x.id == 'b01');
     final Finder button = find.byKey(const Key('flyer-message-button'));
     expect(button, findsOneWidget);
     expect(find.descendant(of: button, matching: find.text('Message ${b.name}')), findsOneWidget);
@@ -516,13 +545,13 @@ void main() {
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(find.text('Message ${b.ownerName}'), findsOneWidget);
-    expect(find.text('About: ${b.name}'), findsOneWidget);
+    expect(find.text('Service · ${b.name}'), findsOneWidget);
   });
 
   testOnPhone('strings lie over every piece of paper and tape and under the pins, and tie the board\'s own pins: '
-      'with a category chosen, with one business pinned, and with nothing pinned', (WidgetTester tester) async {
+      'with a category chosen, with one business bookmarked, and with nothing bookmarked', (WidgetTester tester) async {
     await openServices(tester, stored: <String, Object>{
-      pinnedBusinessIdsKey: <String>['b09'],
+      bookmarkedBusinessIdsKeyFor(demoStudentId): <String>['b09'],
     });
 
     // Layer order: every piece of paper and strip of tape, then the strings' shadow and the strings, then the pins.
@@ -546,15 +575,15 @@ void main() {
     expect(drawnStrings(tester).length, 3);
     expectNoLooseStrings(tester);
 
-    // One pinned business: one card under its label, one string between them, nothing else hanging.
-    await choose(tester, 'pinned');
+    // One bookmarked business: one card under its label, one string between them, nothing else hanging.
+    await choose(tester, 'bookmarked');
     expect(find.byType(BusinessPaperCard), findsOneWidget);
     expect(drawnStrings(tester).length, 1);
     expectNoLooseStrings(tester);
 
-    // Nothing pinned: no cards and no strings; the two pins left hold the masthead and the card that says so.
+    // Nothing bookmarked: no cards and no strings; the two pins left hold the masthead and the card that says so.
     final ProviderContainer container = ProviderScope.containerOf(tester.element(find.byType(ServicesScreen)));
-    container.read(pinnedBusinessIdsProvider.notifier).toggle('b09');
+    container.read(bookmarkedBusinessIdsProvider.notifier).toggle('b09');
     await tester.pumpAndSettle();
     expect(find.byType(BusinessPaperCard), findsNothing);
     expect(drawnStrings(tester), isEmpty);

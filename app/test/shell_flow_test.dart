@@ -9,18 +9,21 @@ import 'support/pump_app.dart';
 void main() {
   for (final GlassMode mode in GlassMode.values) {
     testOnPhone('tabs, then pages over the tabs, in ${mode.label} glass', (WidgetTester tester) async {
-      await pumpApp(tester, savedEmail: testEmail, mode: mode, stillness: false);
-      // The glass tab bar has no keys of its own, so tap where each third of the pill is.
-      final Rect bar = tester.getRect(find.byType(LcmGlassTabBar));
-      Offset third(int index) => Offset(bar.left + 20 + (bar.width - 40) * (2 * index + 1) / 6, bar.center.dy);
+      await pumpApp(tester, signedIn: true, mode: mode, stillness: false);
+      // The glass tab bar has no keys of its own, so tap where each fifth of the pill is. The pill is measured
+      // afresh each time: on Home it is narrower, to make room for the Post button beside it.
+      Offset fifth(int index) {
+        final Rect bar = tester.getRect(find.byType(LcmGlassTabBar));
+        return Offset(bar.left + 20 + (bar.width - 40) * (2 * index + 1) / 10, bar.center.dy);
+      }
 
-      await tester.tapAt(third(0));
+      await tester.tapAt(fifth(0));
       await pumpFor(tester, const Duration(seconds: 1));
-      expect(titlePill('Services'), findsOneWidget);
+      expect(titlePill('Service Hub'), findsOneWidget);
 
-      await tester.tapAt(third(2));
+      await tester.tapAt(fifth(4));
       await pumpFor(tester, const Duration(seconds: 1));
-      expect(titlePill('Saved'), findsOneWidget);
+      expect(titlePill('Bookmarks'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('shell-account')));
       await pumpFor(tester, const Duration(seconds: 2));
@@ -28,7 +31,7 @@ void main() {
 
       await tester.tap(find.byKey(const Key('page-back')));
       await pumpFor(tester, const Duration(seconds: 2));
-      expect(titlePill('Saved'), findsOneWidget);
+      expect(titlePill('Bookmarks'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('shell-settings')));
       await pumpFor(tester, const Duration(seconds: 2));
@@ -40,7 +43,7 @@ void main() {
   testOnPhone('a page pushed over the shell does not make the shell slide aside', (WidgetTester tester) async {
     // The shell's page says "leave me alone" (canTransitionTo is false). If it ever slid aside, Flutter would
     // re-wrap and rebuild the whole shell, which is what crashed the glass package in the simulator.
-    await pumpApp(tester, savedEmail: testEmail, stillness: false);
+    await pumpApp(tester, signedIn: true, stillness: false);
     final Offset before = tester.getTopLeft(find.byType(LcmGlassTabBar));
     await tester.tap(find.byKey(const Key('shell-account')));
     await tester.pump();

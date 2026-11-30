@@ -156,29 +156,37 @@ class _SolidSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double height = halfHeight > 1 ? halfHeight : MediaQuery.sizeOf(context).height * halfHeight;
+    final double wanted = halfHeight > 1 ? halfHeight : MediaQuery.sizeOf(context).height * halfHeight;
     // The keyboard's height, when it is up: the sheet rides above it so its button is never covered.
     final double keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(AppSpace.s8, AppSpace.s8, AppSpace.s8, AppSpace.s8 + keyboard),
-      child: SizedBox(
-        height: height,
-        width: double.infinity,
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: lcmSolidColor(scheme),
-            shadows: AppShadows.lift,
-            shape: RoundedSuperellipseBorder(
-              borderRadius: BorderRadius.circular(AppRadius.sheet),
-              side: BorderSide(color: lcmSolidOutline(scheme)),
+    // Riding above the keyboard, a tall sheet (the filters, with a price box in use) is made shorter rather than
+    // pushed off the top of the screen: never taller than the room left above the keyboard.
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints space) {
+        final double room = space.maxHeight - keyboard - 2 * AppSpace.s8;
+        final double height = wanted < room ? wanted : room;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(AppSpace.s8, AppSpace.s8, AppSpace.s8, AppSpace.s8 + keyboard),
+          child: SizedBox(
+            height: height < 0 ? 0 : height,
+            width: double.infinity,
+            child: DecoratedBox(
+              decoration: ShapeDecoration(
+                color: lcmSolidColor(scheme),
+                shadows: AppShadows.lift,
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.sheet),
+                  side: BorderSide(color: lcmSolidOutline(scheme)),
+                ),
+              ),
+              child: ClipRSuperellipse(
+                borderRadius: BorderRadius.circular(AppRadius.sheet),
+                child: child,
+              ),
             ),
           ),
-          child: ClipRSuperellipse(
-            borderRadius: BorderRadius.circular(AppRadius.sheet),
-            child: child,
-          ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

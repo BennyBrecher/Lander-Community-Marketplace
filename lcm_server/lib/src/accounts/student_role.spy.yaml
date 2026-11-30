@@ -1,0 +1,7 @@
+# What a student is allowed to see beyond their own things (SDD 5.3, student.role).
+enum: StudentRole
+serialized: byName
+values:
+  - student
+  - college_staff
+  - developer

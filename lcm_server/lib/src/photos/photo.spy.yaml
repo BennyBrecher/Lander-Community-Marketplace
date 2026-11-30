@@ -1,0 +1,29 @@
+# Metadata and S3 object keys for one uploaded image. The bytes live in S3; presigned URLs are made on request and never stored.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: Photo
+table: photo
+serverOnly: true
+fields:
+  ownerId: int, relation(parent=student, onDelete=NoAction), column=owner_id
+  # Null for an avatar or a service poster.
+  listingId: int?, relation(parent=listing, onDelete=NoAction), column=listing_id
+  purpose: PhotoPurpose
+  # 0 is the listing's cover photo.
+  position: int?
+  objectKey: String, column=object_key
+  thumbKey: String?, column=thumb_key
+  contentType: String, column=content_type
+  bytes: int
+  width: int?
+  height: int?
+  status: PhotoStatus, default=uploading
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  photo_object_key_idx:
+    fields: objectKey
+    unique: true
+  photo_listing_position_idx:
+    fields: listingId, position
+    unique: true
+  photo_owner_id_idx:
+    fields: ownerId

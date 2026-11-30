@@ -1,0 +1,17 @@
+# One row of the Chats list.
+class: ConversationView
+fields:
+  id: int
+  contextKind: ConversationContextKind
+  contextId: int
+  # The listing, service or post title; null once it has been deleted.
+  contextTitle: String?
+  # False once the listing, service or post is no longer available.
+  contextAvailable: bool
+  otherStudentId: int
+  otherUsername: String
+  lastMessageAt: DateTime
+  lastMessagePreview: String?
+  lastMessageSenderId: int?
+  unreadCount: int
+  pinnedAt: DateTime?

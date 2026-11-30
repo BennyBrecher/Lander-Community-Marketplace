@@ -1,0 +1,6 @@
+# The "Are We Online" answer: whether the API answered and whether it reached its database.
+class: SystemStatus
+fields:
+  apiOk: bool
+  databaseOk: bool
+  checkedAt: DateTime

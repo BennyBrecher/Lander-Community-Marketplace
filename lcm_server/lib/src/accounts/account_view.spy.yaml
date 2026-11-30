@@ -1,0 +1,17 @@
+# The signed-in student's own profile, as the app sees it. The name is not here: Keycloak holds it, and the app
+# reads it from its own sign-in token.
+class: AccountView
+fields:
+  id: int
+  collegeId: int
+  collegeName: String
+  username: String
+  email: String
+  major: String?
+  # A short-lived link to the profile picture; null shows initials.
+  avatarUrl: String?
+  role: StudentRole
+  # Null until the wizard is finished; listing, bidding and chat stay locked until then.
+  onboardingCompletedAt: DateTime?
+  ratingSum: int
+  ratingCount: int

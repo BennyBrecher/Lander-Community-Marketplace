@@ -1,0 +1,7 @@
+# Which board a category belongs to (SDD 5.3, category.kind).
+enum: CategoryKind
+serialized: byName
+values:
+  - item
+  - service
+  - request

@@ -1,0 +1,11 @@
+# One row of the bell's list.
+class: NotificationView
+fields:
+  id: int
+  kind: NotificationKind
+  subjectKind: NotificationSubjectKind
+  subjectId: int
+  actorId: int?
+  actorUsername: String?
+  createdAt: DateTime
+  readAt: DateTime?

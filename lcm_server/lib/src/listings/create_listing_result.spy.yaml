@@ -1,0 +1,5 @@
+# The answer of createListing.
+class: CreateListingResult
+fields:
+  outcome: Outcome
+  listingId: int?

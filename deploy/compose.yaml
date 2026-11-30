@@ -1,0 +1,132 @@
+# The one file Docker Compose starts LCM's containers from (SDD 10.1, table T-containers).
+#
+# Three of the SDD's seven containers exist today: Caddy, Serverpod and Keycloak. The MCP adapter, the two general
+# workers and the image worker are not written yet, so they are not listed here; each gets its block when it exists.
+#
+# On the machine this file sits in the folder ~/lcm next to one more file named .env, which holds the passwords.
+# Docker Compose reads .env by itself and puts each value where this file says ${NAME}. A line written
+# ${NAME:?message} stops Compose with that message when the value is missing, instead of starting half-configured.
+# Each container receives only the values it is given below, so Keycloak never sees Serverpod's database password.
+#
+# The images are built by GitHub (.github/workflows/images.yml) and pulled from GitHub's registry. LCM_TAG picks
+# which build runs: left unset it is "latest"; set it in .env to a commit id to go back to an older build.
+
+# Shared by every container: keep at most five 10 MB log files each, so logs can never fill the disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  # The public entrance: HTTPS certificates, the Flutter web files, and routing to the two containers below.
+  caddy:
+    image: ghcr.io/bennybrecher/lcm-caddy:${LCM_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      # The only two doors from the internet into the machine. 80 exists to send visitors on to 443 and to let the
+      # certificate authority check that LCM controls the domain.
+      - "80:80"
+      - "443:443"
+    volumes:
+      # Caddy keeps the HTTPS certificates here. Without this volume it would ask for new certificates at every
+      # restart, and the certificate authority allows only a few identical ones a week.
+      - caddy_data:/data
+      - caddy_config:/config
+    healthcheck:
+      # Caddy answers on a private control address inside its own container when it is running.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging: *logging
+
+  # LCM's server: every marketplace rule, the API and the live streams (SDD 4.2).
+  serverpod:
+    image: ghcr.io/bennybrecher/lcm-server:${LCM_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      SERVERPOD_RUN_MODE: production
+      # The port the server listens on inside the private network, and the public address the app reaches it at
+      # through Caddy. Set here so this file is the one place that states LCM's addresses.
+      SERVERPOD_API_SERVER_PORT: "43891"
+      SERVERPOD_API_SERVER_PUBLIC_HOST: api.lcmarketplace.com
+      SERVERPOD_API_SERVER_PUBLIC_PORT: "443"
+      SERVERPOD_API_SERVER_PUBLIC_SCHEME: https
+      # The LCM database on RDS, opened with the login that owns only that database (SDD D15).
+      SERVERPOD_DATABASE_HOST: ${LCM_DB_HOST:?Put the RDS endpoint in .env as LCM_DB_HOST}
+      SERVERPOD_DATABASE_PORT: "5432"
+      SERVERPOD_DATABASE_NAME: lcm
+      SERVERPOD_DATABASE_USER: serverpod
+      SERVERPOD_DATABASE_PASSWORD: ${LCM_SERVERPOD_DB_PASSWORD:?Put the serverpod database password in .env as LCM_SERVERPOD_DB_PASSWORD}
+      # RDS accepts only encrypted connections.
+      SERVERPOD_DATABASE_REQUIRE_SSL: "true"
+      # At each start, first bring the tables up to what this build of the server expects (SDD 6.1, table T-cmds).
+      SERVERPOD_APPLY_MIGRATIONS: "true"
+      # How the server checks a sign-in token (SDD 6.1): it must be issued by LCM's Keycloak realm, be meant for
+      # the API, and be signed with one of the realm's keys. The keys are fetched from Keycloak over the private
+      # network; the issuer is the public address, because that is what Keycloak writes into every token.
+      LCM_KEYCLOAK_ISSUER: https://lcmarketplace.com/auth/realms/lcm
+      LCM_KEYCLOAK_AUDIENCE: lcm-api
+      LCM_KEYCLOAK_JWKS_URL: http://keycloak:8180/auth/realms/lcm/protocol/openid-connect/certs
+    healthcheck:
+      # /readyz is Serverpod's own check: it answers OK only when the server is up and can reach the database.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:43891/readyz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    logging: *logging
+
+  # Sign-up, sign-in, email verification and password reset (SDD D6). Reached only through Caddy, under /auth.
+  keycloak:
+    image: ghcr.io/bennybrecher/lcm-keycloak:${LCM_TAG:-latest}
+    restart: unless-stopped
+    # Keycloak sizes its memory from this limit (it takes 70% of it for its main memory area). Keycloak's guide
+    # asks for at least 750 MB. The machine has 2 GiB for everything, so this is close to that floor.
+    mem_limit: 800m
+    environment:
+      # The address students see. Keycloak writes it into every link, email and token.
+      KC_HOSTNAME: https://lcmarketplace.com/auth
+      # The Keycloak database on the same RDS server, with its own login (SDD D15). sslmode=require encrypts
+      # the connection, which RDS insists on.
+      KC_DB_URL_HOST: ${LCM_DB_HOST:?Put the RDS endpoint in .env as LCM_DB_HOST}
+      KC_DB_URL_DATABASE: keycloak
+      KC_DB_URL_PROPERTIES: "?sslmode=require"
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${LCM_KEYCLOAK_DB_PASSWORD:?Put the keycloak database password in .env as LCM_KEYCLOAK_DB_PASSWORD}
+      # Keycloak's first administrator, created once, the first time Keycloak starts on an empty database.
+      # The admin pages are closed to the internet at Caddy; this login is for the repair commands in the guide.
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${LCM_KEYCLOAK_ADMIN_USER:?Put a Keycloak admin name in .env as LCM_KEYCLOAK_ADMIN_USER}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${LCM_KEYCLOAK_ADMIN_PASSWORD:?Put a Keycloak admin password in .env as LCM_KEYCLOAK_ADMIN_PASSWORD}
+      # Mail goes out through Amazon SES (SDD 6.5). The realm file reads these five when the realm is first
+      # created and stores them in the Keycloak database; changing them later is a command in the guide.
+      LCM_SMTP_HOST: email-smtp.us-east-2.amazonaws.com
+      LCM_SMTP_PORT: "587"
+      LCM_SMTP_FROM: no-reply@lcmarketplace.com
+      LCM_SMTP_USER: ${LCM_SMTP_USER:?Put the SES SMTP user name in .env as LCM_SMTP_USER}
+      LCM_SMTP_PASSWORD: ${LCM_SMTP_PASSWORD:?Put the SES SMTP password in .env as LCM_SMTP_PASSWORD}
+    healthcheck:
+      # Keycloak's image has no download tool, so the shell itself opens Keycloak's private health port (9000),
+      # asks for the health page and reads the first line of the answer, which says 200 when Keycloak is ready.
+      # The doubled $$ is how this file writes one plain $ for the shell.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /auth/health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          read -r status <&3 &&
+          [[ "$$status" == *" 200 "* ]]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      # The first start creates Keycloak's tables on RDS and can take a few minutes on this small machine.
+      start_period: 240s
+    logging: *logging
+
+volumes:
+  caddy_data:
+  caddy_config:

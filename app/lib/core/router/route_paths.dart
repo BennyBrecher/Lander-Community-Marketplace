@@ -5,13 +5,24 @@
 /// The addresses go_router matches. `abstract final` means nobody can create or extend this class; it is only a
 /// named box for the constants.
 abstract final class RoutePaths {
-  /// The gate: shown until a Lander email is accepted.
-  static const String signIn = '/sign-in';
+  /// The login screen: shown to anyone who is not signed in (SRS 3.1, Login).
+  static const String login = '/login';
 
-  /// The three tabs, in the order the tab bar shows them.
+  /// One step of the create-an-account wizard (SRS 3.1, Account Creation). `:step` is the step's name.
+  static const String onboardingPattern = '/onboarding/:step';
+
+  /// The address of the wizard step [step] ("college", "email", "account", "major" or "photo").
+  static String onboarding(String step) => '/onboarding/$step';
+
+  /// The start of every wizard address, so the router can let a signed-out student through to all of them.
+  static const String onboardingPrefix = '/onboarding/';
+
+  /// The five tabs, in the order the tab bar shows them (SRS conformance plan, section 2.2).
   static const String services = '/services';
+  static const String bounties = '/bounties';
   static const String home = '/home';
-  static const String saved = '/saved';
+  static const String chats = '/chats';
+  static const String bookmarks = '/bookmarks';
 
   /// Pages that slide in OVER the tabs (the tab bar is hidden while they are open).
   static const String account = '/account';
@@ -45,6 +56,55 @@ abstract final class RoutePaths {
 
   /// The address of the "See all" page for the Home row [rowId].
   static String listingRow(String rowId) => '/listings/row/$rowId';
+
+  /// The admin dashboard (SRS 2.3 C; 4.1.4, administrative views). The only page an admin account sees, besides
+  /// Settings and a service's flyer; a student who asks for it is sent Home.
+  static const String admin = '/admin';
+
+  /// The service form, empty: "Create Service" on the Account page (SRS 3.4).
+  static const String newService = '/service/new';
+
+  /// One service's flyer. The `:id` part is a placeholder go_router fills in ("/service/b01").
+  static const String servicePattern = '/service/:id';
+
+  /// The address of the flyer of the service [id].
+  static String service(String id) => '/service/$id';
+
+  /// The service form, filled in, to edit the service `:id` (SRS 3.4, Editing A Service).
+  static const String editServicePattern = '/service/:id/edit';
+
+  /// The address of the form that edits the service [id].
+  static String editService(String id) => '/service/$id/edit';
+
+  /// One conversation, full screen over the tabs (SRS 3.5, Continuing A conversation). `:id` is the conversation's id.
+  static const String chatPattern = '/chats/:id';
+
+  /// The address of the conversation [id] ("/chats/chat-1").
+  static String chat(String id) => '/chats/$id';
+
+  /// The bell's list of notifications (SRS slice 4).
+  static const String notifications = '/notifications';
+
+  /// The Looking For form, empty: the Bounty Board's "Post what you're looking for" (SRS 3.7, Post A Bounty).
+  static const String newBounty = '/bounty/new';
+
+  /// One Looking For post, full screen (SRS 3.7, Claiming A Bounty: the post "expands to takeover the screen").
+  static const String bountyPattern = '/bounty/:id';
+
+  /// The address of the Looking For post [id] ("/bounty/lf-1").
+  static String bounty(String id) => '/bounty/$id';
+
+  /// The Looking For form, filled in, to edit the post `:id` (SRS 4.1.4, owner management).
+  static const String editBountyPattern = '/bounty/:id/edit';
+
+  /// The address of the form that edits the Looking For post [id].
+  static String editBounty(String id) => '/bounty/$id/edit';
+
+  /// Settling the Looking For post `:id`: pick who helped, then rate them (SRS 3.7, Settle A Bounty).
+  static const String settleBountyPattern = '/bounty/:id/settle';
+
+  /// The address of the page that settles the Looking For post [id].
+  static String settleBounty(String id) => '/bounty/$id/settle';
 
   /// The glass lab: a page for measuring glass. It exists only in debug builds (the ones made while developing).
   static const String debugGlass = '/debug/glass';

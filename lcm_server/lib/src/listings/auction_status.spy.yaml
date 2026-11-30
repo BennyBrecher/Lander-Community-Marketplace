@@ -1,0 +1,7 @@
+# The stored state of an auction; the detailed states of SDD 4.5 are derived from it and the leader.
+enum: AuctionStatus
+serialized: byName
+values:
+  - open
+  - closed
+  - canceled

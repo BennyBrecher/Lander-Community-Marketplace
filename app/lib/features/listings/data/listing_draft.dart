@@ -1,28 +1,22 @@
-// A listing that is still being written on the post form: what has been filled in so far, what is still missing,
-// and how to turn it into a real Listing. Plain data, no UI.
+// A listing that is still being written on the post form: what has been filled in so far, what is wrong or still
+// missing (one plain sentence per field), and how to turn it into a real Listing. Plain data, no UI.
 //
 // Keeping the rules here (and not inside the form) means a test can check "is this ready to post?" without
-// drawing a screen.
+// drawing a screen, and the pretend server (listings_providers.dart, ListingWrites) checks the very same rules.
+//
+// SRS 3.2 (Posting an item) asks for: a name, a description, an image, a price that is a regular price, free, or
+// auction style (with a configurable minimum bid increase and a bid end date and time), a category and a
+// condition. SRS 4.1.1 (form feedback): required fields are marked before posting, and a rejected field is named
+// with a plain sentence while everything else typed is kept.
 import 'package:flutter/foundation.dart';
 
 import 'listing.dart';
 import 'listing_categories.dart';
 import 'listing_photo.dart';
+import 'listing_words.dart';
 
-/// How a listing is sold.
-enum SaleKind {
-  /// One price. The buyer messages the seller.
-  fixed('Fixed price'),
-
-  /// Buyers bid until a closing time.
-  auction('Auction');
-
-  const SaleKind(this.label);
-
-  final String label;
-}
-
-/// How long an auction runs. A short list to choose from is quicker on a phone than a date picker.
+/// Quick choices for when bidding ends, beside the date-and-time picker. Tapping one is quicker on a phone than
+/// turning the picker's wheels.
 enum AuctionLength {
   sixHours('6 hours', Duration(hours: 6)),
   oneDay('1 day', Duration(days: 1)),
@@ -35,8 +29,20 @@ enum AuctionLength {
   final Duration duration;
 }
 
+/// The soonest and the latest an auction may end, counted from the moment it is posted (Benny's open question 5;
+/// the plan's default is the range the four quick choices already covered).
+const Duration shortestAuction = Duration(hours: 1);
+const Duration longestAuction = Duration(days: 7);
+
 /// The longest a title may be (spec 4.7).
 const int titleMaxLength = 80;
+
+/// The largest minimum increase the form accepts, in dollars.
+const int largestBidIncrease = 1000;
+
+/// The fields of the form that can be wrong, in the order the form shows them. Their names are the keys an
+/// Invalid outcome uses, so a problem found by the pretend server lands under the same field.
+enum DraftField { title, category, format, price, increase, endTime }
 
 /// What the form holds. Every change makes a NEW draft (`copyWith`), so Flutter can tell that something changed.
 @immutable
@@ -45,10 +51,11 @@ class ListingDraft {
     this.title = '',
     this.category,
     this.condition = ListingCondition.good,
-    this.saleKind = SaleKind.fixed,
+    this.format = SaleFormat.priced,
     this.priceText = '',
-    this.free = false,
+    this.increaseText = '$defaultBidIncrease',
     this.auctionLength = AuctionLength.oneDay,
+    this.endsAt,
     this.course = '',
     this.majors = const <String>{},
     this.pickupSpot,
@@ -61,14 +68,23 @@ class ListingDraft {
   /// Null until the student picks one.
   final ListingCategory? category;
   final ListingCondition condition;
-  final SaleKind saleKind;
 
-  /// The price exactly as typed. For an auction it is the starting bid.
+  /// Price, Free or Auction: the three-way switch (SRS 3.2, 4A to 4C).
+  final SaleFormat format;
+
+  /// The price exactly as typed. For an auction it is the starting bid. Kept while the switch is on Free, so
+  /// switching back finds it still there.
   final String priceText;
 
-  /// True when the item is given away. An auction cannot be free.
-  final bool free;
-  final AuctionLength auctionLength;
+  /// The minimum bid increase exactly as typed (auctions only). Starts at $5.
+  final String increaseText;
+
+  /// The quick choice for when bidding ends, or null when an exact date and time was picked instead ([endsAt]).
+  final AuctionLength? auctionLength;
+
+  /// The exact date and time bidding ends, when one was picked (or the auction being edited already had one).
+  final DateTime? endsAt;
+
   final String course;
   final Set<String> majors;
 
@@ -76,69 +92,122 @@ class ListingDraft {
   final String? pickupSpot;
   final String description;
 
-  /// The photo chosen from the phone's library, or null for "let LCM draw one".
+  /// The photo chosen from the phone, or null for "let LCM draw one".
   final ListingPhoto? photo;
 
-  /// The form filled in from an existing listing, for editing it. An auction keeps its kind and shows its
-  /// starting price; a free item comes back with the Free switch on.
-  factory ListingDraft.fromListing(Listing listing) => ListingDraft(
-        title: listing.title,
-        category: listing.category,
-        condition: listing.condition,
-        saleKind: listing.auction == null ? SaleKind.fixed : SaleKind.auction,
-        priceText: listing.price == 0 ? '' : '${listing.price}',
-        free: listing.isFree,
-        course: listing.course ?? '',
-        majors: Set<String>.of(listing.majors),
-        pickupSpot: listing.pickupSpot,
-        description: listing.description,
-        photo: listing.photo,
-      );
+  /// The form filled in from an existing listing, for editing it. An auction keeps its kind, its starting price,
+  /// its minimum increase and its end time.
+  factory ListingDraft.fromListing(Listing listing) {
+    final Auction? auction = listing.auction;
+    return ListingDraft(
+      title: listing.title,
+      category: listing.category,
+      condition: listing.condition,
+      format: listing.format,
+      priceText: listing.price == 0 ? '' : '${listing.price}',
+      increaseText: '${auction?.minIncrease ?? defaultBidIncrease}',
+      auctionLength: auction == null ? AuctionLength.oneDay : null,
+      endsAt: auction?.endsAt,
+      course: listing.course ?? '',
+      majors: Set<String>.of(listing.majors),
+      pickupSpot: listing.pickupSpot,
+      description: listing.description,
+      photo: listing.photo,
+    );
+  }
 
-  bool get isAuction => saleKind == SaleKind.auction;
+  bool get isAuction => format == SaleFormat.auction;
 
-  /// True when the item costs nothing: the Free switch is on and it is not an auction.
-  bool get isFree => free && !isAuction;
+  bool get isFree => format == SaleFormat.free;
 
   /// The typed price as whole dollars, or null when it is not a usable number. "$12", "12.00" and " 12 " all
-  /// give 12. A price of zero is not accepted here: that is what the Free switch is for.
-  int? get price {
-    final String digits = priceText.trim().replaceAll(RegExp(r'[$,\s]'), '');
+  /// give 12. A price of zero is not accepted here: that is what Free is for.
+  int? get price => _wholeDollars(priceText, most: 100000);
+
+  /// The typed minimum increase as whole dollars, or null when it is not a usable number.
+  int? get increase => _wholeDollars(increaseText, most: largestBidIncrease);
+
+  static int? _wholeDollars(String text, {required int most}) {
+    final String digits = text.trim().replaceAll(RegExp(r'[$,\s]'), '');
     if (digits.isEmpty) return null;
     final double? value = double.tryParse(digits);
-    if (value == null || value <= 0 || value > 100000) return null;
+    if (value == null || value <= 0 || value > most) return null;
     return value.round();
   }
 
-  /// What is still needed before the listing can be posted, in the order the form shows it. Empty = ready.
-  List<String> get missing => <String>[
-        if (title.trim().isEmpty) 'a title',
-        if (category == null) 'a category',
-        if (!isFree && price == null) isAuction ? 'a starting bid' : 'a price, or Free',
-      ];
+  /// When bidding ends if the listing is posted at [now]: the picked date and time, or [now] plus the quick choice.
+  DateTime endTime(DateTime now) => endsAt ?? now.add((auctionLength ?? AuctionLength.oneDay).duration);
 
-  bool get isReady => missing.isEmpty;
+  /// What is wrong, one plain sentence per field, in the form's order. Empty = ready to post.
+  ///
+  /// [now] is when it would be posted (the end time is checked against it). [editing] is the listing being edited,
+  /// if any: its own end time is accepted unchanged even when it is now less than an hour away, and an auction
+  /// that already has bids must stay an auction.
+  Map<DraftField, String> problems({required DateTime now, Listing? editing}) {
+    final Auction? before = editing?.auction;
+    final Map<DraftField, String> found = <DraftField, String>{};
+    if (title.trim().isEmpty) found[DraftField.title] = 'Give the item a name.';
+    if (category == null) found[DraftField.category] = 'Choose a category.';
+    if (before != null && before.bidCount > 0 && !isAuction) {
+      found[DraftField.format] = 'This auction already has ${bidCountWords(before.bidCount)}, so it stays an auction.';
+    }
+    if (format == SaleFormat.priced && price == null) {
+      found[DraftField.price] = 'Type a price in whole dollars, or choose Free.';
+    }
+    if (isAuction) {
+      if (price == null) found[DraftField.price] = 'Type a starting bid in whole dollars.';
+      if (increase == null) {
+        found[DraftField.increase] = 'Type a minimum bid increase between \$1 and \$$largestBidIncrease.';
+      }
+      final DateTime end = endTime(now);
+      final bool unchanged = before != null && end == before.endsAt;
+      final bool tooSoon = end.isBefore(now.add(shortestAuction));
+      // A minute of slack, so "1 week" picked a moment ago still counts as within a week.
+      final bool tooLate = end.isAfter(now.add(longestAuction + const Duration(minutes: 1)));
+      if (!unchanged && (tooSoon || tooLate)) {
+        found[DraftField.endTime] = 'Choose an end time between 1 hour and 1 week from now.';
+      }
+    }
+    return found;
+  }
+
+  /// The short name of what is still needed in each field, for the line above the Post button.
+  String _neededWords(DraftField field) => switch (field) {
+        DraftField.title => 'a title',
+        DraftField.category => 'a category',
+        DraftField.format => 'the Auction format',
+        DraftField.price => isAuction ? 'a starting bid' : 'a price, or Free',
+        DraftField.increase => 'a minimum increase',
+        DraftField.endTime => 'an end time',
+      };
+
+  /// What is still needed, in the form's order, as short words ("a title", "a category"). Empty = ready.
+  List<String> missingAt(DateTime now, {Listing? editing}) =>
+      <String>[for (final DraftField f in problems(now: now, editing: editing).keys) _neededWords(f)];
 
   /// "Still needed: a title, a category and a price, or Free." Empty when nothing is missing.
-  String get missingSentence {
-    final List<String> parts = missing;
+  String missingSentenceAt(DateTime now, {Listing? editing}) {
+    final List<String> parts = missingAt(now, editing: editing);
     if (parts.isEmpty) return '';
     if (parts.length == 1) return 'Still needed: ${parts.single}.';
     return 'Still needed: ${parts.sublist(0, parts.length - 1).join(', ')} and ${parts.last}.';
   }
 
-  /// The finished listing. Call only when [isReady]. [pickupFallback] is used when no spot was picked.
-  /// [postedAt] keeps an edited listing's original posting time; a new listing is posted at [now].
+  /// The finished listing. Call only when [problems] is empty. [pickupFallback] is used when no spot was picked.
+  /// [editing] is the listing being edited: it keeps its posting time and, for an auction, its bids.
   Listing toListing({
     required String id,
     required Seller seller,
     required DateTime now,
     required String pickupFallback,
-    DateTime? postedAt,
+    required String tenantId,
+    Listing? editing,
   }) {
-    assert(isReady, 'toListing was called on a draft that is missing: $missing');
+    assert(problems(now: now, editing: editing).isEmpty, 'toListing was called on a draft with problems');
     final int amount = isFree ? 0 : price!;
     final String trimmedCourse = course.trim();
+    final Auction? before = editing?.auction;
+    final bool hasBids = before != null && before.bidCount > 0;
     return Listing(
       id: id,
       title: title.trim(),
@@ -148,13 +217,22 @@ class ListingDraft {
       description: description.trim(),
       seller: seller,
       pickupSpot: pickupSpot ?? pickupFallback,
-      postedAt: postedAt ?? now,
+      postedAt: editing?.postedAt ?? now,
       photoCount: photo == null ? 0 : 1,
       photo: photo,
       majors: majors.toList()..sort(),
       course: trimmedCourse.isEmpty ? null : trimmedCourse.toUpperCase(),
-      // A new auction opens at its starting bid with nobody bidding yet.
-      auction: isAuction ? Auction(currentBid: amount, bidCount: 0, endsAt: now.add(auctionLength.duration)) : null,
+      tenantId: tenantId,
+      // A new auction opens at its starting bid with nobody bidding yet. An edited auction that has bids keeps
+      // them: changing the starting bid then only changes what the listing says it started at.
+      auction: isAuction
+          ? Auction(
+              currentBid: hasBids ? before.currentBid : amount,
+              bidCount: hasBids ? before.bidCount : 0,
+              endsAt: endTime(now),
+              minIncrease: increase!,
+            )
+          : null,
     );
   }
 
@@ -162,10 +240,9 @@ class ListingDraft {
     String? title,
     ListingCategory? category,
     ListingCondition? condition,
-    SaleKind? saleKind,
+    SaleFormat? format,
     String? priceText,
-    bool? free,
-    AuctionLength? auctionLength,
+    String? increaseText,
     String? course,
     Set<String>? majors,
     String? pickupSpot,
@@ -177,10 +254,11 @@ class ListingDraft {
         title: title ?? this.title,
         category: category ?? this.category,
         condition: condition ?? this.condition,
-        saleKind: saleKind ?? this.saleKind,
+        format: format ?? this.format,
         priceText: priceText ?? this.priceText,
-        free: free ?? this.free,
-        auctionLength: auctionLength ?? this.auctionLength,
+        increaseText: increaseText ?? this.increaseText,
+        auctionLength: auctionLength,
+        endsAt: endsAt,
         course: course ?? this.course,
         majors: majors ?? this.majors,
         pickupSpot: pickupSpot ?? this.pickupSpot,
@@ -189,16 +267,39 @@ class ListingDraft {
         photo: removePhoto ? null : (photo ?? this.photo),
       );
 
+  /// The same draft ending after the quick choice [length] (and no exact date and time).
+  ListingDraft endingAfter(AuctionLength length) => _withEnd(length: length, at: null);
+
+  /// The same draft ending at the exact date and time [at].
+  ListingDraft endingAt(DateTime at) => _withEnd(length: null, at: at);
+
+  ListingDraft _withEnd({required AuctionLength? length, required DateTime? at}) => ListingDraft(
+        title: title,
+        category: category,
+        condition: condition,
+        format: format,
+        priceText: priceText,
+        increaseText: increaseText,
+        auctionLength: length,
+        endsAt: at,
+        course: course,
+        majors: majors,
+        pickupSpot: pickupSpot,
+        description: description,
+        photo: photo,
+      );
+
   @override
   bool operator ==(Object other) =>
       other is ListingDraft &&
       other.title == title &&
       other.category == category &&
       other.condition == condition &&
-      other.saleKind == saleKind &&
+      other.format == format &&
       other.priceText == priceText &&
-      other.free == free &&
+      other.increaseText == increaseText &&
       other.auctionLength == auctionLength &&
+      other.endsAt == endsAt &&
       other.course == course &&
       setEquals(other.majors, majors) &&
       other.pickupSpot == pickupSpot &&
@@ -210,10 +311,11 @@ class ListingDraft {
         title,
         category,
         condition,
-        saleKind,
+        format,
         priceText,
-        free,
+        increaseText,
         auctionLength,
+        endsAt,
         course,
         Object.hashAllUnordered(majors),
         pickupSpot,

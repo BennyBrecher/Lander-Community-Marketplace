@@ -1,0 +1,21 @@
+# A browser's Web Push subscription, registered when a student turns alerts on for a device.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: PushSubscription
+table: push_subscription
+serverOnly: true
+fields:
+  studentId: int, relation(parent=student, onDelete=NoAction), column=student_id
+  # The push service URL the browser supplied.
+  endpoint: String
+  p256dhKey: String, column=p256dh_key
+  authKey: String, column=auth_key
+  lastSuccessAt: DateTime?, column=last_success_at
+  failureCount: int, default=0, column=failure_count
+  revokedAt: DateTime?, column=revoked_at
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  push_subscription_endpoint_idx:
+    fields: endpoint
+    unique: true
+  push_subscription_student_id_idx:
+    fields: studentId

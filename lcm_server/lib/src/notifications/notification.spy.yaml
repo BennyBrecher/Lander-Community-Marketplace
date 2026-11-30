@@ -1,0 +1,21 @@
+# The in-app notification list. A Web Push alert is an extra delivery of a row, never the only copy.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: Notification
+table: notification
+serverOnly: true
+fields:
+  recipientId: int, relation(parent=student, onDelete=NoAction), column=recipient_id
+  # Who caused it; null for system events.
+  actorId: int?, relation(parent=student, onDelete=NoAction), column=actor_id
+  kind: NotificationKind
+  subjectKind: NotificationSubjectKind, column=subject_kind
+  subjectId: int, column=subject_id
+  readAt: DateTime?, column=read_at
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  notification_bell_idx:
+    fields: recipientId, createdAt
+  notification_unread_idx:
+    fields: recipientId, readAt
+  notification_actor_id_idx:
+    fields: actorId

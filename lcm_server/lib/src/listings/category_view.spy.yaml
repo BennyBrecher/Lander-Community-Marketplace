@@ -1,0 +1,10 @@
+# One category of the shared taxonomy, as the app sees it.
+class: CategoryView
+fields:
+  id: int
+  parentId: int?
+  kind: CategoryKind
+  slug: String
+  name: String
+  sortOrder: int
+  freeOnly: bool

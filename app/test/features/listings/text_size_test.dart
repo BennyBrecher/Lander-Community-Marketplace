@@ -12,7 +12,7 @@ void main() {
   Future<void> pumpAtTwoHundredPercent(WidgetTester tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
   }
 
   testOnPhone('Home at 200 % text: every row grows with its words and nothing overflows', (

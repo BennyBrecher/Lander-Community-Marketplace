@@ -1,0 +1,201 @@
+# Builds LCM's three container images on GitHub's computers and stores them in GitHub's registry (ghcr.io).
+#
+# Why here and not on the EC2 machine: the machine has 2 GiB of memory and is busy serving students, so it only
+# downloads finished images and runs them. Nothing is compiled there, and it holds no GitHub login, because the
+# images are public and anyone may download them. (They contain only what the public repository already shows;
+# every password lives in the .env file on the machine, never in an image.)
+#
+# What starts it: a push to the main branch that changes the app, the server, the generated client, or the deploy
+# files. It can also be started by hand: Actions tab, "Build images", Run workflow.
+#
+# What comes out, each tagged twice, as "latest" and as the commit id:
+#   ghcr.io/bennybrecher/lcm-server     the Serverpod server
+#   ghcr.io/bennybrecher/lcm-keycloak   Keycloak with LCM's realm file
+#   ghcr.io/bennybrecher/lcm-caddy      Caddy with LCM's routing rules and the Flutter web app
+#
+# After a green run, the machine picks the new images up with two commands (docs/ops/aws-setup.md, steps 22 and 23).
+
+name: Build images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "lcm_server/**"
+      - "lcm_client/**"
+      - "deploy/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".github/workflows/images.yml"
+  workflow_dispatch:
+
+# What this workflow may do with the repository's built-in token: read the code and write packages (images).
+permissions:
+  contents: read
+  packages: write
+
+# A newer push replaces a build that is still running, so two builds never race to publish "latest".
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Registry addresses must be lower case, so the account name is written out here.
+  IMAGE_PREFIX: ghcr.io/bennybrecher
+  # The Flutter release the app is developed with.
+  FLUTTER_VERSION: "3.47.2"
+  # The four facts the web app is built with. None is a secret: each is a public address or a public name.
+  LCM_API_URL: https://api.lcmarketplace.com/
+  LCM_AUTH_ISSUER: https://lcmarketplace.com/auth/realms/lcm
+  LCM_AUTH_CLIENT_ID: lcm-app
+
+jobs:
+  # 1. Compile the Flutter app into the static files a browser downloads. The files are the same for every kind
+  #    of computer, so an ordinary runner builds them and hands them to the Caddy job below.
+  web:
+    name: Flutter web app
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Download the app's packages
+        working-directory: app
+        run: flutter pub get
+
+      # LCM_BACKEND=server makes the app talk to the real server instead of its built-in pretend data.
+      # --no-web-resources-cdn keeps Flutter's drawing engine in LCM's own files instead of fetching it from a
+      # Google address, so a filtered campus network that blocks that address cannot break the app (SDD CC1).
+      - name: Build the web app
+        working-directory: app
+        run: >
+          flutter build web --release --no-web-resources-cdn
+          --dart-define=LCM_BACKEND=server
+          --dart-define=LCM_API_URL=${{ env.LCM_API_URL }}
+          --dart-define=LCM_AUTH_ISSUER=${{ env.LCM_AUTH_ISSUER }}
+          --dart-define=LCM_AUTH_CLIENT_ID=${{ env.LCM_AUTH_CLIENT_ID }}
+
+      - name: Hand the built files to the Caddy job
+        uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: app/build/web
+          if-no-files-found: error
+          retention-days: 7
+
+  # 2. The server image. The EC2 machine has an ARM processor (t4g), so the three images are built on GitHub's
+  #    ARM runners; a program compiled there runs on the machine unchanged.
+  server:
+    name: Server image
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Sign in to GitHub's registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepare the image builder
+        uses: docker/setup-buildx-action@v4
+
+      # Serverpod's own Dockerfile compiles the server into one program and packs it with its migrations.
+      # It is built from the repository root because it needs the root pubspec.lock.
+      - name: Build and publish
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: lcm_server/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE_PREFIX }}/lcm-server:latest
+            ${{ env.IMAGE_PREFIX }}/lcm-server:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+  # 3. The Keycloak image: Keycloak built for PostgreSQL and the /auth path, plus LCM's realm file.
+  keycloak:
+    name: Keycloak image
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Sign in to GitHub's registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepare the image builder
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build and publish
+        uses: docker/build-push-action@v7
+        with:
+          context: deploy/keycloak
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE_PREFIX }}/lcm-keycloak:latest
+            ${{ env.IMAGE_PREFIX }}/lcm-keycloak:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+  # 4. The Caddy image: Caddy, LCM's routing rules, and the web files from job 1.
+  caddy:
+    name: Caddy image
+    needs: web
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      # The Dockerfile in deploy/caddy copies a folder named web that sits beside it.
+      - name: Fetch the built web app
+        uses: actions/download-artifact@v8
+        with:
+          name: web
+          path: deploy/caddy/web
+
+      - name: Sign in to GitHub's registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepare the image builder
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build and publish
+        uses: docker/build-push-action@v7
+        with:
+          context: deploy/caddy
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE_PREFIX }}/lcm-caddy:latest
+            ${{ env.IMAGE_PREFIX }}/lcm-caddy:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}

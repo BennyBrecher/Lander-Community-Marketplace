@@ -1,0 +1,18 @@
+# A student's decaying interest score in one category (SDD 4.7). The SDD's key is (student_id, category_id); here a unique index.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: UserCategoryInterest
+table: user_category_interest
+serverOnly: true
+fields:
+  studentId: int, relation(parent=student, onDelete=NoAction), column=student_id
+  categoryId: int, relation(parent=category, onDelete=NoAction), column=category_id
+  score: double, default=0.0
+  # Decay is applied from this time.
+  updatedAt: DateTime, default=now, column=updated_at
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  user_category_interest_pair_idx:
+    fields: studentId, categoryId
+    unique: true
+  user_category_interest_top_idx:
+    fields: studentId, score

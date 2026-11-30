@@ -1,0 +1,30 @@
+# An item for sale. Fixed-price and free listings live here alone; an auction listing also has one auction row.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: Listing
+table: listing
+serverOnly: true
+fields:
+  collegeId: int, relation(parent=college, onDelete=NoAction), column=college_id
+  sellerId: int, relation(parent=student, onDelete=NoAction), column=seller_id
+  categoryId: int, relation(parent=category, onDelete=NoAction), column=category_id
+  title: String
+  description: String
+  condition: ListingCondition
+  saleFormat: SaleFormat, column=sale_format
+  # Fixed-price listings only.
+  priceCents: int?, column=price_cents
+  status: ListingStatus, default=available
+  unlistedAt: DateTime?, column=unlisted_at
+  # unlisted_at plus 30 days; the retention sweep deletes the row and its photos after this.
+  deleteAfter: DateTime?, column=delete_after
+  updatedAt: DateTime, default=now, column=updated_at
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  listing_browse_idx:
+    fields: collegeId, status, categoryId, createdAt
+  listing_seller_id_idx:
+    fields: sellerId
+  listing_category_id_idx:
+    fields: categoryId
+  listing_delete_after_idx:
+    fields: deleteAfter

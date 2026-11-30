@@ -1,0 +1,19 @@
+# `dart test`. Ports are 0 so every test group gets a free port; Serverpod starts its own PostgreSQL in
+# .serverpod/test and gives each test group an empty database of its own.
+
+apiServer:
+  port: 0
+  publicHost: localhost
+  publicPort: 0
+  publicScheme: http
+
+database:
+  host: localhost
+  port: 0
+  name: lcm_test
+  user: postgres
+  dataPath: .serverpod/test/pgdata
+
+sessionLogs:
+  persistentEnabled: false
+  consoleEnabled: false

@@ -47,6 +47,8 @@
 			</array>
 		</dict>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>LCM uses the camera only when you choose Take photo for a listing.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>LCM shows the photo you choose on your listing.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

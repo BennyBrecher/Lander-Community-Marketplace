@@ -1,0 +1,9 @@
+# What a tap on a notification opens.
+enum: NotificationSubjectKind
+serialized: byName
+values:
+  - listing
+  - auction
+  - service
+  - looking_for
+  - conversation

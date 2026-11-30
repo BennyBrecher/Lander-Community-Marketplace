@@ -15,3 +15,21 @@ final sharedPreferencesProvider = Provider<SharedPreferences>(
     'sharedPreferencesProvider.overrideWithValue(prefs) to ProviderScope / ProviderContainer.',
   ),
 );
+
+/// Moves a list an earlier build kept ONCE for the whole phone, under [perPhoneKey], into one student's own list
+/// under [accountKey], and removes the phone-wide copy, so no other student on the phone ever sees it. Nothing
+/// happens once the phone-wide copy is gone. Returns the student's list, the moved entries added at the end.
+///
+/// Used in SRS slice 5, when bookmarks and recent searches became each student's own (SRS 3.3: a bookmark is kept
+/// "in the user's archive collection"): the student signed in when the new build first opens gets what the phone
+/// had, or, if nobody is signed in then, the first student to sign in.
+List<String> takePerPhoneList(SharedPreferences prefs, {required String perPhoneKey, required String accountKey}) {
+  final List<String> own = prefs.getStringList(accountKey) ?? const <String>[];
+  final List<String>? perPhone = prefs.getStringList(perPhoneKey);
+  if (perPhone == null) return own;
+  final List<String> merged = <String>{...own, ...perPhone}.toList();
+  // Both writes finish in the background; the list returned is already the merged one.
+  prefs.setStringList(accountKey, merged).ignore();
+  prefs.remove(perPhoneKey).ignore();
+  return merged;
+}

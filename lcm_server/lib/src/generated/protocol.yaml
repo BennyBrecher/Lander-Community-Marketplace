@@ -1,0 +1,29 @@
+account:
+  - getMe:
+  - completeOnboarding:
+  - updateMyProfile:
+  - listMyPosts:
+listings:
+  - listCategories:
+  - searchListings:
+  - getListing:
+  - createListing:
+  - updateMyListing:
+  - delistMyListing:
+chat:
+  - listMyConversations:
+  - startConversation:
+  - getMessages:
+  - sendMessage:
+  - markConversationRead:
+  - watchConversation:
+  - watchMyConversations:
+  - pinConversation:
+  - deleteMyConversation:
+notifications:
+  - listMyNotifications:
+  - markNotificationRead:
+  - registerPushSubscription:
+  - setNotificationSetting:
+operations:
+  - getSystemStatus:

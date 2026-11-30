@@ -1,0 +1,17 @@
+# One student's view of one listing on one day, so a view scores at most once a day. The SDD's key is (student_id, listing_id, viewed_on); here a unique index.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: ListingView
+table: listing_view
+serverOnly: true
+fields:
+  studentId: int, relation(parent=student, onDelete=NoAction), column=student_id
+  listingId: int, relation(parent=listing, onDelete=NoAction), column=listing_id
+  # The UTC day of the view, at midnight. The SDD draws a date; Serverpod stores a timestamp.
+  viewedOn: DateTime, column=viewed_on
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  listing_view_day_idx:
+    fields: studentId, listingId, viewedOn
+    unique: true
+  listing_view_listing_id_idx:
+    fields: listingId

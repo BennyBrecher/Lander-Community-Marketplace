@@ -1,0 +1,63 @@
+# Caddy is LCM's public entrance (SDD D3, 10.1 and 10.2). Of LCM's programs it alone accepts traffic from the
+# internet. It fetches and renews the HTTPS certificates by itself, serves the Flutter web files, and passes two
+# kinds of request on to private containers: sign-in pages to Keycloak, and API calls to Serverpod.
+# The names keycloak and serverpod below are the service names in compose.yaml; Docker turns each into the
+# private address of that container.
+
+# www is only a second spelling of the site. It sends the browser to the real address.
+www.lcmarketplace.com {
+	redir https://lcmarketplace.com{uri} permanent
+}
+
+# The site: the Flutter app at the root, Keycloak's pages under /auth.
+lcmarketplace.com {
+	encode zstd gzip
+
+	# Everything under /auth belongs to Keycloak (SDD table T-routes), so the app must never use a path there.
+	@keycloak_paths path /auth /auth/*
+	handle @keycloak_paths {
+		# "route" keeps the three rules below in exactly this order.
+		route {
+			# Keycloak keeps its own administrators in a realm named master. Nobody outside needs it.
+			@admin_realm path /auth/realms/master /auth/realms/master/*
+			respond @admin_realm 404
+
+			# The only three path groups Keycloak's reverse-proxy guide says to expose: the realm's sign-in and
+			# token addresses, the pages' styles and scripts, and the discovery documents.
+			@public path /auth/realms/* /auth/resources/* /auth/.well-known/*
+			reverse_proxy @public keycloak:8180
+
+			# Whatever is left under /auth is refused here and never reaches Keycloak: the admin console
+			# (/auth/admin), and the health and metrics pages.
+			respond 404
+		}
+	}
+
+	# Everything else is the Flutter web app.
+	handle {
+		root * /srv/web
+		header {
+			# Flutter's file names do not change between builds, so the browser must ask each time whether a
+			# file changed. It still reuses its copy when the answer is no.
+			Cache-Control "no-cache"
+			# Tell browsers to use HTTPS for this site for the next year, even if someone types http.
+			Strict-Transport-Security "max-age=31536000"
+			# Stop browsers from guessing a file's type from its content.
+			X-Content-Type-Options "nosniff"
+		}
+		# Any address that is not a real file opens the app, which then shows the right screen itself.
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+# The API: every app request and every live stream (SDD table T-paths). Caddy carries the long-lived stream
+# connections (WebSocket) through the same rule with no extra setting.
+api.lcmarketplace.com {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+	}
+	reverse_proxy serverpod:43891
+}

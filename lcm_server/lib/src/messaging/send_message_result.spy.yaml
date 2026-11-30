@@ -1,0 +1,5 @@
+# The answer of sendMessage: the saved message with its ID and time.
+class: SendMessageResult
+fields:
+  outcome: Outcome
+  message: MessageView?

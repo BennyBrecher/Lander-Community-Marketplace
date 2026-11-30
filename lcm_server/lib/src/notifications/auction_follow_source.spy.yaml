@@ -1,0 +1,6 @@
+# How a student came to follow an auction: by bidding, or by choosing to.
+enum: AuctionFollowSource
+serialized: byName
+values:
+  - bid
+  - chosen

@@ -2,6 +2,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lcm/features/auth/data/tenants.dart';
 import 'package:lcm/features/listings/data/demo_listings.dart';
 import 'package:lcm/features/listings/data/listing.dart';
 import 'package:lcm/features/listings/data/listing_categories.dart';
@@ -23,6 +24,7 @@ void main() {
       seller: currentStudent,
       now: DateTime(2026, 9, 30),
       pickupFallback: pickupSpots.first,
+      tenantId: landerCollegeId,
     );
     expect(listing.photo, photo);
     expect(listing.photoCount, 1);
@@ -36,31 +38,31 @@ void main() {
 
   test('an empty form needs a title, a category and a price, and says so in one sentence', () {
     const ListingDraft draft = ListingDraft();
-    expect(draft.isReady, isFalse);
-    expect(draft.missing, <String>['a title', 'a category', 'a price, or Free']);
-    expect(draft.missingSentence, 'Still needed: a title, a category and a price, or Free.');
+    expect(draft.problems(now: testNow), isNotEmpty);
+    expect(draft.missingAt(testNow), <String>['a title', 'a category', 'a price, or Free']);
+    expect(draft.missingSentenceAt(testNow), 'Still needed: a title, a category and a price, or Free.');
   });
 
   test('each thing filled in leaves the sentence shorter, until nothing is missing', () {
     ListingDraft draft = const ListingDraft(title: 'Desk lamp');
-    expect(draft.missingSentence, 'Still needed: a category and a price, or Free.');
+    expect(draft.missingSentenceAt(testNow), 'Still needed: a category and a price, or Free.');
     draft = draft.copyWith(category: ListingCategory.appliances);
-    expect(draft.missingSentence, 'Still needed: a price, or Free.');
+    expect(draft.missingSentenceAt(testNow), 'Still needed: a price, or Free.');
     draft = draft.copyWith(priceText: '12');
-    expect(draft.isReady, isTrue);
-    expect(draft.missingSentence, isEmpty);
+    expect(draft.problems(now: testNow), isEmpty);
+    expect(draft.missingSentenceAt(testNow), isEmpty);
   });
 
   test('a title of spaces is not a title', () {
-    expect(const ListingDraft(title: '   ').missing, contains('a title'));
+    expect(const ListingDraft(title: '   ').missingAt(testNow), contains('a title'));
   });
 
   test('Free stands in for a price, but an auction cannot be free', () {
-    const ListingDraft free = ListingDraft(title: 'Chairs', category: ListingCategory.other, free: true);
-    expect(free.isReady, isTrue);
-    final ListingDraft auction = free.copyWith(saleKind: SaleKind.auction);
+    const ListingDraft free = ListingDraft(title: 'Chairs', category: ListingCategory.other, format: SaleFormat.free);
+    expect(free.problems(now: testNow), isEmpty);
+    final ListingDraft auction = free.copyWith(format: SaleFormat.auction);
     expect(auction.isFree, isFalse);
-    expect(auction.missing, <String>['a starting bid']);
+    expect(auction.missingAt(testNow), <String>['a starting bid']);
   });
 
   test('a price is read as whole dollars; zero, words and huge numbers are refused', () {
@@ -90,6 +92,7 @@ void main() {
       seller: currentStudent,
       now: testNow,
       pickupFallback: pickupSpots.first,
+      tenantId: landerCollegeId,
     );
     expect(listing.title, 'Organic Chemistry, 3rd ed');
     expect(listing.price, 40);
@@ -107,12 +110,18 @@ void main() {
     const ListingDraft draft = ListingDraft(
       title: 'Mini fridge',
       category: ListingCategory.appliances,
-      saleKind: SaleKind.auction,
+      format: SaleFormat.auction,
       priceText: '30',
       auctionLength: AuctionLength.threeDays,
       pickupSpot: 'Lander lobby',
     );
-    final Listing listing = draft.toListing(id: 'new-1', seller: currentStudent, now: testNow, pickupFallback: 'x');
+    final Listing listing = draft.toListing(
+      id: 'new-1',
+      seller: currentStudent,
+      now: testNow,
+      pickupFallback: 'x',
+      tenantId: landerCollegeId,
+    );
     expect(listing.auction, isNotNull);
     expect(listing.auction!.currentBid, 30);
     expect(listing.auction!.bidCount, 0);
@@ -131,7 +140,13 @@ void main() {
         title: 'Desk lamp',
         category: ListingCategory.appliances,
         priceText: '12',
-      ).toListing(id: posted.nextId(), seller: currentStudent, now: testNow, pickupFallback: 'Lander lobby');
+      ).toListing(
+        id: posted.nextId(),
+        seller: currentStudent,
+        now: testNow,
+        pickupFallback: 'Lander lobby',
+        tenantId: landerCollegeId,
+      );
       posted.add(listing);
 
       expect(c.read(allListingsProvider).length, before + 1);
@@ -151,7 +166,13 @@ void main() {
               category: ListingCategory.textbooks,
               priceText: '5',
               majors: <String>{'Computer Science'},
-            ).toListing(id: 'new-1', seller: currentStudent, now: testNow, pickupFallback: 'Lander lobby'),
+            ).toListing(
+              id: 'new-1',
+              seller: currentStudent,
+              now: testNow,
+              pickupFallback: 'Lander lobby',
+              tenantId: landerCollegeId,
+            ),
           );
       final rows = c.read(homeRowsProvider);
       expect(rows[0].listings.any((Listing l) => l.id == 'new-1'), isFalse);
@@ -163,7 +184,7 @@ void main() {
   });
 
   test('recent searches: the last five, newest first, a repeat moves to the front', () async {
-    final ProviderContainer c = await makeContainer();
+    final ProviderContainer c = await makeContainer(signedIn: true);
     final RecentSearches recent = c.read(recentSearchesProvider.notifier);
     for (final String q in <String>['desk', 'lamp', '  ', 'suit', 'fridge', 'bike', 'DESK']) {
       recent.record(q);

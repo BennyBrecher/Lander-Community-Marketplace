@@ -1,14 +1,21 @@
-// The filters sheet: a glass panel that slides up over Home. It sets what Home shows: the order,
-// the categories, the top price, the condition and the major. Spec 4.5.
+// The filters sheet: a glass panel that slides up over Home. It sets what Home shows: the order, the categories,
+// the price range, the sale format, the major and the condition. Spec 4.5; SRS 3.3 (Filter) and 4.1.2 (search
+// controls: keyword, category, price range and format, each shown when active and clearable).
 //
-// It changes the app's one ListingFilters (listingFiltersProvider) as each chip is tapped, so the button at the
-// bottom can show a live count ("Show 23 listings") and Home is already right when the sheet closes. Nothing
-// inside the sheet is glass: glass on glass turns to mud, so the chips are flat ("inset chips").
-import 'package:flutter/widgets.dart';
+// It changes the app's one ListingFilters (listingFiltersProvider) as each chip is tapped or each price typed, so the
+// button at the bottom can show a live count ("Show 23 listings") and Home is already right when the sheet closes.
+// Nothing inside the sheet is glass: glass on glass turns to mud, so the chips are flat ("inset chips") and the two
+// price boxes are solid white.
+//
+// The categories are whatever listing_categories.dart holds: the chips are made by going through that list, and
+// nothing here names one.
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/glass/lcm_glass.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/error_line.dart';
 import '../../../core/widgets/fade_mask.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/inset_chip.dart';
@@ -18,8 +25,8 @@ import '../data/listing_categories.dart';
 import '../data/listing_filters.dart';
 import '../data/listings_providers.dart';
 
-/// The top prices the sheet offers, in dollars. 0 stands for "Free". These are the bands the WhatsApp research
-/// recommends (docs/research/whatsapp-chat-signal.md): most real posts were under $100.
+/// The top prices the sheet offers as shortcuts, in dollars. 0 stands for "Free". These are the bands the WhatsApp
+/// research recommends (docs/research/whatsapp-chat-signal.md): most real posts were under $100.
 const List<int> priceBands = <int>[0, 20, 50, 100, 250];
 
 /// The words on a price chip: "Free", "Under $20".
@@ -28,8 +35,16 @@ String priceBandLabel(int band) => band == 0 ? 'Free' : 'Under \$$band';
 /// The highest price a band lets through, in whole dollars. "Under $20" stops at $19; "Free" at $0.
 int maxPriceForBand(int band) => band == 0 ? 0 : band - 1;
 
-/// The words for a top price the filters hold: 19 gives "Under $20", 0 gives "Free".
-String maxPriceLabel(int maxPrice) => priceBandLabel(maxPrice == 0 ? 0 : maxPrice + 1);
+/// The words for a price range the filters hold, for the chip on Home: a band's own words when the range is
+/// exactly a band ("Under $20", "Free"), otherwise "$10 to $50", "$10 and up" or "Up to $35". Null for no range.
+String? priceRangeLabel(int? min, int? max) {
+  if ((min == null || min == 0) && max != null) {
+    for (final int band in priceBands) {
+      if (max == maxPriceForBand(band)) return priceBandLabel(band);
+    }
+  }
+  return priceRangeWords(min, max);
+}
 
 /// What the button at the bottom of the sheet says for [count] matches.
 String showListingsLabel(int count) => switch (count) {
@@ -59,12 +74,14 @@ class FiltersSheet extends ConsumerWidget {
   /// The pinned footer: 12 above the 56-point button, 24 under it.
   static const double footerHeight = AppSpace.s12 + AppCards.formRow + AppSpace.s24;
 
-  /// How tall the sheet rests, in points: just tall enough that its list ends in the gap after the PRICE chips.
+  /// How tall the sheet rests, in points: just tall enough that its list ends in a gap between two sections.
   ///
   /// So at rest every heading on show has its first row of chips whole under it, and nothing is left half-hidden
-  /// in the fade above the button (review round 2, capture 07: the PRICE chips peeked out as a row of tops).
-  /// Worked out from the same sizes the list is drawn with, at the phone's text size and width. Never more than
-  /// 85 % of the screen; the rest of the list is a scroll away.
+  /// in the fade above the button (review round 2, capture 07: the PRICE chips peeked out as a row of tops). It
+  /// ends after the PRICE section when that fits in 85 % of the screen, and otherwise after the CATEGORY chips
+  /// (since SRS slice 2 the price section has two boxes as well as its chips, and the sort list a fifth row, so at
+  /// the reference phone's text size it rests after CATEGORY; PRICE and FORMAT are one short scroll away). Worked
+  /// out from the same sizes the list is drawn with, at the phone's text size and width.
   static double restingHeight(BuildContext context, ListingFilters filters) {
     final Size screen = MediaQuery.sizeOf(context);
     final TextScaler scaler = MediaQuery.textScalerOf(context);
@@ -86,22 +103,20 @@ class FiltersSheet extends ConsumerWidget {
       maxWidth: listWidth,
       scaler: scaler,
       base: base,
-      ticked: <String>{filters.maxPrice == null ? 'Any' : maxPriceLabel(filters.maxPrice!)},
+      ticked: <String>{priceRangeLabel(filters.minPrice, filters.maxPrice) ?? 'Any'},
     );
-    final double list = AppMetrics.chromeFade +
-        label +
-        ListingSort.values.length * sortRow +
-        AppSpace.s24 +
-        label +
-        categories +
-        AppSpace.s24 +
-        label +
-        prices +
-        // The list's own fade above the button, which the price chips must stay clear of.
-        AppMetrics.chromeFade;
-    final double wanted = headerHeight + list + footerHeight;
+    final double boxRow = lineOf(AppType.body) + 2 * AppSpace.s16 > AppCards.formRow
+        ? lineOf(AppType.body) + 2 * AppSpace.s16
+        : AppCards.formRow;
+    final double throughCategories =
+        AppMetrics.chromeFade + label + ListingSort.values.length * sortRow + AppSpace.s24 + label + categories;
+    final double throughPrices = throughCategories + AppSpace.s24 + label + boxRow + AppSpace.s12 + prices;
+    // The list's own fade above the button, which the last chips on show must stay clear of.
+    double sheetFor(double list) => headerHeight + list + AppMetrics.chromeFade + footerHeight;
     final double most = screen.height * 0.85;
-    return wanted < most ? wanted : most;
+    if (sheetFor(throughPrices) <= most) return sheetFor(throughPrices);
+    final double afterCategories = sheetFor(throughCategories);
+    return afterCategories < most ? afterCategories : most;
   }
 
   @override
@@ -110,6 +125,9 @@ class FiltersSheet extends ConsumerWidget {
     final ListingFiltersNotifier change = ref.read(listingFiltersProvider.notifier);
     final List<String> majors = ref.watch(listingMajorsProvider);
     final int count = ref.watch(visibleListingCountProvider);
+    // The keyboard (for the price boxes) covers the bottom of a glass sheet, so the list gets that much more room
+    // at its end and the box being typed in can scroll up above the keyboard.
+    final double keyboard = MediaQuery.viewInsetsOf(context).bottom;
 
     void tapped(VoidCallback act) {
       playHaptic(ref, Haptic.selection);
@@ -141,16 +159,17 @@ class FiltersSheet extends ConsumerWidget {
         ),
         // The list dissolves over 16 points at its top and bottom, so a row is never sliced by the header or by
         // the button: it fades out first. The list's own padding is as long as the fade, so at rest (and at the
-        // very end of the list) nothing is dimmed, and the sheet rests at a height that ends between two rows
+        // very end of the list) nothing is dimmed, and the sheet rests at a height that ends between two sections
         // (restingHeight).
         Expanded(
           child: FadeMask(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.fromLTRB(
                 AppSpace.s24,
                 AppMetrics.chromeFade,
                 AppSpace.s24,
-                AppMetrics.chromeFade,
+                AppMetrics.chromeFade + keyboard,
               ),
               children: <Widget>[
                 const _SectionLabel('Sort by'),
@@ -176,20 +195,35 @@ class FiltersSheet extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSpace.s24),
                 const _SectionLabel('Price'),
+                _PriceRange(keyboard: keyboard),
+                const SizedBox(height: AppSpace.s12),
                 InsetChipWrap(
                   children: <Widget>[
                     InsetChip(
                       key: const Key('filter-price-any'),
                       label: 'Any',
-                      selected: filters.maxPrice == null,
+                      selected: !filters.hasPriceRange,
                       onTap: () => tapped(change.setPriceRange),
                     ),
                     for (final int band in priceBands)
                       InsetChip(
                         key: Key('filter-price-$band'),
                         label: priceBandLabel(band),
-                        selected: filters.maxPrice == maxPriceForBand(band),
+                        selected: (filters.minPrice ?? 0) == 0 && filters.maxPrice == maxPriceForBand(band),
                         onTap: () => tapped(() => change.setPriceRange(max: maxPriceForBand(band))),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.s24),
+                const _SectionLabel('Format'),
+                InsetChipWrap(
+                  children: <Widget>[
+                    for (final SaleFormat format in SaleFormat.values)
+                      InsetChip(
+                        key: Key('filter-format-${format.name}'),
+                        label: format.filterLabel,
+                        selected: filters.formats.contains(format),
+                        onTap: () => tapped(() => change.toggleFormat(format)),
                       ),
                   ],
                 ),
@@ -233,6 +267,156 @@ class FiltersSheet extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The two price boxes, "From $" and "To $", in whole dollars. What is typed sets the range at once (so the count
+/// on the button follows); a chip below, or Reset, writes its range back into the boxes.
+class _PriceRange extends ConsumerStatefulWidget {
+  const _PriceRange({required this.keyboard});
+
+  /// How tall the keyboard is right now (0 when it is down), so a box scrolls clear of it.
+  final double keyboard;
+
+  @override
+  ConsumerState<_PriceRange> createState() => _PriceRangeState();
+}
+
+class _PriceRangeState extends ConsumerState<_PriceRange> {
+  late final TextEditingController _min =
+      TextEditingController(text: _words(ref.read(listingFiltersProvider).minPrice));
+  late final TextEditingController _max =
+      TextEditingController(text: _words(ref.read(listingFiltersProvider).maxPrice));
+
+  static String _words(int? dollars) => dollars == null ? '' : '$dollars';
+
+  static int? _dollars(String text) => int.tryParse(text.trim());
+
+  @override
+  void dispose() {
+    _min.dispose();
+    _max.dispose();
+    super.dispose();
+  }
+
+  void _typed() {
+    ref.read(listingFiltersProvider.notifier).setPriceRange(min: _dollars(_min.text), max: _dollars(_max.text));
+  }
+
+  /// Puts [value] in [box] when the box does not already say it (so typing is never interrupted).
+  static void _show(TextEditingController box, int? value) {
+    if (_dollars(box.text) != value) box.text = _words(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // A chip or Reset changed the range: write it into the boxes.
+    ref.listen<ListingFilters>(listingFiltersProvider, (ListingFilters? before, ListingFilters now) {
+      _show(_min, now.minPrice);
+      _show(_max, now.maxPrice);
+    });
+    final ListingFilters filters = ref.watch(listingFiltersProvider);
+    final int? min = filters.minPrice;
+    final int? max = filters.maxPrice;
+    final bool backwards = min != null && max != null && min > max;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: _PriceBox(
+                key: const Key('filter-price-min'),
+                controller: _min,
+                placeholder: 'From',
+                spoken: 'Lowest price, in dollars',
+                error: backwards,
+                keyboard: widget.keyboard,
+                onChanged: _typed,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8),
+              child: Text('to', style: AppType.subhead.copyWith(color: AppColors.inkSecondary)),
+            ),
+            Expanded(
+              child: _PriceBox(
+                key: const Key('filter-price-max'),
+                controller: _max,
+                placeholder: 'To',
+                spoken: 'Highest price, in dollars',
+                error: backwards,
+                keyboard: widget.keyboard,
+                onChanged: _typed,
+              ),
+            ),
+          ],
+        ),
+        if (backwards) ...<Widget>[
+          const SizedBox(height: AppSpace.s8),
+          const ErrorLine('The lowest price is above the highest. Lower "From" or raise "To".'),
+        ],
+      ],
+    );
+  }
+}
+
+/// One price box: solid white with an outline (red while the range is backwards), a dollar sign in front, the
+/// number keypad, whole dollars only.
+class _PriceBox extends StatelessWidget {
+  const _PriceBox({
+    required this.controller,
+    required this.placeholder,
+    required this.spoken,
+    required this.error,
+    required this.keyboard,
+    required this.onChanged,
+    super.key,
+  });
+
+  final TextEditingController controller;
+  final String placeholder;
+  final String spoken;
+  final bool error;
+  final double keyboard;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: spoken,
+      textField: true,
+      child: CupertinoTextField(
+        controller: controller,
+        placeholder: placeholder,
+        placeholderStyle: AppType.body.copyWith(color: AppColors.inkTertiary),
+        style: AppType.body,
+        cursorColor: AppColors.brandBlue,
+        keyboardType: TextInputType.number,
+        inputFormatters: <TextInputFormatter>[
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(6),
+        ],
+        // The number keypad has no return key: tapping anywhere else puts it away.
+        onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+        // Keeps the box clear of the keyboard, which covers the bottom of the sheet.
+        scrollPadding: EdgeInsets.only(bottom: keyboard + AppSpace.s24),
+        prefix: Padding(
+          padding: const EdgeInsets.only(left: AppSpace.s16),
+          child: Text('\$', style: AppType.body.copyWith(color: AppColors.inkSecondary)),
+        ),
+        padding: const EdgeInsets.fromLTRB(AppSpace.s4, AppSpace.s16, AppSpace.s16, AppSpace.s16),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.field),
+          border: Border.all(
+            color: error ? AppColors.danger : AppColors.fieldBorder,
+            width: error ? AppGate.errorOutline : 1,
+          ),
+        ),
+        onChanged: (_) => onChanged(),
+      ),
     );
   }
 }

@@ -1,8 +1,11 @@
 // The shell: the frame every tab screen sits inside. A glass header across the top (account, the page's name,
 // settings) and a floating glass tab bar at the bottom, with the current tab's page scrolling under both.
 //
-// It follows the whiteboard exactly: account top-left, the title in the middle, the gear top-right, and three
-// things at the bottom in this order - Services, Home, Saved. Spec 4.0.
+// The header follows the whiteboard: account top-left, the title in the middle, the gear top-right; since slice 4 a
+// bell sits beside the gear, with the count of new notifications (SRS 3.3, 3.5). The bottom
+// follows the SRS (changed by the SRS, 2026-10-25): five tabs - Services, Bounties, Home, Chats, Bookmarks - and,
+// on Home, the round "+" beside them that opens the post-a-listing form (SRS 3.2). Spec 4.0; the order and its
+// reasons are in docs/srs-conformance-plan.md, section 2.2.
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,39 +18,81 @@ import '../widgets/account_avatar.dart';
 import '../widgets/haptics.dart';
 import 'route_paths.dart';
 
-/// One tab: its name, its two icons, and which room its page is in.
-typedef ShellTab = ({String label, IconData icon, IconData activeIcon, GlassScheme scheme});
+/// One tab: the word under its icon, the page's name in the title pill, its two icons, and which room its page
+/// is in.
+typedef ShellTab = ({String label, String title, IconData icon, IconData activeIcon, GlassScheme scheme});
 
 /// The tabs in the order the bar shows them. The index of each entry matches the branch order in
-/// app_router.dart. Services is the only page on the blue board; the other two are light.
+/// app_router.dart. The two corkboard pages (Services, Bounties) sit together on the blue board, left of Home, so
+/// the colours cross-fade once, when you cross Home; the two personal pages (Chats, Bookmarks) sit on the right.
 const List<ShellTab> shellTabs = <ShellTab>[
-  (label: 'Services', icon: AppIcons.servicesOff, activeIcon: AppIcons.servicesOn, scheme: GlassScheme.board),
-  (label: 'Home', icon: AppIcons.homeOff, activeIcon: AppIcons.homeOn, scheme: GlassScheme.light),
-  (label: 'Saved', icon: AppIcons.savedOff, activeIcon: AppIcons.savedOn, scheme: GlassScheme.light),
+  (
+    label: 'Services',
+    title: 'Service Hub',
+    icon: AppIcons.servicesOff,
+    activeIcon: AppIcons.servicesOn,
+    scheme: GlassScheme.board,
+  ),
+  (
+    label: 'Bounties',
+    title: 'Bounty Board',
+    icon: AppIcons.bountiesOff,
+    activeIcon: AppIcons.bountiesOn,
+    scheme: GlassScheme.board,
+  ),
+  (label: 'Home', title: 'Home', icon: AppIcons.homeOff, activeIcon: AppIcons.homeOn, scheme: GlassScheme.light),
+  (
+    label: 'Chats',
+    title: 'Chat Archives',
+    icon: AppIcons.chatsOff,
+    activeIcon: AppIcons.chatsOn,
+    scheme: GlassScheme.light,
+  ),
+  (
+    label: 'Bookmarks',
+    title: 'Bookmarks',
+    icon: AppIcons.savedOff,
+    activeIcon: AppIcons.savedOn,
+    scheme: GlassScheme.light,
+  ),
 ];
 
 /// THE POST BUTTON: a round glass "+" beside the tab bar, on Home only, that opens the post-a-listing form.
 ///
-/// OFF, BECAUSE IT IS BENNY'S DECISION (design spec, section 10, question 1: "Off. Posting starts from Account").
-/// His whiteboard draws exactly three things at the bottom of the screen; this would be a fourth. While it is
-/// off the tab bar is the same full width on all three tabs, and "Post a listing" on the Account page opens the
-/// form. If Benny says yes, change `false` to `true` on the next line: the button grows in beside the tab bar
-/// on Home, and the tab bar makes room for it there.
-const bool showPostButtonOnHome = false;
+/// ON, BECAUSE THE SRS SAYS SO (SRS 3.2, Posting an item: "the '+' button on the bottom right of the home page";
+/// it settles design spec section 10, question 1, 2026-10-25). It sits in the strip the tab bar already covers,
+/// so nothing floats over a card (spec 8, rule 6). "Post a listing" on the Account page opens the same form.
+const bool showPostButtonOnHome = true;
 
-/// Which tab the Post button belongs to: Home, the second entry of [shellTabs].
-const int postButtonTabIndex = 1;
+/// Which tab the Post button belongs to: Home, the middle entry of [shellTabs].
+const int postButtonTabIndex = 2;
 
-/// go_router builds this once and hands it the [navigationShell]: the widget that holds all three tabs' pages
+/// Which tab carries the count of unread messages: Chats (SRS 3.5; slice 4).
+const int chatsTabIndex = 3;
+
+/// go_router builds this once and hands it the [navigationShell]: the widget that holds all five tabs' pages
 /// (each tab keeps its own page stack, so switching tabs does not lose your place).
 class AppShell extends ConsumerWidget {
-  const AppShell({required this.navigationShell, required this.accountInitials, super.key});
+  const AppShell({
+    required this.navigationShell,
+    required this.accountInitials,
+    this.accountPhoto,
+    this.chatsBadge = 0,
+    this.notificationsBadge = 0,
+    super.key,
+  });
 
   final StatefulNavigationShell navigationShell;
 
-  /// The letters on the account disc. The router works them out from who is signed in, so this file never has
-  /// to import the sign-in feature.
+  /// The letters on the account disc, and the profile picture that replaces them when there is one. The router
+  /// works both out from who is signed in, so this file never has to import the sign-in feature.
   final String accountInitials;
+  final Uint8List? accountPhoto;
+
+  /// The count on the Chats tab (unread messages) and on the bell (new notifications). The router works them out,
+  /// so the shell imports no feature (slice 4; SRS 3.3, 3.5).
+  final int chatsBadge;
+  final int notificationsBadge;
 
   void _selectTab(WidgetRef ref, int index) {
     playHaptic(ref, Haptic.selection);
@@ -61,7 +106,7 @@ class AppShell extends ConsumerWidget {
     final bool still = MediaQuery.disableAnimationsOf(context);
 
     // TweenAnimationBuilder glides a number to a new target whenever the target changes. Here the number is
-    // "how far into the board's colours are we": 0 on a light page, 1 on Services. Everything that changes
+    // "how far into the board's colours are we": 0 on a light page, 1 on Services and Bounties. Everything that changes
     // between the two rooms (the background, the glass tint, the icon colours) is mixed from that one number,
     // so they all cross-fade together.
     return TweenAnimationBuilder<double>(
@@ -82,7 +127,7 @@ class AppShell extends ConsumerWidget {
           // A search field must not shove the tab bar up when the keyboard opens.
           resizeToAvoidBottomInset: false,
           appBar: LcmGlassHeader(
-            title: current.label,
+            title: current.title,
             boardAmount: boardAmount,
             // Debug builds only: hold the title to open the glass lab, where glass is measured.
             onTitleLongPress: kDebugMode ? () => context.push(RoutePaths.debugGlass) : null,
@@ -91,14 +136,34 @@ class AppShell extends ConsumerWidget {
               label: 'Account',
               boardAmount: boardAmount,
               onPressed: () => context.push(RoutePaths.account),
-              child: AccountAvatar(initials: accountInitials, hero: true, boardAmount: boardAmount),
+              child: AccountAvatar(
+                initials: accountInitials,
+                photo: accountPhoto,
+                hero: true,
+                boardAmount: boardAmount,
+              ),
             ),
-            trailing: LcmGlassIconButton(
-              key: const Key('shell-settings'),
-              label: 'Settings',
-              icon: AppIcons.settings,
-              boardAmount: boardAmount,
-              onPressed: () => context.push(RoutePaths.settings),
+            // The bell (slice 4: the list of notifications, with the count of new ones) beside the gear.
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                LcmGlassIconButton(
+                  key: const Key('shell-notifications'),
+                  label: notificationsBadge > 0 ? 'Notifications, $notificationsBadge new' : 'Notifications',
+                  icon: notificationsBadge > 0 ? AppIcons.notificationsOn : AppIcons.notifications,
+                  badge: notificationsBadge,
+                  boardAmount: boardAmount,
+                  onPressed: () => context.push(RoutePaths.notifications),
+                ),
+                const SizedBox(width: AppSpace.s8),
+                LcmGlassIconButton(
+                  key: const Key('shell-settings'),
+                  label: 'Settings',
+                  icon: AppIcons.settings,
+                  boardAmount: boardAmount,
+                  onPressed: () => context.push(RoutePaths.settings),
+                ),
+              ],
             ),
           ),
           bottomBar: _ShellBottomBar(
@@ -110,9 +175,17 @@ class AppShell extends ConsumerWidget {
             },
             tabBar: LcmGlassTabBar(
               key: const Key('shell-tab-bar'),
+              // Each label's room on the bar at its narrowest (Home, beside the Post button): a fifth of the pill,
+              // less the package's row padding and a point on each side so neighbouring labels never touch.
+              labelRoom: (_narrowestPill(context) - 2 * AppMetrics.tabBarRowPadding) / shellTabs.length - AppSpace.s2,
               tabs: <LcmTab>[
-                for (final ShellTab tab in shellTabs)
-                  LcmTab(label: tab.label, icon: tab.icon, activeIcon: tab.activeIcon),
+                for (int i = 0; i < shellTabs.length; i++)
+                  LcmTab(
+                    label: shellTabs[i].label,
+                    icon: shellTabs[i].icon,
+                    activeIcon: shellTabs[i].activeIcon,
+                    badge: i == chatsTabIndex ? chatsBadge : 0,
+                  ),
               ],
               selectedIndex: navigationShell.currentIndex,
               onTabSelected: (int index) => _selectTab(ref, index),
@@ -125,6 +198,13 @@ class AppShell extends ConsumerWidget {
     );
   }
 }
+
+/// How wide the tab bar's pill is at its narrowest: the screen less 20 on each side, less the Post button and its
+/// gap when the button is switched on.
+double _narrowestPill(BuildContext context) =>
+    MediaQuery.sizeOf(context).width -
+    2 * AppMetrics.tabBarSideInset -
+    (showPostButtonOnHome ? AppCards.postButton + AppCards.postButtonGap : 0);
 
 /// The bottom of the shell: the tab bar, and beside it (on Home) the round Post button.
 ///
@@ -192,7 +272,8 @@ class _ShellBottomBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// What is behind every tab page: the pale canvas, with the corkboard's dark wall fading in over it on Services.
+/// What is behind every tab page: the pale canvas, with the corkboard's dark wall fading in over it on the two board
+/// pages (Services and Bounties).
 class _ShellBackground extends StatelessWidget {
   const _ShellBackground({required this.boardAmount});
 

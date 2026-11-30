@@ -1,0 +1,29 @@
+# A bounty on the Looking For board. Settling it records the chosen claimant and the rating in the same row.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: LookingForPost
+table: looking_for_post
+serverOnly: true
+fields:
+  collegeId: int, relation(parent=college, onDelete=NoAction), column=college_id
+  requesterId: int, relation(parent=student, onDelete=NoAction), column=requester_id
+  categoryId: int, relation(parent=category, onDelete=NoAction), column=category_id
+  title: String
+  details: String
+  budgetCents: int?, column=budget_cents
+  status: LookingForStatus, default=open
+  expiresAt: DateTime, column=expires_at
+  settledClaimantId: int?, relation(parent=student, onDelete=NoAction), column=settled_claimant_id
+  settledRating: int?, column=settled_rating
+  settledAt: DateTime?, column=settled_at
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  looking_for_post_board_idx:
+    fields: collegeId, status, categoryId, createdAt
+  looking_for_post_expiry_idx:
+    fields: status, expiresAt
+  looking_for_post_requester_id_idx:
+    fields: requesterId
+  looking_for_post_category_id_idx:
+    fields: categoryId
+  looking_for_post_settled_claimant_id_idx:
+    fields: settledClaimantId

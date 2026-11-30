@@ -1,0 +1,4636 @@
+/* AUTOMATICALLY GENERATED CODE DO NOT MODIFY */
+/*   To generate run: "serverpod generate"    */
+
+// ignore_for_file: implementation_imports
+// ignore_for_file: library_private_types_in_public_api
+// ignore_for_file: non_constant_identifier_names
+// ignore_for_file: public_member_api_docs
+// ignore_for_file: type_literal_in_constant_pattern
+// ignore_for_file: use_super_parameters
+// ignore_for_file: invalid_use_of_internal_member
+// ignore_for_file: dead_code, unnecessary_type_check
+
+// ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:serverpod/protocol.dart' as _isp;
+import 'package:serverpod/serverpod.dart' as _is;
+import 'accounts/account_result.dart' as _izdtrbpe;
+import 'accounts/account_view.dart' as _i054pu60;
+import 'accounts/college.dart' as _ih639b2v;
+import 'accounts/my_posts_result.dart' as _iq6j3n7c;
+import 'accounts/student.dart' as _iogtxnrm;
+import 'accounts/student_role.dart' as _idobj5w4;
+import 'agents/agent_audit.dart' as _i6441epm;
+import 'agents/agent_connection.dart' as _iyzx3v88;
+import 'agents/auction_bid_grant.dart' as _ituadgc7;
+import 'agents/bid_request.dart' as _ipb07khn;
+import 'agents/bid_request_status.dart' as _i8lfm64t;
+import 'bookmarks/bookmark.dart' as _i8pi4nai;
+import 'bookmarks/bookmark_target_kind.dart' as _ifljhz6n;
+import 'businesses/bounty_claim.dart' as _im0dobe4;
+import 'businesses/looking_for_post.dart' as _i72n78kj;
+import 'businesses/looking_for_status.dart' as _ik6o21dl;
+import 'businesses/service.dart' as _ip3yjp2m;
+import 'businesses/service_status.dart' as _i8a1nub1;
+import 'listings/auction.dart' as _ic1ps7fk;
+import 'listings/auction_status.dart' as _i3arxpje;
+import 'listings/auction_view.dart' as _iup484e1;
+import 'listings/bid.dart' as _isdz9m4y;
+import 'listings/categories_result.dart' as _iu4pwvel;
+import 'listings/category.dart' as _ir37zr0k;
+import 'listings/category_kind.dart' as _iahsstuf;
+import 'listings/category_view.dart' as _itj1uida;
+import 'listings/create_listing_result.dart' as _ibemcb8w;
+import 'listings/listing.dart' as _iycp0oqx;
+import 'listings/listing_card.dart' as _ibqw6njw;
+import 'listings/listing_condition.dart' as _ifdcsenh;
+import 'listings/listing_detail.dart' as _itqpf1ob;
+import 'listings/listing_draft.dart' as _isn2cauo;
+import 'listings/listing_result.dart' as _i7s6pip6;
+import 'listings/listing_search_result.dart' as _i4yqqw9m;
+import 'listings/listing_sort.dart' as _ita16vni;
+import 'listings/listing_status.dart' as _ija20qpq;
+import 'listings/sale_format.dart' as _i3mfd3q0;
+import 'messaging/conversation.dart' as _iv449end;
+import 'messaging/conversation_context_kind.dart' as _ieb9jydl;
+import 'messaging/conversation_event.dart' as _ixyfm4me;
+import 'messaging/conversation_list_result.dart' as _ib3lslba;
+import 'messaging/conversation_participant.dart' as _iy5mf3wc;
+import 'messaging/conversation_view.dart' as _ii3y65f1;
+import 'messaging/message.dart' as _iehwo93n;
+import 'messaging/message_view.dart' as _ihqd1ayt;
+import 'messaging/messages_result.dart' as _i9xjigu6;
+import 'messaging/send_message_result.dart' as _ibdlmd0d;
+import 'messaging/start_conversation_result.dart' as _iot78jrg;
+import 'notifications/auction_follow.dart' as _iyluubnb;
+import 'notifications/auction_follow_source.dart' as _i97wbvux;
+import 'notifications/notification.dart' as _i04nwpv1;
+import 'notifications/notification_kind.dart' as _ihfeodge;
+import 'notifications/notification_list_result.dart' as _ijtu1wmc;
+import 'notifications/notification_setting.dart' as _izx2lnzd;
+import 'notifications/notification_subject_kind.dart' as _ilkfkruk;
+import 'notifications/notification_view.dart' as _ic8owd4q;
+import 'notifications/push_subscription.dart' as _i7zwuthc;
+import 'operations/system_status.dart' as _ijy4q1g0;
+import 'photos/photo.dart' as _iigyfod7;
+import 'photos/photo_purpose.dart' as _ip6eua7a;
+import 'photos/photo_status.dart' as _inyq1lch;
+import 'recommendations/listing_view.dart' as _izcnvh7u;
+import 'recommendations/user_category_interest.dart' as _iwx3biam;
+import 'requests/idempotency_record.dart' as _i5ger5tj;
+import 'shared/action_result.dart' as _izix4pg5;
+import 'shared/lcm_failure.dart' as _igem3nan;
+import 'shared/outcome.dart' as _iuxtutzl;
+import 'shared/outcome_code.dart' as _ie6uhax6;
+export 'accounts/account_result.dart';
+export 'accounts/account_view.dart';
+export 'accounts/college.dart';
+export 'accounts/my_posts_result.dart';
+export 'accounts/student.dart';
+export 'accounts/student_role.dart';
+export 'agents/agent_audit.dart';
+export 'agents/agent_connection.dart';
+export 'agents/auction_bid_grant.dart';
+export 'agents/bid_request.dart';
+export 'agents/bid_request_status.dart';
+export 'bookmarks/bookmark.dart';
+export 'bookmarks/bookmark_target_kind.dart';
+export 'businesses/bounty_claim.dart';
+export 'businesses/looking_for_post.dart';
+export 'businesses/looking_for_status.dart';
+export 'businesses/service.dart';
+export 'businesses/service_status.dart';
+export 'listings/auction.dart';
+export 'listings/auction_status.dart';
+export 'listings/auction_view.dart';
+export 'listings/bid.dart';
+export 'listings/categories_result.dart';
+export 'listings/category.dart';
+export 'listings/category_kind.dart';
+export 'listings/category_view.dart';
+export 'listings/create_listing_result.dart';
+export 'listings/listing.dart';
+export 'listings/listing_card.dart';
+export 'listings/listing_condition.dart';
+export 'listings/listing_detail.dart';
+export 'listings/listing_draft.dart';
+export 'listings/listing_result.dart';
+export 'listings/listing_search_result.dart';
+export 'listings/listing_sort.dart';
+export 'listings/listing_status.dart';
+export 'listings/sale_format.dart';
+export 'messaging/conversation.dart';
+export 'messaging/conversation_context_kind.dart';
+export 'messaging/conversation_event.dart';
+export 'messaging/conversation_list_result.dart';
+export 'messaging/conversation_participant.dart';
+export 'messaging/conversation_view.dart';
+export 'messaging/message.dart';
+export 'messaging/message_view.dart';
+export 'messaging/messages_result.dart';
+export 'messaging/send_message_result.dart';
+export 'messaging/start_conversation_result.dart';
+export 'notifications/auction_follow.dart';
+export 'notifications/auction_follow_source.dart';
+export 'notifications/notification.dart';
+export 'notifications/notification_kind.dart';
+export 'notifications/notification_list_result.dart';
+export 'notifications/notification_setting.dart';
+export 'notifications/notification_subject_kind.dart';
+export 'notifications/notification_view.dart';
+export 'notifications/push_subscription.dart';
+export 'operations/system_status.dart';
+export 'photos/photo.dart';
+export 'photos/photo_purpose.dart';
+export 'photos/photo_status.dart';
+export 'recommendations/listing_view.dart';
+export 'recommendations/user_category_interest.dart';
+export 'requests/idempotency_record.dart';
+export 'shared/action_result.dart';
+export 'shared/lcm_failure.dart';
+export 'shared/outcome.dart';
+export 'shared/outcome_code.dart';
+
+class Protocol extends _is.DatabaseSerializationManager
+    implements _is.DatabaseProtocolDeserializationProvider {
+  Protocol._();
+
+  factory Protocol() => _instance;
+
+  static final Protocol _instance = Protocol._();
+
+  @override
+  _is.ProtocolDeserialization get deserializationMetadata =>
+      _is.ProtocolDeserialization.cached(
+        this,
+        types: const [
+          _is.getType<_izdtrbpe.AccountResult>,
+          _is.getType<_i054pu60.AccountView>,
+          _is.getType<_ih639b2v.College>,
+          _is.getType<_iq6j3n7c.MyPostsResult>,
+          _is.getType<_iogtxnrm.Student>,
+          _is.getType<_idobj5w4.StudentRole>,
+          _is.getType<_i6441epm.AgentAudit>,
+          _is.getType<_iyzx3v88.AgentConnection>,
+          _is.getType<_ituadgc7.AuctionBidGrant>,
+          _is.getType<_ipb07khn.BidRequest>,
+          _is.getType<_i8lfm64t.BidRequestStatus>,
+          _is.getType<_i8pi4nai.Bookmark>,
+          _is.getType<_ifljhz6n.BookmarkTargetKind>,
+          _is.getType<_im0dobe4.BountyClaim>,
+          _is.getType<_i72n78kj.LookingForPost>,
+          _is.getType<_ik6o21dl.LookingForStatus>,
+          _is.getType<_ip3yjp2m.Service>,
+          _is.getType<_i8a1nub1.ServiceStatus>,
+          _is.getType<_ic1ps7fk.Auction>,
+          _is.getType<_i3arxpje.AuctionStatus>,
+          _is.getType<_iup484e1.AuctionView>,
+          _is.getType<_isdz9m4y.Bid>,
+          _is.getType<_iu4pwvel.CategoriesResult>,
+          _is.getType<_ir37zr0k.Category>,
+          _is.getType<_iahsstuf.CategoryKind>,
+          _is.getType<_itj1uida.CategoryView>,
+          _is.getType<_ibemcb8w.CreateListingResult>,
+          _is.getType<_iycp0oqx.Listing>,
+          _is.getType<_ibqw6njw.ListingCard>,
+          _is.getType<_ifdcsenh.ListingCondition>,
+          _is.getType<_itqpf1ob.ListingDetail>,
+          _is.getType<_isn2cauo.ListingDraft>,
+          _is.getType<_i7s6pip6.ListingResult>,
+          _is.getType<_i4yqqw9m.ListingSearchResult>,
+          _is.getType<_ita16vni.ListingSort>,
+          _is.getType<_ija20qpq.ListingStatus>,
+          _is.getType<_i3mfd3q0.SaleFormat>,
+          _is.getType<_iv449end.Conversation>,
+          _is.getType<_ieb9jydl.ConversationContextKind>,
+          _is.getType<_ixyfm4me.ConversationEvent>,
+          _is.getType<_ib3lslba.ConversationListResult>,
+          _is.getType<_iy5mf3wc.ConversationParticipant>,
+          _is.getType<_ii3y65f1.ConversationView>,
+          _is.getType<_iehwo93n.Message>,
+          _is.getType<_ihqd1ayt.MessageView>,
+          _is.getType<_i9xjigu6.MessagesResult>,
+          _is.getType<_ibdlmd0d.SendMessageResult>,
+          _is.getType<_iot78jrg.StartConversationResult>,
+          _is.getType<_iyluubnb.AuctionFollow>,
+          _is.getType<_i97wbvux.AuctionFollowSource>,
+          _is.getType<_i04nwpv1.Notification>,
+          _is.getType<_ihfeodge.NotificationKind>,
+          _is.getType<_ijtu1wmc.NotificationListResult>,
+          _is.getType<_izx2lnzd.NotificationSetting>,
+          _is.getType<_ilkfkruk.NotificationSubjectKind>,
+          _is.getType<_ic8owd4q.NotificationView>,
+          _is.getType<_i7zwuthc.PushSubscription>,
+          _is.getType<_ijy4q1g0.SystemStatus>,
+          _is.getType<_iigyfod7.Photo>,
+          _is.getType<_ip6eua7a.PhotoPurpose>,
+          _is.getType<_inyq1lch.PhotoStatus>,
+          _is.getType<_izcnvh7u.ListingView>,
+          _is.getType<_iwx3biam.UserCategoryInterest>,
+          _is.getType<_i5ger5tj.IdempotencyRecord>,
+          _is.getType<_izix4pg5.ActionResult>,
+          _is.getType<_igem3nan.LcmFailure>,
+          _is.getType<_iuxtutzl.Outcome>,
+          _is.getType<_ie6uhax6.OutcomeCode>,
+          _is.getType<_izdtrbpe.AccountResult?>,
+          _is.getType<_i054pu60.AccountView?>,
+          _is.getType<_ih639b2v.College?>,
+          _is.getType<_iq6j3n7c.MyPostsResult?>,
+          _is.getType<_iogtxnrm.Student?>,
+          _is.getType<_idobj5w4.StudentRole?>,
+          _is.getType<_i6441epm.AgentAudit?>,
+          _is.getType<_iyzx3v88.AgentConnection?>,
+          _is.getType<_ituadgc7.AuctionBidGrant?>,
+          _is.getType<_ipb07khn.BidRequest?>,
+          _is.getType<_i8lfm64t.BidRequestStatus?>,
+          _is.getType<_i8pi4nai.Bookmark?>,
+          _is.getType<_ifljhz6n.BookmarkTargetKind?>,
+          _is.getType<_im0dobe4.BountyClaim?>,
+          _is.getType<_i72n78kj.LookingForPost?>,
+          _is.getType<_ik6o21dl.LookingForStatus?>,
+          _is.getType<_ip3yjp2m.Service?>,
+          _is.getType<_i8a1nub1.ServiceStatus?>,
+          _is.getType<_ic1ps7fk.Auction?>,
+          _is.getType<_i3arxpje.AuctionStatus?>,
+          _is.getType<_iup484e1.AuctionView?>,
+          _is.getType<_isdz9m4y.Bid?>,
+          _is.getType<_iu4pwvel.CategoriesResult?>,
+          _is.getType<_ir37zr0k.Category?>,
+          _is.getType<_iahsstuf.CategoryKind?>,
+          _is.getType<_itj1uida.CategoryView?>,
+          _is.getType<_ibemcb8w.CreateListingResult?>,
+          _is.getType<_iycp0oqx.Listing?>,
+          _is.getType<_ibqw6njw.ListingCard?>,
+          _is.getType<_ifdcsenh.ListingCondition?>,
+          _is.getType<_itqpf1ob.ListingDetail?>,
+          _is.getType<_isn2cauo.ListingDraft?>,
+          _is.getType<_i7s6pip6.ListingResult?>,
+          _is.getType<_i4yqqw9m.ListingSearchResult?>,
+          _is.getType<_ita16vni.ListingSort?>,
+          _is.getType<_ija20qpq.ListingStatus?>,
+          _is.getType<_i3mfd3q0.SaleFormat?>,
+          _is.getType<_iv449end.Conversation?>,
+          _is.getType<_ieb9jydl.ConversationContextKind?>,
+          _is.getType<_ixyfm4me.ConversationEvent?>,
+          _is.getType<_ib3lslba.ConversationListResult?>,
+          _is.getType<_iy5mf3wc.ConversationParticipant?>,
+          _is.getType<_ii3y65f1.ConversationView?>,
+          _is.getType<_iehwo93n.Message?>,
+          _is.getType<_ihqd1ayt.MessageView?>,
+          _is.getType<_i9xjigu6.MessagesResult?>,
+          _is.getType<_ibdlmd0d.SendMessageResult?>,
+          _is.getType<_iot78jrg.StartConversationResult?>,
+          _is.getType<_iyluubnb.AuctionFollow?>,
+          _is.getType<_i97wbvux.AuctionFollowSource?>,
+          _is.getType<_i04nwpv1.Notification?>,
+          _is.getType<_ihfeodge.NotificationKind?>,
+          _is.getType<_ijtu1wmc.NotificationListResult?>,
+          _is.getType<_izx2lnzd.NotificationSetting?>,
+          _is.getType<_ilkfkruk.NotificationSubjectKind?>,
+          _is.getType<_ic8owd4q.NotificationView?>,
+          _is.getType<_i7zwuthc.PushSubscription?>,
+          _is.getType<_ijy4q1g0.SystemStatus?>,
+          _is.getType<_iigyfod7.Photo?>,
+          _is.getType<_ip6eua7a.PhotoPurpose?>,
+          _is.getType<_inyq1lch.PhotoStatus?>,
+          _is.getType<_izcnvh7u.ListingView?>,
+          _is.getType<_iwx3biam.UserCategoryInterest?>,
+          _is.getType<_i5ger5tj.IdempotencyRecord?>,
+          _is.getType<_izix4pg5.ActionResult?>,
+          _is.getType<_igem3nan.LcmFailure?>,
+          _is.getType<_iuxtutzl.Outcome?>,
+          _is.getType<_ie6uhax6.OutcomeCode?>,
+          _is.getType<List<String>>,
+          _is.getType<List<_ibqw6njw.ListingCard>>,
+          _is.getType<List<_itj1uida.CategoryView>>,
+          _is.getType<List<int>>,
+          _is.getType<List<_ii3y65f1.ConversationView>>,
+          _is.getType<List<_ihqd1ayt.MessageView>>,
+          _is.getType<List<_ic8owd4q.NotificationView>>,
+          _is.getType<List<String>>,
+          _is.getType<List<String>?>,
+        ],
+        modules: const [_isp.Protocol.new],
+        classNames: const [
+          'AccountResult',
+          'AccountView',
+          'College',
+          'MyPostsResult',
+          'Student',
+          'StudentRole',
+          'AgentAudit',
+          'AgentConnection',
+          'AuctionBidGrant',
+          'BidRequest',
+          'BidRequestStatus',
+          'Bookmark',
+          'BookmarkTargetKind',
+          'BountyClaim',
+          'LookingForPost',
+          'LookingForStatus',
+          'Service',
+          'ServiceStatus',
+          'Auction',
+          'AuctionStatus',
+          'AuctionView',
+          'Bid',
+          'CategoriesResult',
+          'Category',
+          'CategoryKind',
+          'CategoryView',
+          'CreateListingResult',
+          'Listing',
+          'ListingCard',
+          'ListingCondition',
+          'ListingDetail',
+          'ListingDraft',
+          'ListingResult',
+          'ListingSearchResult',
+          'ListingSort',
+          'ListingStatus',
+          'SaleFormat',
+          'Conversation',
+          'ConversationContextKind',
+          'ConversationEvent',
+          'ConversationListResult',
+          'ConversationParticipant',
+          'ConversationView',
+          'Message',
+          'MessageView',
+          'MessagesResult',
+          'SendMessageResult',
+          'StartConversationResult',
+          'AuctionFollow',
+          'AuctionFollowSource',
+          'Notification',
+          'NotificationKind',
+          'NotificationListResult',
+          'NotificationSetting',
+          'NotificationSubjectKind',
+          'NotificationView',
+          'PushSubscription',
+          'SystemStatus',
+          'Photo',
+          'PhotoPurpose',
+          'PhotoStatus',
+          'ListingView',
+          'UserCategoryInterest',
+          'IdempotencyRecord',
+          'ActionResult',
+          'LcmFailure',
+          'Outcome',
+          'OutcomeCode',
+        ],
+      );
+
+  static List<_isp.TableDefinition> get targetTableDefinitions => [
+    ..._ownTableDefinitions,
+    ..._isp.Protocol.targetTableDefinitions,
+  ];
+
+  static List<_isp.TableDefinition> get _ownTableDefinitions => [
+    _isp.TableDefinition(
+      name: 'agent_audit',
+      dartName: 'AgentAudit',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'student_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'agent_connection_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'tool',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'target_kind',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'target_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'outcome',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'agent_audit_fk_0',
+          columns: ['student_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'agent_audit_fk_1',
+          columns: ['agent_connection_id'],
+          referenceTable: 'agent_connection',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'agent_audit_student_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'student_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'created_at',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'agent_audit_agent_connection_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'agent_connection_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'agent_connection',
+      dartName: 'AgentConnection',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'student_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'agent_client_id',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'agent_name',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'scopes',
+          columnType: _isp.ColumnType.json,
+          isNullable: false,
+          dartType: 'List<String>',
+        ),
+        _isp.ColumnDefinition(
+          name: 'last_used_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'revoked_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'agent_connection_fk_0',
+          columns: ['student_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'agent_connection_student_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'student_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'revoked_at',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'auction',
+      dartName: 'Auction',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'listing_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'starting_price_cents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'min_increment_cents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'ends_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _isp.ColumnDefinition(
+          name: 'status',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:AuctionStatus',
+          columnDefault: '\'open\'',
+        ),
+        _isp.ColumnDefinition(
+          name: 'current_bid_cents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'leader_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'last_bid_seq',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
+        _isp.ColumnDefinition(
+          name: 'winner_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'closed_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'auction_fk_0',
+          columns: ['listing_id'],
+          referenceTable: 'listing',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'auction_fk_1',
+          columns: ['leader_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'auction_fk_2',
+          columns: ['winner_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'auction_listing_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'listing_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'auction_closing_sweep_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'status',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'ends_at',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'auction_leader_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'leader_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'auction_winner_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'winner_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'auction_bid_grant',
+      dartName: 'AuctionBidGrant',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'student_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'agent_connection_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'auction_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'max_amount_cents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'expires_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _isp.ColumnDefinition(
+          name: 'revoked_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'auction_bid_grant_fk_0',
+          columns: ['student_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'auction_bid_grant_fk_1',
+          columns: ['agent_connection_id'],
+          referenceTable: 'agent_connection',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'auction_bid_grant_fk_2',
+          columns: ['auction_id'],
+          referenceTable: 'auction',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'auction_bid_grant_agent_auction_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'agent_connection_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'auction_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'auction_bid_grant_student_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'student_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'auction_bid_grant_auction_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'auction_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'auction_follow',
+      dartName: 'AuctionFollow',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'auction_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'student_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'source',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:AuctionFollowSource',
+        ),
+        _isp.ColumnDefinition(
+          name: 'notify',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+          columnDefault: 'true',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'auction_follow_fk_0',
+          columns: ['auction_id'],
+          referenceTable: 'auction',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'auction_follow_fk_1',
+          columns: ['student_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'auction_follow_pair_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'auction_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'student_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'auction_follow_student_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'student_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'bid',
+      dartName: 'Bid',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'auction_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'bidder_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'amount_cents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'seq',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'bid_fk_0',
+          columns: ['auction_id'],
+          referenceTable: 'auction',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'bid_fk_1',
+          columns: ['bidder_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'bid_auction_seq_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'auction_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'seq',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'bid_bidder_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'bidder_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'bid_request',
+      dartName: 'BidRequest',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'student_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'agent_connection_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'auction_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'amount_cents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'status',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:BidRequestStatus',
+          columnDefault: '\'pending\'',
+        ),
+        _isp.ColumnDefinition(
+          name: 'expires_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _isp.ColumnDefinition(
+          name: 'decided_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'outcome_reason',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'bid_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'bid_request_fk_0',
+          columns: ['student_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'bid_request_fk_1',
+          columns: ['agent_connection_id'],
+          referenceTable: 'agent_connection',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'bid_request_fk_2',
+          columns: ['auction_id'],
+          referenceTable: 'auction',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'bid_request_fk_3',
+          columns: ['bid_id'],
+          referenceTable: 'bid',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'bid_request_student_status_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'student_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'status',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'bid_request_expiry_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'status',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'expires_at',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'bid_request_agent_connection_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'agent_connection_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'bid_request_auction_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'auction_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'bid_request_bid_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'bid_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'bookmark',
+      dartName: 'Bookmark',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'student_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'target_kind',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:BookmarkTargetKind',
+        ),
+        _isp.ColumnDefinition(
+          name: 'target_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'bookmark_fk_0',
+          columns: ['student_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'bookmark_student_target_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'student_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'target_kind',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'target_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'bookmark_target_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'target_kind',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'target_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'bounty_claim',
+      dartName: 'BountyClaim',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'post_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'claimant_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'message_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'bounty_claim_fk_0',
+          columns: ['post_id'],
+          referenceTable: 'looking_for_post',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'bounty_claim_fk_1',
+          columns: ['claimant_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'bounty_claim_fk_2',
+          columns: ['message_id'],
+          referenceTable: 'message',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'bounty_claim_post_claimant_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'post_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'claimant_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'bounty_claim_message_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'message_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'bounty_claim_claimant_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'claimant_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'category',
+      dartName: 'Category',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'parent_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'kind',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:CategoryKind',
+        ),
+        _isp.ColumnDefinition(
+          name: 'slug',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'name',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'sort_order',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'free_only',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+          columnDefault: 'false',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'category_fk_0',
+          columns: ['parent_id'],
+          referenceTable: 'category',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'category_slug_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'slug',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'category_parent_name_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'parent_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'name',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'college',
+      dartName: 'College',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'name',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'short_name',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'email_domains',
+          columnType: _isp.ColumnType.json,
+          isNullable: false,
+          dartType: 'List<String>',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'college_short_name_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'short_name',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'conversation',
+      dartName: 'Conversation',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'college_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'context_kind',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:ConversationContextKind',
+        ),
+        _isp.ColumnDefinition(
+          name: 'context_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'last_message_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'conversation_fk_0',
+          columns: ['college_id'],
+          referenceTable: 'college',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'conversation_context_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'context_kind',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'context_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'conversation_college_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'college_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'conversation_participant',
+      dartName: 'ConversationParticipant',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'conversation_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'student_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'pinned_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'hidden_before_message_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'last_read_message_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'conversation_participant_fk_0',
+          columns: ['conversation_id'],
+          referenceTable: 'conversation',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'conversation_participant_fk_1',
+          columns: ['student_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'conversation_participant_pair_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'conversation_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'student_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'conversation_participant_chats_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'student_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'pinned_at',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'idempotency_record',
+      dartName: 'IdempotencyRecord',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'student_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'operation',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'request_id',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'result',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'idempotency_record_fk_0',
+          columns: ['student_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'idempotency_record_key_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'student_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'operation',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'request_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'idempotency_record_created_at_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'created_at',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'listing',
+      dartName: 'Listing',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'college_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'seller_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'category_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'title',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'description',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'condition',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:ListingCondition',
+        ),
+        _isp.ColumnDefinition(
+          name: 'sale_format',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:SaleFormat',
+        ),
+        _isp.ColumnDefinition(
+          name: 'price_cents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'status',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:ListingStatus',
+          columnDefault: '\'available\'',
+        ),
+        _isp.ColumnDefinition(
+          name: 'unlisted_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'delete_after',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'updated_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'listing_fk_0',
+          columns: ['college_id'],
+          referenceTable: 'college',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'listing_fk_1',
+          columns: ['seller_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'listing_fk_2',
+          columns: ['category_id'],
+          referenceTable: 'category',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'listing_browse_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'college_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'status',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'category_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'created_at',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'listing_seller_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'seller_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'listing_category_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'category_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'listing_delete_after_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'delete_after',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'listing_view',
+      dartName: 'ListingView',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'student_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'listing_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'viewed_on',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'listing_view_fk_0',
+          columns: ['student_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'listing_view_fk_1',
+          columns: ['listing_id'],
+          referenceTable: 'listing',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'listing_view_day_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'student_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'listing_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'viewed_on',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'listing_view_listing_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'listing_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'looking_for_post',
+      dartName: 'LookingForPost',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'college_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'requester_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'category_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'title',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'details',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'budget_cents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'status',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:LookingForStatus',
+          columnDefault: '\'open\'',
+        ),
+        _isp.ColumnDefinition(
+          name: 'expires_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _isp.ColumnDefinition(
+          name: 'settled_claimant_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'settled_rating',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'settled_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'looking_for_post_fk_0',
+          columns: ['college_id'],
+          referenceTable: 'college',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'looking_for_post_fk_1',
+          columns: ['requester_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'looking_for_post_fk_2',
+          columns: ['category_id'],
+          referenceTable: 'category',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'looking_for_post_fk_3',
+          columns: ['settled_claimant_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'looking_for_post_board_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'college_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'status',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'category_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'created_at',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'looking_for_post_expiry_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'status',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'expires_at',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'looking_for_post_requester_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'requester_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'looking_for_post_category_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'category_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'looking_for_post_settled_claimant_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'settled_claimant_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'message',
+      dartName: 'Message',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'conversation_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'sender_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'body',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'message_fk_0',
+          columns: ['conversation_id'],
+          referenceTable: 'conversation',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'message_fk_1',
+          columns: ['sender_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'message_conversation_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'conversation_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'message_sender_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'sender_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'notification',
+      dartName: 'Notification',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'recipient_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'actor_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'kind',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:NotificationKind',
+        ),
+        _isp.ColumnDefinition(
+          name: 'subject_kind',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:NotificationSubjectKind',
+        ),
+        _isp.ColumnDefinition(
+          name: 'subject_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'read_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'notification_fk_0',
+          columns: ['recipient_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'notification_fk_1',
+          columns: ['actor_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'notification_bell_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'recipient_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'created_at',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'notification_unread_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'recipient_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'read_at',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'notification_actor_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'actor_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'notification_setting',
+      dartName: 'NotificationSetting',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'student_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'kind',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:NotificationKind',
+        ),
+        _isp.ColumnDefinition(
+          name: 'push_enabled',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'notification_setting_fk_0',
+          columns: ['student_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'notification_setting_student_kind_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'student_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'kind',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'photo',
+      dartName: 'Photo',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'owner_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'listing_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'purpose',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:PhotoPurpose',
+        ),
+        _isp.ColumnDefinition(
+          name: 'position',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'object_key',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'thumb_key',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'content_type',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'bytes',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'width',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'height',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'status',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:PhotoStatus',
+          columnDefault: '\'uploading\'',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'photo_fk_0',
+          columns: ['owner_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'photo_fk_1',
+          columns: ['listing_id'],
+          referenceTable: 'listing',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'photo_object_key_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'object_key',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'photo_listing_position_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'listing_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'position',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'photo_owner_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'owner_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'push_subscription',
+      dartName: 'PushSubscription',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'student_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'endpoint',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'p256dh_key',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'auth_key',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'last_success_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'failure_count',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
+        _isp.ColumnDefinition(
+          name: 'revoked_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'push_subscription_fk_0',
+          columns: ['student_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'push_subscription_endpoint_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'endpoint',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'push_subscription_student_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'student_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'service',
+      dartName: 'Service',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'college_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'owner_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'category_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'name',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'description',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'contact_note',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'poster_photo_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'status',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:ServiceStatus',
+          columnDefault: '\'pending_review\'',
+        ),
+        _isp.ColumnDefinition(
+          name: 'reviewed_by',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'reviewed_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'unlisted_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'delete_after',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'service_fk_0',
+          columns: ['college_id'],
+          referenceTable: 'college',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'service_fk_1',
+          columns: ['owner_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'service_fk_2',
+          columns: ['category_id'],
+          referenceTable: 'category',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'service_fk_3',
+          columns: ['poster_photo_id'],
+          referenceTable: 'photo',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'service_fk_4',
+          columns: ['reviewed_by'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'service_college_status_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'college_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'status',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'service_delete_after_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'delete_after',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'service_owner_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'owner_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'service_category_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'category_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'service_poster_photo_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'poster_photo_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'service_reviewed_by_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'reviewed_by',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'student',
+      dartName: 'Student',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'college_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'keycloak_user_id',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _isp.ColumnDefinition(
+          name: 'email',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'username',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'major',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'avatar_photo_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'role',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:StudentRole',
+          columnDefault: '\'student\'',
+        ),
+        _isp.ColumnDefinition(
+          name: 'onboarding_completed_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'rating_sum',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
+        _isp.ColumnDefinition(
+          name: 'rating_count',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
+        _isp.ColumnDefinition(
+          name: 'deleted_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'student_fk_0',
+          columns: ['college_id'],
+          referenceTable: 'college',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'student_fk_1',
+          columns: ['avatar_photo_id'],
+          referenceTable: 'photo',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'student_keycloak_user_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'keycloak_user_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'student_email_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'email',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'student_college_username_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'college_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'username',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'student_avatar_photo_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'avatar_photo_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'user_category_interest',
+      dartName: 'UserCategoryInterest',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'student_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'category_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'score',
+          columnType: _isp.ColumnType.doublePrecision,
+          isNullable: false,
+          dartType: 'double',
+          columnDefault: '0.0',
+        ),
+        _isp.ColumnDefinition(
+          name: 'updated_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'user_category_interest_fk_0',
+          columns: ['student_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'user_category_interest_fk_1',
+          columns: ['category_id'],
+          referenceTable: 'category',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'user_category_interest_pair_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'student_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'category_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'user_category_interest_top_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'student_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'score',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+  ];
+
+  static String? getClassNameFromObjectJson(dynamic data) =>
+      _is.ProtocolDeserialization.readClassName(data);
+
+  @override
+  T deserialize<T>(
+    dynamic data, [
+    Type? t,
+  ]) {
+    t ??= T;
+    final rawDataClassName = _is.ProtocolDeserialization.readClassName(data);
+    final dataClassName = rawDataClassName;
+    if (dataClassName != null && dataClassName != getClassNameForType(t)) {
+      try {
+        return deserializeByClassName({
+          'className': dataClassName,
+          'data': data,
+        });
+      } on _is.DeserializationClassNameNotFoundException catch (_) {
+        // If the className is not recognized (e.g., older client receiving
+        // data with a new subtype), fall back to deserializing without the
+        // className, using the expected type T.
+      }
+    }
+
+    if (t == _izdtrbpe.AccountResult) {
+      return _izdtrbpe.AccountResult.fromJson(data) as T;
+    }
+    if (t == _i054pu60.AccountView) {
+      return _i054pu60.AccountView.fromJson(data) as T;
+    }
+    if (t == _ih639b2v.College) {
+      return _ih639b2v.College.fromJson(data) as T;
+    }
+    if (t == _iq6j3n7c.MyPostsResult) {
+      return _iq6j3n7c.MyPostsResult.fromJson(data) as T;
+    }
+    if (t == _iogtxnrm.Student) {
+      return _iogtxnrm.Student.fromJson(data) as T;
+    }
+    if (t == _idobj5w4.StudentRole) {
+      return _idobj5w4.StudentRole.fromJson(data) as T;
+    }
+    if (t == _i6441epm.AgentAudit) {
+      return _i6441epm.AgentAudit.fromJson(data) as T;
+    }
+    if (t == _iyzx3v88.AgentConnection) {
+      return _iyzx3v88.AgentConnection.fromJson(data) as T;
+    }
+    if (t == _ituadgc7.AuctionBidGrant) {
+      return _ituadgc7.AuctionBidGrant.fromJson(data) as T;
+    }
+    if (t == _ipb07khn.BidRequest) {
+      return _ipb07khn.BidRequest.fromJson(data) as T;
+    }
+    if (t == _i8lfm64t.BidRequestStatus) {
+      return _i8lfm64t.BidRequestStatus.fromJson(data) as T;
+    }
+    if (t == _i8pi4nai.Bookmark) {
+      return _i8pi4nai.Bookmark.fromJson(data) as T;
+    }
+    if (t == _ifljhz6n.BookmarkTargetKind) {
+      return _ifljhz6n.BookmarkTargetKind.fromJson(data) as T;
+    }
+    if (t == _im0dobe4.BountyClaim) {
+      return _im0dobe4.BountyClaim.fromJson(data) as T;
+    }
+    if (t == _i72n78kj.LookingForPost) {
+      return _i72n78kj.LookingForPost.fromJson(data) as T;
+    }
+    if (t == _ik6o21dl.LookingForStatus) {
+      return _ik6o21dl.LookingForStatus.fromJson(data) as T;
+    }
+    if (t == _ip3yjp2m.Service) {
+      return _ip3yjp2m.Service.fromJson(data) as T;
+    }
+    if (t == _i8a1nub1.ServiceStatus) {
+      return _i8a1nub1.ServiceStatus.fromJson(data) as T;
+    }
+    if (t == _ic1ps7fk.Auction) {
+      return _ic1ps7fk.Auction.fromJson(data) as T;
+    }
+    if (t == _i3arxpje.AuctionStatus) {
+      return _i3arxpje.AuctionStatus.fromJson(data) as T;
+    }
+    if (t == _iup484e1.AuctionView) {
+      return _iup484e1.AuctionView.fromJson(data) as T;
+    }
+    if (t == _isdz9m4y.Bid) {
+      return _isdz9m4y.Bid.fromJson(data) as T;
+    }
+    if (t == _iu4pwvel.CategoriesResult) {
+      return _iu4pwvel.CategoriesResult.fromJson(data) as T;
+    }
+    if (t == _ir37zr0k.Category) {
+      return _ir37zr0k.Category.fromJson(data) as T;
+    }
+    if (t == _iahsstuf.CategoryKind) {
+      return _iahsstuf.CategoryKind.fromJson(data) as T;
+    }
+    if (t == _itj1uida.CategoryView) {
+      return _itj1uida.CategoryView.fromJson(data) as T;
+    }
+    if (t == _ibemcb8w.CreateListingResult) {
+      return _ibemcb8w.CreateListingResult.fromJson(data) as T;
+    }
+    if (t == _iycp0oqx.Listing) {
+      return _iycp0oqx.Listing.fromJson(data) as T;
+    }
+    if (t == _ibqw6njw.ListingCard) {
+      return _ibqw6njw.ListingCard.fromJson(data) as T;
+    }
+    if (t == _ifdcsenh.ListingCondition) {
+      return _ifdcsenh.ListingCondition.fromJson(data) as T;
+    }
+    if (t == _itqpf1ob.ListingDetail) {
+      return _itqpf1ob.ListingDetail.fromJson(data) as T;
+    }
+    if (t == _isn2cauo.ListingDraft) {
+      return _isn2cauo.ListingDraft.fromJson(data) as T;
+    }
+    if (t == _i7s6pip6.ListingResult) {
+      return _i7s6pip6.ListingResult.fromJson(data) as T;
+    }
+    if (t == _i4yqqw9m.ListingSearchResult) {
+      return _i4yqqw9m.ListingSearchResult.fromJson(data) as T;
+    }
+    if (t == _ita16vni.ListingSort) {
+      return _ita16vni.ListingSort.fromJson(data) as T;
+    }
+    if (t == _ija20qpq.ListingStatus) {
+      return _ija20qpq.ListingStatus.fromJson(data) as T;
+    }
+    if (t == _i3mfd3q0.SaleFormat) {
+      return _i3mfd3q0.SaleFormat.fromJson(data) as T;
+    }
+    if (t == _iv449end.Conversation) {
+      return _iv449end.Conversation.fromJson(data) as T;
+    }
+    if (t == _ieb9jydl.ConversationContextKind) {
+      return _ieb9jydl.ConversationContextKind.fromJson(data) as T;
+    }
+    if (t == _ixyfm4me.ConversationEvent) {
+      return _ixyfm4me.ConversationEvent.fromJson(data) as T;
+    }
+    if (t == _ib3lslba.ConversationListResult) {
+      return _ib3lslba.ConversationListResult.fromJson(data) as T;
+    }
+    if (t == _iy5mf3wc.ConversationParticipant) {
+      return _iy5mf3wc.ConversationParticipant.fromJson(data) as T;
+    }
+    if (t == _ii3y65f1.ConversationView) {
+      return _ii3y65f1.ConversationView.fromJson(data) as T;
+    }
+    if (t == _iehwo93n.Message) {
+      return _iehwo93n.Message.fromJson(data) as T;
+    }
+    if (t == _ihqd1ayt.MessageView) {
+      return _ihqd1ayt.MessageView.fromJson(data) as T;
+    }
+    if (t == _i9xjigu6.MessagesResult) {
+      return _i9xjigu6.MessagesResult.fromJson(data) as T;
+    }
+    if (t == _ibdlmd0d.SendMessageResult) {
+      return _ibdlmd0d.SendMessageResult.fromJson(data) as T;
+    }
+    if (t == _iot78jrg.StartConversationResult) {
+      return _iot78jrg.StartConversationResult.fromJson(data) as T;
+    }
+    if (t == _iyluubnb.AuctionFollow) {
+      return _iyluubnb.AuctionFollow.fromJson(data) as T;
+    }
+    if (t == _i97wbvux.AuctionFollowSource) {
+      return _i97wbvux.AuctionFollowSource.fromJson(data) as T;
+    }
+    if (t == _i04nwpv1.Notification) {
+      return _i04nwpv1.Notification.fromJson(data) as T;
+    }
+    if (t == _ihfeodge.NotificationKind) {
+      return _ihfeodge.NotificationKind.fromJson(data) as T;
+    }
+    if (t == _ijtu1wmc.NotificationListResult) {
+      return _ijtu1wmc.NotificationListResult.fromJson(data) as T;
+    }
+    if (t == _izx2lnzd.NotificationSetting) {
+      return _izx2lnzd.NotificationSetting.fromJson(data) as T;
+    }
+    if (t == _ilkfkruk.NotificationSubjectKind) {
+      return _ilkfkruk.NotificationSubjectKind.fromJson(data) as T;
+    }
+    if (t == _ic8owd4q.NotificationView) {
+      return _ic8owd4q.NotificationView.fromJson(data) as T;
+    }
+    if (t == _i7zwuthc.PushSubscription) {
+      return _i7zwuthc.PushSubscription.fromJson(data) as T;
+    }
+    if (t == _ijy4q1g0.SystemStatus) {
+      return _ijy4q1g0.SystemStatus.fromJson(data) as T;
+    }
+    if (t == _iigyfod7.Photo) {
+      return _iigyfod7.Photo.fromJson(data) as T;
+    }
+    if (t == _ip6eua7a.PhotoPurpose) {
+      return _ip6eua7a.PhotoPurpose.fromJson(data) as T;
+    }
+    if (t == _inyq1lch.PhotoStatus) {
+      return _inyq1lch.PhotoStatus.fromJson(data) as T;
+    }
+    if (t == _izcnvh7u.ListingView) {
+      return _izcnvh7u.ListingView.fromJson(data) as T;
+    }
+    if (t == _iwx3biam.UserCategoryInterest) {
+      return _iwx3biam.UserCategoryInterest.fromJson(data) as T;
+    }
+    if (t == _i5ger5tj.IdempotencyRecord) {
+      return _i5ger5tj.IdempotencyRecord.fromJson(data) as T;
+    }
+    if (t == _izix4pg5.ActionResult) {
+      return _izix4pg5.ActionResult.fromJson(data) as T;
+    }
+    if (t == _igem3nan.LcmFailure) {
+      return _igem3nan.LcmFailure.fromJson(data) as T;
+    }
+    if (t == _iuxtutzl.Outcome) {
+      return _iuxtutzl.Outcome.fromJson(data) as T;
+    }
+    if (t == _ie6uhax6.OutcomeCode) {
+      return _ie6uhax6.OutcomeCode.fromJson(data) as T;
+    }
+    if (t == _is.getType<_izdtrbpe.AccountResult?>()) {
+      return (data != null ? _izdtrbpe.AccountResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i054pu60.AccountView?>()) {
+      return (data != null ? _i054pu60.AccountView.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ih639b2v.College?>()) {
+      return (data != null ? _ih639b2v.College.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_iq6j3n7c.MyPostsResult?>()) {
+      return (data != null ? _iq6j3n7c.MyPostsResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_iogtxnrm.Student?>()) {
+      return (data != null ? _iogtxnrm.Student.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_idobj5w4.StudentRole?>()) {
+      return (data != null ? _idobj5w4.StudentRole.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i6441epm.AgentAudit?>()) {
+      return (data != null ? _i6441epm.AgentAudit.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_iyzx3v88.AgentConnection?>()) {
+      return (data != null ? _iyzx3v88.AgentConnection.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ituadgc7.AuctionBidGrant?>()) {
+      return (data != null ? _ituadgc7.AuctionBidGrant.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ipb07khn.BidRequest?>()) {
+      return (data != null ? _ipb07khn.BidRequest.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i8lfm64t.BidRequestStatus?>()) {
+      return (data != null ? _i8lfm64t.BidRequestStatus.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i8pi4nai.Bookmark?>()) {
+      return (data != null ? _i8pi4nai.Bookmark.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ifljhz6n.BookmarkTargetKind?>()) {
+      return (data != null ? _ifljhz6n.BookmarkTargetKind.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_im0dobe4.BountyClaim?>()) {
+      return (data != null ? _im0dobe4.BountyClaim.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i72n78kj.LookingForPost?>()) {
+      return (data != null ? _i72n78kj.LookingForPost.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ik6o21dl.LookingForStatus?>()) {
+      return (data != null ? _ik6o21dl.LookingForStatus.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ip3yjp2m.Service?>()) {
+      return (data != null ? _ip3yjp2m.Service.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i8a1nub1.ServiceStatus?>()) {
+      return (data != null ? _i8a1nub1.ServiceStatus.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ic1ps7fk.Auction?>()) {
+      return (data != null ? _ic1ps7fk.Auction.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i3arxpje.AuctionStatus?>()) {
+      return (data != null ? _i3arxpje.AuctionStatus.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_iup484e1.AuctionView?>()) {
+      return (data != null ? _iup484e1.AuctionView.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_isdz9m4y.Bid?>()) {
+      return (data != null ? _isdz9m4y.Bid.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_iu4pwvel.CategoriesResult?>()) {
+      return (data != null ? _iu4pwvel.CategoriesResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ir37zr0k.Category?>()) {
+      return (data != null ? _ir37zr0k.Category.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_iahsstuf.CategoryKind?>()) {
+      return (data != null ? _iahsstuf.CategoryKind.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_itj1uida.CategoryView?>()) {
+      return (data != null ? _itj1uida.CategoryView.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ibemcb8w.CreateListingResult?>()) {
+      return (data != null
+              ? _ibemcb8w.CreateListingResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_iycp0oqx.Listing?>()) {
+      return (data != null ? _iycp0oqx.Listing.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ibqw6njw.ListingCard?>()) {
+      return (data != null ? _ibqw6njw.ListingCard.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ifdcsenh.ListingCondition?>()) {
+      return (data != null ? _ifdcsenh.ListingCondition.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_itqpf1ob.ListingDetail?>()) {
+      return (data != null ? _itqpf1ob.ListingDetail.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_isn2cauo.ListingDraft?>()) {
+      return (data != null ? _isn2cauo.ListingDraft.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i7s6pip6.ListingResult?>()) {
+      return (data != null ? _i7s6pip6.ListingResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i4yqqw9m.ListingSearchResult?>()) {
+      return (data != null
+              ? _i4yqqw9m.ListingSearchResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_ita16vni.ListingSort?>()) {
+      return (data != null ? _ita16vni.ListingSort.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ija20qpq.ListingStatus?>()) {
+      return (data != null ? _ija20qpq.ListingStatus.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i3mfd3q0.SaleFormat?>()) {
+      return (data != null ? _i3mfd3q0.SaleFormat.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_iv449end.Conversation?>()) {
+      return (data != null ? _iv449end.Conversation.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ieb9jydl.ConversationContextKind?>()) {
+      return (data != null
+              ? _ieb9jydl.ConversationContextKind.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_ixyfm4me.ConversationEvent?>()) {
+      return (data != null ? _ixyfm4me.ConversationEvent.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ib3lslba.ConversationListResult?>()) {
+      return (data != null
+              ? _ib3lslba.ConversationListResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_iy5mf3wc.ConversationParticipant?>()) {
+      return (data != null
+              ? _iy5mf3wc.ConversationParticipant.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_ii3y65f1.ConversationView?>()) {
+      return (data != null ? _ii3y65f1.ConversationView.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_iehwo93n.Message?>()) {
+      return (data != null ? _iehwo93n.Message.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ihqd1ayt.MessageView?>()) {
+      return (data != null ? _ihqd1ayt.MessageView.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i9xjigu6.MessagesResult?>()) {
+      return (data != null ? _i9xjigu6.MessagesResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ibdlmd0d.SendMessageResult?>()) {
+      return (data != null ? _ibdlmd0d.SendMessageResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_iot78jrg.StartConversationResult?>()) {
+      return (data != null
+              ? _iot78jrg.StartConversationResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_iyluubnb.AuctionFollow?>()) {
+      return (data != null ? _iyluubnb.AuctionFollow.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i97wbvux.AuctionFollowSource?>()) {
+      return (data != null
+              ? _i97wbvux.AuctionFollowSource.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_i04nwpv1.Notification?>()) {
+      return (data != null ? _i04nwpv1.Notification.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ihfeodge.NotificationKind?>()) {
+      return (data != null ? _ihfeodge.NotificationKind.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ijtu1wmc.NotificationListResult?>()) {
+      return (data != null
+              ? _ijtu1wmc.NotificationListResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_izx2lnzd.NotificationSetting?>()) {
+      return (data != null
+              ? _izx2lnzd.NotificationSetting.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_ilkfkruk.NotificationSubjectKind?>()) {
+      return (data != null
+              ? _ilkfkruk.NotificationSubjectKind.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_ic8owd4q.NotificationView?>()) {
+      return (data != null ? _ic8owd4q.NotificationView.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i7zwuthc.PushSubscription?>()) {
+      return (data != null ? _i7zwuthc.PushSubscription.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ijy4q1g0.SystemStatus?>()) {
+      return (data != null ? _ijy4q1g0.SystemStatus.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_iigyfod7.Photo?>()) {
+      return (data != null ? _iigyfod7.Photo.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ip6eua7a.PhotoPurpose?>()) {
+      return (data != null ? _ip6eua7a.PhotoPurpose.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_inyq1lch.PhotoStatus?>()) {
+      return (data != null ? _inyq1lch.PhotoStatus.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_izcnvh7u.ListingView?>()) {
+      return (data != null ? _izcnvh7u.ListingView.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_iwx3biam.UserCategoryInterest?>()) {
+      return (data != null
+              ? _iwx3biam.UserCategoryInterest.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_i5ger5tj.IdempotencyRecord?>()) {
+      return (data != null ? _i5ger5tj.IdempotencyRecord.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_izix4pg5.ActionResult?>()) {
+      return (data != null ? _izix4pg5.ActionResult.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_igem3nan.LcmFailure?>()) {
+      return (data != null ? _igem3nan.LcmFailure.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_iuxtutzl.Outcome?>()) {
+      return (data != null ? _iuxtutzl.Outcome.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ie6uhax6.OutcomeCode?>()) {
+      return (data != null ? _ie6uhax6.OutcomeCode.fromJson(data) : null) as T;
+    }
+    if (t == List<String>) {
+      return (data as List).map((e) => deserialize<String>(e)).toList() as T;
+    }
+    if (t == List<_ibqw6njw.ListingCard>) {
+      return (data as List)
+              .map((e) => deserialize<_ibqw6njw.ListingCard>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_itj1uida.CategoryView>) {
+      return (data as List)
+              .map((e) => deserialize<_itj1uida.CategoryView>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<int>) {
+      return (data as List).map((e) => deserialize<int>(e)).toList() as T;
+    }
+    if (t == List<_ii3y65f1.ConversationView>) {
+      return (data as List)
+              .map((e) => deserialize<_ii3y65f1.ConversationView>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_ihqd1ayt.MessageView>) {
+      return (data as List)
+              .map((e) => deserialize<_ihqd1ayt.MessageView>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_ic8owd4q.NotificationView>) {
+      return (data as List)
+              .map((e) => deserialize<_ic8owd4q.NotificationView>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<String>) {
+      return (data as List).map((e) => deserialize<String>(e)).toList() as T;
+    }
+    if (t == _is.getType<List<String>?>()) {
+      return (data != null
+              ? (data as List).map((e) => deserialize<String>(e)).toList()
+              : null)
+          as T;
+    }
+    final modules = deserializationMetadata.modulesForDeserialization(
+      t,
+      className: rawDataClassName,
+    );
+    for (final module in modules) {
+      try {
+        return module.deserialize<T>(data, t);
+      } on _is.DeserializationTypeNotFoundException catch (_) {}
+    }
+
+    return super.deserialize<T>(data, t);
+  }
+
+  static String? getClassNameForType(Type type) {
+    return switch (type) {
+      _izdtrbpe.AccountResult => 'AccountResult',
+      _i054pu60.AccountView => 'AccountView',
+      _ih639b2v.College => 'College',
+      _iq6j3n7c.MyPostsResult => 'MyPostsResult',
+      _iogtxnrm.Student => 'Student',
+      _idobj5w4.StudentRole => 'StudentRole',
+      _i6441epm.AgentAudit => 'AgentAudit',
+      _iyzx3v88.AgentConnection => 'AgentConnection',
+      _ituadgc7.AuctionBidGrant => 'AuctionBidGrant',
+      _ipb07khn.BidRequest => 'BidRequest',
+      _i8lfm64t.BidRequestStatus => 'BidRequestStatus',
+      _i8pi4nai.Bookmark => 'Bookmark',
+      _ifljhz6n.BookmarkTargetKind => 'BookmarkTargetKind',
+      _im0dobe4.BountyClaim => 'BountyClaim',
+      _i72n78kj.LookingForPost => 'LookingForPost',
+      _ik6o21dl.LookingForStatus => 'LookingForStatus',
+      _ip3yjp2m.Service => 'Service',
+      _i8a1nub1.ServiceStatus => 'ServiceStatus',
+      _ic1ps7fk.Auction => 'Auction',
+      _i3arxpje.AuctionStatus => 'AuctionStatus',
+      _iup484e1.AuctionView => 'AuctionView',
+      _isdz9m4y.Bid => 'Bid',
+      _iu4pwvel.CategoriesResult => 'CategoriesResult',
+      _ir37zr0k.Category => 'Category',
+      _iahsstuf.CategoryKind => 'CategoryKind',
+      _itj1uida.CategoryView => 'CategoryView',
+      _ibemcb8w.CreateListingResult => 'CreateListingResult',
+      _iycp0oqx.Listing => 'Listing',
+      _ibqw6njw.ListingCard => 'ListingCard',
+      _ifdcsenh.ListingCondition => 'ListingCondition',
+      _itqpf1ob.ListingDetail => 'ListingDetail',
+      _isn2cauo.ListingDraft => 'ListingDraft',
+      _i7s6pip6.ListingResult => 'ListingResult',
+      _i4yqqw9m.ListingSearchResult => 'ListingSearchResult',
+      _ita16vni.ListingSort => 'ListingSort',
+      _ija20qpq.ListingStatus => 'ListingStatus',
+      _i3mfd3q0.SaleFormat => 'SaleFormat',
+      _iv449end.Conversation => 'Conversation',
+      _ieb9jydl.ConversationContextKind => 'ConversationContextKind',
+      _ixyfm4me.ConversationEvent => 'ConversationEvent',
+      _ib3lslba.ConversationListResult => 'ConversationListResult',
+      _iy5mf3wc.ConversationParticipant => 'ConversationParticipant',
+      _ii3y65f1.ConversationView => 'ConversationView',
+      _iehwo93n.Message => 'Message',
+      _ihqd1ayt.MessageView => 'MessageView',
+      _i9xjigu6.MessagesResult => 'MessagesResult',
+      _ibdlmd0d.SendMessageResult => 'SendMessageResult',
+      _iot78jrg.StartConversationResult => 'StartConversationResult',
+      _iyluubnb.AuctionFollow => 'AuctionFollow',
+      _i97wbvux.AuctionFollowSource => 'AuctionFollowSource',
+      _i04nwpv1.Notification => 'Notification',
+      _ihfeodge.NotificationKind => 'NotificationKind',
+      _ijtu1wmc.NotificationListResult => 'NotificationListResult',
+      _izx2lnzd.NotificationSetting => 'NotificationSetting',
+      _ilkfkruk.NotificationSubjectKind => 'NotificationSubjectKind',
+      _ic8owd4q.NotificationView => 'NotificationView',
+      _i7zwuthc.PushSubscription => 'PushSubscription',
+      _ijy4q1g0.SystemStatus => 'SystemStatus',
+      _iigyfod7.Photo => 'Photo',
+      _ip6eua7a.PhotoPurpose => 'PhotoPurpose',
+      _inyq1lch.PhotoStatus => 'PhotoStatus',
+      _izcnvh7u.ListingView => 'ListingView',
+      _iwx3biam.UserCategoryInterest => 'UserCategoryInterest',
+      _i5ger5tj.IdempotencyRecord => 'IdempotencyRecord',
+      _izix4pg5.ActionResult => 'ActionResult',
+      _igem3nan.LcmFailure => 'LcmFailure',
+      _iuxtutzl.Outcome => 'Outcome',
+      _ie6uhax6.OutcomeCode => 'OutcomeCode',
+      _ => null,
+    };
+  }
+
+  @override
+  String? getClassNameForObject(Object? data) {
+    String? className = super.getClassNameForObject(data);
+    if (className != null) return className;
+
+    if (data is Map<String, dynamic> && data['__className__'] is String) {
+      return (data['__className__'] as String).replaceFirst('lcm.', '');
+    }
+
+    switch (data) {
+      case _izdtrbpe.AccountResult():
+        return 'AccountResult';
+      case _i054pu60.AccountView():
+        return 'AccountView';
+      case _ih639b2v.College():
+        return 'College';
+      case _iq6j3n7c.MyPostsResult():
+        return 'MyPostsResult';
+      case _iogtxnrm.Student():
+        return 'Student';
+      case _idobj5w4.StudentRole():
+        return 'StudentRole';
+      case _i6441epm.AgentAudit():
+        return 'AgentAudit';
+      case _iyzx3v88.AgentConnection():
+        return 'AgentConnection';
+      case _ituadgc7.AuctionBidGrant():
+        return 'AuctionBidGrant';
+      case _ipb07khn.BidRequest():
+        return 'BidRequest';
+      case _i8lfm64t.BidRequestStatus():
+        return 'BidRequestStatus';
+      case _i8pi4nai.Bookmark():
+        return 'Bookmark';
+      case _ifljhz6n.BookmarkTargetKind():
+        return 'BookmarkTargetKind';
+      case _im0dobe4.BountyClaim():
+        return 'BountyClaim';
+      case _i72n78kj.LookingForPost():
+        return 'LookingForPost';
+      case _ik6o21dl.LookingForStatus():
+        return 'LookingForStatus';
+      case _ip3yjp2m.Service():
+        return 'Service';
+      case _i8a1nub1.ServiceStatus():
+        return 'ServiceStatus';
+      case _ic1ps7fk.Auction():
+        return 'Auction';
+      case _i3arxpje.AuctionStatus():
+        return 'AuctionStatus';
+      case _iup484e1.AuctionView():
+        return 'AuctionView';
+      case _isdz9m4y.Bid():
+        return 'Bid';
+      case _iu4pwvel.CategoriesResult():
+        return 'CategoriesResult';
+      case _ir37zr0k.Category():
+        return 'Category';
+      case _iahsstuf.CategoryKind():
+        return 'CategoryKind';
+      case _itj1uida.CategoryView():
+        return 'CategoryView';
+      case _ibemcb8w.CreateListingResult():
+        return 'CreateListingResult';
+      case _iycp0oqx.Listing():
+        return 'Listing';
+      case _ibqw6njw.ListingCard():
+        return 'ListingCard';
+      case _ifdcsenh.ListingCondition():
+        return 'ListingCondition';
+      case _itqpf1ob.ListingDetail():
+        return 'ListingDetail';
+      case _isn2cauo.ListingDraft():
+        return 'ListingDraft';
+      case _i7s6pip6.ListingResult():
+        return 'ListingResult';
+      case _i4yqqw9m.ListingSearchResult():
+        return 'ListingSearchResult';
+      case _ita16vni.ListingSort():
+        return 'ListingSort';
+      case _ija20qpq.ListingStatus():
+        return 'ListingStatus';
+      case _i3mfd3q0.SaleFormat():
+        return 'SaleFormat';
+      case _iv449end.Conversation():
+        return 'Conversation';
+      case _ieb9jydl.ConversationContextKind():
+        return 'ConversationContextKind';
+      case _ixyfm4me.ConversationEvent():
+        return 'ConversationEvent';
+      case _ib3lslba.ConversationListResult():
+        return 'ConversationListResult';
+      case _iy5mf3wc.ConversationParticipant():
+        return 'ConversationParticipant';
+      case _ii3y65f1.ConversationView():
+        return 'ConversationView';
+      case _iehwo93n.Message():
+        return 'Message';
+      case _ihqd1ayt.MessageView():
+        return 'MessageView';
+      case _i9xjigu6.MessagesResult():
+        return 'MessagesResult';
+      case _ibdlmd0d.SendMessageResult():
+        return 'SendMessageResult';
+      case _iot78jrg.StartConversationResult():
+        return 'StartConversationResult';
+      case _iyluubnb.AuctionFollow():
+        return 'AuctionFollow';
+      case _i97wbvux.AuctionFollowSource():
+        return 'AuctionFollowSource';
+      case _i04nwpv1.Notification():
+        return 'Notification';
+      case _ihfeodge.NotificationKind():
+        return 'NotificationKind';
+      case _ijtu1wmc.NotificationListResult():
+        return 'NotificationListResult';
+      case _izx2lnzd.NotificationSetting():
+        return 'NotificationSetting';
+      case _ilkfkruk.NotificationSubjectKind():
+        return 'NotificationSubjectKind';
+      case _ic8owd4q.NotificationView():
+        return 'NotificationView';
+      case _i7zwuthc.PushSubscription():
+        return 'PushSubscription';
+      case _ijy4q1g0.SystemStatus():
+        return 'SystemStatus';
+      case _iigyfod7.Photo():
+        return 'Photo';
+      case _ip6eua7a.PhotoPurpose():
+        return 'PhotoPurpose';
+      case _inyq1lch.PhotoStatus():
+        return 'PhotoStatus';
+      case _izcnvh7u.ListingView():
+        return 'ListingView';
+      case _iwx3biam.UserCategoryInterest():
+        return 'UserCategoryInterest';
+      case _i5ger5tj.IdempotencyRecord():
+        return 'IdempotencyRecord';
+      case _izix4pg5.ActionResult():
+        return 'ActionResult';
+      case _igem3nan.LcmFailure():
+        return 'LcmFailure';
+      case _iuxtutzl.Outcome():
+        return 'Outcome';
+      case _ie6uhax6.OutcomeCode():
+        return 'OutcomeCode';
+    }
+    className = _isp.Protocol().getClassNameForObject(data);
+    if (className != null) {
+      return className.contains('.') ? className : 'serverpod.$className';
+    }
+    return null;
+  }
+
+  @override
+  dynamic deserializeByClassName(Map<String, dynamic> data) {
+    var dataClassName = data['className'];
+    if (dataClassName is! String) {
+      return super.deserializeByClassName(data);
+    }
+    if (dataClassName == 'AccountResult') {
+      return deserialize<_izdtrbpe.AccountResult>(data['data']);
+    }
+    if (dataClassName == 'AccountView') {
+      return deserialize<_i054pu60.AccountView>(data['data']);
+    }
+    if (dataClassName == 'College') {
+      return deserialize<_ih639b2v.College>(data['data']);
+    }
+    if (dataClassName == 'MyPostsResult') {
+      return deserialize<_iq6j3n7c.MyPostsResult>(data['data']);
+    }
+    if (dataClassName == 'Student') {
+      return deserialize<_iogtxnrm.Student>(data['data']);
+    }
+    if (dataClassName == 'StudentRole') {
+      return deserialize<_idobj5w4.StudentRole>(data['data']);
+    }
+    if (dataClassName == 'AgentAudit') {
+      return deserialize<_i6441epm.AgentAudit>(data['data']);
+    }
+    if (dataClassName == 'AgentConnection') {
+      return deserialize<_iyzx3v88.AgentConnection>(data['data']);
+    }
+    if (dataClassName == 'AuctionBidGrant') {
+      return deserialize<_ituadgc7.AuctionBidGrant>(data['data']);
+    }
+    if (dataClassName == 'BidRequest') {
+      return deserialize<_ipb07khn.BidRequest>(data['data']);
+    }
+    if (dataClassName == 'BidRequestStatus') {
+      return deserialize<_i8lfm64t.BidRequestStatus>(data['data']);
+    }
+    if (dataClassName == 'Bookmark') {
+      return deserialize<_i8pi4nai.Bookmark>(data['data']);
+    }
+    if (dataClassName == 'BookmarkTargetKind') {
+      return deserialize<_ifljhz6n.BookmarkTargetKind>(data['data']);
+    }
+    if (dataClassName == 'BountyClaim') {
+      return deserialize<_im0dobe4.BountyClaim>(data['data']);
+    }
+    if (dataClassName == 'LookingForPost') {
+      return deserialize<_i72n78kj.LookingForPost>(data['data']);
+    }
+    if (dataClassName == 'LookingForStatus') {
+      return deserialize<_ik6o21dl.LookingForStatus>(data['data']);
+    }
+    if (dataClassName == 'Service') {
+      return deserialize<_ip3yjp2m.Service>(data['data']);
+    }
+    if (dataClassName == 'ServiceStatus') {
+      return deserialize<_i8a1nub1.ServiceStatus>(data['data']);
+    }
+    if (dataClassName == 'Auction') {
+      return deserialize<_ic1ps7fk.Auction>(data['data']);
+    }
+    if (dataClassName == 'AuctionStatus') {
+      return deserialize<_i3arxpje.AuctionStatus>(data['data']);
+    }
+    if (dataClassName == 'AuctionView') {
+      return deserialize<_iup484e1.AuctionView>(data['data']);
+    }
+    if (dataClassName == 'Bid') {
+      return deserialize<_isdz9m4y.Bid>(data['data']);
+    }
+    if (dataClassName == 'CategoriesResult') {
+      return deserialize<_iu4pwvel.CategoriesResult>(data['data']);
+    }
+    if (dataClassName == 'Category') {
+      return deserialize<_ir37zr0k.Category>(data['data']);
+    }
+    if (dataClassName == 'CategoryKind') {
+      return deserialize<_iahsstuf.CategoryKind>(data['data']);
+    }
+    if (dataClassName == 'CategoryView') {
+      return deserialize<_itj1uida.CategoryView>(data['data']);
+    }
+    if (dataClassName == 'CreateListingResult') {
+      return deserialize<_ibemcb8w.CreateListingResult>(data['data']);
+    }
+    if (dataClassName == 'Listing') {
+      return deserialize<_iycp0oqx.Listing>(data['data']);
+    }
+    if (dataClassName == 'ListingCard') {
+      return deserialize<_ibqw6njw.ListingCard>(data['data']);
+    }
+    if (dataClassName == 'ListingCondition') {
+      return deserialize<_ifdcsenh.ListingCondition>(data['data']);
+    }
+    if (dataClassName == 'ListingDetail') {
+      return deserialize<_itqpf1ob.ListingDetail>(data['data']);
+    }
+    if (dataClassName == 'ListingDraft') {
+      return deserialize<_isn2cauo.ListingDraft>(data['data']);
+    }
+    if (dataClassName == 'ListingResult') {
+      return deserialize<_i7s6pip6.ListingResult>(data['data']);
+    }
+    if (dataClassName == 'ListingSearchResult') {
+      return deserialize<_i4yqqw9m.ListingSearchResult>(data['data']);
+    }
+    if (dataClassName == 'ListingSort') {
+      return deserialize<_ita16vni.ListingSort>(data['data']);
+    }
+    if (dataClassName == 'ListingStatus') {
+      return deserialize<_ija20qpq.ListingStatus>(data['data']);
+    }
+    if (dataClassName == 'SaleFormat') {
+      return deserialize<_i3mfd3q0.SaleFormat>(data['data']);
+    }
+    if (dataClassName == 'Conversation') {
+      return deserialize<_iv449end.Conversation>(data['data']);
+    }
+    if (dataClassName == 'ConversationContextKind') {
+      return deserialize<_ieb9jydl.ConversationContextKind>(data['data']);
+    }
+    if (dataClassName == 'ConversationEvent') {
+      return deserialize<_ixyfm4me.ConversationEvent>(data['data']);
+    }
+    if (dataClassName == 'ConversationListResult') {
+      return deserialize<_ib3lslba.ConversationListResult>(data['data']);
+    }
+    if (dataClassName == 'ConversationParticipant') {
+      return deserialize<_iy5mf3wc.ConversationParticipant>(data['data']);
+    }
+    if (dataClassName == 'ConversationView') {
+      return deserialize<_ii3y65f1.ConversationView>(data['data']);
+    }
+    if (dataClassName == 'Message') {
+      return deserialize<_iehwo93n.Message>(data['data']);
+    }
+    if (dataClassName == 'MessageView') {
+      return deserialize<_ihqd1ayt.MessageView>(data['data']);
+    }
+    if (dataClassName == 'MessagesResult') {
+      return deserialize<_i9xjigu6.MessagesResult>(data['data']);
+    }
+    if (dataClassName == 'SendMessageResult') {
+      return deserialize<_ibdlmd0d.SendMessageResult>(data['data']);
+    }
+    if (dataClassName == 'StartConversationResult') {
+      return deserialize<_iot78jrg.StartConversationResult>(data['data']);
+    }
+    if (dataClassName == 'AuctionFollow') {
+      return deserialize<_iyluubnb.AuctionFollow>(data['data']);
+    }
+    if (dataClassName == 'AuctionFollowSource') {
+      return deserialize<_i97wbvux.AuctionFollowSource>(data['data']);
+    }
+    if (dataClassName == 'Notification') {
+      return deserialize<_i04nwpv1.Notification>(data['data']);
+    }
+    if (dataClassName == 'NotificationKind') {
+      return deserialize<_ihfeodge.NotificationKind>(data['data']);
+    }
+    if (dataClassName == 'NotificationListResult') {
+      return deserialize<_ijtu1wmc.NotificationListResult>(data['data']);
+    }
+    if (dataClassName == 'NotificationSetting') {
+      return deserialize<_izx2lnzd.NotificationSetting>(data['data']);
+    }
+    if (dataClassName == 'NotificationSubjectKind') {
+      return deserialize<_ilkfkruk.NotificationSubjectKind>(data['data']);
+    }
+    if (dataClassName == 'NotificationView') {
+      return deserialize<_ic8owd4q.NotificationView>(data['data']);
+    }
+    if (dataClassName == 'PushSubscription') {
+      return deserialize<_i7zwuthc.PushSubscription>(data['data']);
+    }
+    if (dataClassName == 'SystemStatus') {
+      return deserialize<_ijy4q1g0.SystemStatus>(data['data']);
+    }
+    if (dataClassName == 'Photo') {
+      return deserialize<_iigyfod7.Photo>(data['data']);
+    }
+    if (dataClassName == 'PhotoPurpose') {
+      return deserialize<_ip6eua7a.PhotoPurpose>(data['data']);
+    }
+    if (dataClassName == 'PhotoStatus') {
+      return deserialize<_inyq1lch.PhotoStatus>(data['data']);
+    }
+    if (dataClassName == 'ListingView') {
+      return deserialize<_izcnvh7u.ListingView>(data['data']);
+    }
+    if (dataClassName == 'UserCategoryInterest') {
+      return deserialize<_iwx3biam.UserCategoryInterest>(data['data']);
+    }
+    if (dataClassName == 'IdempotencyRecord') {
+      return deserialize<_i5ger5tj.IdempotencyRecord>(data['data']);
+    }
+    if (dataClassName == 'ActionResult') {
+      return deserialize<_izix4pg5.ActionResult>(data['data']);
+    }
+    if (dataClassName == 'LcmFailure') {
+      return deserialize<_igem3nan.LcmFailure>(data['data']);
+    }
+    if (dataClassName == 'Outcome') {
+      return deserialize<_iuxtutzl.Outcome>(data['data']);
+    }
+    if (dataClassName == 'OutcomeCode') {
+      return deserialize<_ie6uhax6.OutcomeCode>(data['data']);
+    }
+    if (dataClassName.startsWith('serverpod.')) {
+      return _isp.Protocol().deserializeByClassName({
+        ...data,
+        'className': dataClassName.substring(10),
+      });
+    }
+    return super.deserializeByClassName(data);
+  }
+
+  @override
+  _is.Table? getTableForType(Type t) {
+    {
+      var table = _isp.Protocol().getTableForType(t);
+      if (table != null) {
+        return table;
+      }
+    }
+    switch (t) {
+      case _ih639b2v.College:
+        return _ih639b2v.College.t;
+      case _iogtxnrm.Student:
+        return _iogtxnrm.Student.t;
+      case _i6441epm.AgentAudit:
+        return _i6441epm.AgentAudit.t;
+      case _iyzx3v88.AgentConnection:
+        return _iyzx3v88.AgentConnection.t;
+      case _ituadgc7.AuctionBidGrant:
+        return _ituadgc7.AuctionBidGrant.t;
+      case _ipb07khn.BidRequest:
+        return _ipb07khn.BidRequest.t;
+      case _i8pi4nai.Bookmark:
+        return _i8pi4nai.Bookmark.t;
+      case _im0dobe4.BountyClaim:
+        return _im0dobe4.BountyClaim.t;
+      case _i72n78kj.LookingForPost:
+        return _i72n78kj.LookingForPost.t;
+      case _ip3yjp2m.Service:
+        return _ip3yjp2m.Service.t;
+      case _ic1ps7fk.Auction:
+        return _ic1ps7fk.Auction.t;
+      case _isdz9m4y.Bid:
+        return _isdz9m4y.Bid.t;
+      case _ir37zr0k.Category:
+        return _ir37zr0k.Category.t;
+      case _iycp0oqx.Listing:
+        return _iycp0oqx.Listing.t;
+      case _iv449end.Conversation:
+        return _iv449end.Conversation.t;
+      case _iy5mf3wc.ConversationParticipant:
+        return _iy5mf3wc.ConversationParticipant.t;
+      case _iehwo93n.Message:
+        return _iehwo93n.Message.t;
+      case _iyluubnb.AuctionFollow:
+        return _iyluubnb.AuctionFollow.t;
+      case _i04nwpv1.Notification:
+        return _i04nwpv1.Notification.t;
+      case _izx2lnzd.NotificationSetting:
+        return _izx2lnzd.NotificationSetting.t;
+      case _i7zwuthc.PushSubscription:
+        return _i7zwuthc.PushSubscription.t;
+      case _iigyfod7.Photo:
+        return _iigyfod7.Photo.t;
+      case _izcnvh7u.ListingView:
+        return _izcnvh7u.ListingView.t;
+      case _iwx3biam.UserCategoryInterest:
+        return _iwx3biam.UserCategoryInterest.t;
+      case _i5ger5tj.IdempotencyRecord:
+        return _i5ger5tj.IdempotencyRecord.t;
+    }
+    return null;
+  }
+
+  @override
+  List<_isp.TableDefinition> getTargetTableDefinitions() =>
+      targetTableDefinitions;
+
+  @override
+  List<_isp.TableDefinition> getOwnTableDefinitions() => _ownTableDefinitions;
+
+  @override
+  String getModuleName() => 'lcm';
+
+  /// Maps any `Record`s known to this [Protocol] to their JSON representation
+  ///
+  /// Throws in case the record type is not known.
+  ///
+  /// This method will return `null` (only) for `null` inputs.
+  Map<String, dynamic>? mapRecordToJson(Record? record) {
+    if (record == null) {
+      return null;
+    }
+    try {
+      return _isp.Protocol().mapRecordToJson(record);
+    } catch (_) {}
+    throw Exception('Unsupported record type ${record.runtimeType}');
+  }
+}

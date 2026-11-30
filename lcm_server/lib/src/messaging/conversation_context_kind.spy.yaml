@@ -1,0 +1,7 @@
+# What a chat is about: the listing, service or Looking For post it began from.
+enum: ConversationContextKind
+serialized: byName
+values:
+  - listing
+  - service
+  - looking_for

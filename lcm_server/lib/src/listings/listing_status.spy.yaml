@@ -1,0 +1,6 @@
+# Whether a listing can be browsed. Unlisting makes it unbrowsable; the sweep deletes it 30 days later.
+enum: ListingStatus
+serialized: byName
+values:
+  - available
+  - unbrowsable

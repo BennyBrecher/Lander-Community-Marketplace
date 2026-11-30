@@ -1,4 +1,5 @@
-// The Riverpod providers for listings: the list, search + filters, auctions, viewing history, and saved ids.
+// The Riverpod providers for listings: the list, search + filters, auctions, viewing history, saved ids, and the
+// writes (post, edit, delete, bid), each of which answers with an Outcome.
 //
 // A "provider" is a named, shared value that screens can watch. When it changes, only the screens watching it
 // redraw. A "Notifier" is a provider plus the methods allowed to change it (screens call those methods through
@@ -6,14 +7,29 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/backend/backend.dart';
+import '../../../core/demo/demo_clock.dart';
+import '../../../core/demo/demo_network.dart';
+import '../../../core/demo/outcome.dart';
+import '../../../core/router/route_paths.dart';
 import '../../../core/storage/preferences.dart';
+import '../../auth/data/account.dart';
+import '../../auth/data/session.dart';
+import '../../auth/data/tenants.dart';
+import '../../notifications/data/notifications_repository.dart';
+import '../../notifications/data/simulated_interest.dart';
 import 'demo_listings.dart';
 import 'home_feed.dart';
 import 'listing.dart';
 import 'listing_categories.dart';
+import 'listing_draft.dart';
 import 'listing_filters.dart';
+import 'listing_words.dart';
 import 'listings_repository.dart';
+import 'pickup_spots.dart';
+import 'server_listings.dart';
 
 // ─── Time ─────────────────────────────────────────────────────────────────────
 
@@ -21,9 +37,11 @@ import 'listings_repository.dart';
 /// are measured from the same instant. Tests replace it with a fixed time.
 final Provider<DateTime> listingsLaunchTimeProvider = Provider<DateTime>((Ref ref) => DateTime.now());
 
-/// "What time is it now?" as a function, so tests can freeze the clock. Used to tell live auctions from ended ones.
+/// "What time is it now?" as a function: the demo clock (the real time, plus Settings' "Jump ahead 31 days"). Tests
+/// freeze it by handing in a frozen wall clock. Used to tell live auctions from ended ones, and to count the 30 days
+/// a deleted listing stays in bookmarks.
 final Provider<DateTime Function()> listingsClockProvider =
-    Provider<DateTime Function()>((Ref ref) => DateTime.now);
+    Provider<DateTime Function()>((Ref ref) => ref.watch(demoClockProvider));
 
 /// "Now", kept fresh by ONE shared timer. Every countdown on every card watches this, so there is a single
 /// timer in the whole app and not one per card.
@@ -79,15 +97,21 @@ final NotifierProvider<ListingsNow, DateTime> listingsNowProvider =
 
 // ─── The list ─────────────────────────────────────────────────────────────────
 
-/// Where listings come from. Today the demo data; later the AWS-backed repository replaces this one line.
+/// Where listings come from: the demo catalogue, or in the server build the listings fetched from Serverpod
+/// (server_listings.dart). The one line the two builds differ in; every provider below reads whichever it is.
 final Provider<ListingsRepository> listingsRepositoryProvider = Provider<ListingsRepository>(
-  (Ref ref) => DemoListingsRepository(launchedAt: ref.watch(listingsLaunchTimeProvider)),
+  (Ref ref) => usesServer
+      ? FetchedListingsRepository(ref.watch(serverListingsProvider).listings)
+      : DemoListingsRepository(launchedAt: ref.watch(listingsLaunchTimeProvider)),
 );
 
-/// Listings the student posted from this phone since the app started, newest first.
+/// Listings written from this phone since the app started, newest first: the ones posted here, and a copy of every
+/// listing edited, deleted or bid on here (that copy then wins over the repository's; see allListingsProvider).
 ///
-/// IN MEMORY ONLY. There is no backend yet, so a posted listing lives here until the app is closed. When the
-/// AWS repository arrives, `add` becomes a call to it and this list goes away.
+/// IN MEMORY ONLY. There is no backend yet, so this is the pretend server's store: everything in it is gone when
+/// the app is closed. Screens never call `add` themselves; they go through [ListingWrites], which checks the
+/// connection, the owner and the rules first. When the AWS repository arrives, the writes call it instead and this
+/// list goes away.
 class PostedListings extends Notifier<List<Listing>> {
   @override
   List<Listing> build() => const <Listing>[];
@@ -100,8 +124,9 @@ class PostedListings extends Notifier<List<Listing>> {
     ]);
   }
 
-  /// An id no listing uses yet: "new-1", "new-2", ...
-  String nextId() => 'new-${state.length + 1}';
+  /// An id no listing uses yet: "new-1", "new-2", ... (copies of edited demo listings keep their own ids, so they
+  /// are not counted).
+  String nextId() => 'new-${state.where((Listing l) => l.id.startsWith('new-')).length + 1}';
 }
 
 final NotifierProvider<PostedListings, List<Listing>> postedListingsProvider =
@@ -120,10 +145,34 @@ final Provider<List<Listing>> allListingsProvider = Provider<List<Listing>>((Ref
   ]);
 });
 
-/// One listing by id (null if it does not exist). A "family" is a provider that takes an argument.
-/// Use it as `ref.watch(listingByIdProvider('t1'))`.
+/// The signed-in student's college. Nobody signed in only happens on the login screen; Lander stands in then.
+final Provider<String> currentTenantIdProvider =
+    Provider<String>((Ref ref) => ref.watch(currentAccountProvider)?.tenantId ?? landerCollegeId);
+
+/// The listings a student can BROWSE (Home, search, the filter counts): available ones from their own college.
+/// A deleted (Unbrowsable) listing and every other college's listing are left out (SRS 3.2; SRS 1.2, tenants).
+final Provider<List<Listing>> browsableListingsProvider = Provider<List<Listing>>((Ref ref) {
+  final String tenant = ref.watch(currentTenantIdProvider);
+  return List<Listing>.unmodifiable(
+    ref.watch(allListingsProvider).where((Listing l) => l.tenantId == tenant && l.isAvailable),
+  );
+});
+
+/// The listings a student can still OPEN: their own college's, including deleted ones inside their 30-day bookmark
+/// window (SRS 3.2: "still openable by any users who have the listing bookmarked for 30 days"). A deleted listing
+/// past the window counts as deleted for good, so it is left out here and nothing can show it any more.
+final Provider<List<Listing>> openableListingsProvider = Provider<List<Listing>>((Ref ref) {
+  final String tenant = ref.watch(currentTenantIdProvider);
+  final DateTime now = ref.watch(listingsNowProvider);
+  return List<Listing>.unmodifiable(
+    ref.watch(allListingsProvider).where((Listing l) => l.tenantId == tenant && !l.isPurgedAt(now)),
+  );
+});
+
+/// One listing by id (null if it does not exist, belongs to another college, or was deleted more than 30 days ago).
+/// A "family" is a provider that takes an argument. Use it as `ref.watch(listingByIdProvider('t1'))`.
 final listingByIdProvider = Provider.family<Listing?, String>((Ref ref, String id) {
-  for (final Listing listing in ref.watch(allListingsProvider)) {
+  for (final Listing listing in ref.watch(openableListingsProvider)) {
     if (listing.id == id) return listing;
   }
   return null;
@@ -131,10 +180,14 @@ final listingByIdProvider = Provider.family<Listing?, String>((Ref ref, String i
 
 // ─── Search + filters ─────────────────────────────────────────────────────────
 
-/// The text in the search box.
+/// The text in the search box. It belongs to the student signed in: signing out, or another student signing in on
+/// the same phone, starts with an empty box (until slice 5 the last search stayed on Home for the next person).
 class ListingSearchQuery extends Notifier<String> {
   @override
-  String build() => '';
+  String build() {
+    ref.watch(signedInStudentIdProvider);
+    return '';
+  }
 
   void set(String query) => state = query;
 
@@ -147,8 +200,12 @@ final NotifierProvider<ListingSearchQuery, String> listingSearchQueryProvider =
 /// What the filter sheet has set. Every method builds a NEW ListingFilters rather than changing the old one, so
 /// Riverpod can compare old and new with `==` and tell the screens.
 class ListingFiltersNotifier extends Notifier<ListingFilters> {
+  /// Like the search text, the filters start afresh for each student who signs in.
   @override
-  ListingFilters build() => ListingFilters.none;
+  ListingFilters build() {
+    ref.watch(signedInStudentIdProvider);
+    return ListingFilters.none;
+  }
 
   /// Adds the category if it is not selected, removes it if it is.
   void toggleCategory(ListingCategory category) => state = _copy(categories: _toggled(state.categories, category));
@@ -158,10 +215,14 @@ class ListingFiltersNotifier extends Notifier<ListingFilters> {
         categories: state.categories,
         minPrice: min,
         maxPrice: max,
+        formats: state.formats,
         conditions: state.conditions,
         majors: state.majors,
         sort: state.sort,
       );
+
+  /// Adds the sale format if it is not selected, removes it if it is.
+  void toggleFormat(SaleFormat format) => state = _copy(formats: _toggled(state.formats, format));
 
   void toggleCondition(ListingCondition condition) =>
       state = _copy(conditions: _toggled(state.conditions, condition));
@@ -175,6 +236,7 @@ class ListingFiltersNotifier extends Notifier<ListingFilters> {
   /// A new ListingFilters with the given fields replaced and the price range kept as it is.
   ListingFilters _copy({
     Set<ListingCategory>? categories,
+    Set<SaleFormat>? formats,
     Set<ListingCondition>? conditions,
     Set<String>? majors,
     ListingSort? sort,
@@ -183,6 +245,7 @@ class ListingFiltersNotifier extends Notifier<ListingFilters> {
         categories: categories ?? state.categories,
         minPrice: state.minPrice,
         maxPrice: state.maxPrice,
+        formats: formats ?? state.formats,
         conditions: conditions ?? state.conditions,
         majors: majors ?? state.majors,
         sort: sort ?? state.sort,
@@ -195,10 +258,11 @@ class ListingFiltersNotifier extends Notifier<ListingFilters> {
 final NotifierProvider<ListingFiltersNotifier, ListingFilters> listingFiltersProvider =
     NotifierProvider<ListingFiltersNotifier, ListingFilters>(ListingFiltersNotifier.new);
 
-/// The listings the Home feed shows: search text + filters applied, sorted.
+/// The listings the Home feed shows: search text + filters applied, sorted. Only browsable listings: a deleted one
+/// or another college's never appears in results.
 final Provider<List<Listing>> visibleListingsProvider = Provider<List<Listing>>(
   (Ref ref) => applyFilters(
-    ref.watch(allListingsProvider),
+    ref.watch(browsableListingsProvider),
     ref.watch(listingFiltersProvider),
     ref.watch(listingSearchQueryProvider),
     now: ref.watch(listingsNowProvider),
@@ -212,18 +276,22 @@ final Provider<int> visibleListingCountProvider =
 
 /// The choices for the "major" filter.
 final Provider<List<String>> listingMajorsProvider =
-    Provider<List<String>>((Ref ref) => distinctMajors(ref.watch(allListingsProvider)));
+    Provider<List<String>>((Ref ref) => distinctMajors(ref.watch(browsableListingsProvider)));
 
 // ─── Viewing history ──────────────────────────────────────────────────────────
 
 /// The ids of listings the student opened, most recent first, each once. Kept in memory only: it starts empty
-/// every launch (saving it on the phone is a later choice).
+/// every launch (saving it on the phone is a later choice), and again whenever another student signs in, so Home's
+/// "based on history" row is never the last person's history.
 class ViewingHistory extends Notifier<List<String>> {
   /// The most ids remembered; older ones drop off the end.
   static const int limit = 20;
 
   @override
-  List<String> build() => const <String>[];
+  List<String> build() {
+    ref.watch(signedInStudentIdProvider);
+    return const <String>[];
+  }
 
   /// Moves [listingId] to the front (adding it if new).
   void record(String listingId) {
@@ -237,30 +305,60 @@ class ViewingHistory extends Notifier<List<String>> {
 final NotifierProvider<ViewingHistory, List<String>> viewingHistoryProvider =
     NotifierProvider<ViewingHistory, List<String>>(ViewingHistory.new);
 
-// ─── Saved listings (the Saved tab) ───────────────────────────────────────────
+// ─── Saved listings (the Items tab of Bookmarks) ──────────────────────────────
 
-/// The storage key the saved ids live under. Only this file reads or writes it.
-const String savedListingIdsKey = 'lcm.listings.saved_ids';
+/// Where builds before slice 5 kept ONE list of saved ids for the whole phone, so a second student signing in on the
+/// same phone saw the first one's bookmarks. The list now moves to the student's own key (see [takePerPhoneList]).
+const String perPhoneSavedListingIdsKey = 'lcm.listings.saved_ids';
 
-/// The ids of listings the student saved, remembered on the phone across restarts.
+/// The storage key the student [accountId]'s saved ids live under. Only this file reads or writes it.
+String savedListingIdsKeyFor(String accountId) => '$perPhoneSavedListingIdsKey.$accountId';
+
+/// The ids of listings the signed-in student saved, remembered on the phone across restarts, one list per student
+/// (SRS 3.3, "the user's archive collection of bookmarked posts"). Empty while nobody (or an admin) is signed in.
 class SavedListingIds extends Notifier<Set<String>> {
   @override
   Set<String> build() {
-    final List<String> stored =
-        ref.watch(sharedPreferencesProvider).getStringList(savedListingIdsKey) ?? const <String>[];
-    return Set<String>.unmodifiable(stored);
+    final SharedPreferences prefs = ref.watch(sharedPreferencesProvider);
+    final String? student = ref.watch(signedInStudentIdProvider);
+    if (student == null) return const <String>{};
+    final String key = savedListingIdsKeyFor(student);
+    final List<String> stored = takePerPhoneList(prefs, perPhoneKey: perPhoneSavedListingIdsKey, accountKey: key);
+    // A listing posted from this phone lives in memory only, so when the app opens again its bookmark points at
+    // nothing, and the next listing posted would be handed the same id ("new-1") and show up already bookmarked.
+    // So a bookmark whose listing is not in the catalogue when the app opens is dropped from the phone: a listing
+    // that is gone leaves no trace in bookmarks (SRS 3.2).
+    final ListingsRepository catalogue = ref.read(listingsRepositoryProvider);
+    final List<String> kept = <String>[for (final String id in stored) if (catalogue.byId(id) != null) id];
+    if (kept.length != stored.length) unawaited(prefs.setStringList(key, kept));
+    return Set<String>.unmodifiable(kept);
   }
 
   bool isSaved(String listingId) => state.contains(listingId);
 
-  /// Saves the listing if it is not saved, un-saves it if it is.
+  /// Saves the listing if it is not saved, un-saves it if it is. Saving another student's listing tells them
+  /// (SRS 3.3: "The Owner of the post you bookmarked is also simultaneously notified"). Nothing happens while no
+  /// student is signed in.
   void toggle(String listingId) {
-    final Set<String> next = state.contains(listingId)
-        ? (Set<String>.of(state)..remove(listingId))
-        : <String>{...state, listingId};
+    final String? student = ref.read(signedInStudentIdProvider);
+    if (student == null) return;
+    final bool adding = !state.contains(listingId);
+    final Set<String> next = adding ? <String>{...state, listingId} : (Set<String>.of(state)..remove(listingId));
     state = Set<String>.unmodifiable(next);
     // The in-memory copy updates at once; the file write finishes in the background.
-    unawaited(ref.read(sharedPreferencesProvider).setStringList(savedListingIdsKey, next.toList()));
+    unawaited(ref.read(sharedPreferencesProvider).setStringList(savedListingIdsKeyFor(student), next.toList()));
+    final Account? me = ref.read(currentAccountProvider);
+    final Listing? listing = ref.read(listingByIdProvider(listingId));
+    if (adding && me != null && listing != null) {
+      ref.read(notificationsStoreProvider.notifier).bookmarked(
+            ownerId: listing.seller.id,
+            actorId: me.id,
+            actorName: me.displayName,
+            what: 'listing',
+            title: displayTitle(listing),
+            route: RoutePaths.listing(listing.id),
+          );
+    }
   }
 }
 
@@ -289,34 +387,49 @@ final NotifierProvider<UsualPickupSpot, String?> usualPickupSpotProvider =
 
 // ─── Recent searches ──────────────────────────────────────────────────────────
 
-/// The storage key the recent searches live under. Only this file reads or writes it.
-const String recentSearchesKey = 'lcm.listings.recent_searches';
+/// Where builds before slice 5 kept one list of recent searches for the whole phone. It moves to the student signed
+/// in, like the bookmarks (see [takePerPhoneList]).
+const String perPhoneRecentSearchesKey = 'lcm.listings.recent_searches';
 
-/// The last few things the student searched for, most recent first, remembered on the phone.
+/// The storage key the student [accountId]'s recent searches live under. Only this file reads or writes it.
+String recentSearchesKeyFor(String accountId) => '$perPhoneRecentSearchesKey.$accountId';
+
+/// The last few things the signed-in student searched for, most recent first, remembered on the phone, one list per
+/// student. Empty while no student is signed in.
 class RecentSearches extends Notifier<List<String>> {
   /// How many are kept (spec 4.2: "the last five searches").
   static const int limit = 5;
 
   @override
-  List<String> build() => List<String>.unmodifiable(
-        ref.watch(sharedPreferencesProvider).getStringList(recentSearchesKey) ?? const <String>[],
-      );
+  List<String> build() {
+    final String? student = ref.watch(signedInStudentIdProvider);
+    if (student == null) return const <String>[];
+    return List<String>.unmodifiable(
+      takePerPhoneList(
+        ref.watch(sharedPreferencesProvider),
+        perPhoneKey: perPhoneRecentSearchesKey,
+        accountKey: recentSearchesKeyFor(student),
+      ),
+    );
+  }
 
   /// Remembers [query]. Blank text is ignored; a repeat moves to the front (capitals do not count as different).
   void record(String query) {
     final String text = query.trim();
-    if (text.isEmpty) return;
+    final String? student = ref.read(signedInStudentIdProvider);
+    if (text.isEmpty || student == null) return;
     final List<String> next = <String>[
       text,
       ...state.where((String q) => q.toLowerCase() != text.toLowerCase()),
     ].take(limit).toList();
     state = List<String>.unmodifiable(next);
-    unawaited(ref.read(sharedPreferencesProvider).setStringList(recentSearchesKey, next));
+    unawaited(ref.read(sharedPreferencesProvider).setStringList(recentSearchesKeyFor(student), next));
   }
 
   void clear() {
+    final String? student = ref.read(signedInStudentIdProvider);
     state = const <String>[];
-    unawaited(ref.read(sharedPreferencesProvider).remove(recentSearchesKey));
+    if (student != null) unawaited(ref.read(sharedPreferencesProvider).remove(recentSearchesKeyFor(student)));
   }
 }
 
@@ -325,19 +438,210 @@ final NotifierProvider<RecentSearches, List<String>> recentSearchesProvider =
 
 // ─── The signed-in student, and Home's rows ───────────────────────────────────
 
-/// The signed-in student's profile: their name, major and class year. Today it is the invented demo student;
-/// real accounts arrive with the AWS backend and replace this one line.
-final Provider<Seller> currentStudentProvider = Provider<Seller>((Ref ref) => currentStudent);
+/// The signed-in student as a seller: their account id, name (or username) and major. Home's row 02 reads the
+/// major; "My listings" picks out the listings whose seller id matches.
+///
+/// Nobody signed in only happens on the login screen, where no listing is shown; the demo student stands in then,
+/// so a listings provider never has to ask "is anyone there?".
+final Provider<Seller> currentStudentProvider = Provider<Seller>((Ref ref) {
+  final Account? account = ref.watch(currentAccountProvider);
+  if (account == null) return currentStudent;
+  return Seller(
+    id: account.id,
+    name: account.displayName,
+    major: account.major,
+    classYear: account.classYear,
+    // Every account passed the school-email check in the wizard (or is a demo person). Shape only, for now.
+    verified: true,
+  );
+});
 
 /// Home's rows, top to bottom, in the whiteboard's order. Rebuilt when a listing is posted, when the student
 /// views something (row 1 follows their history), and when the shared clock ticks (an ended auction drops out).
 final Provider<List<HomeRow>> homeRowsProvider = Provider<List<HomeRow>>((Ref ref) {
   final Seller student = ref.watch(currentStudentProvider);
   return buildHomeRows(
-    all: ref.watch(allListingsProvider),
+    all: ref.watch(browsableListingsProvider),
     historyIds: ref.watch(viewingHistoryProvider),
     major: student.major,
     ownSellerId: student.id,
     now: ref.watch(listingsNowProvider),
   );
 });
+
+// ─── Writes (the pretend server) ──────────────────────────────────────────────
+
+/// Every change to a listing goes through here: posting, saving an edit, deleting, bidding. Each one answers with
+/// an [Outcome] (SRS 4.4, "Request outcomes"): Succeeded, Invalid (a sentence per field), NotAllowed, or Failed.
+///
+/// This is the interface the screens know. Each method answers LATER (a `Future`), because a real request travels
+/// to a server and back. Two classes fill it in: [DemoListingWrites] below, the pretend server of the demo build,
+/// and ServerListingWrites (server_listings.dart), which sends each one to Serverpod. The screens read the same
+/// four outcomes from either.
+abstract interface class ListingWrites {
+  /// Posts [draft] as a new listing by the signed-in student, in their college. Succeeded carries the new id.
+  Future<Outcome> post(ListingDraft draft);
+
+  /// Saves [draft] over the listing [id]: the same id, so the change shows everywhere it appears (SRS 3.2, Edit an
+  /// Item Listing). Only its owner may.
+  Future<Outcome> saveEdit(String id, ListingDraft draft);
+
+  /// Deletes the listing [id] the way SRS 3.2 says: it is not wiped, it turns Unbrowsable, so it leaves Home and
+  /// search at once but stays openable from bookmarks for 30 days.
+  Future<Outcome> remove(String id);
+
+  /// Places a bid of [amount] on the auction [id]. [seenTopBid] is the top bid the student was looking at when
+  /// they chose the amount (SRS 6.2, two people bidding at once).
+  Future<Outcome> bid(String id, int amount, {required int seenTopBid});
+
+  /// Demo only: a made-up student's bid (Settings → Demo controls → Rival bidder). Does nothing on a real server.
+  void rivalBid(String id);
+}
+
+/// The demo build's writes. It plays the part of the server the demo does not have, in the order a server would
+/// work:
+///   1. the request has to get through: the demo connection (Settings → Demo controls) can stop it;
+///   2. the listing has to exist, in the student's own college;
+///   3. only its owner may change it (SRS 5.2), and nobody bids on their own;
+///   4. what was typed must pass the same rules the form checks (listing_draft.dart);
+///   5. only then does the store change.
+/// Everything happens at once, in memory; each answer is already there when the method returns (the `async` word
+/// only wraps it in the Future the interface asks for).
+class DemoListingWrites implements ListingWrites {
+  DemoListingWrites(this._ref);
+
+  final Ref _ref;
+
+  DateTime get _now => _ref.read(listingsClockProvider)();
+
+  Failed? get _networkFailure => demoNetworkFailure(_ref.read(demoConnectionProvider));
+
+  Seller get _me => _ref.read(currentStudentProvider);
+
+  PostedListings get _store => _ref.read(postedListingsProvider.notifier);
+
+  /// The listing [id] as the store holds it now, in the student's college, or null.
+  Listing? _find(String id) {
+    final String tenant = _ref.read(currentTenantIdProvider);
+    for (final Listing listing in _ref.read(allListingsProvider)) {
+      if (listing.id == id && listing.tenantId == tenant) return listing;
+    }
+    return null;
+  }
+
+  static Invalid _invalid(Map<DraftField, String> problems) =>
+      Invalid(<String, String>{for (final MapEntry<DraftField, String> p in problems.entries) p.key.name: p.value});
+
+  @override
+  Future<Outcome> post(ListingDraft draft) async {
+    final Failed? down = _networkFailure;
+    if (down != null) return down;
+    final DateTime now = _now;
+    final Map<DraftField, String> problems = draft.problems(now: now);
+    if (problems.isNotEmpty) return _invalid(problems);
+    final String id = _store.nextId();
+    final Listing posted = draft.toListing(
+      id: id,
+      seller: _me,
+      now: now,
+      pickupFallback: _ref.read(usualPickupSpotProvider) ?? pickupSpots.first,
+      tenantId: _ref.read(currentTenantIdProvider),
+    );
+    _store.add(posted);
+    // Demo only: a simulated student bookmarks it a few seconds later, so the owner's notification can be seen.
+    _ref.read(simulatedInterestProvider).bookmarkSoon(
+          ownerId: posted.seller.id,
+          tenantId: posted.tenantId,
+          postId: id,
+          what: 'listing',
+          title: displayTitle(posted),
+          route: RoutePaths.listing(id),
+        );
+    return Succeeded(id: id);
+  }
+
+  @override
+  Future<Outcome> saveEdit(String id, ListingDraft draft) async {
+    final Failed? down = _networkFailure;
+    if (down != null) return down;
+    final Listing? before = _find(id);
+    if (before == null || !before.isAvailable) {
+      return const NotAllowed('This listing is no longer up, so it cannot be changed.');
+    }
+    if (before.seller.id != _me.id) {
+      return const NotAllowed('Only the student who posted this listing can change it.');
+    }
+    final DateTime now = _now;
+    final Map<DraftField, String> problems = draft.problems(now: now, editing: before);
+    if (problems.isNotEmpty) return _invalid(problems);
+    _store.add(
+      draft.toListing(
+        id: id,
+        seller: before.seller,
+        now: now,
+        pickupFallback: before.pickupSpot,
+        tenantId: before.tenantId,
+        editing: before,
+      ),
+    );
+    return Succeeded(id: id);
+  }
+
+  /// Not wiped: it turns Unbrowsable and is stamped with the time.
+  @override
+  Future<Outcome> remove(String id) async {
+    final Failed? down = _networkFailure;
+    if (down != null) return down;
+    final Listing? listing = _find(id);
+    if (listing == null || !listing.isAvailable) return const NotAllowed('This listing was already deleted.');
+    if (listing.seller.id != _me.id) {
+      return const NotAllowed('Only the student who posted this listing can delete it.');
+    }
+    _store.add(listing.copyWith(status: ListingStatus.unbrowsable, removedAt: _now));
+    return const Succeeded();
+  }
+
+  /// If someone else has bid since [seenTopBid], and the amount no longer clears the new lowest bid, the bid is
+  /// refused with the new lowest bid. The field name in the Invalid outcome is "amount".
+  @override
+  Future<Outcome> bid(String id, int amount, {required int seenTopBid}) async {
+    final Failed? down = _networkFailure;
+    if (down != null) return down;
+    final Listing? listing = _find(id);
+    final Auction? auction = listing?.auction;
+    if (listing == null || auction == null || !listing.isAvailable) {
+      return const NotAllowed('This listing no longer takes bids.');
+    }
+    if (!auction.isLiveAt(_now)) return const NotAllowed('Bidding on this auction has closed.');
+    if (listing.seller.id == _me.id) return const NotAllowed('You cannot bid on your own listing.');
+    final int floor = nextBidFloor(listing);
+    if (amount < floor) {
+      final String lowest = '\$$floor';
+      return Invalid(<String, String>{
+        'amount': auction.currentBid > seenTopBid
+            ? 'Another student bid \$${auction.currentBid} first. Your bid must be at least $lowest now.'
+            : 'Your bid must be at least $lowest.',
+      });
+    }
+    _store.add(listing.copyWith(auction: auction.withBid(amount)));
+    return const Succeeded();
+  }
+
+  /// A made-up student's bid at the lowest amount the auction [id] takes (Settings → Demo controls → Rival bidder).
+  /// It is "someone else's phone", so the demo connection does not stop it. Does nothing on an auction that is
+  /// closed, deleted or the student's own.
+  @override
+  void rivalBid(String id) {
+    final Listing? listing = _find(id);
+    final Auction? auction = listing?.auction;
+    if (listing == null || auction == null || !listing.isAvailable || !auction.isLiveAt(_now)) return;
+    if (listing.seller.id == _me.id) return;
+    _store.add(listing.copyWith(auction: auction.withBid(nextBidFloor(listing))));
+  }
+}
+
+/// The one [ListingWrites]: the demo's pretend server, or in the server build the one that calls Serverpod. Screens
+/// call `await ref.read(listingWritesProvider).post(draft)` and so on.
+final Provider<ListingWrites> listingWritesProvider = Provider<ListingWrites>(
+  (Ref ref) => usesServer ? ServerListingWrites(ref) : DemoListingWrites(ref),
+);

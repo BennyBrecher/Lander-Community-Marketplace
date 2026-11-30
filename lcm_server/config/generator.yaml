@@ -1,0 +1,5 @@
+# Read by `serverpod generate`: where the generated client package and the generated test tools go.
+type: server
+
+client_package_path: ../lcm_client
+server_test_tools_path: test/integration/test_tools

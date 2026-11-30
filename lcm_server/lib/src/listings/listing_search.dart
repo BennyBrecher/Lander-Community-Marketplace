@@ -1,0 +1,171 @@
+// Searching and browsing listings (SDD 4.4 TB2; table T-tbmethods, searchListings): full-text matching with
+// titles weighted above descriptions, a misspelling fallback, filters, four sort orders and paging.
+import 'package:serverpod/serverpod.dart';
+
+import '../generated/protocol.dart';
+import '../shared/cursor.dart';
+import '../shared/rule_failure.dart';
+import '../shared/schema_extras.dart';
+import 'listing_rows.dart';
+
+/// When fewer than this many listings match the words, near-misses on the title are added (SDD 4.4, TB2).
+const fuzzyFallbackBelow = 5;
+
+/// How alike a title's closest word must be to the search to count as a near-miss.
+const fuzzySimilarity = 0.3;
+
+const maxQueryLength = 100;
+
+class ListingSearch {
+  const ListingSearch();
+
+  /// One page of the available listings of the caller's college that match the query and the filters.
+  ///
+  /// The cursor is the number of rows already shown. A ranked search has no single column to continue from,
+  /// so the next page starts by position; a listing posted between two pages can shift a row by one, which the
+  /// app absorbs by ignoring a listing ID it already shows.
+  Future<ListingSearchResult> search(
+    Session session, {
+    required Student caller,
+    String? query,
+    List<String>? categorySlugs,
+    int? minPriceCents,
+    int? maxPriceCents,
+    SaleFormat? saleFormat,
+    required ListingSort sort,
+    String? cursor,
+    required int pageSize,
+  }) async {
+    final words = (query ?? '').trim();
+    if (words.length > maxQueryLength) {
+      throw RuleFailure.invalid(
+        'query',
+        'A search is at most $maxQueryLength characters.',
+      );
+    }
+    if (minPriceCents != null && minPriceCents < 0) {
+      throw RuleFailure.invalid('minPriceCents', 'A price cannot be negative.');
+    }
+    if (maxPriceCents != null &&
+        (maxPriceCents < 0 ||
+            (minPriceCents != null && maxPriceCents < minPriceCents))) {
+      throw RuleFailure.invalid(
+        'maxPriceCents',
+        'The highest price is below the lowest.',
+      );
+    }
+    final size = clampPageSize(pageSize);
+    final offset = cursor == null
+        ? 0
+        : cursorInt(decodeCursor(cursor, parts: 1).single);
+    if (offset < 0) {
+      throw RuleFailure.invalid('cursor', 'That page marker is not valid.');
+    }
+
+    await SchemaExtras.ensure(session);
+
+    // Every value a student typed travels as a named parameter (@name), never pasted into the SQL text.
+    final parameters = <String, Object?>{'college': caller.collegeId};
+    final filters = <String>[
+      // Tenant scoping: the college comes from the caller's own profile, never from the request (SDD 5.4).
+      'l.college_id = @college',
+      "l.status = 'available'",
+    ];
+    if (categorySlugs != null && categorySlugs.isNotEmpty) {
+      final ids = await _categoryIds(session, categorySlugs);
+      // The IDs are whole numbers read from our own category table, so writing them into the SQL is safe.
+      filters.add(
+        ids.isEmpty ? 'FALSE' : 'l.category_id IN (${ids.join(', ')})',
+      );
+    }
+    if (saleFormat != null) {
+      filters.add('l.sale_format = @format');
+      parameters['format'] = saleFormat.name;
+    }
+    if (minPriceCents != null) {
+      filters.add('$listingPriceSql >= @minPrice');
+      parameters['minPrice'] = minPriceCents;
+    }
+    if (maxPriceCents != null) {
+      filters.add('$listingPriceSql <= @maxPrice');
+      parameters['maxPrice'] = maxPriceCents;
+    }
+    final where = filters.join(' AND ');
+
+    final rows = await session.db.transaction((tx) async {
+      if (words.isEmpty) {
+        // Browsing: no words to rank by, so "relevance" means newest first.
+        return session.db.unsafeQuery(
+          '$listingCardSelect WHERE $where '
+          'ORDER BY ${_orderBy(sort, ranked: false)} '
+          'LIMIT ${size + 1} OFFSET $offset',
+          parameters: QueryParameters.named(parameters),
+          transaction: tx,
+        );
+      }
+
+      parameters['q'] = words;
+      const matchesWords =
+          "s.search_vector @@ websearch_to_tsquery('english', @q)";
+      final exact = await session.db.unsafeQuery(
+        'SELECT count(*) FROM listing l '
+        'JOIN listing_search s ON s.listing_id = l.id '
+        'LEFT JOIN auction a ON a.listing_id = l.id '
+        'WHERE $where AND $matchesWords',
+        parameters: QueryParameters.named(parameters),
+        transaction: tx,
+      );
+      final fuzzy = (exact.first[0] as int) < fuzzyFallbackBelow;
+      if (fuzzy) {
+        // "@q <% s.title" is true when some word of the title is at least this alike to the search; the
+        // three-letter index on listing_search.title answers it. The setting lasts for this transaction only.
+        await session.db.unsafeExecute(
+          'SET LOCAL pg_trgm.word_similarity_threshold = $fuzzySimilarity',
+          transaction: tx,
+        );
+      }
+      final matches = fuzzy ? '($matchesWords OR @q <% s.title)' : matchesWords;
+      return session.db.unsafeQuery(
+        '$listingCardSelect WHERE $where AND $matches '
+        'ORDER BY ${_orderBy(sort, ranked: true)} '
+        'LIMIT ${size + 1} OFFSET $offset',
+        parameters: QueryParameters.named(parameters),
+        transaction: tx,
+      );
+    });
+
+    final hasMore = rows.length > size;
+    final shown = hasMore ? rows.sublist(0, size) : rows.toList();
+    return ListingSearchResult(
+      outcome: successOutcome(),
+      items: shown.map(listingCardFromRow).toList(),
+      nextCursor: hasMore ? encodeCursor([offset + size]) : null,
+    );
+  }
+
+  /// The IDs of the named categories and of their sub-categories, so picking a group finds everything in it.
+  Future<Set<int>> _categoryIds(Session session, List<String> slugs) async {
+    final all = await Category.db.find(session);
+    final picked = all
+        .where((c) => slugs.contains(c.slug))
+        .map((c) => c.id!)
+        .toSet();
+    final children = all
+        .where((c) => c.parentId != null && picked.contains(c.parentId))
+        .map((c) => c.id!);
+    return {...picked, ...children};
+  }
+
+  /// The ORDER BY for each sort. A ranked search puts word matches first (ts_rank weighs title above
+  /// description), then near-misses by how alike they are. Every order ends on the ID so it is always the same.
+  String _orderBy(ListingSort sort, {required bool ranked}) => switch (sort) {
+    ListingSort.relevance when ranked =>
+      "(s.search_vector @@ websearch_to_tsquery('english', @q)) DESC, "
+          "ts_rank(s.search_vector, websearch_to_tsquery('english', @q)) DESC, "
+          'word_similarity(@q, s.title) DESC, l.created_at DESC, l.id DESC',
+    ListingSort.relevance ||
+    ListingSort.newest => 'l.created_at DESC, l.id DESC',
+    ListingSort.price_low_to_high => '$listingPriceSql ASC, l.id DESC',
+    ListingSort.price_high_to_low => '$listingPriceSql DESC, l.id DESC',
+  };
+}

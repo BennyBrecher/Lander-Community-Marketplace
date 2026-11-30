@@ -1,0 +1,22 @@
+# One listing in full, as its own page shows it.
+class: ListingDetail
+fields:
+  id: int
+  title: String
+  description: String
+  categorySlug: String
+  condition: ListingCondition
+  saleFormat: SaleFormat
+  status: ListingStatus
+  priceCents: int?
+  auction: AuctionView?
+  # 15-minute links to the photos, cover first; empty until the Photos module is built.
+  photoUrls: List<String>
+  sellerId: int
+  sellerUsername: String
+  sellerRatingSum: int
+  sellerRatingCount: int
+  isMine: bool
+  unlistedAt: DateTime?
+  createdAt: DateTime
+  updatedAt: DateTime

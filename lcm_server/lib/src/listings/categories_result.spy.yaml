@@ -1,0 +1,5 @@
+# The answer of listCategories.
+class: CategoriesResult
+fields:
+  outcome: Outcome
+  categories: List<CategoryView>

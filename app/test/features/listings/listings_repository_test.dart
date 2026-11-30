@@ -1,5 +1,7 @@
-// Unit tests for the listings repository and its 45 demo listings.
+// Unit tests for the listings repository: its 45 demo Lander listings, and (since SRS slice 2) the three at the
+// made-up Sample College.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lcm/features/auth/data/tenants.dart';
 import 'package:lcm/features/listings/data/demo_listings.dart';
 import 'package:lcm/features/listings/data/listing.dart';
 import 'package:lcm/features/listings/data/listing_categories.dart';
@@ -10,8 +12,10 @@ void main() {
   final DemoListingsRepository repo = DemoListingsRepository(launchedAt: launch);
   final List<Listing> all = repo.all();
 
-  test('holds about 45 listings, each with a unique id', () {
-    expect(all.length, 45);
+  test('holds 45 Lander listings and 3 at Sample College, each with a unique id', () {
+    expect(all.where((Listing l) => l.tenantId == landerCollegeId).length, 45);
+    expect(all.where((Listing l) => l.tenantId == sampleCollege.id).length, 3);
+    expect(all.length, 48);
     expect(all.map((Listing l) => l.id).toSet().length, all.length);
   });
 

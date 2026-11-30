@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../theme/app_tokens.dart';
+import '../widgets/count_badge.dart';
 import 'glass.dart';
 import 'lcm_glass.dart';
 
@@ -106,7 +107,7 @@ class LcmTitlePill extends StatelessWidget {
 /// One entry in the tab bar.
 @immutable
 class LcmTab {
-  const LcmTab({required this.label, required this.icon, required this.activeIcon});
+  const LcmTab({required this.label, required this.icon, required this.activeIcon, this.badge = 0});
 
   final String label;
 
@@ -115,6 +116,28 @@ class LcmTab {
 
   /// The filled icon, shown while it is. Selected = a pill AND a filled icon, so colour is never the only signal.
   final IconData activeIcon;
+
+  /// A count drawn on the icon's corner (unread messages on Chats, SRS slice 4); 0 draws none.
+  final int badge;
+
+  /// What VoiceOver says for the tab: its name, and the count in words when there is one ("Chats, 2 unread").
+  String get spokenLabel => badge > 0 ? '$label, $badge unread' : label;
+}
+
+/// The font size (before the phone's text-size setting multiplies it) the tab labels share, so that the WIDEST label,
+/// [widestScaled] points wide at the current text size, fits in [room] points.
+///
+/// While it fits, labels keep the normal 11. When it would not (a long word such as "Bookmarks" at a large text
+/// size, in a bar narrowed for the Post button), all labels get the same smaller size, so no single label shrinks
+/// alone and no two run into each other; but never so small that a label ends up under 11 points on the screen
+/// ([textScale] is how much the phone's setting enlarges text; 1.3 means 130 %). A plain function, so a test can
+/// check it with the iPhone font's real widths.
+double tabLabelFontSize({required double widestScaled, required double room, required double textScale}) {
+  final double base = AppType.tabLabel.fontSize!;
+  if (widestScaled <= room) return base;
+  final double fitted = base * room / widestScaled;
+  final double floor = base / textScale;
+  return fitted < floor ? floor : fitted;
 }
 
 /// The floating glass tab bar: one pill, 64 tall, 20 in from each side and 20 above the bottom of the screen.
@@ -124,6 +147,7 @@ class LcmGlassTabBar extends ConsumerWidget implements PreferredSizeWidget {
     required this.selectedIndex,
     required this.onTabSelected,
     this.boardAmount = 0,
+    this.labelRoom,
     super.key,
   });
 
@@ -131,6 +155,33 @@ class LcmGlassTabBar extends ConsumerWidget implements PreferredSizeWidget {
   final int selectedIndex;
   final ValueChanged<int> onTabSelected;
   final double boardAmount;
+
+  /// The narrowest width one label ever gets, in points (the shell works it out for the bar at its narrowest, on
+  /// Home beside the Post button). Null = no limit: labels keep their normal size.
+  final double? labelRoom;
+
+  /// The style the labels share right now: [AppType.tabLabel], at the size [tabLabelFontSize] picks.
+  TextStyle _labelStyle(BuildContext context) {
+    final double? room = labelRoom;
+    if (room == null) return AppType.tabLabel;
+    // The same text-size cap the bar itself uses (below), so the measurement matches what is drawn.
+    final TextScaler scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: AppType.chromeMaxTextScale);
+    // Measured in the font the screen really uses (the default style carries the iPhone's system font).
+    final TextStyle measured = DefaultTextStyle.of(context).style.merge(AppType.tabLabel);
+    double widest = 0;
+    for (final LcmTab tab in tabs) {
+      final TextPainter painter = TextPainter(
+        text: TextSpan(text: tab.label, style: measured),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      if (painter.width > widest) widest = painter.width;
+      painter.dispose();
+    }
+    final double size = tabLabelFontSize(widestScaled: widest, room: room, textScale: scaler.scale(1));
+    return AppType.tabLabel.copyWith(fontSize: size);
+  }
 
   /// The pill plus the gap above and below it.
   @override
@@ -146,6 +197,7 @@ class LcmGlassTabBar extends ConsumerWidget implements PreferredSizeWidget {
     final Color pill = Color.lerp(AppColors.brandBlue, AppColors.white, boardAmount)!;
     final Color selected = Color.lerp(AppColors.white, AppColors.brandBlue, boardAmount)!;
     final Color unselected = Color.lerp(AppColors.ink, AppColors.white, boardAmount)!;
+    final TextStyle label = _labelStyle(context);
 
     final Widget bar;
     if (mode == GlassMode.solid) {
@@ -157,6 +209,7 @@ class LcmGlassTabBar extends ConsumerWidget implements PreferredSizeWidget {
         pill: pill,
         selected: selected,
         unselected: unselected,
+        labelStyle: label,
       );
     } else {
       bar = GlassTabBar.bottom(
@@ -164,20 +217,22 @@ class LcmGlassTabBar extends ConsumerWidget implements PreferredSizeWidget {
           for (final LcmTab tab in tabs)
             GlassTab(
               label: tab.label,
-              icon: Icon(tab.icon),
-              activeIcon: Icon(tab.activeIcon),
-              semanticLabel: tab.label,
+              icon: BadgedIcon(icon: Icon(tab.icon), count: tab.badge),
+              activeIcon: BadgedIcon(icon: Icon(tab.activeIcon), count: tab.badge),
+              semanticLabel: tab.spokenLabel,
             ),
         ],
         selectedIndex: selectedIndex,
         onTabSelected: onTabSelected,
         barHeight: AppMetrics.tabBarHeight,
         horizontalPadding: AppMetrics.tabBarSideInset,
+        tabPadding: const EdgeInsets.symmetric(horizontal: AppMetrics.tabBarRowPadding),
         verticalPadding: AppMetrics.tabBarBottomGap,
         iconSize: AppMetrics.tabIcon,
-        labelFontSize: AppType.tabLabel.fontSize!,
-        textStyle: AppType.tabLabel,
+        labelFontSize: label.fontSize!,
+        textStyle: label,
         indicatorColor: pill,
+        indicatorBorderRadius: AppMetrics.tabIndicatorRadius,
         selectedIconColor: selected,
         unselectedIconColor: unselected,
         selectedLabelColor: selected,
@@ -201,6 +256,7 @@ class _SolidTabBar extends StatelessWidget {
     required this.pill,
     required this.selected,
     required this.unselected,
+    required this.labelStyle,
   });
 
   final List<LcmTab> tabs;
@@ -210,11 +266,12 @@ class _SolidTabBar extends StatelessWidget {
   final Color pill;
   final Color selected;
   final Color unselected;
+  final TextStyle labelStyle;
 
   @override
   Widget build(BuildContext context) {
     final bool still = MediaQuery.disableAnimationsOf(context);
-    // Alignment runs from -1 (far left) to +1 (far right); this puts the pill over the selected third.
+    // Alignment runs from -1 (far left) to +1 (far right); this puts the pill over the selected tab's slot.
     final double pillX = tabs.length == 1 ? 0 : -1 + 2 * selectedIndex / (tabs.length - 1);
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -248,7 +305,14 @@ class _SolidTabBar extends StatelessWidget {
                   heightFactor: 1,
                   child: Padding(
                     padding: const EdgeInsets.all(AppSpace.s4),
-                    child: DecoratedBox(decoration: ShapeDecoration(color: pill, shape: const StadiumBorder())),
+                    child: DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: pill,
+                        shape: const RoundedSuperellipseBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(AppMetrics.tabIndicatorRadius)),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -259,7 +323,7 @@ class _SolidTabBar extends StatelessWidget {
                       child: Semantics(
                         button: true,
                         selected: i == selectedIndex,
-                        label: tabs[i].label,
+                        label: tabs[i].spokenLabel,
                         excludeSemantics: true,
                         child: GestureDetector(
                           key: Key('tab-${tabs[i].label.toLowerCase()}'),
@@ -268,16 +332,25 @@ class _SolidTabBar extends StatelessWidget {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: <Widget>[
-                              Icon(
-                                i == selectedIndex ? tabs[i].activeIcon : tabs[i].icon,
-                                size: AppMetrics.tabIcon,
-                                color: i == selectedIndex ? selected : unselected,
+                              BadgedIcon(
+                                count: tabs[i].badge,
+                                icon: Icon(
+                                  i == selectedIndex ? tabs[i].activeIcon : tabs[i].icon,
+                                  size: AppMetrics.tabIcon,
+                                  color: i == selectedIndex ? selected : unselected,
+                                ),
                               ),
                               const SizedBox(height: AppSpace.s4),
-                              Text(
-                                tabs[i].label,
-                                maxLines: 1,
-                                style: AppType.tabLabel.copyWith(color: i == selectedIndex ? selected : unselected),
+                              // The labels share a size that fits (tabLabelFontSize); on a phone too narrow even
+                              // for that, a label is shrunk to fit, never cut, as the package's glass bar does.
+                              FittedBox(
+                                key: Key('tab-label-${tabs[i].label.toLowerCase()}'),
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  tabs[i].label,
+                                  maxLines: 1,
+                                  style: labelStyle.copyWith(color: i == selectedIndex ? selected : unselected),
+                                ),
                               ),
                             ],
                           ),

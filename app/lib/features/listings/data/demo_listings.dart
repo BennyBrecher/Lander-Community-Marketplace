@@ -12,18 +12,25 @@
 //
 // Times are RELATIVE to when the app launched, not fixed dates. A fixed "ends at 3 pm" would show "ended" the next
 // day; "ends 2.4 hours after launch" always looks live, whenever the demo runs.
+//
+// Every listing here belongs to Lander College, except the three at the end, which belong to the made-up "Sample
+// College (demo)": they exist only to show that one college never sees another's listings (SRS 1.2, tenants).
+// Every auction takes bids in steps of at least $5 (Auction's default minimum increase).
+import '../../auth/data/people.dart';
+import '../../auth/data/tenants.dart';
 import 'listing.dart';
 import 'listing_categories.dart';
 
-/// The seller id of the signed-in demo student, so "my listings" can be picked out later.
-const String currentStudentSellerId = 'me';
+/// The seller id of the demo student Yoni Adler (features/auth/data/people.dart), whose three listings below
+/// show up under "My listings" when the demo account is signed in.
+const String currentStudentSellerId = demoStudentId;
 
-/// The invented demo student (the Account page's profile until real accounts arrive with AWS).
-const Seller currentStudent = Seller(
-  id: currentStudentSellerId,
-  name: 'Yoni Adler',
-  major: 'Computer Science',
-  classYear: 2027,
+/// The demo student as a seller, built from his account so the two never disagree.
+final Seller currentStudent = Seller(
+  id: demoStudent.id,
+  name: demoStudent.displayName,
+  major: demoStudent.major,
+  classYear: demoStudent.classYear,
   verified: true,
 );
 
@@ -108,5 +115,22 @@ List<Listing> buildDemoListings(DateTime launchedAt) {
     Listing(id: 'o8', title: 'Bookshelf, 3-tier, white', price: 22, category: ListingCategory.other, condition: ListingCondition.good, seller: currentStudent, pickupSpot: 'Dorm lobby, 150th St', postedAt: ago(41), photoCount: 2, description: 'Small laminate bookcase, 36 inches tall. Held up fine for two years.'),
     Listing(id: 'o9', title: 'Chem lab safety glasses, 2 pairs', price: 8, category: ListingCategory.other, condition: ListingCondition.good, majors: const <String>['Biology'], seller: _gavriel, pickupSpot: 'Lander lobby', postedAt: ago(22), photoCount: 1, description: 'One pair used for a semester, one still in the bag. Both meet the lab\'s eye-protection rule.'),
     Listing(id: 'o10', title: 'Movie tickets × 2, any showing', price: 15, category: ListingCategory.other, condition: ListingCondition.newItem, seller: _meir, pickupSpot: 'Kissena Blvd bus stop', postedAt: ago(11), photoCount: 1, description: 'Two e-tickets good for any regular showing in New York or New Jersey. Price is per ticket.'),
+  ];
+}
+
+/// Two made-up students at the made-up Sample College.
+const Seller _sampleRivka = Seller(id: 'x1', name: 'Rivka Sample', major: 'Biology', classYear: 2027, verified: true);
+const Seller _sampleAri = Seller(id: 'x2', name: 'Ari Example', major: 'Accounting', classYear: 2028, verified: true);
+
+/// Three listings at Sample College (demo). A Lander student never sees them; a student who chose Sample College in
+/// the create-an-account wizard sees only these. Each is filed in the same category as a similar Lander listing in
+/// [lander] (the coat, the desk lamp, the lab glasses), so this code never names a category itself.
+List<Listing> buildSampleCollegeListings(DateTime launchedAt, List<Listing> lander) {
+  DateTime ago(int hours) => launchedAt.subtract(Duration(hours: hours));
+  ListingCategory filedLike(String landerId) => lander.firstWhere((Listing l) => l.id == landerId).category;
+  return <Listing>[
+    Listing(id: 'x-1', title: 'Sample College hoodie, size L', price: 18, category: filedLike('c4'), condition: ListingCondition.likeNew, seller: _sampleRivka, pickupSpot: 'Sample College library', postedAt: ago(3), photoCount: 1, tenantId: sampleCollege.id, description: 'A made-up listing at a made-up college, here to show that colleges never see each other\'s listings.'),
+    Listing(id: 'x-2', title: 'Desk lamp, warm light', price: 9, category: filedLike('p2'), condition: ListingCondition.good, seller: _sampleAri, pickupSpot: 'Sample College library', postedAt: ago(7), photoCount: 1, tenantId: sampleCollege.id, description: 'Made-up demo data. A Lander student searching "desk lamp" never finds this one.'),
+    Listing(id: 'x-3', title: 'Lab coat, barely worn', price: 0, category: filedLike('o9'), condition: ListingCondition.good, seller: _sampleRivka, pickupSpot: 'Sample College library', postedAt: ago(20), photoCount: 1, tenantId: sampleCollege.id, description: 'Made-up demo data for the multi-college demo.'),
   ];
 }

@@ -1,0 +1,19 @@
+# The stored outcome of a retryable write. A repeated request ID returns this outcome instead of saving twice. The SDD's key is (student_id, operation, request_id); here a unique index.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: IdempotencyRecord
+table: idempotency_record
+serverOnly: true
+fields:
+  studentId: int, relation(parent=student, onDelete=NoAction), column=student_id
+  # e.g. sendMessage, startConversation, createListing.
+  operation: String
+  requestId: String, column=request_id
+  # The first outcome, as JSON text. The SDD draws jsonb; a text column keeps Serverpod's types simple.
+  result: String
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  idempotency_record_key_idx:
+    fields: studentId, operation, requestId
+    unique: true
+  idempotency_record_created_at_idx:
+    fields: createdAt

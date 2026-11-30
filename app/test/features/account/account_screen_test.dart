@@ -1,20 +1,30 @@
-// Widget tests for the Account page: the profile, the counts, My listings with Edit, and Sign out that asks first.
+// Widget tests for the Account page: the profile (picture or initials, name or username, college, major), the
+// items section the router hands in (counts, My listings with Edit), DETAILS, and Sign out that asks first.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/core/theme/app_tokens.dart';
 import 'package:lcm/core/widgets/whole_word_text.dart';
 import 'package:lcm/features/account/presentation/account_screen.dart';
+import 'package:lcm/features/auth/data/accounts_repository.dart';
+import 'package:lcm/features/auth/data/people.dart';
 import 'package:lcm/features/auth/data/session.dart';
 import 'package:lcm/features/listings/data/listing.dart';
 import 'package:lcm/features/listings/data/listings_providers.dart';
+import 'package:lcm/features/listings/presentation/my_items_section.dart';
 import 'package:lcm/features/listings/presentation/post_listing_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../support/accounts.dart';
 import '../../support/pump_app.dart';
+import '../listings/listing_photo_test.dart' show testPhotoBytes;
 
-Future<void> openAccount(WidgetTester tester, {Map<String, Object> stored = const <String, Object>{}}) async {
-  await pumpApp(tester, savedEmail: testEmail, stored: stored);
+Future<void> openAccount(
+  WidgetTester tester, {
+  Map<String, Object> stored = const <String, Object>{},
+  String? sessionId,
+}) async {
+  await pumpApp(tester, signedIn: sessionId == null, sessionId: sessionId, stored: stored);
   await tester.tap(find.byKey(const Key('shell-account')));
   await tester.pumpAndSettle();
 }
@@ -26,29 +36,69 @@ Future<void> scrollAccountTo(WidgetTester tester, Finder target) async {
   // The last step of scrollUntilVisible jumps the page without drawing a frame; draw it, so a tap that follows
   // lands where the widget now is.
   await tester.pumpAndSettle();
+  // "Visible" to the scroll view includes the strip under the glass header, where a tap would land on the header.
+  // Since slice 3 the page is long enough for that to happen, so a target left up there is brought down below it.
+  const double headerBottom = phoneSafeTop + AppMetrics.headerHeight + AppMetrics.chromeFade;
+  final double top = tester.getRect(target).top;
+  if (top < headerBottom) {
+    await tester.drag(accountScroll(), Offset(0, headerBottom - top + AppSpace.s24), warnIfMissed: false);
+    await tester.pumpAndSettle();
+  }
 }
 
 void main() {
-  testOnPhone('the profile: initials disc, name, major and year, the verified chip with its words, the email', (
-    WidgetTester tester,
-  ) async {
+  testOnPhone('the profile: initials disc, name and username, major and year, the verified chip with its words, '
+      'and DETAILS with the college and email', (WidgetTester tester) async {
     await openAccount(tester);
-    final ProviderContainer c = containerOf(tester);
-    final Seller me = c.read(currentStudentProvider);
-    expect(find.text(me.name), findsOneWidget);
-    expect(find.text('${me.major} · Class of ${me.classYear}'), findsOneWidget);
+    expect(find.text('Yoni Adler'), findsOneWidget);
+    expect(find.text('@${demoStudent.username}'), findsOneWidget);
+    expect(find.text('Computer Science · Class of 2027'), findsOneWidget);
     expect(find.text('Verified Lander student'), findsOneWidget);
     expect(find.descendant(of: find.byKey(const Key('account-verified')), matching: find.byIcon(AppIcons.verified)),
         findsOneWidget);
+    // The name is centred under the 96 disc.
+    final Rect name = tester.getRect(find.byKey(const Key('account-name')));
+    expect(name.center.dx, closeTo(phoneSize.width / 2, 1));
     await scrollAccountTo(tester, find.byKey(const Key('account-email')));
     expect(find.text(testEmail), findsOneWidget);
-    // The big disc is 96 across and centred.
-    final Rect disc = tester.getRect(find.byKey(const Key('account-name')));
-    expect(disc.center.dx, closeTo(phoneSize.width / 2, 1));
+    expect(find.descendant(of: find.byKey(const Key('account-college')), matching: find.text('Lander College')),
+        findsOneWidget);
+  });
+
+  testOnPhone('a new student made by the wizard: their username as the name, their picture, no class year', (
+    WidgetTester tester,
+  ) async {
+    final StoredAccount sara = testAccount(username: 'sara_k', photo: testPhotoBytes);
+    await openAccount(tester, sessionId: sara.account.id, stored: storedAccounts(<StoredAccount>[sara]));
+    expect(tester.widget<Text>(find.byKey(const Key('account-name'))).data, 'sara_k');
+    // No real name, so no second "@sara_k" line under it.
+    expect(find.byKey(const Key('account-username')), findsNothing);
+    expect(find.text('Biology'), findsWidgets);
+    expect(find.textContaining('Class of'), findsNothing);
+    expect(
+      find.descendant(of: find.byKey(const Key('account-avatar')), matching: find.byKey(const Key('avatar-photo'))),
+      findsOneWidget,
+    );
+    // Nothing of Yoni's is "mine": the items section counts this student's own listings, none yet.
+    expect(find.byKey(const Key('account-no-listings')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('account-stat-listings')), matching: find.text('0')),
+        findsOneWidget);
+    await scrollAccountTo(tester, find.byKey(const Key('account-email')));
+    expect(find.text('Class year'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testOnPhone('the page is a frame: the items section it shows is the one the router handed in', (
+    WidgetTester tester,
+  ) async {
+    await openAccount(tester);
+    final AccountScreen page = tester.widget<AccountScreen>(find.byType(AccountScreen));
+    expect(page.itemsSection, isA<MyItemsSection>());
+    expect(find.byType(MyItemsSection), findsOneWidget);
   });
 
   testOnPhone('the three numbers are counted from the data', (WidgetTester tester) async {
-    await openAccount(tester, stored: <String, Object>{savedListingIdsKey: <String>['t3', 'e1']});
+    await openAccount(tester, stored: <String, Object>{savedListingIdsKeyFor(demoStudentId): <String>['t3', 'e1']});
     final ProviderContainer c = containerOf(tester);
     final String me = c.read(currentStudentProvider).id;
     final int mine = c.read(allListingsProvider).where((Listing l) => l.seller.id == me).length;
@@ -75,8 +125,11 @@ void main() {
     // Nobody else's listing is here.
     expect(find.byKey(const Key('account-listing-e7')), findsNothing);
 
-    await scrollAccountTo(tester, find.byKey(Key('account-listing-${mine.first.id}')));
-    await tester.tap(find.byKey(Key('account-listing-${mine.first.id}')));
+    // Bring the row to the middle of the screen (scrolling back up to it could leave it under the glass header).
+    final Finder first = find.byKey(Key('account-listing-${mine.first.id}'));
+    await Scrollable.ensureVisible(tester.element(first), alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(first);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('detail-title')), findsOneWidget);
   });
@@ -130,7 +183,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sign out of LCM?'), findsNothing);
     expect(titlePill('Account'), findsOneWidget);
-    expect(containerOf(tester).read(sessionProvider), testEmail);
+    expect(containerOf(tester).read(sessionProvider), demoStudentId);
 
     await tester.tap(find.byKey(const Key('account-sign-out')));
     await tester.pumpAndSettle();
@@ -138,7 +191,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('sign-in-title')), findsOneWidget);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString(sessionEmailKey), isNull);
+    expect(prefs.getString(sessionKey), isNull);
   });
 
   testOnPhone('at 200 % text nothing overflows and every row still has its Edit', (WidgetTester tester) async {

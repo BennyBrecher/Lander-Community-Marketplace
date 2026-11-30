@@ -1,0 +1,148 @@
+// Every in-app notification, one list per student, and the one banner on screen (SRS 3.3, 3.5; plan rows 30 and 72).
+//
+// THERE IS NO SERVER YET, so this store plays its part: it keeps each student's notifications in the phone's memory
+// (gone when LCM closes, like posted listings; signing out does NOT clear them, so you can sign in as the other
+// student and find what they were sent). Device (push) notifications need Apple's push service and LCM's server;
+// they are optional in the SRS (4.3), and these in-app ones stand in for them.
+//
+// Who raises what:
+//   - a message LCM accepted       → its recipient   (features/messages/data/messages_repository.dart)
+//   - a bookmark on a listing       → the seller      (features/listings/data/listings_providers.dart)
+//   - a bookmark on a service       → the owner       (features/businesses/data/businesses_providers.dart)
+//   - a service approved or turned down → the owner   (features/businesses/data/service_writes.dart)
+// Each of those features imports this file; this file imports neither listings nor businesses.
+//
+// What the student sees: a calm banner at the top when one arrives for the student signed in now, a count on the
+// bell (and, for messages, on the Chats tab), and the bell's list. A Settings switch turned off stops that kind's
+// banner and count; the list still keeps it.
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/demo/demo_clock.dart';
+import '../../auth/data/account.dart';
+import '../../auth/data/session.dart';
+import '../../settings/data/notification_settings.dart';
+import 'app_notification.dart';
+
+class NotificationsStore extends Notifier<List<AppNotification>> {
+  /// Counts up to give each notification its own id.
+  int _made = 0;
+
+  @override
+  List<AppNotification> build() => const <AppNotification>[];
+
+  /// Adds a notification for [recipientId] and, when that student is the one signed in now and has that kind
+  /// switched on, shows it as the banner. [alreadyRead] is for a message that arrives in the conversation the student
+  /// has open: it is delivered, but there is nothing new to point at.
+  AppNotification raise({
+    required String recipientId,
+    required NotificationKind kind,
+    required String title,
+    required String body,
+    required String route,
+    String? actorId,
+    String? conversationId,
+    bool alreadyRead = false,
+  }) {
+    _made += 1;
+    final AppNotification note = AppNotification(
+      id: 'note-$_made',
+      recipientId: recipientId,
+      kind: kind,
+      title: title,
+      body: body,
+      route: route,
+      at: ref.read(demoClockProvider)(),
+      actorId: actorId,
+      conversationId: conversationId,
+      read: alreadyRead,
+    );
+    state = List<AppNotification>.unmodifiable(<AppNotification>[...state, note]);
+    final Account? me = ref.read(currentAccountProvider);
+    if (!alreadyRead && me != null && me.id == recipientId && ref.read(notificationSwitchProvider(kind))) {
+      ref.read(notificationBannerProvider.notifier).show(note);
+    }
+    return note;
+  }
+
+  /// Tells [ownerId] that [actorName] bookmarked their [what] ("listing", "service") called [title] (SRS 3.3: "The
+  /// Owner of the post you bookmarked is also simultaneously notified"). Nothing for a student who bookmarks their
+  /// own post, and nothing new when the same student bookmarks the same post again after taking the bookmark off.
+  void bookmarked({
+    required String ownerId,
+    required String actorId,
+    required String actorName,
+    required String what,
+    required String title,
+    required String route,
+  }) {
+    if (ownerId == actorId) return;
+    final bool told = state.any(
+      (AppNotification n) =>
+          n.kind == NotificationKind.bookmarks && n.recipientId == ownerId && n.actorId == actorId && n.route == route,
+    );
+    if (told) return;
+    raise(
+      recipientId: ownerId,
+      kind: NotificationKind.bookmarks,
+      title: '$actorName bookmarked your $what',
+      body: title,
+      route: route,
+      actorId: actorId,
+    );
+  }
+
+  /// Marks one notification read (the student opened it).
+  void markRead(String id) => _mark((AppNotification n) => n.id == id);
+
+  /// Marks every notification of [recipientId] read ("Mark all as read").
+  void markAllRead(String recipientId) => _mark((AppNotification n) => n.recipientId == recipientId);
+
+  /// Marks the message notifications of one conversation read: the student opened that conversation.
+  void markConversationRead(String recipientId, String conversationId) =>
+      _mark((AppNotification n) => n.recipientId == recipientId && n.conversationId == conversationId);
+
+  void _mark(bool Function(AppNotification n) which) {
+    if (!state.any((AppNotification n) => !n.read && which(n))) return;
+    state = List<AppNotification>.unmodifiable(<AppNotification>[
+      for (final AppNotification n in state) !n.read && which(n) ? n.markedRead() : n,
+    ]);
+    final AppNotification? showing = ref.read(notificationBannerProvider);
+    if (showing != null && which(showing)) ref.read(notificationBannerProvider.notifier).hide();
+  }
+}
+
+final NotifierProvider<NotificationsStore, List<AppNotification>> notificationsStoreProvider =
+    NotifierProvider<NotificationsStore, List<AppNotification>>(NotificationsStore.new);
+
+/// The signed-in student's notifications, newest first: the bell's list. Empty when nobody is signed in.
+final Provider<List<AppNotification>> myNotificationsProvider = Provider<List<AppNotification>>((Ref ref) {
+  final String? me = ref.watch(currentAccountProvider)?.id;
+  if (me == null) return const <AppNotification>[];
+  return List<AppNotification>.unmodifiable(<AppNotification>[
+    for (final AppNotification n in ref.watch(notificationsStoreProvider).reversed)
+      if (n.recipientId == me) n,
+  ]);
+});
+
+/// The number on the bell: the signed-in student's unread notifications, of the kinds switched on in Settings.
+final Provider<int> unreadNotificationCountProvider = Provider<int>((Ref ref) {
+  int count = 0;
+  for (final AppNotification n in ref.watch(myNotificationsProvider)) {
+    if (!n.read && ref.watch(notificationSwitchProvider(n.kind))) count += 1;
+  }
+  return count;
+});
+
+/// The notification shown as the banner right now, or null. The banner host (notification_banner.dart) shows it and
+/// takes it away after a few seconds.
+class NotificationBanner extends Notifier<AppNotification?> {
+  @override
+  AppNotification? build() => null;
+
+  void show(AppNotification note) => state = note;
+
+  void hide() => state = null;
+}
+
+final NotifierProvider<NotificationBanner, AppNotification?> notificationBannerProvider =
+    NotifierProvider<NotificationBanner, AppNotification?>(NotificationBanner.new);

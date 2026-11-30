@@ -6,8 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/app.dart';
+import 'package:lcm/core/demo/demo_clock.dart';
 import 'package:lcm/core/glass/lcm_glass.dart';
 import 'package:lcm/core/storage/preferences.dart';
+import 'package:lcm/features/auth/data/people.dart';
 import 'package:lcm/features/auth/data/session.dart';
 import 'package:lcm/features/listings/data/listings_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,8 +21,8 @@ const double phonePixelRatio = 3;
 const double phoneSafeTop = 62;
 const double phoneSafeBottom = 34;
 
-/// A Lander address the sign-in rule accepts. Made up for the tests.
-const String testEmail = 'yadler@student.touro.edu';
+/// The demo student's school email (made up, like him). He is who [pumpApp] signs in with `signedIn: true`.
+final String testEmail = demoStudent.email;
 
 /// The moment every widget test runs at: noon on 29 September 2026. The demo listings' times are measured from
 /// when the app started, so with the clock frozen here a countdown reads the same on every run ("1h 12m").
@@ -44,7 +46,9 @@ void usePhoneScreen(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-/// Builds the app with pretend storage. [savedEmail] is what the phone "remembers" from a previous sign-in.
+/// Builds the app with pretend storage. [signedIn] makes the phone "remember" that the demo student, Yoni Adler
+/// (features/auth/data/people.dart), signed in last time, so the app opens on Home; [sessionId] remembers some
+/// other account id instead (one made on the "phone" through [stored], or one that no longer exists).
 /// [overrides] swaps in pretend versions of other providers (a photo library that hands back a test picture).
 ///
 /// Glass is drawn in [mode], `solid` unless a test asks otherwise: a test has no graphics chip to run the glass
@@ -52,7 +56,8 @@ void usePhoneScreen(WidgetTester tester) {
 /// animations that never end (a pulsing "Live" dot), so `pumpAndSettle` can finish.
 Future<void> pumpApp(
   WidgetTester tester, {
-  String? savedEmail,
+  bool signedIn = false,
+  String? sessionId,
   GlassMode mode = GlassMode.solid,
   bool stillness = true,
   Map<String, Object> stored = const <String, Object>{},
@@ -68,17 +73,19 @@ Future<void> pumpApp(
     tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   }
-  // `?savedEmail` means "add this entry only when savedEmail is not null".
-  SharedPreferences.setMockInitialValues(<String, Object>{sessionEmailKey: ?savedEmail, ...stored});
+  // `?session` means "add this entry only when session is not null".
+  final String? session = sessionId ?? (signedIn ? demoStudentId : null);
+  SharedPreferences.setMockInitialValues(<String, Object>{sessionKey: ?session, ...stored});
   final SharedPreferences prefs = await SharedPreferences.getInstance();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         glassModeProvider.overrideWithValue(mode),
-        // The clock is frozen, so "posted 5h ago" and "ends in 1h 12m" never change between runs.
+        // The clock is frozen, so "posted 5h ago" and "ends in 1h 12m" never change between runs. It is the WALL
+        // clock that is frozen, so the demo clock's "Jump ahead 31 days" still moves the app's time in a test.
         listingsLaunchTimeProvider.overrideWithValue(launched),
-        listingsClockProvider.overrideWithValue(tellTime),
+        wallClockProvider.overrideWithValue(tellTime),
         // Anything else a test swaps in, such as a pretend photo library.
         ...overrides,
       ],

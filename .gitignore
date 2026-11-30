@@ -1,0 +1,41 @@
+# dependencies / build
+node_modules
+dist
+dist-ssr
+*.local
+# TypeScript's incremental-build bookkeeping (rewritten by every `tsc -b`). The two existing files are still
+# tracked until Benny runs `git rm --cached tsconfig.app.tsbuildinfo tsconfig.node.tsbuildinfo` once.
+*.tsbuildinfo
+
+# logs
+logs
+*.log
+npm-debug.log*
+
+# test + QA outputs (Playwright artifacts, simulator captures, VQ sweeps)
+reports
+
+# secrets — never commit AWS keys or env files
+.env
+.env.*
+!.env.example
+.aws-sam
+cdk.out
+
+# editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+
+# SDD production line outputs (tools/sdd/README.md): out/ and the earlier out-* comparison builds
+tools/sdd/out/
+tools/sdd/out-*/
+tools/sdd/__pycache__/
+tools/sdd/out4/
+# SDD attempt 4 inputs: text dumps of the team's notes and the SRS (the originals live outside the repo)
+docs/course/sdd4/input/
+docs/course/sdd4/src/__pycache__/
+
+# Dart workspace tooling at the repo root (lcm_server + lcm_client share one workspace; each package also ignores its own)
+.dart_tool/

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/core/theme/app_tokens.dart';
 import 'package:lcm/core/widgets/section_header.dart';
+import 'package:lcm/features/auth/data/people.dart';
 import 'package:lcm/features/listings/data/listing.dart';
 import 'package:lcm/features/listings/data/listing_categories.dart';
 import 'package:lcm/features/listings/data/listing_filters.dart';
@@ -43,7 +44,7 @@ void main() {
   testOnPhone('Home is the whiteboard: filters, a search field, the magnifier outside it, then the rows in order', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     // The second row of controls, left to right.
     final Rect filters = tester.getRect(find.byKey(const Key('home-filters')));
     final Rect field = tester.getRect(find.byKey(const Key('home-search-field')));
@@ -76,7 +77,7 @@ void main() {
   });
 
   testOnPhone('the shell\'s TEMPORARY content is gone from Home', (WidgetTester tester) async {
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     expect(find.textContaining('TEMPORARY'), findsNothing);
     expect(find.textContaining('Placeholder'), findsNothing);
     expect(find.textContaining('demo data'), findsNothing);
@@ -85,7 +86,7 @@ void main() {
   testOnPhone('every card shows a bookmark, a price in ink, and the whole title or whole words of it', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     final Finder card = find.byKey(const Key('card-history-e7'));
     expect(find.descendant(of: card, matching: find.byIcon(AppIcons.savedOff)), findsOneWidget);
     expect(find.descendant(of: card, matching: find.byIcon(Icons.favorite)), findsNothing);
@@ -106,7 +107,7 @@ void main() {
   });
 
   testOnPhone('an auction card carries its countdown and a live one its current bid', (WidgetTester tester) async {
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     await scrollHomeTo(tester, find.byKey(const Key('home-row-auctions')));
     // The standing fan closes 1.2 hours after launch: 1h 12m, in whole units.
     final Finder fan = find.byKey(const Key('card-auctions-p3'));
@@ -117,7 +118,7 @@ void main() {
 
   testOnPhone('one shared clock ticks the countdowns once a minute', (WidgetTester tester) async {
     DateTime now = appTestNow;
-    await pumpApp(tester, savedEmail: testEmail, clock: () => now);
+    await pumpApp(tester, signedIn: true, clock: () => now);
     await scrollHomeTo(tester, find.byKey(const Key('home-row-auctions')));
     expect(find.text('1h 12m'), findsOneWidget);
     // A minute passes.
@@ -131,7 +132,7 @@ void main() {
   testOnPhone('tapping the bookmark saves the listing on the phone; tapping again un-saves it', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     final Finder disc = find.byKey(const Key('save-history-e7'));
     expect(tester.getSize(disc).width, greaterThanOrEqualTo(AppMetrics.minTapTarget));
     expect(tester.getSize(disc).height, greaterThanOrEqualTo(AppMetrics.minTapTarget));
@@ -140,7 +141,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(containerOf(tester).read(savedListingIdsProvider), contains('e7'));
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    expect(prefs.getStringList(savedListingIdsKey), contains('e7'));
+    expect(prefs.getStringList(savedListingIdsKeyFor(demoStudentId)), contains('e7'));
     expect(find.descendant(of: disc, matching: find.byIcon(AppIcons.savedOn)), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Remove USB-C hub')), findsWidgets);
 
@@ -153,7 +154,7 @@ void main() {
   testOnPhone('the first tap on the search field opens the keyboard (the field is not rebuilt)', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     final EditableTextState before = tester.state(searchBox());
     await tester.tap(find.byKey(const Key('home-search-field')));
     await tester.pumpAndSettle();
@@ -170,7 +171,7 @@ void main() {
   testOnPhone('search is live: every keystroke changes the results, and the rows give way to a grid', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     await search(tester, 'desk');
     expect(find.text('3 listings match “desk”'), findsOneWidget);
     expect(find.byKey(const Key('card-results-p2')), findsOneWidget); // desk lamp
@@ -204,7 +205,7 @@ void main() {
   testOnPhone('the Search key remembers the search; a recent search is one tap away next time', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     await search(tester, 'fridge');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
@@ -223,7 +224,7 @@ void main() {
   testOnPhone('browsing a category from the search start turns that category\'s filter on', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     await tester.tap(find.byKey(const Key('home-search-field')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('browse-housing')));
@@ -235,7 +236,7 @@ void main() {
 
   group('the filters sheet', () {
     testOnPhone('opens from the filters button, counts live, and Home follows it', (WidgetTester tester) async {
-      await pumpApp(tester, savedEmail: testEmail);
+      await pumpApp(tester, signedIn: true);
       await tester.tap(find.byKey(const Key('home-filters')));
       await tester.pumpAndSettle();
       expect(find.text('Filters'), findsOneWidget);
@@ -281,7 +282,7 @@ void main() {
     testOnPhone('sort, major and condition set the same filters, and Reset clears them all', (
       WidgetTester tester,
     ) async {
-      await pumpApp(tester, savedEmail: testEmail);
+      await pumpApp(tester, signedIn: true);
       await tester.tap(find.byKey(const Key('home-filters')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('sort-priceLowToHigh')));
@@ -308,7 +309,7 @@ void main() {
   });
 
   testOnPhone('"See all" opens the row as a page of its own', (WidgetTester tester) async {
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     await tester.tap(find.text('See all').first);
     await tester.pumpAndSettle();
     expect(titlePill('For you'), findsOneWidget);
@@ -318,7 +319,7 @@ void main() {
   });
 
   testOnPhone('the search row\'s controls are at least 44 points to tap', (WidgetTester tester) async {
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     for (final Key key in const <Key>[Key('home-filters'), Key('home-search-button')]) {
       final Size size = tester.getSize(find.byKey(key));
       expect(size.width, greaterThanOrEqualTo(AppMetrics.minTapTarget), reason: '$key');

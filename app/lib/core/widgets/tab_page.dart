@@ -1,4 +1,4 @@
-// The frame a TAB screen (Services, Home, Saved) puts its content in. It answers the three questions every tab
+// The frame a TAB screen (Services, Bounties, Home, Chats, Bookmarks) puts its content in. It answers the three questions every tab
 // screen would otherwise have to work out alone: where does my content start, where does it end, and where does
 // my second row of controls go?
 //
@@ -109,6 +109,41 @@ class TabPage extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// A page's single message when it has nothing to show (an empty state), placed halfway between the header's soft
+/// edge and the tab bar's. Use it as the only sliver of a [TabPage].
+///
+/// The box fills exactly the screen's height left between TabPage's room at the top and its room at the bottom,
+/// so an empty page has nothing to scroll. TabPage's bottom room is the tab bar and its soft edge PLUS the phone's
+/// bottom safe area (34 on this phone), although the bar floats over that area; so the box ends that much above
+/// the tab bar's soft edge. Padding the box's top by the same amount puts the middle of what is left exactly
+/// halfway between header and tab bar. If large text makes [child] taller than the box, the page grows and
+/// scrolls instead of cutting it off. (Worked out for Saved in review round 3, where the group sat 50 points low.)
+class TabPageCentre extends StatelessWidget {
+  const TabPageCentre({required this.child, this.hasSecondRow = false, super.key});
+
+  final Widget child;
+
+  /// True when the page has a second row of controls (Bookmarks' Items | Services switch), so its content starts
+  /// lower and the middle moves down with it.
+  final bool hasSecondRow;
+
+  @override
+  Widget build(BuildContext context) {
+    final double top = TabPage.contentTop(context, hasSecondRow: hasSecondRow);
+    final double bottomRoom = TabPage.contentBottom(context);
+    final double box = MediaQuery.sizeOf(context).height - top - bottomRoom;
+    return SliverToBoxAdapter(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: box),
+        child: Padding(
+          padding: EdgeInsets.only(top: bottomRoom - AppMetrics.contentBottomAllowance),
+          child: Center(child: child),
+        ),
       ),
     );
   }

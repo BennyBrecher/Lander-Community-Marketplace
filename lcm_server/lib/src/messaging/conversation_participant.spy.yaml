@@ -1,0 +1,20 @@
+# Each participant's own view of a conversation: pin, delete-for-me and read position. The SDD's key is (conversation_id, student_id); here a unique index.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: ConversationParticipant
+table: conversation_participant
+serverOnly: true
+fields:
+  conversationId: int, relation(parent=conversation, onDelete=NoAction), column=conversation_id
+  studentId: int, relation(parent=student, onDelete=NoAction), column=student_id
+  pinnedAt: DateTime?, column=pinned_at
+  # Delete-for-me: messages with a smaller id are hidden from this participant only.
+  hiddenBeforeMessageId: int?, column=hidden_before_message_id
+  # Drives the unread count.
+  lastReadMessageId: int?, column=last_read_message_id
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  conversation_participant_pair_idx:
+    fields: conversationId, studentId
+    unique: true
+  conversation_participant_chats_idx:
+    fields: studentId, pinnedAt

@@ -1,0 +1,17 @@
+# A chat between two students that began from a listing, service or Looking For post.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: Conversation
+table: conversation
+serverOnly: true
+fields:
+  collegeId: int, relation(parent=college, onDelete=NoAction), column=college_id
+  contextKind: ConversationContextKind, column=context_kind
+  contextId: int, column=context_id
+  # Orders the chat archive.
+  lastMessageAt: DateTime, default=now, column=last_message_at
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  conversation_context_idx:
+    fields: contextKind, contextId
+  conversation_college_id_idx:
+    fields: collegeId

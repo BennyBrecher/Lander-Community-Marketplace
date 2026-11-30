@@ -1,0 +1,7 @@
+# The life of a Looking For post.
+enum: LookingForStatus
+serialized: byName
+values:
+  - open
+  - settled
+  - expired

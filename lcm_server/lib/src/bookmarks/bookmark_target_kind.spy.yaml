@@ -1,0 +1,6 @@
+# What a bookmark points at.
+enum: BookmarkTargetKind
+serialized: byName
+values:
+  - listing
+  - service

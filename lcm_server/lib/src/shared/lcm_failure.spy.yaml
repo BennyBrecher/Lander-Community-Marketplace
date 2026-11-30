@@ -1,0 +1,5 @@
+# The one error a live stream can end with: a stream cannot return an outcome, so it throws this instead.
+exception: LcmFailure
+fields:
+  code: OutcomeCode
+  reason: String

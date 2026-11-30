@@ -1,6 +1,7 @@
 // Checks where the shell puts things on the reference phone (440 x 956, clock strip 62, home strip 34): nothing
 // under the clock, nothing under the home bar, and every control big enough to tap. Spec 4.0 and 7.
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/core/glass/lcm_glass.dart';
@@ -10,11 +11,14 @@ import 'package:lcm/core/widgets/account_avatar.dart';
 import 'package:lcm/core/widgets/chrome_backing.dart';
 import 'package:lcm/core/widgets/pushed_page.dart';
 import 'package:lcm/core/widgets/tab_page.dart';
+import 'package:lcm/features/auth/data/accounts_repository.dart';
 import 'package:lcm/features/businesses/presentation/board_layout.dart' show BoardMetrics;
 import 'package:lcm/features/businesses/presentation/services_screen.dart' show boardSideInset;
 import 'package:lcm/features/listings/presentation/home_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'features/listings/listing_photo_test.dart' show testPhotoBytes;
+import 'support/accounts.dart';
 import 'support/pump_app.dart';
 
 /// The soft backing of the page on top. (Hidden tabs keep theirs offstage, where a finder does not look; a page
@@ -22,23 +26,35 @@ import 'support/pump_app.dart';
 Finder visibleBacking() => find.byType(ChromeBacking).last;
 
 void main() {
-  test('the shell lists exactly three tabs in the whiteboard\'s order, with the whiteboard\'s icons', () {
-    expect(<String>[for (final ShellTab t in shellTabs) t.label], <String>['Services', 'Home', 'Saved']);
+  test('the shell lists the five tabs in the SRS plan\'s order, each with its page title and icons', () {
+    expect(
+      <String>[for (final ShellTab t in shellTabs) t.label],
+      <String>['Services', 'Bounties', 'Home', 'Chats', 'Bookmarks'],
+    );
+    expect(
+      <String>[for (final ShellTab t in shellTabs) t.title],
+      <String>['Service Hub', 'Bounty Board', 'Home', 'Chat Archives', 'Bookmarks'],
+    );
     expect(shellTabs[0].icon, Icons.handshake_outlined);
     expect(shellTabs[0].activeIcon, Icons.handshake_rounded);
-    expect(shellTabs[1].icon, Icons.home_outlined);
-    expect(shellTabs[2].icon, Icons.bookmark_border_rounded);
-    // Services is the blue board; the other two are light pages.
+    // The Bounty Board's magnifier is not Home's plain search magnifier.
+    expect(shellTabs[1].icon, Icons.manage_search_outlined);
+    expect(shellTabs[1].icon, isNot(AppIcons.search));
+    expect(shellTabs[2].icon, Icons.home_outlined);
+    expect(shellTabs[3].icon, Icons.chat_bubble_outline_rounded);
+    expect(shellTabs[3].activeIcon, Icons.chat_bubble_rounded);
+    expect(shellTabs[4].icon, Icons.bookmark_border_rounded);
+    // The two corkboard pages are blue; the other three are light.
     expect(
       <GlassScheme>[for (final ShellTab t in shellTabs) t.scheme],
-      <GlassScheme>[GlassScheme.board, GlassScheme.light, GlassScheme.light],
+      <GlassScheme>[GlassScheme.board, GlassScheme.board, GlassScheme.light, GlassScheme.light, GlassScheme.light],
     );
   });
 
   testOnPhone('the header row starts under the clock and its buttons sit 16 from each edge', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     final Rect account = tester.getRect(find.byKey(const Key('shell-account')));
     final Rect settings = tester.getRect(find.byKey(const Key('shell-settings')));
     final Rect title = tester.getRect(find.byKey(const Key('title-pill')));
@@ -61,29 +77,57 @@ void main() {
   testOnPhone('the account button shows the initials of the student\'s NAME, not of the email address', (
     WidgetTester tester,
   ) async {
-    // "demo@..." would give "DE" if the letters came from the email; the student is Yoni Adler.
-    await pumpApp(tester, savedEmail: 'demo@student.touro.edu');
+    // The demo student is Yoni Adler; his email (yadler@...) would give "YA" by luck, so the check is that the
+    // letters follow the name and nothing else.
+    await pumpApp(tester, signedIn: true);
     final AccountAvatar avatar = tester.widget<AccountAvatar>(
       find.descendant(of: find.byKey(const Key('shell-account')), matching: find.byType(AccountAvatar)),
     );
     expect(avatar.initials, 'YA');
+    expect(avatar.photo, isNull);
     // And the big disc on the Account page says the same.
     await tester.tap(find.byKey(const Key('shell-account')));
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(AccountAvatar), matching: find.text('YA')), findsOneWidget);
-    expect(find.text('DE'), findsNothing);
+  });
+
+  testOnPhone('a new student with no real name gets the initials of their username, and their picture once they '
+      'chose one', (WidgetTester tester) async {
+    await pumpApp(
+      tester,
+      sessionId: 'acct-0123456789ab',
+      stored: storedAccounts(<StoredAccount>[testAccount(username: 'sara_klein')]),
+    );
+    final AccountAvatar avatar = tester.widget<AccountAvatar>(
+      find.descendant(of: find.byKey(const Key('shell-account')), matching: find.byType(AccountAvatar)),
+    );
+    expect(avatar.initials, 'SK');
+  });
+
+  testOnPhone('with a profile picture the account button shows the picture instead of letters', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(
+      tester,
+      sessionId: 'acct-0123456789ab',
+      stored: storedAccounts(<StoredAccount>[testAccount(photo: testPhotoBytes)]),
+    );
+    final Finder button = find.byKey(const Key('shell-account'));
+    expect(find.descendant(of: button, matching: find.byKey(const Key('avatar-photo'))), findsOneWidget);
+    expect(find.descendant(of: button, matching: find.text('SK')), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testOnPhone('the tab bar is a 64-tall pill, 20 from each side, clear of the home bar', (WidgetTester tester) async {
-    await pumpApp(tester, savedEmail: testEmail);
-    // Saved has no Post button, so there the pill runs the full width.
-    await tester.tap(tab('Saved'));
+    await pumpApp(tester, signedIn: true);
+    // Bookmarks has no Post button, so there the pill runs the full width.
+    await tester.tap(tab('Bookmarks'));
     await tester.pumpAndSettle();
     final Rect services = tester.getRect(tab('Services'));
-    final Rect saved = tester.getRect(tab('Saved'));
+    final Rect bookmarks = tester.getRect(tab('Bookmarks'));
 
     expect(services.left, AppMetrics.tabBarSideInset);
-    expect(saved.right, phoneSize.width - AppMetrics.tabBarSideInset);
+    expect(bookmarks.right, phoneSize.width - AppMetrics.tabBarSideInset);
     expect(services.height, AppMetrics.tabBarHeight);
     // Its bottom edge floats 20 above the bottom of the screen; the home bar sits in the last 13.
     expect(services.bottom, phoneSize.height - AppMetrics.tabBarBottomGap);
@@ -91,31 +135,43 @@ void main() {
     expect(find.byKey(const Key('shell-post')), findsNothing);
   });
 
-  test('the Post circle is off: it is Benny\'s decision (spec 10, question 1), so the switch defaults to off', () {
-    expect(showPostButtonOnHome, isFalse);
+  test('the Post circle is on: SRS 3.2 puts a "+" at the bottom right of Home (it settles spec 10, question 1)', () {
+    expect(showPostButtonOnHome, isTrue);
+    expect(shellTabs[postButtonTabIndex].label, 'Home');
   });
 
-  testOnPhone('with the Post circle off, no tab has it and the tab bar is the same full width on all three tabs', (
+  testOnPhone('the Post circle shows on Home only, at the bar\'s right end; the other four tabs get the full width', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, savedEmail: testEmail);
-    final List<(double, double)> spans = <(double, double)>[];
-    for (final String name in <String>['Home', 'Services', 'Saved', 'Home']) {
+    await pumpApp(tester, signedIn: true);
+    for (final String name in <String>['Home', 'Services', 'Bounties', 'Chats', 'Bookmarks', 'Home']) {
       await tester.tap(tab(name));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('shell-post')), findsNothing, reason: name);
-      spans.add((tester.getRect(tab('Services')).left, tester.getRect(tab('Saved')).right));
-    }
-    for (final (double left, double right) in spans) {
-      expect(left, AppMetrics.tabBarSideInset);
-      expect(right, phoneSize.width - AppMetrics.tabBarSideInset);
+      final double left = tester.getRect(tab('Services')).left;
+      final double right = tester.getRect(tab('Bookmarks')).right;
+      expect(left, AppMetrics.tabBarSideInset, reason: name);
+      if (name == 'Home') {
+        // The circle sits in the strip the bar covers, 8 right of the pill, its right edge where the pill's was.
+        final Rect post = tester.getRect(find.byKey(const Key('shell-post')));
+        expect(post.size, const Size.square(AppCards.postButton), reason: name);
+        expect(post.right, phoneSize.width - AppMetrics.tabBarSideInset, reason: name);
+        expect(post.bottom, phoneSize.height - AppMetrics.tabBarBottomGap, reason: name);
+        expect(post.left - right, AppCards.postButtonGap, reason: name);
+      } else {
+        expect(find.byKey(const Key('shell-post')), findsNothing, reason: name);
+        expect(right, phoneSize.width - AppMetrics.tabBarSideInset, reason: name);
+      }
     }
   });
 
-  testOnPhone('posting stays reachable without the Post circle: Account opens the post form', (
-    WidgetTester tester,
-  ) async {
-    await pumpApp(tester, savedEmail: testEmail);
+  testOnPhone('the "+" on Home and Account\'s "Post a listing" both open the post form', (WidgetTester tester) async {
+    await pumpApp(tester, signedIn: true);
+    await tester.tap(find.byKey(const Key('shell-post')));
+    await tester.pumpAndSettle();
+    expect(titlePill('New listing'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('post-cancel')));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byKey(const Key('shell-account')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('account-post')));
@@ -123,14 +179,100 @@ void main() {
     expect(titlePill('New listing'), findsOneWidget);
   });
 
+  // The tab labels at the phone's normal text size (100 %) and at the 130 % the bar's text stops growing at, on
+  // Home (where the Post circle narrows the bar) and on Bookmarks (where it does not).
+  for (final double textSize in <double>[1, 1.3]) {
+    testOnPhone('no tab label is cut at ${(textSize * 100).round()} % text: each one is laid out whole and fits '
+        'inside its own fifth of the bar', (WidgetTester tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = textSize;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(tester, signedIn: true);
+      final List<double?> labelSizes = <double?>[];
+      for (final String page in <String>['Home', 'Bookmarks']) {
+        await tester.tap(tab(page));
+        await tester.pumpAndSettle();
+        // All five labels share one size, and it is the same on every tab (it is worked out for the narrowest bar).
+        final Set<double?> sizes = <double?>{
+          for (final ShellTab t in shellTabs)
+            tester
+                .widget<Text>(
+                  find.descendant(of: find.byKey(Key('tab-label-${t.label.toLowerCase()}')), matching: find.byType(Text)),
+                )
+                .style
+                ?.fontSize,
+        };
+        expect(sizes, hasLength(1), reason: 'label sizes on $page: $sizes');
+        labelSizes.add(sizes.single);
+        for (final ShellTab t in shellTabs) {
+          final Finder label = find.byKey(Key('tab-label-${t.label.toLowerCase()}'));
+          final RenderParagraph words =
+              tester.renderObject<RenderParagraph>(find.descendant(of: label, matching: find.text(t.label)));
+          // Whole: the words were given all the width they need, so nothing was clipped or turned into "...".
+          expect(words.didExceedMaxLines, isFalse, reason: '${t.label} on $page');
+          expect(words.size.width, greaterThanOrEqualTo(words.getMaxIntrinsicWidth(double.infinity) - 0.01),
+              reason: '${t.label} on $page');
+          // Inside its own slot: when a label is wider than its fifth, it is shrunk to fit, never cut.
+          final Rect slot = tester.getRect(tab(t.label));
+          final Rect drawn = tester.getRect(label);
+          expect(drawn.left, greaterThanOrEqualTo(slot.left - 0.01), reason: '${t.label} on $page');
+          expect(drawn.right, lessThanOrEqualTo(slot.right + 0.01), reason: '${t.label} on $page');
+        }
+      }
+      expect(labelSizes.toSet(), hasLength(1), reason: 'the labels change size between tabs: $labelSizes');
+    });
+  }
+
+  test('with the iPhone\'s own font, the labels keep their normal 11 points at 100 % text; at 130 % they share one '
+      'size that fits the narrowest fifth, never under 11 points on the screen', () {
+    // A widget test draws text in a stand-in font whose letters are all 1 em wide, so "Bookmarks" looks far wider
+    // than it is. These are the real widths of each label in the iPhone's system font (SF Pro, semibold, 11
+    // points), measured on the Mac with NSFont.systemFont(ofSize: 11, weight: .semibold) on 2026-10-25, plus the
+    // tab label's 0.06-point letter spacing. (In the simulator capture srs-s1/11, "Bookmarks" draws about 60 wide.)
+    const Map<String, double> widthAt11 = <String, double>{
+      'Services': 47.1,
+      'Bounties': 48.0,
+      'Home': 31.9,
+      'Chats': 31.8,
+      'Bookmarks': 60.9,
+    };
+    double width(String label) => widthAt11[label]! + AppType.tabLabel.letterSpacing! * label.length;
+    for (final ShellTab t in shellTabs) {
+      expect(widthAt11.containsKey(t.label), isTrue, reason: 'measure "${t.label}" in the iPhone font');
+    }
+    final double widest = shellTabs.map((ShellTab t) => width(t.label)).reduce((double a, double b) => a > b ? a : b);
+    // The room the shell gives a label on the reference phone: the pill beside the Post button, less the row's
+    // padding, shared five ways, less a point on each side.
+    final double pill =
+        phoneSize.width - 2 * AppMetrics.tabBarSideInset - AppCards.postButton - AppCards.postButtonGap;
+    final double room = (pill - 2 * AppMetrics.tabBarRowPadding) / shellTabs.length - AppSpace.s2;
+
+    // 100 %: everything fits at the normal size.
+    expect(widest, lessThanOrEqualTo(room));
+    expect(tabLabelFontSize(widestScaled: widest, room: room, textScale: 1), AppType.tabLabel.fontSize);
+
+    // 130 %: "Bookmarks" would not fit, so all five labels share a smaller size that does, still at least 11 on
+    // the screen.
+    const double big = AppType.chromeMaxTextScale;
+    final double size = tabLabelFontSize(widestScaled: widest * big, room: room, textScale: big);
+    expect(size, lessThan(AppType.tabLabel.fontSize!));
+    expect(size * big, greaterThanOrEqualTo(AppType.tabLabel.fontSize!));
+    expect(widest * big * size / AppType.tabLabel.fontSize!, lessThanOrEqualTo(room + 0.01));
+
+    // On a phone too narrow even for 100 %, the size stops at the floor instead of going under 11.
+    expect(tabLabelFontSize(widestScaled: 80, room: 40, textScale: 1), AppType.tabLabel.fontSize);
+  });
+
   testOnPhone('every control in the shell is at least 44 x 44', (WidgetTester tester) async {
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     final List<Finder> controls = <Finder>[
       find.byKey(const Key('shell-account')),
       find.byKey(const Key('shell-settings')),
       tab('Services'),
+      tab('Bounties'),
       tab('Home'),
-      tab('Saved'),
+      tab('Chats'),
+      tab('Bookmarks'),
+      find.byKey(const Key('shell-post')),
     ];
     for (final Finder control in controls) {
       final Size size = tester.getSize(control);
@@ -146,7 +288,7 @@ void main() {
 
   testOnPhone('content starts just past the soft edge under the lowest control, and the backing covers exactly to '
       'that control', (WidgetTester tester) async {
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     // Home has a second row (its search row): the search field ends at 168 (clock 62 + header 52 + 6 + 48), the
     // soft edge runs 16 past it, and the first row starts at 184.
     const double searchBottom =
@@ -157,14 +299,16 @@ void main() {
     expect(backing.topCover, searchBottom);
     expect(backing.bottomCover, AppMetrics.tabBarReach);
 
-    // Saved has no second row: the backing covers the header row (to 114) and content starts at 130.
-    await tester.tap(tab('Saved'));
+    // Bookmarks has a second row since slice 3, its Items | Services switch: the backing covers to the switch's
+    // row (168, like Home's search row) and content starts past its soft edge.
+    await tester.tap(tab('Bookmarks'));
     await tester.pumpAndSettle();
     backing = tester.widget<ChromeBacking>(visibleBacking());
-    expect(backing.topCover, phoneSafeTop + AppMetrics.headerHeight);
+    expect(backing.topCover, searchBottom);
+    expect(tester.getRect(find.byKey(const Key('bookmarks-switch'))).bottom, lessThanOrEqualTo(searchBottom));
     expect(
       tester.getTopLeft(find.byKey(const Key('saved-empty'))).dy,
-      greaterThanOrEqualTo(phoneSafeTop + AppMetrics.headerHeight + AppMetrics.chromeFade),
+      greaterThanOrEqualTo(searchBottom + AppMetrics.chromeFade),
     );
 
     // Services' chip strip is its lowest control.
@@ -190,7 +334,7 @@ void main() {
 
   testOnPhone('scrolling pages leave room for the bars: the last thing on Home scrolls fully clear of the tab bar '
       'and its soft edge', (WidgetTester tester) async {
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     final Finder page = find.descendant(of: find.byType(TabPage), matching: find.byType(Scrollable)).first;
     // Fling to the very end of the page.
     for (int i = 0; i < 8; i++) {
@@ -209,7 +353,7 @@ void main() {
 
   testOnPhone('pushed pages (Settings) reserve room too: the backing covers the header row and the last row '
       'scrolls clear of the home bar', (WidgetTester tester) async {
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     await tester.tap(find.byKey(const Key('shell-settings')));
     await tester.pumpAndSettle();
     final ChromeBacking backing = tester.widget<ChromeBacking>(visibleBacking());
@@ -227,7 +371,7 @@ void main() {
   ) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     final Finder title = find.descendant(of: find.byKey(const Key('title-pill')), matching: find.text('Home'));
     final double scaled = MediaQuery.textScalerOf(tester.element(title)).scale(AppType.headline.fontSize!);
     expect(scaled, closeTo(AppType.headline.fontSize! * AppType.chromeMaxTextScale, 0.01));
@@ -238,7 +382,7 @@ void main() {
   });
 
   testOnPhone('choosing Solid in Settings is remembered', (WidgetTester tester) async {
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     await tester.tap(find.byKey(const Key('shell-settings')));
     await tester.pumpAndSettle();
     expect(find.text('Glass style'), findsOneWidget);

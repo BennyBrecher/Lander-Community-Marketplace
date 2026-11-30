@@ -5,7 +5,15 @@
 //   then one row for every other category.
 //
 // Search and filters are LIVE: every keystroke and every chip changes what is shown at once, there is nothing to
-// press. While a search or a filter is on, the rows give way to one grid of everything that matches.
+// press. While a search or a filter is on, the rows give way to one grid of everything that matches: the search
+// results page (SRS 3.3), ranked best match first while words are typed. A chip for every filter that is on sits
+// over the grid, and tapping one takes that filter off (SRS 4.1.2). Only listings that can be browsed show: one
+// its seller deleted, or one from another college, never does.
+//
+// SERVICES IN THE RESULTS (SRS 3.3; slice 3): while words are typed, matching student-run services show in their own
+// section above the listings. Home lives in the listings world and never imports the businesses world, so the router
+// hands it [HomeScreen.serviceResults], a plain function that answers "how many services match, and the section
+// that shows them" (AGENTS.md rule 7).
 //
 // The shell (core/router/app_shell.dart) draws the header, the tab bar and the Post button around this page.
 import 'dart:async';
@@ -14,6 +22,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/backend/backend.dart';
+import '../../../core/demo/outcome.dart';
 import '../../../core/glass/lcm_glass.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -28,13 +38,21 @@ import '../data/listing.dart';
 import '../data/listing_categories.dart';
 import '../data/listing_filters.dart';
 import '../data/listings_providers.dart';
+import '../data/server_listings.dart';
 import 'filters_sheet.dart';
 import 'listing_card.dart';
 import 'listing_grid.dart';
 import 'tiles/tile_look.dart';
 
+/// Given the words typed, how many student-run services match and the section that shows them. Handed in by the
+/// router, built in the businesses world; a record of plain values, so Home never sees a business.
+typedef ServiceResults = ({int count, Widget section}) Function(WidgetRef ref, String query);
+
 class HomeScreen extends ConsumerStatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({this.serviceResults, super.key});
+
+  /// The services part of the results, or null to show listings only.
+  final ServiceResults? serviceResults;
 
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
@@ -136,7 +154,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       ];
     } else {
-      slivers = _rows(ref.watch(homeRowsProvider));
+      final List<HomeRow> rows = ref.watch(homeRowsProvider);
+      // The server build can have nothing to show yet: still fetching, the fetch failed, or nobody has posted.
+      // Each says so. (The demo build's catalogue is never empty.)
+      slivers = usesServer && rows.isEmpty ? _nothingFetched() : _rows(rows);
     }
 
     // Dragging the page puts the keyboard away, so the results under it can be reached.
@@ -166,6 +187,38 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
+  /// Server build: what Home says while it has no listing to show.
+  List<Widget> _nothingFetched() {
+    final ServerListingsState fetched = ref.watch(serverListingsProvider);
+    final Failed? failure = fetched.failure;
+    final EmptyState words;
+    if (fetched.loading) {
+      words = const EmptyState(
+        key: Key('home-loading'),
+        icon: AppIcons.homeOff,
+        title: 'Loading listings…',
+        message: 'Fetching what students at your college have posted.',
+      );
+    } else if (failure != null) {
+      words = EmptyState(
+        key: const Key('home-unreachable'),
+        icon: AppIcons.connection,
+        title: "LCM can't load listings right now",
+        message: failure.sentence('Not loaded'),
+        actionLabel: 'Try again',
+        onAction: () => unawaited(ref.read(serverListingsProvider.notifier).refresh()),
+      );
+    } else {
+      words = const EmptyState(
+        key: Key('home-empty'),
+        icon: AppIcons.homeOff,
+        title: 'No listings yet',
+        message: 'Nobody else at your college has posted anything yet. Press + to post the first listing.',
+      );
+    }
+    return <Widget>[TabPageCentre(hasSecondRow: true, child: words)];
+  }
+
   List<Widget> _rows(List<HomeRow> rows) => <Widget>[
         SliverList.builder(
           itemCount: rows.length,
@@ -181,6 +234,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   List<Widget> _results(String query, ListingFilters filters) {
     final List<Listing> found = ref.watch(visibleListingsProvider);
     final ListingFiltersNotifier change = ref.read(listingFiltersProvider.notifier);
+    // Services match words only (the filters are about items: price, category, format), so they show while words
+    // are typed.
+    final ({int count, Widget section})? services = query.isEmpty ? null : widget.serviceResults?.call(ref, query);
+    final int serviceCount = services?.count ?? 0;
     return <Widget>[
       SliverToBoxAdapter(
         child: Padding(
@@ -208,12 +265,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         onRemove: true,
                         onTap: () => change.toggleCategory(category),
                       ),
-                    if (filters.maxPrice != null)
+                    if (filters.hasPriceRange)
                       InsetChip(
-                        label: maxPriceLabel(filters.maxPrice!),
+                        key: const Key('active-price'),
+                        label: priceRangeLabel(filters.minPrice, filters.maxPrice)!,
                         selected: false,
                         onRemove: true,
                         onTap: change.setPriceRange,
+                      ),
+                    for (final SaleFormat format in filters.formats)
+                      InsetChip(
+                        key: Key('active-format-${format.name}'),
+                        label: format.filterLabel,
+                        selected: false,
+                        onRemove: true,
+                        onTap: () => change.toggleFormat(format),
                       ),
                     for (final String major in filters.majors)
                       InsetChip(
@@ -229,12 +295,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         onRemove: true,
                         onTap: () => change.toggleCondition(condition),
                       ),
-                    if (filters.sort != ListingSort.newest)
+                    if (filters.sort != ListingSort.bestMatch)
                       InsetChip(
                         label: filters.sort.label,
                         selected: false,
                         onRemove: true,
-                        onTap: () => change.setSort(ListingSort.newest),
+                        onTap: () => change.setSort(ListingSort.bestMatch),
                       ),
                   ],
                 ),
@@ -243,7 +309,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ),
       ),
-      if (found.isEmpty)
+      if (services != null && serviceCount > 0) SliverToBoxAdapter(child: services.section),
+      if (found.isEmpty && serviceCount == 0)
         SliverToBoxAdapter(
           child: EmptyState(
             icon: AppIcons.search,
@@ -254,6 +321,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               change.reset();
               _leaveSearch();
             },
+          ),
+        )
+      else if (found.isEmpty)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+            child: Text(
+              'No listings match. Try a shorter word, or take a filter off.',
+              key: const Key('results-no-listings'),
+              style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
+            ),
           ),
         )
       else

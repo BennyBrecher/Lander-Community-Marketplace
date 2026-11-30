@@ -1,0 +1,16 @@
+# One saved chat message. Its increasing id lets a reconnecting app ask for messages newer than the last one it holds.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: Message
+table: message
+serverOnly: true
+fields:
+  conversationId: int, relation(parent=conversation, onDelete=NoAction), column=conversation_id
+  senderId: int, relation(parent=student, onDelete=NoAction), column=sender_id
+  # Up to 2,000 characters.
+  body: String
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  message_conversation_id_idx:
+    fields: conversationId, id
+  message_sender_id_idx:
+    fields: senderId

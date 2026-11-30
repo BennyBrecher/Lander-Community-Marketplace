@@ -1,16 +1,32 @@
 // Unit tests for the businesses repository and its 24 invented demo businesses.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/features/businesses/data/business.dart';
+import 'package:lcm/features/auth/data/tenants.dart';
 import 'package:lcm/features/businesses/data/businesses_repository.dart';
 
 void main() {
   const DemoBusinessesRepository repo = DemoBusinessesRepository();
   final List<Business> all = repo.all();
 
-  test('holds about 24 businesses, each with a unique id and a unique name', () {
-    expect(all.length, 24);
+  test('holds 24 approved Lander businesses, one waiting per college and two at Sample College, ids and names unique',
+      () {
+    final List<Business> landerUp =
+        all.where((Business b) => b.tenantId == landerCollegeId && b.isAvailable).toList();
+    expect(landerUp.length, 24);
+    expect(all.length, 28);
     expect(all.map((Business b) => b.id).toSet().length, all.length);
     expect(all.map((Business b) => b.name).toSet().length, all.length);
+    // One service per college waits for review, so the admin demo has something to approve at each.
+    for (final String college in <String>[landerCollegeId, sampleCollegeId]) {
+      expect(
+        all.where((Business b) => b.tenantId == college && b.status == BusinessStatus.waiting),
+        hasLength(1),
+        reason: college,
+      );
+    }
+    expect(all.where((Business b) => b.tenantId == sampleCollegeId && b.isAvailable), hasLength(2));
+    // Every business has an owner account id of its own.
+    expect(all.map((Business b) => b.ownerId).toSet().length, all.length);
   });
 
   test('covers every category the proposal names, plus at most three more', () {
@@ -21,7 +37,8 @@ void main() {
       BusinessCategory.techRepair,
       BusinessCategory.bookBinding,
     };
-    final Set<BusinessCategory> used = all.map((Business b) => b.category).toSet();
+    final Set<BusinessCategory> used =
+        all.where((Business b) => b.tenantId == landerCollegeId).map((Business b) => b.category).toSet();
     expect(used, containsAll(proposal));
     expect(used.difference(proposal).length, lessThanOrEqualTo(3));
     for (final BusinessCategory c in BusinessCategory.values) {
@@ -53,6 +70,7 @@ void main() {
       for (final String field in <String>[b.name, b.ownerName, b.description, b.priceNote, b.hours, b.area]) {
         expect(field.trim(), isNotEmpty, reason: b.id);
       }
+      expect(b.classYear, isNotNull, reason: b.id);
       expect(b.classYear, inInclusiveRange(2026, 2030), reason: b.id);
       expect(b.vouchCount, greaterThanOrEqualTo(0), reason: b.id);
     }
@@ -69,6 +87,8 @@ void main() {
       id: b.id,
       name: b.name,
       category: b.category,
+      ownerId: b.ownerId,
+      tenantId: b.tenantId,
       ownerName: b.ownerName,
       classYear: b.classYear,
       description: b.description,

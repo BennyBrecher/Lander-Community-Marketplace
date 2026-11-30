@@ -1,0 +1,13 @@
+# An auction as its listing page shows it.
+class: AuctionView
+fields:
+  id: int
+  startingPriceCents: int
+  minIncrementCents: int
+  endsAt: DateTime
+  status: AuctionStatus
+  currentBidCents: int?
+  # What the next bid must reach: the current bid plus the minimum increase, or the starting price.
+  minimumNextBidCents: int
+  bidCount: int
+  iAmLeading: bool

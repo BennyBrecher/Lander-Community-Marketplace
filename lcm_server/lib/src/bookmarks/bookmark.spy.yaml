@@ -1,0 +1,16 @@
+# A student's saved listing or service. The SDD's key is (student_id, target_kind, target_id); here that is a unique index beside Serverpod's id.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: Bookmark
+table: bookmark
+serverOnly: true
+fields:
+  studentId: int, relation(parent=student, onDelete=NoAction), column=student_id
+  targetKind: BookmarkTargetKind, column=target_kind
+  targetId: int, column=target_id
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  bookmark_student_target_idx:
+    fields: studentId, targetKind, targetId
+    unique: true
+  bookmark_target_idx:
+    fields: targetKind, targetId

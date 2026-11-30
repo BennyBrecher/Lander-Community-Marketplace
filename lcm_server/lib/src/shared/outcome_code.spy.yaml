@@ -1,0 +1,11 @@
+# The outcomes of SDD table T-outcomes. Every endpoint method answers with one of these.
+enum: OutcomeCode
+serialized: byName
+values:
+  - success
+  - invalid_input
+  - forbidden
+  - price_changed
+  - auction_closed
+  - temporary_failure
+  - approval_required

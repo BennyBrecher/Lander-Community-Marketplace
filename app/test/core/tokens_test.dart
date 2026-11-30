@@ -141,6 +141,13 @@ void main() {
       expect(contrast(AppColors.white, AppColors.brandBlue), closeTo(11.96, 0.02));
     });
 
+    test('the veil over a deleted listing\'s picture keeps its ink words over 12 to 1 on ANY picture, even black', () {
+      // The veil is the page colour at 85 %, so the worst picture under it is pure black.
+      expect(contrast(AppColors.ink, over(AppColors.unavailableVeil, AppColors.black)), greaterThan(12));
+      expect(contrast(AppColors.inkSecondary, over(AppColors.unavailableVeil, AppColors.black)), greaterThan(4.5));
+      expect(contrast(AppColors.ink, over(AppColors.unavailableVeil, AppColors.brandBlue)), greaterThan(12));
+    });
+
     test('solid glass is fully opaque', () {
       expect(AppGlassTints.solidLight.a, 1);
       expect(AppGlassTints.solidBoard.a, 1);

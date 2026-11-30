@@ -1,0 +1,17 @@
+# One accepted bid. seq is its number within the auction and decides order when timestamps look equal.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: Bid
+table: bid
+serverOnly: true
+fields:
+  auctionId: int, relation(parent=auction, onDelete=NoAction), column=auction_id
+  bidderId: int, relation(parent=student, onDelete=NoAction), column=bidder_id
+  amountCents: int, column=amount_cents
+  seq: int
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  bid_auction_seq_idx:
+    fields: auctionId, seq
+    unique: true
+  bid_bidder_id_idx:
+    fields: bidderId

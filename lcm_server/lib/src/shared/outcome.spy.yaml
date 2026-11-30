@@ -1,0 +1,6 @@
+# One outcome: its code, the sentence the student sees, and for invalid_input the field at fault.
+class: Outcome
+fields:
+  code: OutcomeCode
+  reason: String?
+  field: String?

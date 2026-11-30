@@ -1,11 +1,17 @@
-// Keeps LCM's two kinds of data apart: `flutter test` FAILS if listings and businesses reach each other, if Saved
-// reaches businesses, if the corkboard names a listing's page, or if either side reads the other's stored data.
+// Keeps LCM's two kinds of data apart (AGENTS.md rule 7): `flutter test` FAILS if listings and businesses reach each
+// other, if a FRAME (Bookmarks, Account, the admin dashboard), the Chats and Bounty Board tabs or the notifications
+// reach either, if
+// anything but the router reaches both, if the people data (accounts, colleges), the demo stand-ins or the shared
+// corkboard reach any feature, if the corkboard names a listing's page, or if either side's stored data is touched from outside it.
 // It reads the source files as text; it does not run the app.
 //
 // Why: items for sale (listings) and student-run services (businesses) are different things. Benny's rule is that
-// the services corkboard shows businesses only and the Saved tab holds listings only. If a listings file imported a
-// businesses file (or the reverse), the two could start sharing data, and that is the "muddled borders" this test
-// stops.
+// they are two separate data worlds that never import each other. The SRS still wants pages that show both:
+// Bookmarks with an Items tab and a Services tab (SRS 3.6), the Account page with the student's items and services
+// (SRS 4.1.4), the admin dashboard (SRS 2.3 C), Home's search results. Those pages are FRAMES: they import neither
+// world, and the router (core/router/app_router.dart), the one file allowed to reach both, hands each frame its two
+// halves (docs/srs-conformance-plan.md, section 2.3). If a listings file imported a businesses file (or the
+// reverse), or a frame imported either, the two could start sharing data: the "muddled borders" this test stops.
 //
 // How, in two halves:
 // 1. The arrows. Every `import` / `export` / `part` directive in lib/ is read, including every file a conditional
@@ -26,12 +32,46 @@ const String packageName = 'lcm';
 
 const String listingsDir = 'lib/features/listings/';
 const String businessesDir = 'lib/features/businesses/';
-const String savedDir = 'lib/features/saved/';
 
-/// The ONE file allowed to reach both kinds of data: the route table has to know every screen to show it.
+/// The ONE file allowed to reach both kinds of data: the route table has to know every screen to show it, and it
+/// builds every frame and hands it its two halves.
 const String routerFile = 'lib/core/router/app_router.dart';
 
-/// The start of every key each side stores on the phone ("lcm.listings.saved_ids", "lcm.businesses.pinned_ids").
+/// The FRAMES: pages that show both kinds of data side by side. They import neither kind, and the router hands them
+/// their halves (docs/srs-conformance-plan.md, section 2.3): Bookmarks (an Items tab and a Services tab, SRS 3.6),
+/// Account (my items, my services), the admin dashboard (services and listings for a role and a college).
+const List<String> frameDirs = <String>[
+  'lib/features/bookmarks/',
+  'lib/features/account/',
+  'lib/features/admin/',
+];
+
+/// Everything that must reach neither world: the frames, and the Chats and Bounty Board tabs and the notifications,
+/// which live outside both worlds because a conversation, a notification or a Looking For post can be about either
+/// kind of thing. Since slice 4 BOTH worlds import messages and notifications (to send a message about an item or a
+/// service, to tell an owner about a bookmark), so these two must never import either world back: if they did,
+/// listings would reach businesses through them.
+const List<String> neitherWorldDirs = <String>[
+  ...frameDirs,
+  'lib/features/messages/',
+  'lib/features/notifications/',
+  'lib/features/bounties/',
+];
+
+/// Accounts, colleges and majors belong to people, not to either kind of data, and both kinds read them. So this
+/// folder imports no feature at all; otherwise a listings file reading the signed-in student could reach
+/// businesses (or the reverse) through it.
+const String peopleDataDir = 'lib/features/auth/data/';
+
+/// The stand-ins for a backend (the request outcomes, the pretend connection, the demo clock). Every feature's writes
+/// use them, so they import no feature at all (SRS slice 2).
+const String demoDir = 'lib/core/demo/';
+
+/// The corkboard drawing both boards share: the Service Hub (businesses) and the Bounty Board (bounties). It was moved
+/// out of the businesses world in slice 5 so the Bounty Board could use it, so it imports no feature at all.
+const String corkboardDir = 'lib/core/widgets/corkboard/';
+
+/// The start of every key each side stores on the phone ("lcm.listings.saved_ids", "lcm.businesses.bookmarked_ids").
 const String listingsKeyPrefix = 'lcm.listings.';
 const String businessesKeyPrefix = 'lcm.businesses.';
 
@@ -144,6 +184,21 @@ List<String>? findCrossing(Map<String, Set<String>> graph, String fromDir, Strin
   return null;
 }
 
+/// Every chain from a file in [fromDir] into a feature folder other than [fromDir]'s own feature, one per feature
+/// reached (for example "lib/features/auth/data/a.dart -> lib/features/listings/data/b.dart").
+List<String> featuresReachedFrom(Map<String, Set<String>> graph, String fromDir) {
+  final String ownFeature = fromDir.split('/').take(3).join('/'); // "lib/features/auth"
+  final List<String> found = <String>[];
+  for (final String start in graph.keys.where((String f) => f.startsWith(fromDir))) {
+    for (final String target in graph.keys.followedBy(graph.values.expand((Set<String> v) => v)).toSet()) {
+      if (!target.startsWith('lib/features/') || target.startsWith('$ownFeature/')) continue;
+      final List<String>? chain = chainFrom(graph, start, target);
+      if (chain != null) found.add(chain.join(' -> '));
+    }
+  }
+  return found;
+}
+
 /// Every file outside the two feature folders, other than [routerFile], that reaches BOTH of them, with its two
 /// chains. The router is a wall here: main.dart reaches everything THROUGH the router, and that is allowed.
 List<String> filesReachingBoth(Map<String, Set<String>> graph) {
@@ -176,8 +231,8 @@ List<String> findText(Map<String, String> sources, Pattern pattern, {required bo
 List<String> businessesNamingListingPages(Map<String, String> s) =>
     findText(s, listingRoute, where: (String p) => p.startsWith(businessesDir));
 
-List<String> businessesReadingListingsKeys(Map<String, String> s) =>
-    findText(s, listingsKeyPrefix, where: (String p) => p.startsWith(businessesDir));
+List<String> othersReadingListingsKeys(Map<String, String> s) =>
+    findText(s, listingsKeyPrefix, where: (String p) => !p.startsWith(listingsDir));
 
 List<String> othersReadingBusinessesKeys(Map<String, String> s) =>
     findText(s, businessesKeyPrefix, where: (String p) => !p.startsWith(businessesDir));
@@ -188,14 +243,41 @@ void main() {
 
   test('the reader finds the feature folders, their imports and their keys (so no rule can pass by reading nothing)',
       () {
-    for (final String dir in <String>[listingsDir, businessesDir, savedDir]) {
+    for (final String dir in <String>[listingsDir, businessesDir, ...neitherWorldDirs]) {
       expect(graph.keys.where((String f) => f.startsWith(dir)), isNotEmpty, reason: 'no .dart files found in $dir');
     }
-    // A known, allowed arrow: the Saved tab's data reads the listings providers.
+    // Known, allowed arrows: the Items tab's data reads the listings providers, and the router hands each frame
+    // its halves from both worlds.
     expect(
-      graph['lib/features/saved/data/saved_listings.dart'],
+      graph['lib/features/listings/data/bookmarked_listings.dart'],
       contains('lib/features/listings/data/listings_providers.dart'),
     );
+    expect(graph[routerFile], contains('lib/features/bookmarks/presentation/bookmarks_screen.dart'));
+    expect(graph[routerFile], contains('lib/features/listings/presentation/bookmarked_items_tab.dart'));
+    expect(graph[routerFile], contains('lib/features/businesses/presentation/bookmarked_services_tab.dart'));
+    // Slice 4: both worlds really do import the messages and notifications features (so the checks below on those
+    // two folders guard a live route between the worlds, not an empty one).
+    expect(
+      findCrossing(graph, listingsDir, 'lib/features/messages/'),
+      isNotNull,
+      reason: 'listings should reach the messages feature (Message seller)',
+    );
+    expect(
+      findCrossing(graph, businessesDir, 'lib/features/notifications/'),
+      isNotNull,
+      reason: 'businesses should reach the notifications feature (bookmarks, approvals)',
+    );
+    // Slice 5: both boards really draw with the shared cork, and the router hands the Looking For form a finder from
+    // each world (so the checks on the bounties folder guard a live frame, not an empty one).
+    expect(findCrossing(graph, businessesDir, corkboardDir), isNotNull, reason: 'the Service Hub uses the shared cork');
+    expect(
+      findCrossing(graph, 'lib/features/bounties/', corkboardDir),
+      isNotNull,
+      reason: 'the Bounty Board uses the shared cork',
+    );
+    expect(graph[routerFile], contains('lib/features/listings/data/listing_suggestions.dart'));
+    expect(graph[routerFile], contains('lib/features/businesses/data/service_suggestions.dart'));
+    expect(graph[routerFile], contains('lib/features/bounties/presentation/post_bounty_screen.dart'));
     // The router is known to reach businesses, so a feature importing the router WOULD be caught.
     expect(findCrossing(graph, 'lib/core/router/', businessesDir), isNotNull);
     // Each word search finds its words where they are allowed, so a misspelt pattern cannot pass quietly.
@@ -214,9 +296,15 @@ void main() {
     expect(businessesNamingListingPages(<String, String>{board: "context.go('/listing/t1');"}), hasLength(1));
 
     // (B) A listings file reads the businesses' pins straight out of phone storage, and the reverse.
-    expect(othersReadingBusinessesKeys(<String, String>{item: "prefs.getStringList('lcm.businesses.pinned_ids');"}),
+    expect(othersReadingBusinessesKeys(<String, String>{item: "prefs.getStringList('lcm.businesses.bookmarked_ids');"}),
         hasLength(1));
-    expect(businessesReadingListingsKeys(<String, String>{board: "prefs.getStringList('lcm.listings.saved_ids');"}),
+    expect(othersReadingListingsKeys(<String, String>{board: "prefs.getStringList('lcm.listings.saved_ids');"}),
+        hasLength(1));
+    // A frame reading either side's stored data straight out of phone storage is caught too.
+    const String frame = '${'lib/features/bookmarks/'}presentation/bookmarks_screen.dart';
+    expect(othersReadingListingsKeys(<String, String>{frame: "prefs.getStringList('lcm.listings.saved_ids');"}),
+        hasLength(1));
+    expect(othersReadingBusinessesKeys(<String, String>{frame: "prefs.getStringList('lcm.businesses.bookmarked_ids');"}),
         hasLength(1));
 
     // (C) A conditional import: the file after `if (...)` counts as much as the first one.
@@ -237,6 +325,54 @@ void main() {
     expect(filesReachingBoth(both), hasLength(1));
     expect(filesReachingBoth(both).single, startsWith('lib/core/storage/cache.dart'));
 
+    // (E) Every frame (Bookmarks, Account, Admin) that imports a listings file or a businesses file is caught, even
+    // when it never names a listing page; and so is one that reaches a world through a helper of its own.
+    for (final String dir in frameDirs) {
+      for (final (String world, String import) in <(String, String)>[
+        (listingsDir, "import '../../listings/presentation/bookmarked_items_tab.dart';"),
+        (businessesDir, "import '../../businesses/presentation/bookmarked_services_tab.dart';"),
+      ]) {
+        final Map<String, Set<String>> direct = importGraph(<String, String>{'${dir}presentation/frame.dart': import});
+        expect(findCrossing(direct, dir, world), isNotNull, reason: '$dir importing $world');
+        final Map<String, Set<String>> twoSteps = importGraph(<String, String>{
+          '${dir}presentation/frame.dart': "import 'helper.dart';",
+          '${dir}presentation/helper.dart': import,
+        });
+        expect(findCrossing(twoSteps, dir, world), isNotNull, reason: '$dir reaching $world through a helper');
+      }
+    }
+
+    // (F) A people-data file that imports any feature, even through one step, is caught.
+    final Map<String, Set<String>> people = importGraph(<String, String>{
+      '${peopleDataDir}session.dart': "import 'helper.dart';",
+      '${peopleDataDir}helper.dart': "import '../../saved/data/saved_listings.dart';",
+    });
+    expect(featuresReachedFrom(people, peopleDataDir), isNotEmpty);
+
+    // (G) Slice 4: a messages or notifications file that imports a world, directly or through a helper, is caught,
+    // and so is a listings file reaching businesses THROUGH such a file (the shared feature as a bridge). Slice 5 adds
+    // the bounties, which the router hands a finder from each world.
+    for (final String dir in <String>[
+      'lib/features/messages/',
+      'lib/features/notifications/',
+      'lib/features/bounties/',
+    ]) {
+      final Map<String, Set<String>> bridge = importGraph(<String, String>{
+        '${dir}data/store.dart': "import 'helper.dart';",
+        '${dir}data/helper.dart': "import '../../businesses/data/business.dart';",
+        '${listingsDir}data/item.dart': "import '../../${dir.split('/')[2]}/data/store.dart';",
+      });
+      expect(findCrossing(bridge, dir, businessesDir), isNotNull, reason: '$dir importing businesses');
+      expect(findCrossing(bridge, listingsDir, businessesDir), isNotNull, reason: 'listings reaching via $dir');
+    }
+
+    // (H) Slice 5: a shared corkboard file that imports either world, even through a helper, is caught.
+    final Map<String, Set<String>> cork = importGraph(<String, String>{
+      '${corkboardDir}cork_painters.dart': "import 'helper.dart';",
+      '${corkboardDir}helper.dart': "import '../../../features/businesses/presentation/board_layout.dart';",
+    });
+    expect(featuresReachedFrom(cork, corkboardDir), isNotEmpty);
+
     // And a comment line that only NAMES a rule is not a crossing.
     expect(businessesNamingListingPages(<String, String>{board: withoutCommentLines('// never RoutePaths.listing')}),
         isEmpty);
@@ -252,11 +388,6 @@ void main() {
     expect(chain, isNull, reason: 'businesses reach listings via: ${chain?.join(' -> ')}');
   });
 
-  test('nothing under lib/features/saved imports lib/features/businesses (Saved holds listings only)', () {
-    final List<String>? chain = findCrossing(graph, savedDir, businessesDir);
-    expect(chain, isNull, reason: 'saved reaches businesses via: ${chain?.join(' -> ')}');
-  });
-
   test('only $routerFile reaches both listings and businesses', () {
     final List<String> found = filesReachingBoth(graph);
     expect(found, isEmpty, reason: 'these files reach both kinds of data:\n${found.join('\n')}');
@@ -267,9 +398,38 @@ void main() {
     expect(found, isEmpty, reason: 'the corkboard names a listing page at:\n${found.join('\n')}');
   });
 
-  test('nothing under lib/features/businesses uses a listings storage key (one starting "$listingsKeyPrefix")', () {
-    final List<String> found = businessesReadingListingsKeys(sources);
-    expect(found, isEmpty, reason: "businesses touch the listings' stored data at:\n${found.join('\n')}");
+  test('nothing outside lib/features/listings uses a listings storage key (one starting "$listingsKeyPrefix")', () {
+    final List<String> found = othersReadingListingsKeys(sources);
+    expect(found, isEmpty, reason: "the listings' stored data is touched at:\n${found.join('\n')}");
+  });
+
+  for (final String dir in neitherWorldDirs) {
+    test('nothing under $dir imports lib/features/listings or lib/features/businesses (${frameDirs.contains(dir) ? 'it is a frame: the router hands it its halves' : 'it is neither kind\'s'})', () {
+      expect(graph.keys.where((String f) => f.startsWith(dir)), isNotEmpty, reason: 'no .dart files found in $dir');
+      for (final String world in <String>[listingsDir, businessesDir]) {
+        final List<String>? chain = findCrossing(graph, dir, world);
+        expect(chain, isNull, reason: '$dir reaches $world via: ${chain?.join(' -> ')}');
+      }
+    });
+  }
+
+  test('nothing under $peopleDataDir imports any feature (accounts, colleges and majors are shared by both worlds)',
+      () {
+    expect(graph.keys.where((String f) => f.startsWith(peopleDataDir)), isNotEmpty);
+    final List<String> found = featuresReachedFrom(graph, peopleDataDir);
+    expect(found, isEmpty, reason: 'people data reaches a feature via:\n${found.join('\n')}');
+  });
+
+  test('nothing under $corkboardDir imports any feature (both boards draw with it; slice 5)', () {
+    expect(graph.keys.where((String f) => f.startsWith(corkboardDir)), isNotEmpty);
+    final List<String> found = featuresReachedFrom(graph, corkboardDir);
+    expect(found, isEmpty, reason: 'the shared corkboard reaches a feature via:\n${found.join('\n')}');
+  });
+
+  test('nothing under $demoDir imports any feature (the demo stand-ins serve listings and businesses alike)', () {
+    expect(graph.keys.where((String f) => f.startsWith(demoDir)), isNotEmpty);
+    final List<String> found = featuresReachedFrom(graph, demoDir);
+    expect(found, isEmpty, reason: 'the demo stand-ins reach a feature via:\n${found.join('\n')}');
   });
 
   test('nothing outside lib/features/businesses uses a businesses storage key (one starting "$businessesKeyPrefix")',

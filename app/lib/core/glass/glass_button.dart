@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../theme/app_tokens.dart';
+import '../widgets/count_badge.dart';
 import 'glass.dart';
 import 'lcm_glass.dart';
 
@@ -22,6 +23,7 @@ class LcmGlassIconButton extends ConsumerWidget {
     this.size = AppMetrics.controlSize,
     this.tier = GlassTier.clear,
     this.onLongPress,
+    this.badge = 0,
     super.key,
   }) : assert(icon != null || child != null, 'Give the button an icon or a child.');
 
@@ -47,6 +49,10 @@ class LcmGlassIconButton extends ConsumerWidget {
 
   final VoidCallback? onLongPress;
 
+  /// A count on the icon's corner (new notifications on the bell, SRS slice 4); 0 draws none. [label] should say
+  /// the number in words too, for VoiceOver.
+  final int badge;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final GlassMode mode = ref.watch(glassModeProvider);
@@ -54,7 +60,8 @@ class LcmGlassIconButton extends ConsumerWidget {
     final double amount = boardAmount ?? (room == GlassScheme.board ? 1 : 0);
     final Color foreground = Color.lerp(lcmOnGlass(GlassScheme.light), lcmOnGlass(GlassScheme.board), amount)!;
 
-    final Widget content = child ?? Icon(icon, size: AppMetrics.chromeIcon, color: foreground);
+    final Widget content =
+        BadgedIcon(count: badge, icon: child ?? Icon(icon, size: AppMetrics.chromeIcon, color: foreground));
 
     final Widget button;
     if (mode == GlassMode.solid) {

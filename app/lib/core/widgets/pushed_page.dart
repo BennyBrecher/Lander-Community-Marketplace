@@ -12,6 +12,7 @@ class PushedPage extends StatelessWidget {
     required this.title,
     required this.slivers,
     this.trailing,
+    this.leading,
     this.scheme = GlassScheme.light,
     this.controller,
     super.key,
@@ -24,6 +25,10 @@ class PushedPage extends StatelessWidget {
 
   /// An optional control at the top right, such as a share button.
   final Widget? trailing;
+
+  /// The control at the top left. Null = the usual back button. A page with nothing to go back to (the admin
+  /// dashboard, an admin's only page) puts something else there.
+  final Widget? leading;
 
   final GlassScheme scheme;
   final ScrollController? controller;
@@ -48,12 +53,13 @@ class PushedPage extends StatelessWidget {
         appBar: LcmGlassHeader(
           title: title,
           boardAmount: light ? 0 : 1,
-          leading: LcmGlassIconButton(
-            key: const Key('page-back'),
-            label: 'Back',
-            icon: AppIcons.back,
-            onPressed: () => Navigator.of(context).maybePop(),
-          ),
+          leading: leading ??
+              LcmGlassIconButton(
+                key: const Key('page-back'),
+                label: 'Back',
+                icon: AppIcons.back,
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
           trailing: trailing,
         ),
         // Overlays sit above the page and below the glass header: the right place for the soft backing, which

@@ -1,0 +1,275 @@
+// Listings in the SERVER build: fetched from Serverpod, and every write sent to it. The demo build's catalogue and
+// pretend server live in demo_listings.dart and listings_providers.dart; this file is their real counterpart, and
+// both feed the same providers, so Home, a listing's page and the post form are the same screens in both builds.
+//
+// How the pieces fit:
+// - [ServerListings] holds the listings the app has fetched: the newest ones for Home (fetched when a student signs
+//   in, after each write, and every [listingsRefreshEvery] while LCM is open) and the full details of any listing
+//   whose page was opened. A list row from Serverpod is short (no description, no seller name), so opening a
+//   listing fetches the rest.
+// - [FetchedListingsRepository] hands that list to the rest of the app through the same interface the demo
+//   catalogue uses (listings_repository.dart).
+// - [ServerListingWrites] sends post, edit and delete to Serverpod and answers with the same four outcomes.
+// - [ListingsApi] is the short list of calls this file makes. serverpod_listings_api.dart fills it in with the
+//   generated client; a test fills it in with a fake.
+//
+// What is NOT connected yet, and what the server build does about it (nothing here pretends):
+// - Photos: uploading needs the server's Photos part. The post form offers no photo, and LCM draws each listing's
+//   picture, as it does for any listing without one.
+// - Bids: the server's auction part is not connected, so the post form does not offer "Auction" and [bid] refuses.
+// - Pickup spot, course and "useful for these majors": the listing table of the design (SDD 5.3) has no column for
+//   them, so the post form does not ask and a listing's page does not show them.
+// - Search still filters the fetched listings on the device; the server's own search (SDD tracer bullet TB2) is not
+//   wired to the search box yet.
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/backend/backend.dart';
+import '../../../core/backend/request_id.dart';
+import '../../../core/demo/outcome.dart';
+import '../../auth/data/session.dart';
+import 'listing.dart';
+import 'listing_draft.dart';
+import 'listings_providers.dart';
+import 'listings_repository.dart';
+
+/// How often Home's listings are fetched again while LCM is open.
+const Duration listingsRefreshEvery = Duration(seconds: 30);
+
+/// The sale formats the post form offers in this build. The server build leaves out Auction until bidding is
+/// connected: an auction nobody can bid on would be a listing that cannot be bought.
+const List<SaleFormat> offeredSaleFormats =
+    usesServer ? <SaleFormat>[SaleFormat.priced, SaleFormat.free] : SaleFormat.values;
+
+/// The answer to "give me this listing": it, or the word that it is gone, or that the request did not get through.
+@immutable
+class ListingAnswer {
+  const ListingAnswer.found(Listing this.listing) : failure = null;
+  const ListingAnswer.gone()
+      : listing = null,
+        failure = null;
+  const ListingAnswer.failed(Failed this.failure) : listing = null;
+
+  final Listing? listing;
+  final Failed? failure;
+}
+
+/// The calls listings make to Serverpod's Listings module (SDD table T-api, "Listings").
+abstract interface class ListingsApi {
+  /// The newest available listings of the student's college, as short rows. Null: the request did not get through.
+  /// [tenantId] is the college id the app files them under.
+  Future<List<Listing>?> newest({required String tenantId});
+
+  /// getListing: one listing in full.
+  Future<ListingAnswer> detail(String id, {required String tenantId});
+
+  /// createListing. [requestId] lets a retry after a lost answer find the listing it already made (SDD 6.1).
+  /// Succeeded carries the new listing's id.
+  Future<Outcome> create(ListingDraft draft, {required String requestId});
+
+  /// updateMyListing.
+  Future<Outcome> update(String id, ListingDraft draft);
+
+  /// delistMyListing.
+  Future<Outcome> delist(String id);
+}
+
+/// The app's one [ListingsApi]. The server build's real one is handed in from main.dart; a test hands in a fake.
+final Provider<ListingsApi> listingsApiProvider = Provider<ListingsApi>(
+  (Ref ref) => throw StateError(
+    'listingsApiProvider was not overridden. The server build passes the real one from main.dart; a test passes a '
+    'fake.',
+  ),
+);
+
+/// What the app has fetched.
+@immutable
+class ServerListingsState {
+  const ServerListingsState({this.listings = const <Listing>[], this.loading = false, this.failure});
+
+  /// Every listing the app holds, newest first.
+  final List<Listing> listings;
+
+  /// True until the first fetch has answered.
+  final bool loading;
+
+  /// Why the last fetch did not get through, or null. Home says so and offers to try again.
+  final Failed? failure;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ServerListingsState &&
+      listEquals(other.listings, listings) &&
+      other.loading == loading &&
+      other.failure == failure;
+
+  @override
+  int get hashCode => Object.hash(Object.hashAll(listings), loading, failure);
+}
+
+class ServerListings extends Notifier<ServerListingsState> {
+  /// Listings fetched in full (their page was opened, or they were just posted), by id. A full copy is richer than
+  /// a list row, so it wins when both exist.
+  final Map<String, Listing> _full = <String, Listing>{};
+  List<Listing> _rows = const <Listing>[];
+  Timer? _poll;
+
+  @override
+  ServerListingsState build() {
+    ref.onDispose(() => _poll?.cancel());
+    _full.clear();
+    _rows = const <Listing>[];
+    _poll?.cancel();
+    // The listings belong to whoever is signed in (their college's): a different student starts from nothing.
+    final String? student = ref.watch(signedInStudentIdProvider);
+    if (student == null) return const ServerListingsState();
+    unawaited(Future<void>.microtask(refresh));
+    _poll = Timer.periodic(listingsRefreshEvery, (_) => unawaited(refresh()));
+    return const ServerListingsState(loading: true);
+  }
+
+  ListingsApi get _api => ref.read(listingsApiProvider);
+
+  String get _tenant => ref.read(currentTenantIdProvider);
+
+  /// Fetches Home's listings again.
+  Future<void> refresh() async {
+    if (!ref.mounted) return;
+    final List<Listing>? rows = await _api.newest(tenantId: _tenant);
+    if (!ref.mounted) return;
+    if (rows == null) {
+      state = ServerListingsState(listings: state.listings, failure: const Failed(FailureReason.serviceDown));
+      return;
+    }
+    _rows = rows;
+    _publish();
+  }
+
+  /// Fetches the listing [id] in full: its page was opened, or it was just posted or changed.
+  Future<ListingAnswer> load(String id) async {
+    final ListingAnswer answer = await _api.detail(id, tenantId: _tenant);
+    if (!ref.mounted) return answer;
+    final Listing? listing = answer.listing;
+    if (listing != null) {
+      _full[id] = listing;
+      _publish();
+    } else if (answer.failure == null) {
+      // Gone for good: it leaves the app's copy too.
+      _full.remove(id);
+      _rows = <Listing>[
+        for (final Listing l in _rows)
+          if (l.id != id) l,
+      ];
+      _publish();
+    }
+    return answer;
+  }
+
+  void _publish() {
+    final Set<String> listed = <String>{for (final Listing l in _rows) l.id};
+    final List<Listing> all = <Listing>[
+      for (final Listing row in _rows) _full[row.id] ?? row,
+      // Opened or posted listings the list does not (or no longer) show: a deleted one still opens from its page.
+      for (final Listing full in _full.values)
+        if (!listed.contains(full.id)) full,
+    ]..sort((Listing a, Listing b) => b.postedAt.compareTo(a.postedAt));
+    state = ServerListingsState(listings: List<Listing>.unmodifiable(all));
+  }
+}
+
+final NotifierProvider<ServerListings, ServerListingsState> serverListingsProvider =
+    NotifierProvider<ServerListings, ServerListingsState>(ServerListings.new);
+
+/// The fetched listings behind the interface every screen already reads listings through.
+class FetchedListingsRepository implements ListingsRepository {
+  const FetchedListingsRepository(this._listings);
+
+  final List<Listing> _listings;
+
+  @override
+  List<Listing> all() => _listings;
+
+  @override
+  Listing? byId(String id) {
+    for (final Listing listing in _listings) {
+      if (listing.id == id) return listing;
+    }
+    return null;
+  }
+}
+
+/// The server build's writes.
+class ServerListingWrites implements ListingWrites {
+  ServerListingWrites(this._ref);
+
+  final Ref _ref;
+
+  /// The draft last sent to createListing and the request id it went with. Pressing Post again on the SAME entries
+  /// after "did not get through" sends the same id, so a listing whose answer was lost is not posted twice.
+  ListingDraft? _lastDraft;
+  String? _lastRequestId;
+
+  ListingsApi get _api => _ref.read(listingsApiProvider);
+
+  ServerListings get _store => _ref.read(serverListingsProvider.notifier);
+
+  static Invalid _invalid(Map<DraftField, String> problems) =>
+      Invalid(<String, String>{for (final MapEntry<DraftField, String> p in problems.entries) p.key.name: p.value});
+
+  @override
+  Future<Outcome> post(ListingDraft draft) async {
+    // The form's own rules first, so a mistake is answered at once; Serverpod checks its rules again.
+    final Map<DraftField, String> problems = draft.problems(now: _ref.read(listingsClockProvider)());
+    if (problems.isNotEmpty) return _invalid(problems);
+    final String requestId = draft == _lastDraft && _lastRequestId != null
+        ? _lastRequestId!
+        : newRequestId();
+    _lastDraft = draft;
+    _lastRequestId = requestId;
+    final Outcome outcome = await _api.create(draft, requestId: requestId);
+    if (outcome is! Failed) {
+      _lastDraft = null;
+      _lastRequestId = null;
+    }
+    if (outcome case Succeeded(:final String id?)) {
+      // Fetch it in full now, so its page (which the form opens next) has it, and Home shows it.
+      await _store.load(id);
+      unawaited(_store.refresh());
+    }
+    return outcome;
+  }
+
+  @override
+  Future<Outcome> saveEdit(String id, ListingDraft draft) async {
+    final Listing? before = _ref.read(listingByIdProvider(id));
+    final Map<DraftField, String> problems =
+        draft.problems(now: _ref.read(listingsClockProvider)(), editing: before);
+    if (problems.isNotEmpty) return _invalid(problems);
+    final Outcome outcome = await _api.update(id, draft);
+    if (outcome.succeeded) {
+      await _store.load(id);
+      unawaited(_store.refresh());
+      return Succeeded(id: id);
+    }
+    return outcome;
+  }
+
+  @override
+  Future<Outcome> remove(String id) async {
+    final Outcome outcome = await _api.delist(id);
+    if (outcome.succeeded) {
+      await _store.load(id);
+      unawaited(_store.refresh());
+    }
+    return outcome;
+  }
+
+  @override
+  Future<Outcome> bid(String id, int amount, {required int seenTopBid}) async =>
+      const NotAllowed('Bidding is not connected to the server yet.');
+
+  @override
+  void rivalBid(String id) {}
+}

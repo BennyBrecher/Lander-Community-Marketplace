@@ -1,0 +1,19 @@
+# A listing as a search result or a row of cards shows it.
+class: ListingCard
+fields:
+  id: int
+  title: String
+  categorySlug: String
+  condition: ListingCondition
+  saleFormat: SaleFormat
+  status: ListingStatus
+  # Fixed-price listings only.
+  priceCents: int?
+  # Auction listings only.
+  startingPriceCents: int?
+  currentBidCents: int?
+  auctionEndsAt: DateTime?
+  # A 15-minute link to the cover thumbnail; null until the Photos module is built or when there is no photo.
+  coverThumbUrl: String?
+  sellerId: int
+  createdAt: DateTime

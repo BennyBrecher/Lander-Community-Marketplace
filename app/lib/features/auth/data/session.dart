@@ -1,46 +1,113 @@
-// Who is signed in: the accepted Lander email, remembered on the phone so the app opens signed-in next time.
+// Who is signed in: an account id, remembered on the phone so the app opens signed in next time.
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/app_info.dart';
+import '../../../core/backend/backend.dart';
 import '../../../core/storage/preferences.dart';
-import 'lander_email.dart';
+import 'account.dart';
+import 'accounts_repository.dart';
+import 'people.dart';
+import 'server_session.dart';
 
-/// The storage key the accepted email is saved under. Only this file reads or writes it.
-const String sessionEmailKey = 'lcm.auth.email';
+/// The storage key the signed-in account's id is saved under. Only this file reads or writes it.
+const String sessionKey = 'lcm.auth.session';
 
-/// The signed-in email, or null when nobody is signed in. The router watches this to decide whether to show the
-/// sign-in gate.
+/// Where the email-only sign-in of the first prototype kept its address. That sign-in is gone; the key is removed
+/// the first time this build opens, so no stale address is left on the phone.
+const String retiredEmailKey = 'lcm.auth.email';
+
+/// The signed-in account's id, or null when nobody is signed in. (currentAccountProvider below turns the id into
+/// the account itself.)
 ///
 /// A Notifier is Riverpod's "a value plus the methods allowed to change it" class: screens call
 /// `ref.read(sessionProvider.notifier).signIn(...)`, and everything that watches `sessionProvider` updates.
 class SessionNotifier extends Notifier<String?> {
   @override
   String? build() {
-    final String? saved = ref.watch(sharedPreferencesProvider).getString(sessionEmailKey);
-    // A saved address that would not pass today's rule counts as signed out.
-    if (saved == null || !isLanderEmail(saved)) return null;
-    return saved;
+    final SharedPreferences prefs = ref.watch(sharedPreferencesProvider);
+    if (prefs.containsKey(retiredEmailKey)) unawaited(prefs.remove(retiredEmailKey));
+    return prefs.getString(sessionKey);
   }
 
-  /// Accepts [email] if it is a Lander address, remembers it, and returns true. Returns false (and changes
-  /// nothing) for any other address.
-  bool signIn(String email) {
-    if (!isLanderEmail(email)) return false;
-    final String accepted = email.trim().toLowerCase();
-    // setString updates the in-memory copy at once and writes the file in the background; `unawaited` says we
-    // are choosing not to wait for the file write.
-    unawaited(ref.read(sharedPreferencesProvider).setString(sessionEmailKey, accepted));
-    state = accepted;
+  /// Signs in when [username] and [password] belong to an account on this phone, and returns true. Returns false
+  /// (and changes nothing) otherwise; the student may try again as often as they like (SRS 3.1, Login).
+  bool signIn(String username, String password) {
+    final Stopwatch watch = Stopwatch()..start();
+    final Account? account = ref.read(accountsProvider.notifier).check(username, password);
+    // In a debug build only: how long the password check took, so the number of hash rounds can be measured on a
+    // phone (docs/build-log.md, "SRS build slice 1"). A release build leaves this line out.
+    if (kDebugMode) debugPrint('LCM sign-in: password check took ${watch.elapsedMilliseconds} ms');
+    if (account == null) return false;
+    _remember(account.id);
     return true;
   }
 
-  /// Forgets the email; the router sends the app back to the sign-in gate.
+  /// Signs in as [accountId] without a password. Only two callers: the wizard, straight after it made that
+  /// account, and the demo sheet, for a demo person (who has no password). Returns false for an id that is not an
+  /// account on this phone or, in the demo build, a demo person. A simulated student (a demo seller or service
+  /// owner) is never signed in as: the demo answers for them.
+  bool signInAs(String accountId) {
+    final bool known = ref.read(accountsProvider).any((StoredAccount s) => s.account.id == accountId) ||
+        (appIsDemo && !isSimulatedPerson(accountId) && demoPeople.any((Account a) => a.id == accountId));
+    if (!known) return false;
+    _remember(accountId);
+    return true;
+  }
+
+  /// Forgets who is signed in; the router sends the app back to the login screen. The accounts stay on the phone.
+  /// In the server build this signs out of Keycloak instead (server_session.dart), so every "Sign out" button in
+  /// the app keeps calling this one method.
   void signOut() {
-    unawaited(ref.read(sharedPreferencesProvider).remove(sessionEmailKey));
+    if (usesServer) {
+      unawaited(ref.read(serverSessionProvider.notifier).signOut());
+      return;
+    }
+    unawaited(ref.read(sharedPreferencesProvider).remove(sessionKey));
     state = null;
+  }
+
+  void _remember(String accountId) {
+    unawaited(ref.read(sharedPreferencesProvider).setString(sessionKey, accountId));
+    state = accountId;
   }
 }
 
 final NotifierProvider<SessionNotifier, String?> sessionProvider =
     NotifierProvider<SessionNotifier, String?>(SessionNotifier.new);
+
+/// The signed-in account, or null when nobody is signed in. An id that no longer matches any account (the
+/// accounts were cleared) also counts as nobody, so the app shows the login screen instead of a blank profile.
+///
+/// In the server build the account is the profile Serverpod keeps, and it counts as signed in only once the
+/// onboarding wizard is done (SDD 7.4); until then the router keeps the student in the wizard.
+final Provider<Account?> currentAccountProvider = Provider<Account?>((Ref ref) {
+  if (usesServer) {
+    final ServerSessionState session = ref.watch(serverSessionProvider);
+    return session.step == SignInStep.ready ? session.account : null;
+  }
+  final String? id = ref.watch(sessionProvider);
+  if (id == null) return null;
+  for (final StoredAccount stored in ref.watch(accountsProvider)) {
+    if (stored.account.id == id) return stored.account;
+  }
+  if (appIsDemo) {
+    for (final Account person in demoPeople) {
+      if (person.id == id) return person;
+    }
+  }
+  return null;
+});
+
+/// The account id of the STUDENT signed in now, or null (nobody, or an admin: admins have no bookmarks and no
+/// searches). Bookmarks, recent searches, the search box, the filters and the viewing history all belong to this
+/// student (SRS 3.3: a bookmark is kept "in the user's archive collection"), so each of them watches this and starts
+/// again from the student's own data when it changes. It changes only when a different person signs in, not when
+/// the same student changes their picture.
+final Provider<String?> signedInStudentIdProvider = Provider<String?>((Ref ref) {
+  final Account? me = ref.watch(currentAccountProvider);
+  return me == null || me.role.isAdmin ? null : me.id;
+});

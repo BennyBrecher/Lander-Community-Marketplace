@@ -6,13 +6,19 @@
 // Lander account is verified; the description; the facts, with the pickup spot; a safety line. One glass
 // capsule floats at the bottom holding the actions.
 //
-// THERE IS NO BACKEND YET. "Message seller", "Place bid" and "Make offer" each open a sheet that ends in a
-// confirmation saying nothing was sent. Nothing leaves the phone and no listing changes.
+// THERE IS NO BACKEND YET. "Place bid" really places the bid, in the phone's memory (the price on this page goes
+// up). Since slice 4 "Message seller" sends a real (in-memory) message into a conversation about this item (SRS 3.5),
+// and "Make offer" sends the offer as a chat message ("Offer: $40"); the seller is told.
+//
+// A listing its seller deleted is still openable from bookmarks for 30 days (SRS 3.2). Its page then opens with a
+// banner saying it is no longer available, and has no action bar at all: no message, bid or offer (SRS 4.1.2,
+// "Unavailable saved content").
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/backend/backend.dart';
 import '../../../core/glass/glass.dart';
 import '../../../core/glass/lcm_glass.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -23,12 +29,16 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/grouped_panel.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/main_button.dart';
-import '../../../core/widgets/message_sheet.dart';
 import '../../../core/widgets/price_tag.dart';
 import '../../../core/widgets/pushed_page.dart';
+import '../../../core/widgets/rating_line.dart';
+import '../../auth/data/ratings.dart';
+import '../../messages/presentation/message_someone.dart';
 import '../data/listing.dart';
+import '../data/listing_chat.dart';
 import '../data/listing_words.dart';
 import '../data/listings_providers.dart';
+import '../data/server_listings.dart';
 import 'amount_sheet.dart';
 import 'listing_card.dart';
 import 'tiles/listing_tile.dart';
@@ -71,7 +81,11 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     // Opening a listing is what "viewing history" records; Home's first row is built from it. It is done just
     // after the first frame, because a provider must not be changed while the page is still being built.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(viewingHistoryProvider.notifier).record(widget.listingId);
+      if (!mounted) return;
+      ref.read(viewingHistoryProvider.notifier).record(widget.listingId);
+      // Server build: a row in Home's list is short (no description, no seller name), so opening a listing fetches
+      // the rest, and a listing opened by its address is fetched for the first time.
+      if (usesServer) unawaited(ref.read(serverListingsProvider.notifier).load(widget.listingId));
     });
   }
 
@@ -143,8 +157,9 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
             ),
           ],
           appBar: _FloatingButtons(listing: listing),
-          bottomBar: _ActionBar(listing: listing),
-          bottomBarHeight: AppCards.actionBarHeight + AppCards.actionBarBottomGap,
+          // A deleted listing has nothing to act on, so it has no action bar at all.
+          bottomBar: listing.isAvailable ? _ActionBar(listing: listing) : null,
+          bottomBarHeight: listing.isAvailable ? AppCards.actionBarHeight + AppCards.actionBarBottomGap : 0,
           body: page!,
         ),
         child: CustomScrollView(
@@ -263,13 +278,15 @@ class _GlassSaveButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Server build: bookmarks are not connected to the server yet (see save_disc.dart).
+    if (usesServer) return const SizedBox.shrink();
     final bool saved = ref.watch(
       savedListingIdsProvider.select((Set<String> ids) => ids.contains(listing.id)),
     );
     return LcmGlassIconButton(
       key: const Key('detail-save'),
       tier: pictureButtonTier,
-      label: saved ? 'Remove ${listing.title} from Saved' : 'Save ${listing.title}',
+      label: saved ? 'Remove ${listing.title} from Bookmarks' : 'Bookmark ${listing.title}',
       onPressed: () {
         playHaptic(ref, Haptic.light);
         ref.read(savedListingIdsProvider.notifier).toggle(listing.id);
@@ -314,6 +331,10 @@ class _Panel extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
+          if (!listing.isAvailable) ...<Widget>[
+            const SizedBox(height: AppSpace.s20),
+            _UnavailableBanner(daysLeft: listing.daysLeftInBookmarks(now)),
+          ],
           Padding(
             padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s24, AppSpace.gutter, 0),
             child: Column(
@@ -359,7 +380,7 @@ class _Panel extends ConsumerWidget {
               ],
             ),
           ),
-          if (auction != null) ...<Widget>[
+          if (auction != null && listing.isAvailable) ...<Widget>[
             const SizedBox(height: AppSpace.s16),
             _AuctionPanel(listing: listing, now: now),
           ],
@@ -390,12 +411,14 @@ class _Panel extends ConsumerWidget {
               if (!perMonth) FactRow(label: 'Condition', value: listing.condition.label),
               if (listing.course != null) FactRow(label: 'Course', value: listing.course!),
               if (listing.majors.isNotEmpty) FactRow(label: 'Useful for', value: listing.majors.join(', ')),
-              FactRow(
-                key: const Key('detail-pickup'),
-                label: 'Pickup spot',
-                value: listing.pickupSpot,
-                icon: AppIcons.pickup,
-              ),
+              // A listing from the server has no pickup spot (the design's listing table has no column for one).
+              if (listing.pickupSpot.isNotEmpty)
+                FactRow(
+                  key: const Key('detail-pickup'),
+                  label: 'Pickup spot',
+                  value: listing.pickupSpot,
+                  icon: AppIcons.pickup,
+                ),
               FactRow(label: 'Posted', value: postedAgo(listing.postedAt, now).replaceFirst('Posted ', '')),
             ],
           ),
@@ -456,6 +479,14 @@ class _AuctionPanel extends StatelessWidget {
               ? '${bidCountWords(auction.bidCount)} · next bid at least '
                   '${PriceTag.format(nextBidFloor(listing).toDouble())}'
               : '${bidCountWords(auction.bidCount)} · bidding has closed',
+          key: const Key('detail-next-bid'),
+          style: AppType.footnote,
+        ),
+        const SizedBox(height: AppSpace.s4),
+        Text(
+          'Bids go up by at least ${PriceTag.format(auction.minIncrease.toDouble())} · ends '
+          '${endTimeWords(auction.endsAt, now)}',
+          key: const Key('detail-auction-rules'),
           style: AppType.footnote,
         ),
       ],
@@ -463,14 +494,63 @@ class _AuctionPanel extends StatelessWidget {
   }
 }
 
-/// The seller: who they are, what they study, when they graduate, and whether their Lander account is verified.
-class _SellerPanel extends StatelessWidget {
+/// The banner at the top of a deleted listing's page, opened from bookmarks: what happened, in words, and how long
+/// the bookmark has left. Not red: nothing went wrong, the seller took it down.
+class _UnavailableBanner extends StatelessWidget {
+  const _UnavailableBanner({required this.daysLeft});
+
+  final int daysLeft;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+      child: Container(
+        key: const Key('detail-unavailable'),
+        padding: const EdgeInsets.all(AppSpace.s16),
+        decoration: const ShapeDecoration(
+          color: AppColors.statusSoldFill,
+          shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(AppRadius.panel))),
+        ),
+        child: MergeSemantics(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Icon(AppIcons.unavailable, size: AppMetrics.discIcon, color: AppColors.ink),
+              const SizedBox(width: AppSpace.s12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Semantics(header: true, child: const Text('Item No Longer Available', style: AppType.headline)),
+                    const SizedBox(height: AppSpace.s4),
+                    Text(
+                      'The seller deleted this listing, so it cannot be messaged, bid on or bought. It stays in your '
+                      'bookmarks for ${daysLeft == 1 ? '1 more day' : '$daysLeft more days'}, then it is gone for '
+                      'good.',
+                      style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The seller: who they are, what they study, when they graduate, whether their Lander account is verified, and, since
+/// slice 5, their rating from settled Looking For posts (SRS 3.7), when anyone has rated them.
+class _SellerPanel extends ConsumerWidget {
   const _SellerPanel({required this.seller});
 
   final Seller seller;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final RatingSummary? rating = ref.watch(ratingSummaryProvider(seller.id));
     return GroupedPanel(
       key: const Key('detail-seller'),
       children: <Widget>[
@@ -485,7 +565,15 @@ class _SellerPanel extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(seller.name, style: AppType.headline),
-                    Text('${seller.major} · Class of ${seller.classYear}', style: AppType.footnote),
+                    // The class year is left out when it is not known (a new account is not asked it).
+                    // The major is left out too when it is not known (the server names a seller by username only).
+                    if (seller.major.isNotEmpty)
+                      Text(
+                        seller.classYear == null ? seller.major : '${seller.major} · Class of ${seller.classYear}',
+                        style: AppType.footnote,
+                      ),
+                    if (rating != null)
+                      RatingLine(key: const Key('detail-seller-rating'), words: rating.words, spoken: rating.spoken),
                   ],
                 ),
               ),
@@ -560,10 +648,11 @@ class _ActionBar extends ConsumerWidget implements PreferredSizeWidget {
     final bool canOffer = listing.auction == null && !listing.isFree;
 
     void message() => unawaited(
-          showMessageSheet(
+          showMessageSheetTo(
             context,
-            to: listing.seller.name,
-            about: 'About: ${displayTitle(listing)}',
+            peerId: listing.seller.id,
+            peerName: listing.seller.name,
+            subject: listingChatSubject(listing),
           ),
         );
     void amount() => unawaited(showAmountSheet(context, listing: listing));

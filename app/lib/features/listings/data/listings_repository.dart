@@ -6,17 +6,23 @@ import 'demo_listings.dart';
 import 'listing.dart';
 
 abstract interface class ListingsRepository {
-  /// Every listing, in no particular order (sorting is the filters' job).
+  /// Every listing of every college, in no particular order (sorting is the filters' job; keeping each student to
+  /// their own college is the providers' job).
   List<Listing> all();
 
   /// The listing with [id], or null if there is none.
   Listing? byId(String id);
 }
 
-/// The demo repository: the 45 invented listings, built once with times measured from [launchedAt].
+/// The demo repository: the 45 invented Lander listings and the three at the made-up Sample College, built once
+/// with times measured from [launchedAt].
 class DemoListingsRepository implements ListingsRepository {
-  DemoListingsRepository({required DateTime launchedAt})
-      : _listings = List<Listing>.unmodifiable(buildDemoListings(launchedAt));
+  DemoListingsRepository({required DateTime launchedAt}) : _listings = _build(launchedAt);
+
+  static List<Listing> _build(DateTime launchedAt) {
+    final List<Listing> lander = buildDemoListings(launchedAt);
+    return List<Listing>.unmodifiable(<Listing>[...lander, ...buildSampleCollegeListings(launchedAt, lander)]);
+  }
 
   final List<Listing> _listings;
 

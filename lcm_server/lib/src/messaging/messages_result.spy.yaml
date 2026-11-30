@@ -1,0 +1,6 @@
+# One page of a conversation's messages, oldest first, with the cursor for the page of older messages.
+class: MessagesResult
+fields:
+  outcome: Outcome
+  messages: List<MessageView>
+  nextCursor: String?

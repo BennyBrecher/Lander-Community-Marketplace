@@ -1,0 +1,5 @@
+# What watchMyConversations sends: a message was saved in one of the student's conversations.
+class: ConversationEvent
+fields:
+  conversationId: int
+  message: MessageView

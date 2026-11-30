@@ -1,0 +1,20 @@
+# A student's standing permission for one agent to bid on one auction up to a limit (switched on after release 1).
+# Server only: the app never receives this row; it gets the view classes instead.
+class: AuctionBidGrant
+table: auction_bid_grant
+serverOnly: true
+fields:
+  studentId: int, relation(parent=student, onDelete=NoAction), column=student_id
+  agentConnectionId: int, relation(parent=agent_connection, onDelete=NoAction), column=agent_connection_id
+  auctionId: int, relation(parent=auction, onDelete=NoAction), column=auction_id
+  maxAmountCents: int, column=max_amount_cents
+  expiresAt: DateTime, column=expires_at
+  revokedAt: DateTime?, column=revoked_at
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  auction_bid_grant_agent_auction_idx:
+    fields: agentConnectionId, auctionId
+  auction_bid_grant_student_id_idx:
+    fields: studentId
+  auction_bid_grant_auction_id_idx:
+    fields: auctionId

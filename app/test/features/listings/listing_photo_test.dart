@@ -25,16 +25,27 @@ final Uint8List testPhotoBytes = Uint8List.fromList(const <int>[
   0x44, 0xAE, 0x42, 0x60, 0x82,
 ]);
 
-/// A pretend photo library: it hands back [photo] at once, and counts how often it was opened.
+/// A pretend photo library (and, with [hasCamera], a pretend camera): it hands back [photo] at once, and counts how
+/// often each was opened.
 class FakePhotoPicker implements PhotoPicker {
-  FakePhotoPicker(this.photo);
+  FakePhotoPicker(this.photo, {this.hasCamera = false});
 
   final ListingPhoto? photo;
   int opened = 0;
+  int cameraOpened = 0;
+
+  @override
+  final bool hasCamera;
 
   @override
   Future<ListingPhoto?> pickFromLibrary() async {
     opened++;
+    return photo;
+  }
+
+  @override
+  Future<ListingPhoto?> takePhoto() async {
+    cameraOpened++;
     return photo;
   }
 }
@@ -62,7 +73,7 @@ void main() {
     final FakePhotoPicker picker = FakePhotoPicker(photo);
     await pumpApp(
       tester,
-      savedEmail: testEmail,
+      signedIn: true,
       overrides: [photoPickerProvider.overrideWithValue(picker)],
     );
     await tester.tap(find.byKey(const Key('shell-account')));
@@ -127,7 +138,7 @@ void main() {
     WidgetTester tester,
   ) async {
     final FakePhotoPicker picker = FakePhotoPicker(photo);
-    await pumpApp(tester, savedEmail: testEmail, overrides: [photoPickerProvider.overrideWithValue(picker)]);
+    await pumpApp(tester, signedIn: true, overrides: [photoPickerProvider.overrideWithValue(picker)]);
     await tester.tap(find.byKey(const Key('shell-account')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('account-post')));
@@ -143,7 +154,7 @@ void main() {
   });
 
   testOnPhone('a listing without a photo keeps its drawn tile on Home and on its page', (WidgetTester tester) async {
-    await pumpApp(tester, savedEmail: testEmail);
+    await pumpApp(tester, signedIn: true);
     final Finder anyCard = find.byType(ListingCard).first;
     expect(showsDrawing(anyCard), isTrue);
     expect(find.descendant(of: anyCard, matching: find.byKey(const Key('listing-photo'))), findsNothing);

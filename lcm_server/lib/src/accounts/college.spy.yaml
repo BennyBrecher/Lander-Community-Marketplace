@@ -1,0 +1,15 @@
+# One row per tenant college (SDD 5.3). A second college is a new row, not a new deployment.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: College
+table: college
+serverOnly: true
+fields:
+  name: String
+  shortName: String, column=short_name
+  # The SDD draws this as text[]; Serverpod stores a list as a JSON column.
+  emailDomains: List<String>, column=email_domains
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  college_short_name_idx:
+    fields: shortName
+    unique: true

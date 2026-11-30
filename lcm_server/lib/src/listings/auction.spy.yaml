@@ -1,0 +1,29 @@
+# The auction of one auction-format listing: its rules, its current price and leader.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: Auction
+table: auction
+serverOnly: true
+fields:
+  listingId: int, relation(parent=listing, onDelete=NoAction), column=listing_id
+  startingPriceCents: int, column=starting_price_cents
+  minIncrementCents: int, column=min_increment_cents
+  # The deadline every bid transaction checks.
+  endsAt: DateTime, column=ends_at
+  status: AuctionStatus, default=open
+  currentBidCents: int?, column=current_bid_cents
+  leaderId: int?, relation(parent=student, onDelete=NoAction), column=leader_id
+  # Count of accepted bids; the next bid takes last_bid_seq + 1.
+  lastBidSeq: int, default=0, column=last_bid_seq
+  winnerId: int?, relation(parent=student, onDelete=NoAction), column=winner_id
+  closedAt: DateTime?, column=closed_at
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  auction_listing_id_idx:
+    fields: listingId
+    unique: true
+  auction_closing_sweep_idx:
+    fields: status, endsAt
+  auction_leader_id_idx:
+    fields: leaderId
+  auction_winner_id_idx:
+    fields: winnerId

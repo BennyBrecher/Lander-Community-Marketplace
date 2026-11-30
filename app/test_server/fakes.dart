@@ -1,0 +1,224 @@
+// Stand-ins for Keycloak and Serverpod, for the tests of the SERVER build (README.md in this folder). Each fills in
+// one of the small interfaces the app's server code is written against, and keeps a note of what it was asked.
+import 'dart:async';
+
+import 'package:lcm/core/backend/sign_in_gateway.dart';
+import 'package:lcm/core/demo/outcome.dart';
+import 'package:lcm/features/auth/data/account.dart';
+import 'package:lcm/features/auth/data/server_session.dart';
+import 'package:lcm/features/auth/data/tenants.dart';
+import 'package:lcm/features/listings/data/listing.dart';
+import 'package:lcm/features/listings/data/listing_categories.dart';
+import 'package:lcm/features/listings/data/listing_draft.dart';
+import 'package:lcm/features/listings/data/server_listings.dart';
+import 'package:lcm/features/messages/data/chat_message.dart';
+import 'package:lcm/features/messages/data/conversation.dart';
+import 'package:lcm/features/messages/data/server_chat.dart';
+
+const String collegeId = 'college-1';
+const String collegeName = 'Lander College for Men';
+
+const SignedIn sara = SignedIn(
+  subject: '7d0c',
+  email: 'sara@student.touro.edu',
+  emailVerified: true,
+  username: 'sara_k',
+  firstName: 'Sara',
+  lastName: 'Klein',
+);
+
+Account saraAccount({String major = ''}) => Account(
+      id: '12',
+      username: 'sara_k',
+      tenantId: collegeId,
+      email: 'sara@student.touro.edu',
+      major: major,
+      name: 'Sara Klein',
+    );
+
+final DateTime noon = DateTime(2026, 11, 30, 12);
+
+/// A listing another student (covy, id 31) posted.
+Listing lamp({String id = '40', String title = 'Desk lamp', String sellerName = 'covy'}) => Listing(
+      id: id,
+      title: title,
+      price: 15,
+      category: ListingCategory.other,
+      condition: ListingCondition.good,
+      description: 'Works well.',
+      seller: Seller(id: '31', name: sellerName, major: '', verified: true),
+      pickupSpot: '',
+      postedAt: noon,
+      photoCount: 0,
+      tenantId: collegeId,
+    );
+
+class FakeGateway implements SignInGateway {
+  FakeGateway({this.remembered});
+
+  SignedIn? remembered;
+  final List<String> calls = <String>[];
+
+  @override
+  Future<SignedIn?> start() async => remembered;
+
+  @override
+  Stream<SignedIn?> get changes => const Stream<SignedIn?>.empty();
+
+  @override
+  Future<void> signIn({bool createAccount = false, Uri? returnTo}) async =>
+      calls.add(createAccount ? 'sign-up' : 'sign-in');
+
+  @override
+  Future<void> signOut() async {
+    calls.add('sign-out');
+    remembered = null;
+  }
+
+  @override
+  Future<String?> accessToken({bool forceRenew = false}) async => remembered == null ? null : 'token';
+}
+
+class FakeProfiles implements ProfileService {
+  FakeProfiles({this.onboarded = true, this.refusal});
+
+  bool onboarded;
+  String? major;
+
+  /// Set to make LCM refuse the person a profile, with this sentence.
+  String? refusal;
+
+  @override
+  Future<ProfileAnswer> me(SignedIn who) async {
+    final String? no = refusal;
+    if (no != null) return ProfileRefused(no);
+    // The real service notes the college as it reads the profile (serverpod_profile_service.dart).
+    rememberTenant(
+      const Tenant(id: collegeId, name: collegeName, shortName: collegeName, emailDomains: <String>['student.touro.edu']),
+    );
+    return ProfileFound(account: saraAccount(major: major ?? ''), onboarded: onboarded, collegeName: collegeName);
+  }
+
+  @override
+  Future<Outcome> completeOnboarding({required String major}) async {
+    this.major = major;
+    onboarded = true;
+    return const Succeeded();
+  }
+}
+
+class FakeListings implements ListingsApi {
+  FakeListings([List<Listing>? up]) : up = up ?? <Listing>[];
+
+  /// What is up on the "server".
+  final List<Listing> up;
+  final List<String> requestIds = <String>[];
+
+  /// Set to make the next create answer this instead of posting.
+  Outcome? nextCreate;
+  int _nextId = 50;
+
+  @override
+  Future<List<Listing>?> newest({required String tenantId}) async => List<Listing>.of(up);
+
+  @override
+  Future<ListingAnswer> detail(String id, {required String tenantId}) async {
+    for (final Listing l in up) {
+      if (l.id == id) return ListingAnswer.found(l);
+    }
+    return const ListingAnswer.gone();
+  }
+
+  @override
+  Future<Outcome> create(ListingDraft draft, {required String requestId}) async {
+    requestIds.add(requestId);
+    final Outcome? refusal = nextCreate;
+    if (refusal != null) {
+      nextCreate = null;
+      return refusal;
+    }
+    final String id = '${_nextId++}';
+    up.insert(
+      0,
+      Listing(
+        id: id,
+        title: draft.title.trim(),
+        price: draft.isFree ? 0 : draft.price!,
+        category: draft.category!,
+        condition: draft.condition,
+        description: draft.description,
+        seller: const Seller(id: '12', name: 'sara_k', major: '', verified: true),
+        pickupSpot: '',
+        postedAt: noon,
+        photoCount: 0,
+        tenantId: collegeId,
+      ),
+    );
+    return Succeeded(id: id);
+  }
+
+  @override
+  Future<Outcome> update(String id, ListingDraft draft) async => const Succeeded();
+
+  @override
+  Future<Outcome> delist(String id) async {
+    up.removeWhere((Listing l) => l.id == id);
+    return const Succeeded();
+  }
+}
+
+class FakeChat implements ChatApi {
+  List<ChatSummary> list = <ChatSummary>[];
+  final Map<String, List<ChatMessage>> saved = <String, List<ChatMessage>>{};
+  final Map<String, List<StreamController<ChatMessage>>> streams = <String, List<StreamController<ChatMessage>>>{};
+  final List<ChatSubject> started = <ChatSubject>[];
+  int _nextId = 100;
+
+  ChatMessage _save(String conversationId, String from, String text) {
+    final ChatMessage made = ChatMessage(id: '${_nextId++}', senderId: from, text: text, at: noon);
+    (saved[conversationId] ??= <ChatMessage>[]).add(made);
+    return made;
+  }
+
+  @override
+  Future<List<ChatSummary>?> conversations() async => list;
+
+  @override
+  Future<SentAnswer> start({required ChatSubject subject, required String text, required String requestId}) async {
+    started.add(subject);
+    return SentAnswer(const Succeeded(id: '7'), conversationId: '7', message: _save('7', '12', text));
+  }
+
+  @override
+  Future<SentAnswer> send({required String conversationId, required String text, required String requestId}) async =>
+      SentAnswer(Succeeded(id: conversationId), conversationId: conversationId, message: _save(conversationId, '12', text));
+
+  @override
+  Future<List<ChatMessage>?> messages(String conversationId, {String? afterId}) async {
+    final int after = int.tryParse(afterId ?? '') ?? -1;
+    return <ChatMessage>[
+      for (final ChatMessage m in saved[conversationId] ?? const <ChatMessage>[])
+        if (int.parse(m.id) > after) m,
+    ];
+  }
+
+  @override
+  Stream<ChatMessage> watch(String conversationId) {
+    final StreamController<ChatMessage> controller = StreamController<ChatMessage>();
+    (streams[conversationId] ??= <StreamController<ChatMessage>>[]).add(controller);
+    return controller.stream;
+  }
+
+  @override
+  Stream<({String conversationId, ChatMessage message})> watchAll() =>
+      const Stream<({String conversationId, ChatMessage message})>.empty();
+
+  @override
+  Future<Outcome> setPinned(String conversationId, {required bool pinned}) async => const Succeeded();
+
+  @override
+  Future<Outcome> delete(String conversationId) async => const Succeeded();
+
+  @override
+  Future<void> markRead(String conversationId, String upToMessageId) async {}
+}

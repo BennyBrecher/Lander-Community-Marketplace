@@ -1,0 +1,7 @@
+# What an uploaded image is for (SDD 5.3, photo.purpose).
+enum: PhotoPurpose
+serialized: byName
+values:
+  - listing
+  - service_poster
+  - avatar

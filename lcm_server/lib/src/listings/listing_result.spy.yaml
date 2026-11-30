@@ -1,0 +1,7 @@
+# The answer of getListing and updateMyListing. unavailable is true for a listing that was unlisted: the app then
+# shows the veiled "Item No Longer Available" card.
+class: ListingResult
+fields:
+  outcome: Outcome
+  listing: ListingDetail?
+  unavailable: bool, default=false

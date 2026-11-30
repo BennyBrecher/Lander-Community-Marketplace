@@ -1,0 +1,18 @@
+# Who follows an auction and so hears about it. The SDD's key is (auction_id, student_id); here a unique index.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: AuctionFollow
+table: auction_follow
+serverOnly: true
+fields:
+  auctionId: int, relation(parent=auction, onDelete=NoAction), column=auction_id
+  studentId: int, relation(parent=student, onDelete=NoAction), column=student_id
+  source: AuctionFollowSource
+  # False keeps the follow but sends no alerts.
+  notify: bool, default=true
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  auction_follow_pair_idx:
+    fields: auctionId, studentId
+    unique: true
+  auction_follow_student_id_idx:
+    fields: studentId

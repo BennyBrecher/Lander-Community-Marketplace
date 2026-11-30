@@ -1,37 +1,66 @@
-// The flyer: a business's own page, opened by tapping its card. The board blurs and dims behind it, and a sheet
-// of white paper held by two strips of flame tape hangs over it (design spec 4.9).
+// The flyer: a business's own page, opened by tapping its card (or a bookmark, or a search result). The board
+// blurs and dims behind it, and a sheet of white paper held by two strips of flame tape hangs over it (design spec
+// 4.9, changed by the SRS on 2026-10-25).
 //
-// What is on it, and only this: the category, the name, what they do, the price, the hours, where on campus,
-// who runs it, a Message button, a button to pin it to the student's own board, and a tear-off strip along the
-// bottom (decoration that also opens the message sheet). Never a bookmark, a rating, "Book now", or anything that
-// leads to an item for sale.
+// What is on it: the category, the name, what they do, the price, the hours, where on campus, who runs it, a Message
+// button, the SRS bookmark in the paper's top right corner (SRS 3.3: "the bookmark icon in the top right corner of
+// every listing/service"; it replaced the "Pin to my board" button in slice 3), and a tear-off strip along the
+// bottom (decoration that also opens the message sheet). Since slice 5, the owner's rating under RUN BY (SRS 3.7:
+// ratings come from settled Looking For posts). Never "Book now", or anything that leads to an item for sale.
+//
+// It is opened by its address, /service/<id> (core/router/app_router.dart builds [ServiceFlyerPage]), and reads the
+// service by id, so an edit shows here at once. What it offers depends on the service and on who is looking
+// (SRS 4.1.2, unavailable saved content; 4.1.3):
+//   - a delisted service (opened from a bookmark, inside its 30 days): a grey banner "Service No Longer
+//     Available", the bookmark (to remove it), and no way to contact the owner;
+//   - the owner's own service, or one waiting for review or turned down: a line saying so, and no Message;
+//   - an admin: no bookmark and no Message (admins review; they do not shop).
 //
 // The paper sits in the middle of the screen, below the header row, so the close button top right never
 // touches the tape on the paper's corner.
 //
-// "Message" opens core/widgets/message_sheet.dart, which ends in a confirmation saying nothing was sent: there
-// is no backend yet, so a Contact button shows a confirmation and nothing more.
+// "Message" (and the tear-off strip) opens the message sheet wired to the Chat Archives (slice 4, SRS 3.5): the words
+// go into a conversation with the owner about this service, the owner is told, and "Open chat" opens it. A simulated
+// owner answers a few seconds later.
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/glass/lcm_glass.dart';
+import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/account_avatar.dart';
+import '../../../core/widgets/bookmark_disc.dart';
+import '../../../core/widgets/corkboard/cork_painters.dart';
+import '../../../core/widgets/corkboard/cork_pieces.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/main_button.dart';
-import '../../../core/widgets/message_sheet.dart';
+import '../../../core/widgets/rating_line.dart';
+import '../../auth/data/account.dart';
+import '../../auth/data/ratings.dart';
+import '../../auth/data/session.dart';
+import '../../messages/presentation/message_someone.dart';
 import '../data/business.dart';
 import '../data/business_category_icons.dart';
+import '../data/business_chat.dart';
 import '../data/businesses_providers.dart';
-import 'board_layout.dart';
-import 'board_painters.dart';
 
-/// Opens [business]'s flyer over the whole screen (over the tab bar too).
-Future<void> showBusinessFlyer(BuildContext context, Business business) {
-  return Navigator.of(context, rootNavigator: true).push(_FlyerRoute(business));
+/// Opens [business]'s flyer over the whole screen (over the tab bar too), at its address `/service/<id>`.
+Future<void> showBusinessFlyer(BuildContext context, Business business) =>
+    context.push<void>(RoutePaths.service(business.id));
+
+/// The page the router shows at `/service/<id>`: the flyer of that service. A see-through page, so the blurred page
+/// it was opened from shows behind the paper.
+class ServiceFlyerPage extends Page<void> {
+  const ServiceFlyerPage({required this.businessId, super.key, super.name});
+
+  final String businessId;
+
+  @override
+  Route<void> createRoute(BuildContext context) => _FlyerRoute(this);
 }
 
 /// The route that shows a flyer. See-through, so the blurred board shows behind the paper.
@@ -40,9 +69,10 @@ Future<void> showBusinessFlyer(BuildContext context, Business business) {
 /// sheet opens over it, and the glass close button on the flyer must not be rebuilt in one go (the glass
 /// package fails when that happens; see StillPage in core/router/app_router.dart).
 class _FlyerRoute extends PageRoute<void> {
-  _FlyerRoute(this.business);
+  _FlyerRoute(ServiceFlyerPage page) : super(settings: page);
 
-  final Business business;
+  // Flutter swaps in a new page whenever the router rebuilds, so the id is always read fresh.
+  ServiceFlyerPage get _page => settings as ServiceFlyerPage;
 
   @override
   bool get opaque => false;
@@ -64,7 +94,7 @@ class _FlyerRoute extends PageRoute<void> {
 
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) =>
-      BusinessFlyer(business: business);
+      BusinessFlyer(businessId: _page.businessId);
 
   @override
   Widget buildTransitions(
@@ -84,24 +114,48 @@ class _FlyerRoute extends PageRoute<void> {
   }
 }
 
-class BusinessFlyer extends ConsumerWidget {
-  const BusinessFlyer({required this.business, super.key});
+/// Who is looking at a flyer, and so what it may offer them.
+enum _Viewer {
+  /// Another student: the service is theirs to bookmark and to contact.
+  student,
 
-  final Business business;
+  /// The student who runs it.
+  owner,
+
+  /// College staff or a developer.
+  admin,
+}
+
+class BusinessFlyer extends ConsumerWidget {
+  const BusinessFlyer({required this.businessId, super.key});
+
+  final String businessId;
 
   /// The least room between the header row (where the close button sits) and the paper's top edge. The tape
   /// overhangs the paper by about 9 points, so this keeps it clear of the button.
   static const double paperTopGap = AppSpace.s16;
 
-  void _message(BuildContext context, WidgetRef ref) {
+  void _message(BuildContext context, WidgetRef ref, Business business) {
     playHaptic(ref, Haptic.medium);
-    showMessageSheet(context, to: business.ownerName, about: 'About: ${business.name}');
+    showMessageSheetTo(
+      context,
+      peerId: business.ownerId,
+      peerName: business.ownerName,
+      subject: serviceChatSubject(business),
+    );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final EdgeInsets safe = MediaQuery.paddingOf(context);
-    final bool pinned = ref.watch(pinnedBusinessIdsProvider).contains(business.id);
+    final Business? business = ref.watch(businessByIdProvider(businessId));
+    final bool bookmarked = ref.watch(bookmarkedBusinessIdsProvider).contains(businessId);
+    final Account? me = ref.watch(currentAccountProvider);
+    final _Viewer viewer = me != null && me.role.isAdmin
+        ? _Viewer.admin
+        : business != null && me != null && business.ownerId == me.id
+            ? _Viewer.owner
+            : _Viewer.student;
 
     return Stack(
       children: <Widget>[
@@ -130,15 +184,16 @@ class BusinessFlyer extends ConsumerWidget {
           bottom: safe.bottom + AppSpace.chromeInset,
           child: Align(
             alignment: Alignment.center,
-            child: _FlyerPaper(
-              business: business,
-              pinned: pinned,
-              onPin: () {
-                playHaptic(ref, Haptic.light);
-                ref.read(pinnedBusinessIdsProvider.notifier).toggle(business.id);
-              },
-              onMessage: () => _message(context, ref),
-            ),
+            child: business == null
+                ? const _GonePaper()
+                : _FlyerPaper(
+                    business: business,
+                    viewer: viewer,
+                    bookmarked: bookmarked,
+                    now: ref.watch(servicesNowProvider),
+                    onBookmark: () => ref.read(bookmarkedBusinessIdsProvider.notifier).toggle(business.id),
+                    onMessage: () => _message(context, ref, business),
+                  ),
           ),
         ),
         // The close button: clear board glass, top right, in the header's row.
@@ -158,19 +213,57 @@ class BusinessFlyer extends ConsumerWidget {
   }
 }
 
-/// The sheet of paper itself: tape over its top corners, a faint stamp of the category, the words, the pin
-/// button, and the tear-off strip along the bottom. It scrolls inside if it is taller than the screen.
+/// The paper shown when the flyer's service cannot be opened: it was delisted more than 30 days ago (gone without a
+/// trace, SRS 3.4), or it belongs to another college.
+class _GonePaper extends StatelessWidget {
+  const _GonePaper();
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      key: const Key('flyer-gone'),
+      decoration: const BoxDecoration(
+        color: AppBoard.paperWhite,
+        borderRadius: BorderRadius.all(Radius.circular(AppSpace.s4)),
+        boxShadow: AppShadows.lift,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.s24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Semantics(header: true, child: const Text('This service is not on LCM', style: AppType.title2)),
+            const SizedBox(height: AppSpace.s8),
+            Text(
+              'Its owner delisted it, or it belongs to another college.',
+              style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The sheet of paper itself: tape over its top corners, a faint stamp of the category, the bookmark top right, a
+/// status line when there is something to say, the words, Message, and the tear-off strip along the bottom. It
+/// scrolls inside if it is taller than the screen.
 class _FlyerPaper extends StatelessWidget {
   const _FlyerPaper({
     required this.business,
-    required this.pinned,
-    required this.onPin,
+    required this.viewer,
+    required this.bookmarked,
+    required this.now,
+    required this.onBookmark,
     required this.onMessage,
   });
 
   final Business business;
-  final bool pinned;
-  final VoidCallback onPin;
+  final _Viewer viewer;
+  final bool bookmarked;
+  final DateTime now;
+  final VoidCallback onBookmark;
   final VoidCallback onMessage;
 
   static const Size tapeSize = Size(72, 22);
@@ -178,6 +271,13 @@ class _FlyerPaper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Business b = business;
+    // Only another student may contact the owner, and only while the service is up (SRS 4.1.2: no messaging
+    // action on an unavailable entry; SRS 4.1.3: "an action for contacting that owner").
+    final bool contactable = viewer == _Viewer.student && b.isAvailable;
+    // The bookmark: for students, on a service that is up, or delisted (so the same button can take it off).
+    final bool canBookmark =
+        viewer != _Viewer.admin && (b.isAvailable || b.status == BusinessStatus.unlisted);
+    final _Status? status = _Status.of(b, viewer, now);
     return Stack(
       clipBehavior: Clip.none,
       children: <Widget>[
@@ -192,9 +292,11 @@ class _FlyerPaper extends StatelessWidget {
             borderRadius: const BorderRadius.all(Radius.circular(AppSpace.s4)),
             child: Stack(
               children: <Widget>[
-                // The stamp: the category's icon, big and faint, turned a little, top right.
+                // The stamp: the category's icon, big and faint, turned a little, low on the right beside RUN BY.
+                // (It sat top right until the SRS bookmark took that corner in slice 3; under the bookmark it ran
+                // into the description and the status box, seen in the simulator.)
                 Positioned(
-                  top: AppSpace.s24,
+                  bottom: (contactable ? _TearOffStrip.height + 52 + AppSpace.s24 : 0) + AppSpace.s24,
                   right: AppSpace.s20,
                   child: ExcludeSemantics(
                     child: Transform.rotate(
@@ -213,20 +315,28 @@ class _FlyerPaper extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
-                            Text(
-                              b.category.label.toUpperCase(),
-                              key: const Key('flyer-category'),
-                              style: AppType.kicker.copyWith(color: AppColors.brandBlue),
+                            Padding(
+                              // Room on the right for the bookmark in the corner.
+                              padding: const EdgeInsets.only(right: AppSpace.s40),
+                              child: Text(
+                                b.category.label.toUpperCase(),
+                                key: const Key('flyer-category'),
+                                style: AppType.kicker.copyWith(color: AppColors.brandBlue),
+                              ),
                             ),
                             const SizedBox(height: AppSpace.s4 + AppSpace.s2),
                             Semantics(
                               header: true,
                               child: Padding(
-                                // Room on the right so the name never runs under the stamp.
+                                // Room on the right so the name never runs under the bookmark or the stamp.
                                 padding: const EdgeInsets.only(right: AppSpace.s56),
                                 child: Text(b.name, key: const Key('flyer-name'), style: AppType.title1),
                               ),
                             ),
+                            if (status != null) ...<Widget>[
+                              const SizedBox(height: AppSpace.s12),
+                              _StatusBanner(status: status),
+                            ],
                             const SizedBox(height: AppSpace.s12),
                             Text(
                               b.description,
@@ -246,22 +356,35 @@ class _FlyerPaper extends StatelessWidget {
                             const SizedBox(height: AppSpace.s24),
                             // The way to get in touch: one clear, full-width button. (The tear-off tabs below
                             // open the same message sheet, but they are tiny and turned on their side.)
-                            MainButton(
-                              key: const Key('flyer-message-button'),
-                              label: 'Message ${b.name}',
-                              height: 52,
-                              onPressed: onMessage,
-                            ),
-                            const SizedBox(height: AppSpace.s12),
-                            _PinButton(pinned: pinned, onTap: onPin),
-                            const SizedBox(height: AppSpace.s24),
+                            if (contactable) ...<Widget>[
+                              MainButton(
+                                key: const Key('flyer-message-button'),
+                                label: 'Message ${b.name}',
+                                height: 52,
+                                onPressed: onMessage,
+                              ),
+                              const SizedBox(height: AppSpace.s24),
+                            ],
                           ],
                         ),
                       ),
-                      _TearOffStrip(business: b, onTap: onMessage),
+                      if (contactable) _TearOffStrip(business: b, onTap: onMessage),
                     ],
                   ),
                 ),
+                // The bookmark, in the paper's top right corner (SRS 3.3).
+                if (canBookmark)
+                  Positioned(
+                    top: AppSpace.s12,
+                    right: AppSpace.s12,
+                    child: BookmarkDisc(
+                      key: const Key('flyer-bookmark'),
+                      bookmarked: bookmarked,
+                      title: b.name,
+                      onPicture: false,
+                      onToggle: onBookmark,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -291,6 +414,100 @@ class _FlyerPaper extends StatelessWidget {
       );
 }
 
+/// The line under the name that says where the service stands, when that matters to the person looking.
+class _Status {
+  const _Status({required this.icon, required this.title, required this.detail, required this.text, required this.fill});
+
+  final IconData icon;
+  final String title;
+  final String detail;
+  final Color text;
+  final Color fill;
+
+  /// What to say about [b] to [viewer] at [now], or null when a student looks at a service that is up (nothing to
+  /// say: the flyer itself is the point).
+  static _Status? of(Business b, _Viewer viewer, DateTime now) {
+    switch (b.status) {
+      case BusinessStatus.unlisted:
+        final int days = b.daysLeftInBookmarks(now);
+        return _Status(
+          icon: AppIcons.unavailable,
+          title: 'Service No Longer Available',
+          detail: 'Its owner delisted it, so it cannot be contacted. It stays in bookmarks for '
+              '${days == 1 ? '1 more day' : '$days more days'}, then it is gone for good.',
+          text: AppColors.ink,
+          fill: AppColors.statusSoldFill,
+        );
+      case BusinessStatus.waiting:
+        return const _Status(
+          icon: AppIcons.reviewQueue,
+          title: 'Waiting for review',
+          detail: 'College staff check every new service before it goes on the Service Hub.',
+          text: AppColors.statusPendingText,
+          fill: AppColors.statusPendingFill,
+        );
+      case BusinessStatus.notApproved:
+        return _Status(
+          icon: AppIcons.reject,
+          title: 'Not approved',
+          detail: b.reviewNote ?? 'An admin turned it down.',
+          text: AppColors.statusSoldText,
+          fill: AppColors.statusSoldFill,
+        );
+      case BusinessStatus.available:
+        if (viewer == _Viewer.student) return null;
+        return _Status(
+          icon: AppIcons.done,
+          title: viewer == _Viewer.owner ? 'Your service is on the Service Hub' : 'Available',
+          detail: viewer == _Viewer.owner
+              ? 'Edit or delist it from your Account page.'
+              : 'Students of its college see it on the Service Hub and in search.',
+          text: AppColors.statusActiveText,
+          fill: AppColors.statusActiveFill,
+        );
+    }
+  }
+}
+
+/// [status] as a soft box: its icon, its words in bold, and one sentence.
+class _StatusBanner extends StatelessWidget {
+  const _StatusBanner({required this.status});
+
+  final _Status status;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('flyer-status'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpace.s12),
+      decoration: ShapeDecoration(
+        color: status.fill,
+        shape: const RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(AppRadius.panel))),
+      ),
+      child: MergeSemantics(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Icon(status.icon, size: AppMetrics.discIcon, color: status.text),
+            const SizedBox(width: AppSpace.s8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(status.title, style: AppType.headline.copyWith(color: status.text)),
+                  const SizedBox(height: AppSpace.s2),
+                  Text(status.detail, style: AppType.subhead.copyWith(color: AppColors.inkSecondary)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// A small label in capitals over a value in body type.
 class _Fact extends StatelessWidget {
   const _Fact({required this.label, required this.value, required this.valueKey});
@@ -312,14 +529,16 @@ class _Fact extends StatelessWidget {
   }
 }
 
-/// "RUN BY": the owner's initials in a disc, their name, and their class year.
-class _RunBy extends StatelessWidget {
+/// "RUN BY": the owner's initials in a disc, their name, their class year and, since slice 5, their rating from
+/// settled Looking For posts (SRS 3.7; changed by the SRS: the flyer used to show no rating).
+class _RunBy extends ConsumerWidget {
   const _RunBy({required this.business});
 
   final Business business;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final RatingSummary? rating = ref.watch(ratingSummaryProvider(business.ownerId));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -334,55 +553,15 @@ class _RunBy extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(business.ownerName, key: const Key('flyer-owner'), style: AppType.body),
-                  Text('Class of ${business.classYear}', style: AppType.footnote),
+                  if (business.classYear != null) Text('Class of ${business.classYear}', style: AppType.footnote),
+                  if (rating != null)
+                    RatingLine(key: const Key('flyer-owner-rating'), words: rating.words, spoken: rating.spoken),
                 ],
               ),
             ),
           ],
         ),
       ],
-    );
-  }
-}
-
-/// "Pin to my board" / "Pinned on my board": a flat pill, the only way to keep a business, and it stays inside
-/// this feature (the Saved tab holds listings only).
-class _PinButton extends StatelessWidget {
-  const _PinButton({required this.pinned, required this.onTap});
-
-  final bool pinned;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final Color fill = pinned ? AppColors.brandBlue : AppColors.insetChipFill;
-    final Color words = pinned ? AppColors.white : AppColors.ink;
-    final String label = pinned ? 'Pinned on my board' : 'Pin to my board';
-    return Semantics(
-      button: true,
-      selected: pinned,
-      label: label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        key: const Key('flyer-pin'),
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          // At least 44 tall; taller when the words are (large text sizes).
-          constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s20, vertical: AppSpace.s8),
-          alignment: Alignment.center,
-          decoration: ShapeDecoration(color: fill, shape: const StadiumBorder()),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(pinned ? AppIcons.pinned : AppIcons.pin, size: AppSpace.s20, color: words),
-              const SizedBox(width: AppSpace.s8),
-              Flexible(child: Text(label, style: AppType.headline.copyWith(color: words), textAlign: TextAlign.center)),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

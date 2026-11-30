@@ -1,4 +1,4 @@
-// A toast: a short message that floats up from the bottom, stays a few seconds, and leaves ("Removed from Saved").
+// A toast: a short message that floats up from the bottom, stays a few seconds, and leaves ("Removed from Bookmarks").
 // It is glass (tier `field`), and solid when glass must not be see-through.
 //
 // Two rules from the spec: a toast is never the ONLY result of pressing a main button (4.13), and nothing

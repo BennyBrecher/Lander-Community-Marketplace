@@ -4,87 +4,28 @@
 //
 // Sizes come from board_layout.dart, which also decides each card's tilt and paper; this file only draws.
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/corkboard/cork_painters.dart';
+import '../../../core/widgets/corkboard/paper_sheet.dart';
+import '../../../core/widgets/rating_line.dart';
 import '../../../core/widgets/whole_word_text.dart';
+import '../../auth/data/ratings.dart';
 import '../data/business.dart';
 import '../data/business_category_icons.dart';
 import 'board_layout.dart';
-import 'board_painters.dart';
-
-/// The colour of a piece of paper.
-Color paperColour(PaperKind kind) => switch (kind) {
-      PaperKind.white => AppBoard.paperWhite,
-      PaperKind.blue => AppBoard.paperBlue,
-      PaperKind.yellow => AppBoard.paperYellow,
-    };
 
 /// One sentence a screen reader says for a business, so a card is one stop and not seven.
 String businessSentence(Business b) =>
     '${b.name}, ${b.category.label}. ${b.description} ${b.priceNote}. ${b.hours}. '
-    'Run by ${b.ownerName}, class of ${b.classYear}.';
+    'Run by ${b.ownerName}${b.classYear == null ? '' : ', class of ${b.classYear}'}.';
 
-/// "Ari Tennenbaum · '27": the owner and the last two digits of their class year.
-String ownerLine(Business b) => "${b.ownerName} · '${b.classYear % 100}";
-
-/// A sheet of paper with a shadow, turned by [tilt] about its middle, that shrinks a little while pressed.
-class PaperSheet extends StatefulWidget {
-  const PaperSheet({
-    required this.colour,
-    required this.tilt,
-    required this.child,
-    this.onTap,
-    this.radius = AppRadius.paper,
-    super.key,
-  });
-
-  final Color colour;
-  final double tilt;
-  final Widget child;
-  final VoidCallback? onTap;
-  final double radius;
-
-  @override
-  State<PaperSheet> createState() => _PaperSheetState();
-}
-
-class _PaperSheetState extends State<PaperSheet> {
-  bool _down = false;
-
-  void _set(bool down) {
-    if (_down != down) setState(() => _down = down);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bool still = MediaQuery.disableAnimationsOf(context);
-    final Widget paper = DecoratedBox(
-      decoration: BoxDecoration(
-        color: widget.colour,
-        borderRadius: BorderRadius.all(Radius.circular(widget.radius)),
-        boxShadow: AppShadows.paper,
-      ),
-      child: widget.child,
-    );
-    final Widget turned = Transform.rotate(
-      angle: widget.tilt,
-      child: AnimatedScale(
-        scale: _down && !still ? 0.97 : 1,
-        duration: AppMotion.press,
-        curve: AppMotion.pressCurve,
-        child: paper,
-      ),
-    );
-    if (widget.onTap == null) return turned;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: widget.onTap,
-      onTapDown: (_) => _set(true),
-      onTapUp: (_) => _set(false),
-      onTapCancel: () => _set(false),
-      child: turned,
-    );
-  }
+/// "Ari Tennenbaum · '27": the owner and the last two digits of their class year (just the name when the year is
+/// not known).
+String ownerLine(Business b) {
+  final int? year = b.classYear;
+  return year == null ? b.ownerName : "${b.ownerName} · '${year % 100}";
 }
 
 /// A business card pinned to the board: emblem, name, what they do, a dotted rule, the price, the hours and who
@@ -146,8 +87,8 @@ class BusinessPaperCard extends StatelessWidget {
 
   final BoardCard card;
 
-  /// True when the student pinned this business. The card itself shows nothing extra: its one pin on the board
-  /// is flame instead of blue (board_layout.dart). A screen reader hears "Pinned." at the end of the card.
+  /// True when the student bookmarked this business. The card itself shows nothing extra: its one pin on the board
+  /// is flame instead of blue (board_layout.dart). A screen reader hears "Bookmarked." at the end of the card.
   /// (Review round 3: a pushpin badge on the emblem read as a second pin on the same card.)
   final bool pinned;
 
@@ -162,7 +103,7 @@ class BusinessPaperCard extends StatelessWidget {
       child: RepaintBoundary(
         child: Semantics(
           button: true,
-          label: '${businessSentence(b)}${pinned ? ' Pinned.' : ''}',
+          label: '${businessSentence(b)}${pinned ? ' Bookmarked.' : ''}',
           excludeSemantics: true,
           child: PaperSheet(
             key: Key('business-${b.id}'),
@@ -223,23 +164,28 @@ class CategoryEmblem extends StatelessWidget {
   }
 }
 
-/// The wide card at the top of the board: the featured business, landscape, held by one flame pin.
-class FeaturedBusinessCard extends StatelessWidget {
+/// The wide card at the top of the board: the featured business, landscape, held by one flame pin. Since slice 5 it
+/// is the TOP RATED service (SRS 1.2), and its kicker says so with the owner's rating beside it; an unrated one (no
+/// owner rated at all) still says FEATURED.
+class FeaturedBusinessCard extends ConsumerWidget {
   const FeaturedBusinessCard({required this.featured, required this.onTap, super.key});
 
   final BoardFeatured featured;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final Business b = featured.business;
     final double s = MediaQuery.textScalerOf(context).scale(1);
+    final RatingSummary? rating = ref.watch(ratingSummaryProvider(b.ownerId));
     return Positioned.fromRect(
       rect: featured.rect,
       child: RepaintBoundary(
         child: Semantics(
           button: true,
-          label: 'Featured. ${businessSentence(b)}',
+          label: rating == null
+              ? 'Featured. ${businessSentence(b)}'
+              : 'Top rated, ${rating.spoken}. ${businessSentence(b)}',
           excludeSemantics: true,
           child: PaperSheet(
             key: const Key('business-featured'),
@@ -257,9 +203,33 @@ class FeaturedBusinessCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
+                        // The kicker's line: "TOP RATED" and the rating, which never grows past the line's height
+                        // (the layout budgets one kicker line), so a long rating is cut with "…", never overflows.
                         SizedBox(
                           height: _lines(AppType.kicker, 1, s),
-                          child: Text('FEATURED', style: AppType.kicker.copyWith(color: AppColors.brandBlue)),
+                          child: Row(
+                            children: <Widget>[
+                              Text(
+                                rating == null ? 'FEATURED' : 'TOP RATED',
+                                style: AppType.kicker.copyWith(color: AppColors.brandBlue),
+                              ),
+                              if (rating != null) ...<Widget>[
+                                const SizedBox(width: AppSpace.s8),
+                                Flexible(
+                                  child: RatingLine(
+                                    key: const Key('featured-rating'),
+                                    words: rating.words,
+                                    spoken: rating.spoken,
+                                    style: AppType.kicker.copyWith(
+                                      color: AppColors.inkSecondary,
+                                      letterSpacing: 0,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
                         const SizedBox(height: AppSpace.s4),
                         SizedBox(
@@ -412,11 +382,13 @@ class CategoryLabelStrip extends StatelessWidget {
   }
 }
 
-/// The white card shown when the board has nothing to pin up: one sentence and, for Pinned, how to fix it.
+/// The white card shown when the board has nothing to pin up: a title, one sentence and, for Bookmarked, how to
+/// fix it.
 class EmptyBoardCard extends StatelessWidget {
-  const EmptyBoardCard({required this.rect, required this.message, super.key});
+  const EmptyBoardCard({required this.rect, required this.title, required this.message, super.key});
 
   final Rect rect;
+  final String title;
   final String message;
 
   @override
@@ -433,7 +405,7 @@ class EmptyBoardCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              const Text('Nothing pinned here yet', style: AppType.title3, maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(title, style: AppType.title3, maxLines: 1, overflow: TextOverflow.ellipsis),
               const SizedBox(height: AppSpace.s4),
               // Three lines is the room the layout gives the sentence (BoardMetrics.emptyCardTextHeight).
               Text(

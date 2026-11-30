@@ -1,14 +1,19 @@
-// The Services tab: the corkboard of student-run businesses, and nothing else. No item listings, no bookmark,
-// no ratings, no "Book now" (AGENTS.md rule 7; design spec 4.8). Its only data is lib/features/businesses/data.
+// The Services tab, the SRS's "Service Hub": the corkboard of student-run businesses, and nothing else. No item
+// listings, no "Book now" (AGENTS.md rule 7; design spec 4.8). Since slice 5 the card at the top is the TOP RATED
+// service, with its owner's rating (SRS 1.2: "shine a spotlight on the highest rated services"). Its only data is
+// lib/features/businesses/data, and it shows only the Available services of the student's own college: one waiting
+// for review, turned down or delisted is never on it (SRS 3.4, 4.1.3).
 //
-// Top to bottom: the shell's header (drawn by app_shell.dart), a glass strip of filter chips (All, Pinned, one
+// Top to bottom: the shell's header (drawn by app_shell.dart), a glass strip of filter chips (All, Bookmarked, one
 // per category), then the board: a framed cork wall with the masthead, the featured business, and every
-// business pinned up under its category's label strip. Tapping a card opens its flyer (business_flyer.dart).
+// business pinned up under its category's label strip. Tapping a card opens its flyer (business_flyer.dart), where
+// the student can bookmark it (SRS 3.3; the "Pin to my board" button until slice 3).
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/glass/lcm_glass.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/corkboard/cork_painters.dart';
 import '../../../core/widgets/fade_mask.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/tab_page.dart';
@@ -16,15 +21,14 @@ import '../data/business.dart';
 import '../data/business_category_icons.dart';
 import '../data/businesses_providers.dart';
 import 'board_layout.dart';
-import 'board_painters.dart';
 import 'business_card.dart';
 import 'business_flyer.dart';
 
-/// The board sits this far in from each side of the screen (spec 4.8: x 10 to 430).
-const double boardSideInset = 10;
+/// The board sits this far in from each side of the screen (spec 4.8: x 10 to 430). Shared with the Bounty Board.
+const double boardSideInset = CorkMetrics.boardSideInset;
 
 /// Air between the chip strip and the top of the board's frame.
-const double boardTopGap = 12;
+const double boardTopGap = CorkMetrics.boardTopGap;
 
 class ServicesScreen extends ConsumerStatefulWidget {
   const ServicesScreen({super.key});
@@ -43,7 +47,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
     super.dispose();
   }
 
-  /// After a chip is chosen: "All" goes back to the top of the board (the masthead); a category or Pinned puts
+  /// After a chip is chosen: "All" goes back to the top of the board (the masthead); a category or Bookmarked puts
   /// that group's label strip just under the chips, so the filter's result is on the screen and not left
   /// wherever the page happened to be (in the simulator the label sat hidden under the header glass).
   ///
@@ -52,7 +56,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
   void _showResult() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_board.hasClients) return;
-      final bool showingAll = ref.read(businessCategoryFilterProvider) == null && !ref.read(pinnedOnlyProvider);
+      final bool showingAll = ref.read(businessCategoryFilterProvider) == null && !ref.read(bookmarkedOnlyProvider);
       double target = 0;
       if (!showingAll) {
         final BoardLayout layout = BoardLayout.compute(
@@ -98,14 +102,15 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
   }
 }
 
-/// One entry on the filter strip. `category` is null for "All" and for "Pinned".
-typedef _Choice = ({String label, IconData? icon, BusinessCategory? category, bool pinned, String key});
+/// One entry on the filter strip. `category` is null for "All" and for "Bookmarked".
+typedef _Choice = ({String label, IconData? icon, BusinessCategory? category, bool bookmarked, String key});
 
-/// The strip of chips under the header: All · Pinned · one chip per category. One piece of glass, 44 tall, with
+/// The strip of chips under the header: All · Bookmarked · one chip per category. One piece of glass, 44 tall, with
 /// flat chips scrolling inside it (glass inside glass turns to mud, spec 3.4). The chosen chip is a solid white
 /// pill with Lander-blue words and a tick, so the choice never depends on colour alone.
 ///
-/// Choosing a category shows only that group on the board; Pinned shows only the businesses the student pinned;
+/// Choosing a category shows only that group on the board; Bookmarked shows only the businesses the student
+/// bookmarked (the chip was "Pinned" until slice 3 made the flyer's pin the SRS bookmark);
 /// All shows everything. (Spec 4.8 wrote this strip as a way to scroll to a group; the build brief asked for a
 /// filter, and a filter is what it is. Either is a one-line change in [_choose].)
 class BoardFilterStrip extends ConsumerStatefulWidget {
@@ -131,29 +136,29 @@ class _BoardFilterStripState extends ConsumerState<BoardFilterStrip> {
   }
 
   List<_Choice> get _choices => <_Choice>[
-        (label: 'All', icon: null, category: null, pinned: false, key: 'all'),
-        (label: 'Pinned', icon: AppIcons.pinned, category: null, pinned: true, key: 'pinned'),
+        (label: 'All', icon: null, category: null, bookmarked: false, key: 'all'),
+        (label: 'Bookmarked', icon: AppIcons.savedOn, category: null, bookmarked: true, key: 'bookmarked'),
         for (final BusinessCategory c in BusinessCategory.values)
-          (label: c.label, icon: c.icon, category: c, pinned: false, key: c.name),
+          (label: c.label, icon: c.icon, category: c, bookmarked: false, key: c.name),
       ];
 
   void _choose(_Choice choice) {
     playHaptic(ref, Haptic.selection);
     final BusinessCategoryFilter category = ref.read(businessCategoryFilterProvider.notifier);
-    final PinnedOnlyFilter pinnedOnly = ref.read(pinnedOnlyProvider.notifier);
+    final BookmarkedOnlyFilter bookmarkedOnly = ref.read(bookmarkedOnlyProvider.notifier);
     if (choice.category != null) {
       category.select(choice.category!);
     } else {
       category.showAll();
     }
-    pinnedOnly.set(pinnedOnly: choice.pinned);
+    bookmarkedOnly.set(bookmarkedOnly: choice.bookmarked);
     widget.onChosen();
   }
 
   @override
   Widget build(BuildContext context) {
     final BusinessCategory? category = ref.watch(businessCategoryFilterProvider);
-    final bool pinnedOnly = ref.watch(pinnedOnlyProvider);
+    final bool bookmarkedOnly = ref.watch(bookmarkedOnlyProvider);
     final List<_Choice> choices = _choices;
 
     return Center(
@@ -176,7 +181,8 @@ class _BoardFilterStripState extends ConsumerState<BoardFilterStrip> {
                 separatorBuilder: (_, _) => const SizedBox(width: AppSpace.s2),
                 itemBuilder: (BuildContext context, int i) {
                   final _Choice choice = choices[i];
-                  final bool selected = choice.pinned ? pinnedOnly : !pinnedOnly && choice.category == category;
+                  final bool selected =
+                      choice.bookmarked ? bookmarkedOnly : !bookmarkedOnly && choice.category == category;
                   return _FilterChip(
                     key: Key('board-chip-${choice.key}'),
                     label: choice.label,
@@ -312,8 +318,9 @@ class Corkboard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final List<Business> businesses = ref.watch(boardBusinessesProvider);
     final Business? featured = ref.watch(featuredBusinessProvider);
-    final Set<String> pinnedIds = ref.watch(pinnedBusinessIdsProvider);
-    final bool pinnedOnly = ref.watch(pinnedOnlyProvider);
+    // A bookmarked business keeps the flame pushpin the pinned ones had (plan 2.6).
+    final Set<String> pinnedIds = ref.watch(bookmarkedBusinessIdsProvider);
+    final bool bookmarkedOnly = ref.watch(bookmarkedOnlyProvider);
     final double textScale = MediaQuery.textScalerOf(context).scale(1);
 
     return Padding(
@@ -344,7 +351,9 @@ class Corkboard extends ConsumerWidget {
               children: <Widget>[
                 Positioned.fill(
                   child: ExcludeSemantics(
-                    child: CustomPaint(painter: BoardSurfacePainter(layout: layout, corkTile: CorkTexture.tile())),
+                    child: CustomPaint(
+                      painter: BoardSurfacePainter(corkRect: layout.corkRect, corkTile: CorkTexture.tile()),
+                    ),
                   ),
                 ),
                 BoardMasthead(rect: layout.masthead),
@@ -359,8 +368,9 @@ class Corkboard extends ConsumerWidget {
                 if (layout.emptyCard != null)
                   EmptyBoardCard(
                     rect: layout.emptyCard!,
-                    message: pinnedOnly
-                        ? 'Open any business and tap "Pin to my board" to keep it here.'
+                    title: bookmarkedOnly ? 'Nothing bookmarked here yet' : 'Nothing pinned here yet',
+                    message: bookmarkedOnly
+                        ? 'Open any business and tap the bookmark in its corner to keep it here.'
                         : 'No businesses in this category yet.',
                   ),
                 for (final BoardGroup group in layout.groups) CategoryLabelStrip(group: group),

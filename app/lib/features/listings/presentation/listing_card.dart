@@ -8,6 +8,10 @@
 // A card has NO box, border or shadow around it: the picture and the type are the card. Every card carries the
 // save (bookmark) disc, except the post form's preview of a listing that does not exist yet. Tapping a card
 // opens the listing's page, and its picture travels there.
+//
+// An auction's picture carries a tag naming the format and the time left, "Auction · 2h 14m" (SRS 4.1.2: a result
+// shows its price or sale format). A listing its seller deleted only ever shows in bookmarks, and there its picture
+// is covered by a veil reading "Item No Longer Available" (SRS 3.2).
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -75,14 +79,22 @@ class ListingCard extends ConsumerWidget {
 
   /// How tall a card of [shape] is. The pictures are fixed; the lines of text grow with the phone's text size,
   /// so a row grows with them and nothing is cut.
+  ///
+  /// Each line of text is counted at its height rounded UP to a whole point, because Flutter lays a line out at a
+  /// whole number of points: at 130 % a 25-point line is 32.5 by arithmetic but takes 33, so a card added up
+  /// without rounding came out 0.8 short and its price overflowed (found by the SRS slice-1 tab-label test,
+  /// 2026-10-25). At 100 % and 200 % every line is already whole, so nothing moves there.
   static double heightOf(CardShape shape, TextScaler scaler) {
     double text(double points) => scaler.scale(points);
+    double line(double points) => scaler.scale(points).ceilToDouble();
     return switch (shape) {
-      CardShape.feature => AppCards.featureTileHeight + AppCards.tileToText + text(14) + 4 + text(50) + 4 + text(24),
-      CardShape.standard => AppCards.standardTileHeight + AppCards.tileToText + text(14) + 2 + text(40) + 4 + text(22),
-      CardShape.grid => AppCards.gridTileHeight + AppCards.tileToText + text(14) + 2 + text(40) + 4 + text(22),
+      CardShape.feature =>
+        AppCards.featureTileHeight + AppCards.tileToText + text(14) + 4 + 2 * line(25) + 4 + line(24),
+      CardShape.standard =>
+        AppCards.standardTileHeight + AppCards.tileToText + text(14) + 2 + 2 * line(20) + 4 + line(22),
+      CardShape.grid => AppCards.gridTileHeight + AppCards.tileToText + text(14) + 2 + 2 * line(20) + 4 + line(22),
       CardShape.ticket => _ticketHeight(scaler),
-      CardShape.shelf => AppCards.shelfCoverHeight + AppCards.tileToText + text(14) + 2 + text(22) + text(18),
+      CardShape.shelf => AppCards.shelfCoverHeight + AppCards.tileToText + text(14) + 2 + line(22) + line(18),
     };
   }
 
@@ -117,6 +129,7 @@ class ListingCard extends ConsumerWidget {
         live: live,
         left: left,
         priceWords: priceWords,
+        now: now,
       ),
     };
 
@@ -161,7 +174,12 @@ class ListingCard extends ConsumerWidget {
     final String price = PriceTag.format(listing.currentPrice.toDouble(), perMonth: pricedPerMonth(listing.category));
     final List<String> parts = <String>[
       listing.title,
-      if (auction != null) 'Auction, top bid $price, ${countdownSpoken(auction.endsAt.difference(now))}' else price,
+      if (!listing.isAvailable)
+        'Item no longer available. ${bookmarkDaysLeftWords(listing.daysLeftInBookmarks(now))}'
+      else if (auction != null)
+        'Auction, top bid $price, ${countdownSpoken(auction.endsAt.difference(now))}'
+      else
+        price,
       '${listing.category.label}, ${listing.condition.label}',
     ];
     return '${parts.join('. ')}.';
@@ -274,6 +292,7 @@ class _Stacked extends StatelessWidget {
     required this.showCategory,
     required this.live,
     required this.left,
+    required this.now,
     this.priceWords,
   });
 
@@ -284,6 +303,7 @@ class _Stacked extends StatelessWidget {
   final bool showCategory;
   final bool live;
   final Duration left;
+  final DateTime now;
   final String? priceWords;
 
   @override
@@ -314,11 +334,18 @@ class _Stacked extends StatelessWidget {
                   ),
                 ),
               ),
-              if (listing.auction != null)
+              if (listing.auction != null && listing.isAvailable)
                 Positioned(
                   left: AppSpace.s8,
                   bottom: AppSpace.s8,
-                  child: LcmBadge(label: live ? countdownWords(left) : 'Ended', tone: BadgeTone.timed),
+                  child: LcmBadge(label: auctionTagWords(live ? left : Duration.zero), tone: BadgeTone.timed),
+                ),
+              if (!listing.isAvailable)
+                Positioned.fill(
+                  child: UnavailableVeil(
+                    daysLeft: listing.daysLeftInBookmarks(now),
+                    corners: BorderRadius.circular(feature ? AppRadius.feature : AppRadius.tile),
+                  ),
                 ),
             ],
           ),
@@ -501,7 +528,7 @@ class _Shelf extends StatelessWidget {
                 Positioned(
                   left: AppSpace.s8,
                   bottom: AppSpace.s8,
-                  child: LcmBadge(label: live ? countdownWords(left) : 'Ended', tone: BadgeTone.timed),
+                  child: LcmBadge(label: auctionTagWords(live ? left : Duration.zero), tone: BadgeTone.timed),
                 ),
             ],
           ),
@@ -525,6 +552,55 @@ class _Shelf extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The veil over the picture of a bookmarked listing its seller deleted (SRS 3.2): the picture shows only faintly
+/// under it, and on it, large, "Item No Longer Available", with how many days the bookmark has left. It shrinks
+/// its words to fit rather than spill out of the picture at large text sizes.
+class UnavailableVeil extends StatelessWidget {
+  const UnavailableVeil({required this.daysLeft, required this.corners, super.key});
+
+  final int daysLeft;
+  final BorderRadius corners;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: corners,
+        child: ColoredBox(
+          key: const Key('unavailable-veil'),
+          color: AppColors.unavailableVeil,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.s12),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: ConstrainedBox(
+                  // As wide as the narrowest picture's inside, so the words wrap the same on every card.
+                  constraints: const BoxConstraints(maxWidth: AppCards.standardWidth - 2 * AppSpace.s12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      const Icon(AppIcons.unavailable, size: AppMetrics.discIcon, color: AppColors.ink),
+                      const SizedBox(height: AppSpace.s4),
+                      const Text('Item No Longer Available', textAlign: TextAlign.center, style: AppType.headline),
+                      const SizedBox(height: AppSpace.s4),
+                      Text(
+                        bookmarkDaysLeftWords(daysLeft),
+                        textAlign: TextAlign.center,
+                        style: AppType.footnote,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

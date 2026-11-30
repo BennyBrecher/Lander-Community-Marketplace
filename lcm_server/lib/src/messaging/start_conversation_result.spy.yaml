@@ -1,0 +1,6 @@
+# The answer of startConversation: the conversation, new or reused, and the first message.
+class: StartConversationResult
+fields:
+  outcome: Outcome
+  conversationId: int?
+  message: MessageView?

@@ -1,0 +1,4 @@
+# The answer of a write that returns nothing but its outcome (pin, delete-for-me, mark read, unlist).
+class: ActionResult
+fields:
+  outcome: Outcome

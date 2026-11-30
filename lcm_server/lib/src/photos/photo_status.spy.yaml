@@ -1,0 +1,7 @@
+# Where an upload stands: begun, confirmed in S3, or refused.
+enum: PhotoStatus
+serialized: byName
+values:
+  - uploading
+  - ready
+  - failed

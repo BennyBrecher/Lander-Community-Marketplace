@@ -1,0 +1,7 @@
+# One page of notifications, newest first, with the unread count for the bell's badge.
+class: NotificationListResult
+fields:
+  outcome: Outcome
+  items: List<NotificationView>
+  nextCursor: String?
+  unreadCount: int

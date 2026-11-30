@@ -1,0 +1,9 @@
+# Where an agent's proposed bid stands (SDD 4.6).
+enum: BidRequestStatus
+serialized: byName
+values:
+  - pending
+  - accepted
+  - rejected
+  - declined
+  - expired

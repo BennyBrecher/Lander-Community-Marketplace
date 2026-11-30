@@ -1,0 +1,32 @@
+# The LCM profile linked to one Keycloak user. Keycloak holds the password and sessions; this row holds onboarding, role and rating.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: Student
+table: student
+serverOnly: true
+fields:
+  collegeId: int, relation(parent=college, onDelete=NoAction), column=college_id
+  # Keycloak's stable user ID: the access token's sub claim.
+  keycloakUserId: UuidValue, column=keycloak_user_id
+  email: String
+  username: String
+  major: String?
+  avatarPhotoId: int?, relation(parent=photo, onDelete=NoAction), column=avatar_photo_id
+  role: StudentRole, default=student
+  # Null blocks listing, bidding and chat (SDD 7.4).
+  onboardingCompletedAt: DateTime?, column=onboarding_completed_at
+  ratingSum: int, default=0, column=rating_sum
+  ratingCount: int, default=0, column=rating_count
+  deletedAt: DateTime?, column=deleted_at
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  student_keycloak_user_id_idx:
+    fields: keycloakUserId
+    unique: true
+  student_email_idx:
+    fields: email
+    unique: true
+  student_college_username_idx:
+    fields: collegeId, username
+    unique: true
+  student_avatar_photo_id_idx:
+    fields: avatarPhotoId

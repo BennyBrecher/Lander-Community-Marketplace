@@ -1,4 +1,9 @@
-// The route table: which page each address shows, the three-tab shell, and the sign-in gate. The ONE routing file.
+// The route table: which page each address shows, the five-tab shell, the login screen and the create-an-account
+// wizard, the service pages and the admin dashboard. The ONE routing file.
+//
+// It is also the ONE file allowed to reach both kinds of data, listings and businesses (AGENTS.md rule 7). A page
+// that shows both (Bookmarks, Account, the admin dashboard, Home's search results, the Looking For suggestions) is a
+// FRAME that imports neither; this file builds each frame and hands it its two halves, one from each world.
 //
 // Words used here:
 // - go_router: the Flutter team's navigation package. A "route" pairs an address (like /home) with a page.
@@ -12,27 +17,62 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/account/presentation/account_screen.dart';
+import '../../features/admin/presentation/admin_screen.dart';
+import '../../features/auth/data/account.dart';
+import '../../features/auth/data/server_session.dart';
 import '../../features/auth/data/session.dart';
-import '../../features/auth/presentation/sign_in_screen.dart';
+import '../../features/auth/presentation/login_screen.dart';
+import '../../features/auth/presentation/onboarding/account_step.dart';
+import '../../features/auth/presentation/onboarding/college_step.dart';
+import '../../features/auth/presentation/onboarding/email_step.dart';
+import '../../features/auth/presentation/onboarding/major_step.dart';
+import '../../features/auth/presentation/onboarding/onboarding_draft.dart';
+import '../../features/auth/presentation/onboarding/photo_step.dart';
+import '../../features/auth/presentation/onboarding/server_steps.dart';
+import '../../features/bookmarks/presentation/bookmarks_screen.dart';
+import '../../features/bounties/presentation/bounty_board_screen.dart';
+import '../../features/bounties/presentation/bounty_detail.dart';
+import '../../features/bounties/presentation/my_bounties_section.dart';
+import '../../features/bounties/presentation/post_bounty_screen.dart';
+import '../../features/bounties/presentation/settle_bounty_screen.dart';
+import '../../features/businesses/data/businesses_providers.dart';
+import '../../features/businesses/data/service_suggestions.dart';
+import '../../features/businesses/presentation/bookmarked_services_tab.dart';
+import '../../features/businesses/presentation/business_flyer.dart';
+import '../../features/businesses/presentation/my_services_section.dart';
+import '../../features/businesses/presentation/service_form_screen.dart';
+import '../../features/businesses/presentation/service_review_queue.dart';
+import '../../features/businesses/presentation/service_search_results.dart';
 import '../../features/businesses/presentation/services_screen.dart';
+import '../../features/listings/data/listing_suggestions.dart';
 import '../../features/listings/data/listings_providers.dart';
+import '../../features/listings/presentation/admin_listings_section.dart';
+import '../../features/listings/presentation/bookmarked_items_tab.dart';
 import '../../features/listings/presentation/home_screen.dart';
 import '../../features/listings/presentation/listing_detail_screen.dart';
 import '../../features/listings/presentation/listing_row_screen.dart';
+import '../../features/listings/presentation/my_items_section.dart';
 import '../../features/listings/presentation/post_listing_screen.dart';
-import '../../features/saved/presentation/saved_screen.dart';
+import '../../features/messages/data/messages_repository.dart';
+import '../../features/messages/presentation/chats_screen.dart';
+import '../../features/messages/presentation/conversation_screen.dart';
+import '../../features/notifications/data/notifications_repository.dart';
+import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
+import '../backend/backend.dart';
 import '../glass/glass_lab.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/account_avatar.dart';
+import '../widgets/not_connected.dart';
 import 'app_shell.dart';
 import 'route_paths.dart';
+import 'server_gate.dart';
 import 'tab_transition.dart';
 
 /// A page that slides in from the right and can be swiped back from the left edge, the way an iPhone page does.
 Page<void> _slideIn(GoRouterState state, Widget child) => CupertinoPage<void>(key: state.pageKey, child: child);
 
-/// A page that fades in and then STAYS PUT when another page slides over it. Used for the sign-in gate and for
+/// A page that fades in and then STAYS PUT when another page slides over it. Used for the login screen and for
 /// the shell (the frame around the tabs).
 ///
 /// Why not go_router's ready-made fading page: when an iPhone-style page is pushed over an ordinary page, Flutter
@@ -87,63 +127,285 @@ class _StillRoute extends PageRoute<void> {
 
 Page<void> _fadeIn(GoRouterState state, Widget child) => StillPage(key: state.pageKey, child: child);
 
+/// The page for the wizard step [name] (an address that names no step was already sent to the first one). The
+/// server build's wizard has its own first, third and fourth screens (SDD 7.4; onboarding/server_steps.dart).
+Widget _onboardingStep(String? name) => switch (OnboardingStep.byName(name ?? '')) {
+      OnboardingStep.email => const EmailStep(),
+      OnboardingStep.account => const AccountStep(),
+      OnboardingStep.major => const MajorStep(),
+      OnboardingStep.photo => usesServer ? const ProfilePictureStep() : const PhotoStep(),
+      OnboardingStep.alerts => const AlertsStep(),
+      OnboardingStep.college || null => usesServer ? const CollegeConfirmStep() : const CollegeStep(),
+    };
+
 /// The app's single router. Only this file (and main/app wiring) may import every feature's screens; a feature
 /// must never import this file, or it would reach every other feature through it (data_boundary_test checks that).
 final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
   // go_router cannot watch Riverpod directly, so a ValueNotifier (a value that tells listeners when it changes)
-  // mirrors "is someone signed in?". refreshListenable re-runs the redirect whenever it changes.
-  final ValueNotifier<bool> signedIn = ValueNotifier<bool>(ref.read(sessionProvider) != null);
-  ref.listen<String?>(sessionProvider, (String? _, String? email) => signedIn.value = email != null);
+  // mirrors "who is signed in, as what kind of user?": null when nobody is. refreshListenable re-runs the redirect
+  // whenever it changes.
+  final ValueNotifier<AccountRole?> signedInAs = ValueNotifier<AccountRole?>(ref.read(currentAccountProvider)?.role);
+  ref.listen<Account?>(currentAccountProvider, (Account? _, Account? account) => signedInAs.value = account?.role);
+
+  // The server build has more to know than "who": whether LCM is still finding out, whether the student has
+  // finished the wizard, whether they were refused (features/auth/data/server_session.dart). The same kind of
+  // mirror, so the redirect runs again whenever the sign-in moves on a step. The demo build never reads it.
+  final ValueNotifier<SignInStep> signInStep =
+      ValueNotifier<SignInStep>(usesServer ? ref.read(serverSessionProvider).step : SignInStep.signedOut);
+  if (usesServer) {
+    ref.listen<SignInStep>(
+      serverSessionProvider.select((ServerSessionState s) => s.step),
+      (SignInStep? _, SignInStep step) => signInStep.value = step,
+    );
+  }
+  // The page a student asked for before they were signed in (a shared link to a listing, say). Once they are in,
+  // they are taken there instead of Home.
+  String? wanted;
+
+  // Bookmarks and recent searches became each student's own in slice 5 (SRS 3.3, "the user's archive collection").
+  // Reading the lists here, as the app opens, hands the phone-wide lists an earlier build kept to the student who is
+  // signed in right now, before anyone else can sign in on this phone. (With nobody signed in, the first student to
+  // sign in gets them.) This file may reach both worlds, so it does it for both.
+  ref.read(savedListingIdsProvider);
+  ref.read(recentSearchesProvider);
+  if (!usesServer) ref.read(bookmarkedBusinessIdsProvider);
 
   final GoRouter router = GoRouter(
     initialLocation: RoutePaths.home,
-    refreshListenable: signedIn,
+    refreshListenable: Listenable.merge(<Listenable>[signedInAs, signInStep]),
     redirect: (_, GoRouterState state) {
-      final bool atGate = state.matchedLocation == RoutePaths.signIn;
-      if (!signedIn.value) return atGate ? null : RoutePaths.signIn; // not signed in: always the gate
-      if (atGate) return RoutePaths.home; // signed in: never the gate
+      final String at = state.matchedLocation;
+      if (usesServer) {
+        final SignInStep step = signInStep.value;
+        final String? to = serverRedirect(
+          step: step,
+          at: at,
+          resume: RoutePaths.onboarding(ref.read(onboardingDraftProvider.notifier).resumeStep().name),
+          wanted: wanted,
+        );
+        if (step != SignInStep.ready && to == RoutePaths.login) {
+          // Sent to the sign-in screen from a real page: remember the page for afterwards.
+          wanted = state.uri.toString();
+        }
+        // The remembered page is deliberately NOT forgotten once the student is in. When sign-in finishes, two
+        // things change in the same instant (who is signed in, and the step) and each re-runs this rule. The
+        // second run can still be standing on the sign-in screen, because the move to the remembered page has
+        // not landed yet; if the first run had forgotten the page, the second would send the student Home. That
+        // is what made every reload land on Home (browser runs of 2026-11-30; test_server/reload_test.dart).
+        // Keeping it is safe: it is only ever read on the sign-in screen or in the wizard, and it is replaced
+        // the next time the student is sent to sign in.
+        return to;
+      }
+      // The login screen and every step of the wizard are open to someone who is signed out.
+      final bool outside = at == RoutePaths.login || at.startsWith(RoutePaths.onboardingPrefix);
+      final AccountRole? role = signedInAs.value;
+      if (role == null) return outside ? null : RoutePaths.login; // not signed in: login (or the wizard)
+      if (role.isAdmin) {
+        // An admin's app is the dashboard (SRS 2.3 C), plus Settings and a service's flyer (a preview from the
+        // review queue). Everything else, the student app included, sends them back to the dashboard.
+        final bool flyer = at.startsWith('/service/') && at != RoutePaths.newService && !at.endsWith('/edit');
+        return at == RoutePaths.admin || at == RoutePaths.settings || flyer ? null : RoutePaths.admin;
+      }
+      // A student never reaches the dashboard (SRS 5.2), the login screen or the wizard: Home instead.
+      if (outside || at == RoutePaths.admin) return RoutePaths.home;
       return null; // otherwise go where you asked
     },
     routes: <RouteBase>[
-      GoRoute(path: RoutePaths.signIn, pageBuilder: (_, GoRouterState s) => _fadeIn(s, const SignInScreen())),
+      GoRoute(path: RoutePaths.login, pageBuilder: (_, GoRouterState s) => _fadeIn(s, const LoginScreen())),
+      // One wizard step per address. A step that is not reached in order (its address typed by hand, or a step
+      // before it still unanswered) sends the student back to the first unanswered step.
+      GoRoute(
+        path: RoutePaths.onboardingPattern,
+        redirect: (_, GoRouterState s) {
+          final OnboardingStep? step = OnboardingStep.byName(s.pathParameters['step'] ?? '');
+          if (step == null) return RoutePaths.onboarding(OnboardingStep.inOrder.first.name);
+          final OnboardingStep? unfinished = ref.read(onboardingDraftProvider.notifier).unfinishedBefore(step);
+          if (unfinished != null) return RoutePaths.onboarding(unfinished.name);
+          // Server build: note the screen reached, so the next sign-in comes back to it (SDD 7.4).
+          if (usesServer) ref.read(onboardingDraftProvider.notifier).reached(step);
+          return null;
+        },
+        pageBuilder: (_, GoRouterState s) => _slideIn(s, _onboardingStep(s.pathParameters['step'])),
+      ),
       StatefulShellRoute(
         pageBuilder: (_, GoRouterState state, StatefulNavigationShell shell) => _fadeIn(
           state,
-          // Consumer lets this one spot watch who is signed in, so the account disc shows the student's initials
-          // (from their NAME: Yoni Adler is "YA", whatever their email says) and the shell itself never imports
-          // a feature.
+          // Consumer lets this one spot watch who is signed in, so the account disc shows the student's picture
+          // or initials (from their NAME, or their username when the wizard asked no name) and the shell itself
+          // never imports a feature. Since slice 4 it also hands the shell the two counts: unread messages for the
+          // Chats tab, new notifications for the bell.
           Consumer(
-            builder: (_, WidgetRef ref, _) => AppShell(
-              navigationShell: shell,
-              accountInitials: initialsFromName(ref.watch(currentStudentProvider).name),
-            ),
+            builder: (_, WidgetRef ref, _) {
+              final Account? account = ref.watch(currentAccountProvider);
+              return AppShell(
+                navigationShell: shell,
+                accountInitials: initialsFromName(account?.displayName ?? ''),
+                accountPhoto: account?.photo,
+                chatsBadge: ref.watch(chatsTabCountProvider),
+                notificationsBadge: ref.watch(unreadNotificationCountProvider),
+              );
+            },
           ),
         ),
         // go_router hands over one page stack per tab; TabSwitcher shows one and cross-fades on a change.
         navigatorContainerBuilder: (_, StatefulNavigationShell shell, List<Widget> children) =>
             TabSwitcher(currentIndex: shell.currentIndex, children: children),
-        // Branch order = tab order in app_shell.dart: Services, Home, Saved.
+        // Branch order = tab order in app_shell.dart: Services, Bounties, Home, Chats, Bookmarks.
         branches: <StatefulShellBranch>[
           StatefulShellBranch(
             routes: <RouteBase>[
-              GoRoute(path: RoutePaths.services, builder: (_, _) => const ServicesScreen()),
+              GoRoute(
+                path: RoutePaths.services,
+                builder: (_, _) => usesServer
+                    ? const NotConnectedTab(
+                        key: Key('services-not-connected'),
+                        title: 'Services are not connected yet',
+                        what: 'student services',
+                        icon: AppIcons.servicesOff,
+                      )
+                    : const ServicesScreen(),
+              ),
             ],
           ),
           StatefulShellBranch(
             routes: <RouteBase>[
-              GoRoute(path: RoutePaths.home, builder: (_, _) => const HomeScreen()),
+              GoRoute(
+                path: RoutePaths.bounties,
+                builder: (_, _) => usesServer
+                    ? const NotConnectedTab(
+                        key: Key('bounties-not-connected'),
+                        title: 'The Bounty Board is not connected yet',
+                        what: 'Looking For requests',
+                        icon: AppIcons.bountiesOff,
+                      )
+                    : const BountyBoardScreen(),
+              ),
             ],
           ),
           StatefulShellBranch(
             routes: <RouteBase>[
-              GoRoute(path: RoutePaths.saved, builder: (_, _) => const SavedScreen()),
+              // Home's search results show matching services too; this hands Home the function that finds them.
+              // (Not in the server build: services are not connected there, and these would be the demo's.)
+              GoRoute(
+                path: RoutePaths.home,
+                builder: (_, _) => const HomeScreen(serviceResults: usesServer ? null : serviceSearchResults),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              GoRoute(path: RoutePaths.chats, builder: (_, _) => const ChatsScreen()),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: <RouteBase>[
+              // Bookmarks is a FRAME with two tabs (SRS 3.6): Items from the listings world, Services from the
+              // businesses world, each handed in from here. Each tab shows the frame's switch as its second row.
+              GoRoute(
+                path: RoutePaths.bookmarks,
+                builder: (_, _) => usesServer
+                    ? const NotConnectedTab(
+                        key: Key('bookmarks-not-connected'),
+                        title: 'Bookmarks are not connected yet',
+                        what: 'bookmarks',
+                        icon: AppIcons.savedOff,
+                      )
+                    : BookmarksScreen(
+                        itemsTab: (Widget switcher) => BookmarkedItemsTab(switcher: switcher),
+                        servicesTab: (Widget switcher) => BookmarkedServicesTab(switcher: switcher),
+                      ),
+              ),
             ],
           ),
         ],
       ),
       // Top-level routes sit in the root navigator, so `context.push` shows them OVER the shell and its tab bar.
-      GoRoute(path: RoutePaths.account, pageBuilder: (_, GoRouterState s) => _slideIn(s, const AccountScreen())),
+      // Account is a FRAME: it imports neither listings nor businesses, and this file hands it its sections (items
+      // from the listings world; services and the Business Owner chip from the businesses world).
+      GoRoute(
+        path: RoutePaths.account,
+        pageBuilder: (_, GoRouterState s) => _slideIn(
+          s,
+          // The server build hands in the student's items only: their services and Looking For requests are not
+          // connected to the server yet (core/widgets/not_connected.dart), and the page leaves an absent section out.
+          usesServer
+              ? const AccountScreen(itemsSection: MyItemsSection())
+              : const AccountScreen(
+                  itemsSection: MyItemsSection(),
+                  servicesSection: MyServicesSection(),
+                  requestsSection: MyBountiesSection(),
+                  ownerChip: BusinessOwnerChip(),
+                ),
+        ),
+      ),
+      // The admin dashboard: a FRAME too. The frame chooses which college the sections cover (staff: their own;
+      // a developer: all, or the one picked) and this file hands it one section from each world. It stays still
+      // when Settings or a flyer is pushed over it, like the shell.
+      GoRoute(
+        path: RoutePaths.admin,
+        pageBuilder: (_, GoRouterState s) => _fadeIn(
+          s,
+          AdminScreen(
+            servicesSection: (String? tenantFilter) => AdminServicesSection(tenantFilter: tenantFilter),
+            listingsSection: (String? tenantFilter) => AdminListingsSection(tenantFilter: tenantFilter),
+          ),
+        ),
+      ),
+      // The service form (SRS 3.4): empty from "Create Service", filled in to edit. "/service/new" is listed before
+      // "/service/:id", so "new" is never read as a service's id.
+      GoRoute(path: RoutePaths.newService, pageBuilder: (_, GoRouterState s) => _slideIn(s, const ServiceFormScreen())),
+      GoRoute(
+        path: RoutePaths.editServicePattern,
+        pageBuilder: (_, GoRouterState s) => _slideIn(s, ServiceFormScreen(editingId: s.pathParameters['id'])),
+      ),
+      // A service's flyer, over whatever page opened it (the board, a bookmark, a search result, the review queue).
+      GoRoute(
+        path: RoutePaths.servicePattern,
+        pageBuilder: (_, GoRouterState s) => ServiceFlyerPage(key: s.pageKey, businessId: s.pathParameters['id']!),
+      ),
+      // The Bounty Board's pages (SRS 3.7). The new-request form gets two finders, one from each world, for its
+      // suggestions step (SRS 2.2: "the top 5 items/services already in our database"); the Bounty Board itself never
+      // sees a listing or a service. "/bounty/new" is listed before "/bounty/:id", so "new" is never read as an id.
+      GoRoute(
+        path: RoutePaths.newBounty,
+        pageBuilder: (_, GoRouterState s) => _slideIn(
+          s,
+          const PostBountyScreen(findItems: listingSuggestions, findServices: serviceSuggestions),
+        ),
+      ),
+      GoRoute(
+        path: RoutePaths.editBountyPattern,
+        pageBuilder: (_, GoRouterState s) => _slideIn(s, PostBountyScreen(editingId: s.pathParameters['id'])),
+      ),
+      GoRoute(
+        path: RoutePaths.settleBountyPattern,
+        pageBuilder: (_, GoRouterState s) => _slideIn(s, SettleBountyScreen(bountyId: s.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: RoutePaths.bountyPattern,
+        pageBuilder: (_, GoRouterState s) => BountyDetailPage(key: s.pageKey, bountyId: s.pathParameters['id']!),
+      ),
       GoRoute(path: RoutePaths.settings, pageBuilder: (_, GoRouterState s) => _slideIn(s, const SettingsScreen())),
+      // One conversation, over the tabs (SRS 3.5, Continuing A conversation), and the bell's list (slice 4).
+      GoRoute(
+        path: RoutePaths.chatPattern,
+        pageBuilder: (_, GoRouterState s) => _slideIn(s, ConversationScreen(conversationId: s.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: RoutePaths.notifications,
+        pageBuilder: (_, GoRouterState s) => _slideIn(
+          s,
+          usesServer
+              ? const NotConnectedPage(
+                  key: Key('notifications-not-connected'),
+                  pageTitle: 'Notifications',
+                  title: 'Notifications are not connected yet',
+                  what: 'the notifications list',
+                  icon: AppIcons.notifications,
+                )
+              : const NotificationsScreen(),
+        ),
+      ),
       // A listing's own page. `:id` in the address is filled in by go_router; what follows a "?" arrives
       // in `uri.queryParameters` (which card was tapped, and which paper its picture used).
       GoRoute(
@@ -175,7 +437,8 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
 
   ref.onDispose(() {
     router.dispose();
-    signedIn.dispose();
+    signedInAs.dispose();
+    signInStep.dispose();
   });
   return router;
 });

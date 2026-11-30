@@ -1,0 +1,14 @@
+# Per-kind push preferences. Turning push off never hides the in-app notification. The SDD's key is (student_id, kind); here a unique index.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: NotificationSetting
+table: notification_setting
+serverOnly: true
+fields:
+  studentId: int, relation(parent=student, onDelete=NoAction), column=student_id
+  kind: NotificationKind
+  pushEnabled: bool, column=push_enabled
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  notification_setting_student_kind_idx:
+    fields: studentId, kind
+    unique: true

@@ -47,11 +47,40 @@ String postedAgo(DateTime postedAt, DateTime now) {
 /// True for a category whose price is per month (a room, not an object).
 bool pricedPerMonth(ListingCategory category) => category == ListingCategory.housing;
 
-/// The smallest step a bid or an offer moves by, in dollars.
+/// The step an OFFER moves by on the offer sheet, in dollars. (A bid moves by its auction's own minimum increase.)
 const int bidStep = 5;
 
-/// The lowest bid the app will take on [listing]: one step above the current bid.
-int nextBidFloor(Listing listing) => listing.currentPrice + bidStep;
+/// The lowest bid LCM will take on [listing]: the starting bid while nobody has bid yet, then the top bid plus the
+/// auction's own minimum increase (SRS 3.2, "configurable minimum-bid-increase").
+int nextBidFloor(Listing listing) {
+  final Auction? auction = listing.auction;
+  if (auction == null) return listing.currentPrice + bidStep;
+  return auction.bidCount == 0 ? auction.currentBid : auction.currentBid + auction.minIncrease;
+}
+
+/// When an auction ends, in words a student reads at a glance: "today at 6:30 PM", "tomorrow at 9:00 AM", or
+/// "Fri 30 Oct at 6:00 PM" further out. Written by hand (no date package): the names below are the whole of it.
+String endTimeWords(DateTime end, DateTime now) {
+  const List<String> days = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const List<String> months = <String>[
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', //
+  ];
+  final int hour12 = end.hour % 12 == 0 ? 12 : end.hour % 12;
+  final String time = '$hour12:${end.minute.toString().padLeft(2, '0')} ${end.hour < 12 ? 'AM' : 'PM'}';
+  final DateTime today = DateTime(now.year, now.month, now.day);
+  // Rounded, so a day that is 23 or 25 hours long (the clocks changing) still counts as one day.
+  final int dayGap = (DateTime(end.year, end.month, end.day).difference(today).inHours / 24).round();
+  if (dayGap == 0) return 'today at $time';
+  if (dayGap == 1) return 'tomorrow at $time';
+  return '${days[end.weekday - 1]} ${end.day} ${months[end.month - 1]} at $time';
+}
+
+/// The tag on an auction card's picture: "Auction · 2h 14m", or "Auction · Ended" (SRS 4.1.2: a result shows its
+/// sale format).
+String auctionTagWords(Duration left) => 'Auction · ${countdownWords(left)}';
+
+/// How long a deleted listing stays in bookmarks: "Gone from bookmarks in 23 days", "... in 1 day".
+String bookmarkDaysLeftWords(int days) => 'Gone from bookmarks in $days ${days == 1 ? 'day' : 'days'}';
 
 /// "9 bids", "1 bid", "No bids yet".
 String bidCountWords(int count) => switch (count) {

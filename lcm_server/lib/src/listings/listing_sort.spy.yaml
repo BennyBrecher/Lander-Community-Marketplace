@@ -1,0 +1,8 @@
+# The orders a search can come back in (SDD table T-tbmethods, searchListings).
+enum: ListingSort
+serialized: byName
+values:
+  - relevance
+  - newest
+  - price_low_to_high
+  - price_high_to_low

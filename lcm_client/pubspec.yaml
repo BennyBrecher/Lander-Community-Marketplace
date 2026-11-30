@@ -1,0 +1,11 @@
+name: lcm_client
+description: The generated package the LCM app calls the server through (SDD 6.1). Never edited by hand.
+publish_to: none
+
+environment:
+  sdk: '^3.12.2'
+
+resolution: workspace
+
+dependencies:
+  serverpod_client: 4.1.2

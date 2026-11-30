@@ -1,0 +1,5 @@
+# The answer of getMe, completeOnboarding and updateMyProfile.
+class: AccountResult
+fields:
+  outcome: Outcome
+  account: AccountView?

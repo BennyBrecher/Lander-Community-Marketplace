@@ -1,0 +1,23 @@
+# Local development on a laptop. The API port is LCM's own (project-config.json, ports.api); Serverpod starts and
+# manages its own PostgreSQL in .serverpod/, so nothing else has to be installed or running.
+# The Insights server is left out on purpose: LCM does not use it, and it would need a second port.
+
+apiServer:
+  port: 43891
+  publicHost: localhost
+  publicPort: 43891
+  publicScheme: http
+
+database:
+  host: localhost
+  port: 0
+  name: lcm
+  user: postgres
+  dataPath: .serverpod/development/pgdata
+
+maxRequestSize: 524288 # The largest request body allowed, in bytes.
+
+sessionLogs:
+  persistentEnabled: false
+  consoleEnabled: true
+  consoleLogFormat: text

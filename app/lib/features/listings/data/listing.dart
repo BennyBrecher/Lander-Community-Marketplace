@@ -1,12 +1,49 @@
 // The shape of a listing (one item for sale), its seller and its optional auction. Value-equal so Riverpod works.
+// Since SRS slice 2 a listing also says which college it belongs to, whether it can still be found (SRS 3.2,
+// Removing an Item Listing), and how it is sold (Price, Free or Auction).
 //
 // Why every class here has `==` and `hashCode`: Riverpod decides "did this value change?" by comparing with `==`.
 // Without our own `==`, Dart compares by identity (is it the very same object in memory?), so a freshly built copy
 // with identical fields would count as "changed" and make every screen that watches it rebuild for nothing.
 import 'package:flutter/foundation.dart';
 
+import '../../auth/data/tenants.dart';
 import 'listing_categories.dart';
 import 'listing_photo.dart';
+
+/// How a listing is sold (SRS 3.2, item 4: a regular price, free, or auction style). The post form's switch and the
+/// filter sheet's format chips both read this list, in this order.
+enum SaleFormat {
+  priced('Price', 'Priced'),
+  free('Free', 'Free'),
+  auction('Auction', 'Auction');
+
+  const SaleFormat(this.formLabel, this.filterLabel);
+
+  /// The word on the post form's switch: "Price · Free · Auction".
+  final String formLabel;
+
+  /// The word on a filter chip, as the SRS's filter list says it: "Priced", "Free", "Auction".
+  final String filterLabel;
+}
+
+/// Whether a listing can still be found (SRS 3.2). A deleted listing is not wiped at once: it turns Unbrowsable,
+/// leaves Home and search, and stays openable from bookmarks for [bookmarkWindow].
+enum ListingStatus {
+  available('Available'),
+  unbrowsable('Unbrowsable');
+
+  const ListingStatus(this.label);
+
+  final String label;
+}
+
+/// How long a deleted listing stays in other students' bookmarks before it is gone for good (SRS 3.2: 30 days, so
+/// a bookmark used as a shopping list never empties silently).
+const Duration bookmarkWindow = Duration(days: 30);
+
+/// The smallest step between two bids when the seller does not choose one: $5, the step the demo always used.
+const int defaultBidIncrease = 5;
 
 /// How worn the item is. The same four steps Facebook Marketplace uses, so buyers already know what they mean.
 enum ListingCondition {
@@ -27,16 +64,16 @@ class Seller {
     required this.id,
     required this.name,
     required this.major,
-    required this.classYear,
     required this.verified,
+    this.classYear,
   });
 
   final String id;
   final String name;
   final String major;
 
-  /// The year they graduate, e.g. 2027.
-  final int classYear;
+  /// The year they graduate, e.g. 2027, or null when unknown (the create-an-account wizard does not ask it).
+  final int? classYear;
   final bool verified;
 
   @override
@@ -55,25 +92,39 @@ class Seller {
 /// Auction details, present only on a listing that takes bids.
 @immutable
 class Auction {
-  const Auction({required this.currentBid, required this.bidCount, required this.endsAt});
+  const Auction({
+    required this.currentBid,
+    required this.bidCount,
+    required this.endsAt,
+    this.minIncrease = defaultBidIncrease,
+  });
 
-  /// The highest bid so far, in whole dollars.
+  /// The highest bid so far, in whole dollars. Before anyone bids it is the starting bid.
   final int currentBid;
   final int bidCount;
   final DateTime endsAt;
 
+  /// The least a new bid must add to the top bid, in whole dollars. The seller sets it (SRS 3.2, "configurable
+  /// minimum-bid-increase").
+  final int minIncrease;
+
   /// True while bids are still accepted at [now].
   bool isLiveAt(DateTime now) => endsAt.isAfter(now);
+
+  /// The same auction with a new top bid: one more bid, at [amount].
+  Auction withBid(int amount) =>
+      Auction(currentBid: amount, bidCount: bidCount + 1, endsAt: endsAt, minIncrease: minIncrease);
 
   @override
   bool operator ==(Object other) =>
       other is Auction &&
       other.currentBid == currentBid &&
       other.bidCount == bidCount &&
-      other.endsAt == endsAt;
+      other.endsAt == endsAt &&
+      other.minIncrease == minIncrease;
 
   @override
-  int get hashCode => Object.hash(currentBid, bidCount, endsAt);
+  int get hashCode => Object.hash(currentBid, bidCount, endsAt, minIncrease);
 }
 
 /// One item for sale (or a room for rent, or something given away free).
@@ -94,6 +145,9 @@ class Listing {
     this.course,
     this.auction,
     this.photo,
+    this.tenantId = landerCollegeId,
+    this.status = ListingStatus.available,
+    this.removedAt,
   });
 
   final String id;
@@ -127,10 +181,66 @@ class Listing {
   /// The photo the seller chose, shown in place of the drawn picture. Null = LCM draws one.
   final ListingPhoto? photo;
 
+  /// The college the listing belongs to (SRS 1.2: one code base, many colleges). A student only ever finds
+  /// listings from their own college.
+  final String tenantId;
+
+  /// Available, or Unbrowsable once the seller deleted it.
+  final ListingStatus status;
+
+  /// When the seller deleted it, or null while it is up. The 30-day bookmark window counts from here.
+  final DateTime? removedAt;
+
   bool get isFree => price == 0 && auction == null;
+
+  /// How it is sold: an auction, free, or a regular price.
+  SaleFormat get format => auction != null
+      ? SaleFormat.auction
+      : price == 0
+          ? SaleFormat.free
+          : SaleFormat.priced;
+
+  /// True while it can be found by browsing and search.
+  bool get isAvailable => status == ListingStatus.available;
+
+  /// True once a deleted listing has been gone longer than the bookmark window: from then on it is treated as
+  /// deleted for good, and nothing shows it, not even a bookmark.
+  bool isPurgedAt(DateTime now) => removedAt != null && !now.isBefore(removedAt!.add(bookmarkWindow));
+
+  /// Whole days a deleted listing has left in bookmarks at [now], counting a part day as a day: 30 just after it
+  /// was deleted, 1 on its last day.
+  int daysLeftInBookmarks(DateTime now) {
+    final DateTime? removed = removedAt;
+    if (removed == null) return 0;
+    final Duration left = removed.add(bookmarkWindow).difference(now);
+    if (left <= Duration.zero) return 0;
+    return (left.inMinutes / Duration.minutesPerDay).ceil();
+  }
 
   /// The number a buyer actually pays today: the current bid for an auction, the asking price otherwise.
   int get currentPrice => auction?.currentBid ?? price;
+
+  /// The same listing with the given parts changed. Used by the writes: a bid changes the auction, deleting
+  /// changes the status and stamps [removedAt].
+  Listing copyWith({Auction? auction, ListingStatus? status, DateTime? removedAt}) => Listing(
+        id: id,
+        title: title,
+        price: price,
+        category: category,
+        condition: condition,
+        description: description,
+        seller: seller,
+        pickupSpot: pickupSpot,
+        postedAt: postedAt,
+        photoCount: photoCount,
+        majors: majors,
+        course: course,
+        auction: auction ?? this.auction,
+        photo: photo,
+        tenantId: tenantId,
+        status: status ?? this.status,
+        removedAt: removedAt ?? this.removedAt,
+      );
 
   @override
   bool operator ==(Object other) =>
@@ -148,7 +258,10 @@ class Listing {
       listEquals(other.majors, majors) &&
       other.course == course &&
       other.auction == auction &&
-      other.photo == photo;
+      other.photo == photo &&
+      other.tenantId == tenantId &&
+      other.status == status &&
+      other.removedAt == removedAt;
 
   @override
   int get hashCode => Object.hash(
@@ -166,6 +279,9 @@ class Listing {
         course,
         auction,
         photo,
+        tenantId,
+        status,
+        removedAt,
       );
 
   @override

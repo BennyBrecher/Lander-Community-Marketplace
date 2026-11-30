@@ -1,0 +1,11 @@
+# Read by Docker for builds that use lcm_server/Dockerfile (the build runs from the repository root, so the
+# paths start there). Kept out of the image build: everything but the server, plus the server's local
+# databases, build outputs, tests and local passwords file.
+*
+!pubspec.lock
+!lcm_server
+lcm_server/.dart_tool/
+lcm_server/.serverpod/
+lcm_server/build/
+lcm_server/test/
+lcm_server/config/passwords.yaml

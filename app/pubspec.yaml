@@ -21,6 +21,18 @@ dependencies:
   go_router: 18.0.2
   shared_preferences: 2.5.5
   image_picker: 1.2.3
+  crypto: 3.0.7
+  # The real back end (server mode, see lib/core/backend/). oidc signs in through Keycloak; lcm_client is the
+  # generated package every Serverpod call goes through (never edited by hand); serverpod_flutter adds the pieces
+  # the generated client needs inside a Flutter app (it notices when the connection drops).
+  oidc: 5.0.2
+  # Where oidc keeps the signed-in session between visits (in a browser: that browser's own storage).
+  oidc_default_store: 2.0.0
+  # The Dart team's typed bindings to the browser's own functions; LCM uses one, asking permission to show alerts.
+  web: 1.1.1
+  serverpod_flutter: 4.1.2
+  lcm_client:
+    path: ../lcm_client
 
 dev_dependencies:
   flutter_test:

@@ -1,0 +1,9 @@
+# An item's condition. The SDD's first value is "new", a word Dart reserves, so it is stored as brand_new.
+enum: ListingCondition
+serialized: byName
+values:
+  - brand_new
+  - like_new
+  - good
+  - fair
+  - worn

@@ -1,0 +1,6 @@
+# One page of search results and the cursor for the next page (null on the last page).
+class: ListingSearchResult
+fields:
+  outcome: Outcome
+  items: List<ListingCard>
+  nextCursor: String?
