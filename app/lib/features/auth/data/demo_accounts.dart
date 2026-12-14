@@ -3,7 +3,8 @@
 // A demo account has NO password at all: it cannot be reached through the username form, so no password for it
 // is written anywhere (not in the code, not on the phone). The entries exist only while appIsDemo is true.
 // Since slice 3 the sheet also offers the two demo admins (SRS 2.3 C): "Lander College staff" and "Developer (all
-// colleges)". They open the admin dashboard instead of the student app.
+// colleges)". They open the admin dashboard instead of the student app. Between the student and the admins sits a
+// student who runs services, so the business dashboard can be seen with something on it.
 import 'package:flutter/foundation.dart';
 
 import '../../../core/app_info.dart';
@@ -26,6 +27,12 @@ const List<DemoSignIn> demoSignIns = <DemoSignIn>[
       accountId: demoStudentId,
       title: 'Yoni Adler',
       detail: 'A Lander student in Computer Science, selling three things.',
+    ),
+  if (appIsDemo)
+    DemoSignIn(
+      accountId: demoOwnerId,
+      title: 'Business owner',
+      detail: 'A Lander student who runs services: sees the business dashboard.',
     ),
   if (appIsDemo)
     DemoSignIn(

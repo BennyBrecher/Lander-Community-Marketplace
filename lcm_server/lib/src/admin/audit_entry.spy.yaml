@@ -1,0 +1,11 @@
+# One line of the dashboard's own log, as the app shows it.
+class: AuditEntry
+fields:
+  id: int
+  at: DateTime
+  actorName: String
+  action: String
+  targetKind: String?
+  targetId: int?
+  collegeName: String?
+  detail: String?

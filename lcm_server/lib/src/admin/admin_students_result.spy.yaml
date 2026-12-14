@@ -1,0 +1,7 @@
+# The answer of findStudents.
+class: AdminStudentsResult
+fields:
+  outcome: Outcome
+  students: List<AdminStudentRow>
+  # How many rows match in all; more than the list holds when the list was cut at 50.
+  total: int, default=0

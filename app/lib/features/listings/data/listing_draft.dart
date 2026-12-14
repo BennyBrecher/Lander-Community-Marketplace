@@ -11,7 +11,6 @@
 import 'package:flutter/foundation.dart';
 
 import 'listing.dart';
-import 'listing_categories.dart';
 import 'listing_photo.dart';
 import 'listing_words.dart';
 
@@ -49,7 +48,7 @@ enum DraftField { title, category, format, price, increase, endTime }
 class ListingDraft {
   const ListingDraft({
     this.title = '',
-    this.category,
+    this.categorySlug,
     this.condition = ListingCondition.good,
     this.format = SaleFormat.priced,
     this.priceText = '',
@@ -65,8 +64,9 @@ class ListingDraft {
 
   final String title;
 
-  /// Null until the student picks one.
-  final ListingCategory? category;
+  /// The slug of the category it will be filed under: the top-level category picked, or the "Type" under it when one
+  /// is picked too (category_catalog.dart). Null until the student picks one.
+  final String? categorySlug;
   final ListingCondition condition;
 
   /// Price, Free or Auction: the three-way switch (SRS 3.2, 4A to 4C).
@@ -101,7 +101,7 @@ class ListingDraft {
     final Auction? auction = listing.auction;
     return ListingDraft(
       title: listing.title,
-      category: listing.category,
+      categorySlug: listing.categorySlug,
       condition: listing.condition,
       format: listing.format,
       priceText: listing.price == 0 ? '' : '${listing.price}',
@@ -147,7 +147,7 @@ class ListingDraft {
     final Auction? before = editing?.auction;
     final Map<DraftField, String> found = <DraftField, String>{};
     if (title.trim().isEmpty) found[DraftField.title] = 'Give the item a name.';
-    if (category == null) found[DraftField.category] = 'Choose a category.';
+    if (categorySlug == null) found[DraftField.category] = 'Choose a category.';
     if (before != null && before.bidCount > 0 && !isAuction) {
       found[DraftField.format] = 'This auction already has ${bidCountWords(before.bidCount)}, so it stays an auction.';
     }
@@ -212,7 +212,7 @@ class ListingDraft {
       id: id,
       title: title.trim(),
       price: amount,
-      category: category!,
+      categorySlug: categorySlug!,
       condition: condition,
       description: description.trim(),
       seller: seller,
@@ -238,7 +238,7 @@ class ListingDraft {
 
   ListingDraft copyWith({
     String? title,
-    ListingCategory? category,
+    String? categorySlug,
     ListingCondition? condition,
     SaleFormat? format,
     String? priceText,
@@ -252,7 +252,7 @@ class ListingDraft {
   }) =>
       ListingDraft(
         title: title ?? this.title,
-        category: category ?? this.category,
+        categorySlug: categorySlug ?? this.categorySlug,
         condition: condition ?? this.condition,
         format: format ?? this.format,
         priceText: priceText ?? this.priceText,
@@ -275,7 +275,7 @@ class ListingDraft {
 
   ListingDraft _withEnd({required AuctionLength? length, required DateTime? at}) => ListingDraft(
         title: title,
-        category: category,
+        categorySlug: categorySlug,
         condition: condition,
         format: format,
         priceText: priceText,
@@ -293,7 +293,7 @@ class ListingDraft {
   bool operator ==(Object other) =>
       other is ListingDraft &&
       other.title == title &&
-      other.category == category &&
+      other.categorySlug == categorySlug &&
       other.condition == condition &&
       other.format == format &&
       other.priceText == priceText &&
@@ -309,7 +309,7 @@ class ListingDraft {
   @override
   int get hashCode => Object.hash(
         title,
-        category,
+        categorySlug,
         condition,
         format,
         priceText,

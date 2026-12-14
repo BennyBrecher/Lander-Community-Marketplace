@@ -1,0 +1,18 @@
+# One finished day's counts for one college, kept so the lifetime chart survives later deletes (developer
+# dashboard). Rows are written once, by "settling" a day after it ends, and never changed; a reset deletes them all.
+# Server only: the app gets DailyCount instead.
+class: ActivityDay
+table: activity_day
+serverOnly: true
+fields:
+  collegeId: int, relation(parent=college, onDelete=NoAction), column=college_id
+  # Midnight UTC at the start of the day counted.
+  day: DateTime
+  signUps: int, column=sign_ups
+  listings: int
+  messages: int
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  activity_day_college_day_idx:
+    fields: collegeId, day
+    unique: true

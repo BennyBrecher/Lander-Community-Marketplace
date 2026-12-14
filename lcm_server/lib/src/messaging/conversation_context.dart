@@ -20,7 +20,8 @@ class ConversationContext {
   final bool available;
   final String title;
 
-  /// For a listing, its category: starting a chat about it adds interest points there (SDD 4.7).
+  /// The category of the listing, service or post: starting a chat about it adds interest points there
+  /// (SDD 4.7; recommendations_service.dart lists every action that scores).
   final int? interestCategoryId;
 }
 

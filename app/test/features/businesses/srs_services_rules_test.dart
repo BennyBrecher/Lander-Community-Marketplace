@@ -160,7 +160,7 @@ void main() {
       final ProviderContainer c = await makeContainer(stored: <String, Object>{sessionKey: demoStaffId});
       final Set<String> staffColleges = <String>{for (final Business b in c.read(adminServicesProvider(null))) b.tenantId};
       expect(staffColleges, <String>{landerCollegeId});
-      expect(_ids(c.read(reviewQueueProvider(null))), <String>['b25']);
+      expect(_ids(c.read(reviewQueueProvider(null))), <String>['b25', 'p03']);
       // Even asked for Sample College, staff get nothing of it.
       expect(c.read(adminServicesProvider(sampleCollegeId)), isEmpty);
       expect(_writes(c).approve('s03'), isA<NotAllowed>());
@@ -169,7 +169,7 @@ void main() {
       _signInAs(c, demoDeveloperId);
       expect(<String>{for (final Business b in c.read(adminServicesProvider(null))) b.tenantId},
           <String>{landerCollegeId, sampleCollegeId});
-      expect(_ids(c.read(reviewQueueProvider(null))), unorderedEquals(<String>['b25', 's03']));
+      expect(_ids(c.read(reviewQueueProvider(null))), unorderedEquals(<String>['b25', 'p03', 's03']));
       expect(_ids(c.read(reviewQueueProvider(sampleCollegeId))), <String>['s03']);
       expect(_writes(c).approve('s03'), isA<Succeeded>());
     });
@@ -179,7 +179,8 @@ void main() {
       expect(c.read(adminServicesProvider(null)), isEmpty);
       expect(c.read(reviewQueueProvider(null)), isEmpty);
       expect(c.read(browsableBusinessesProvider).every((Business b) => b.tenantId == landerCollegeId), isTrue);
-      expect(c.read(browsableBusinessesProvider), hasLength(24));
+      // The 24 of the board and the demo business owner's approved one.
+      expect(c.read(browsableBusinessesProvider), hasLength(25));
       expect(c.read(serviceSearchProvider('sample')), isEmpty);
       expect(c.read(businessByIdProvider('s01')), isNull);
 

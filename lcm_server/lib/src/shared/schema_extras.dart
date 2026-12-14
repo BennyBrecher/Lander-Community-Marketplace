@@ -241,47 +241,31 @@ WHERE NOT EXISTS (SELECT 1 FROM listing_search s WHERE s.listing_id = l.id);
     );
   }
 
-  /// Brings the category table in step with the team's list: adds missing rows and updates a renamed or
-  /// re-ordered one. The slug is the key. A row that left the list stays, because listings may point at it.
+  /// Adds each category of the team's list whose slug is missing. A row that already exists is never touched:
+  /// its name, order, parent, free-only flag and retired state belong to the dashboard's Categories page from
+  /// the moment it is created, and overwriting them here would undo a developer's edit at every deploy. A row
+  /// that left the list stays too, because posts may point at it.
   static Future<void> _seedCategories(Session session, Transaction tx) async {
     final rows = await Category.db.find(session, transaction: tx);
     final bySlug = {for (final row in rows) row.slug: row};
 
     for (final seed in categorySeed) {
+      if (bySlug.containsKey(seed.slug)) continue;
       final parentId = seed.parentSlug == null
           ? null
           : bySlug[seed.parentSlug]?.id;
-      final existing = bySlug[seed.slug];
-      if (existing == null) {
-        bySlug[seed.slug] = await Category.db.insertRow(
-          session,
-          Category(
-            parentId: parentId,
-            kind: seed.kind,
-            slug: seed.slug,
-            name: seed.name,
-            sortOrder: seed.sortOrder,
-            freeOnly: seed.freeOnly,
-          ),
-          transaction: tx,
-        );
-      } else if (existing.parentId != parentId ||
-          existing.kind != seed.kind ||
-          existing.name != seed.name ||
-          existing.sortOrder != seed.sortOrder ||
-          existing.freeOnly != seed.freeOnly) {
-        bySlug[seed.slug] = await Category.db.updateRow(
-          session,
-          existing.copyWith(
-            parentId: parentId,
-            kind: seed.kind,
-            name: seed.name,
-            sortOrder: seed.sortOrder,
-            freeOnly: seed.freeOnly,
-          ),
-          transaction: tx,
-        );
-      }
+      bySlug[seed.slug] = await Category.db.insertRow(
+        session,
+        Category(
+          parentId: parentId,
+          kind: seed.kind,
+          slug: seed.slug,
+          name: seed.name,
+          sortOrder: seed.sortOrder,
+          freeOnly: seed.freeOnly,
+        ),
+        transaction: tx,
+      );
     }
   }
 }

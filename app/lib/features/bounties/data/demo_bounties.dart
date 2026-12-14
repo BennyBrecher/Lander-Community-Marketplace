@@ -4,6 +4,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../auth/data/tenants.dart';
+import 'bounties_repository.dart';
 import 'bounty.dart';
 
 /// The demo posts, newest first, with [launchedAt] as "now".
@@ -119,10 +120,11 @@ List<Bounty> demoBounties(DateTime launchedAt) {
 
 /// The demo posts as the bounties' "repository": where the posts come from today. The AWS version replaces it.
 @immutable
-class DemoBountiesRepository {
+class DemoBountiesRepository implements BountiesRepository {
   const DemoBountiesRepository({required this.launchedAt});
 
   final DateTime launchedAt;
 
+  @override
   List<Bounty> all() => demoBounties(launchedAt);
 }

@@ -1,5 +1,6 @@
 // The Account page's services section (SRS 4.1.4, owner management; SRS 3.4): "Create Service", then MY SERVICES,
-// each with its status word (Waiting for review, Available, Not approved) and its Edit and Delete controls. And the
+// each with its status word (Waiting for review, Available, Not approved) and its Edit and Delete controls. Once the
+// student has a service, its first row opens their business dashboard (business_dashboard_screen.dart). And the
 // "Business Owner" chip, which the Account page shows under the student's name once one of their services is
 // approved (SRS 3.4: "this user is now recognized as a Business Owner").
 //
@@ -19,6 +20,9 @@ import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/whole_word_text.dart';
 import '../data/business.dart';
 import '../data/businesses_providers.dart';
+import '../data/my_business.dart';
+import '../data/my_business_providers.dart';
+import '../data/my_business_words.dart';
 import 'business_card.dart';
 import 'business_flyer.dart';
 import 'service_form_screen.dart';
@@ -36,6 +40,9 @@ class MyServicesSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final List<Business> mine = ref.watch(myServicesProvider);
+    // The way to the business dashboard, once the student has a service to see on it. An unlisted one still inside
+    // its days counts: this list hides it, the dashboard shows its countdown.
+    final MyBusiness? business = ref.watch(myBusinessProvider)?.businessOrNull;
     return GroupedPanel(
       key: const Key('account-services'),
       label: 'My services',
@@ -43,6 +50,14 @@ class MyServicesSection extends ConsumerWidget {
       dividers: true,
       note: 'A new service waits for college staff to approve it, then goes on the Service Hub.',
       children: <Widget>[
+        if (business != null && business.services.isNotEmpty)
+          _BusinessDashboardRow(
+            summary: myBusinessSummaryWords(business),
+            onTap: () {
+              playHaptic(ref, Haptic.selection);
+              context.push(RoutePaths.business);
+            },
+          ),
         _CreateServiceRow(
           onTap: () {
             playHaptic(ref, Haptic.selection);
@@ -63,6 +78,52 @@ class MyServicesSection extends ConsumerWidget {
               onDelete: () => unawaited(showDelistSheet(context, ref, b)),
             ),
       ],
+    );
+  }
+}
+
+/// "Business dashboard": the row that opens the student's business dashboard, with one line saying what is on it
+/// ("3 services. 2 chats waiting for your reply."). Drawn like the row that opens the staff dashboard: the name in
+/// link blue, the line under it, and a chevron.
+class _BusinessDashboardRow extends StatelessWidget {
+  const _BusinessDashboardRow({required this.summary, required this.onTap});
+
+  final String summary;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '$myBusinessTitle. $summary',
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: const Key('account-business-dashboard'),
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppCards.formRow),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.s12),
+            child: Row(
+              children: <Widget>[
+                const Icon(AppIcons.businessOwner, size: AppMetrics.discIcon, color: AppColors.brandBlueBright),
+                const SizedBox(width: AppSpace.s12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(myBusinessTitle, style: AppType.headline.copyWith(color: AppColors.brandBlueBright)),
+                      Text(summary, key: const Key('account-business-dashboard-summary'), style: AppType.footnote),
+                    ],
+                  ),
+                ),
+                const Icon(AppIcons.chevron, size: AppSpace.s24, color: AppColors.inkTertiary),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -118,9 +179,16 @@ class _MyServiceRow extends StatelessWidget {
   static String explain(Business b) => switch (b.status) {
         BusinessStatus.waiting => 'College staff are reviewing it. It is not on the Service Hub yet.',
         BusinessStatus.available => 'On the Service Hub and in search.',
-        BusinessStatus.notApproved => 'Not approved: ${b.reviewNote ?? 'no reason given'}. Edit it to send it again.',
+        BusinessStatus.notApproved =>
+          'Not approved: ${_ended(b.reviewNote ?? 'no reason given')} Edit it to send it again.',
         BusinessStatus.unlisted => 'Delisted.',
       };
+
+  /// [words] ending in one full stop, whether or not staff typed one (it read "like this one.. Edit it").
+  static String _ended(String words) {
+    final String trimmed = words.trimRight();
+    return RegExp(r'[.!?]$').hasMatch(trimmed) ? trimmed : '$trimmed.';
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../glass/glass.dart';
 import '../glass/lcm_glass.dart';
+import '../router/leave_page.dart';
 import '../theme/app_tokens.dart';
 import 'chrome_backing.dart';
 
@@ -58,7 +59,7 @@ class PushedPage extends StatelessWidget {
                 key: const Key('page-back'),
                 label: 'Back',
                 icon: AppIcons.back,
-                onPressed: () => Navigator.of(context).maybePop(),
+                onPressed: () => leavePage(context),
               ),
           trailing: trailing,
         ),

@@ -22,6 +22,7 @@ import 'package:lcm/features/messages/data/conversation.dart';
 import 'package:lcm/features/messages/data/demo_peers.dart';
 import 'package:lcm/features/messages/data/messages_repository.dart';
 import 'package:lcm/features/messages/presentation/conversation_screen.dart';
+import 'package:lcm/features/notifications/data/app_notification.dart';
 import 'package:lcm/features/notifications/data/notifications_repository.dart';
 import 'package:lcm/features/notifications/presentation/notification_banner.dart';
 import 'package:lcm/features/settings/data/notification_settings.dart';
@@ -385,7 +386,8 @@ void main() {
     await tester.pumpAndSettle();
     await _tapKey(tester, 'shell-notifications');
     expect(find.textContaining('New · '), findsNWidgets(2));
-    final String first = store.state.first.id;
+    // Yoni's first (the store starts with the demo business owner's made-up notifications, which are not his).
+    final String first = store.state.firstWhere((AppNotification n) => n.recipientId == demoStudentId).id;
     await _tapKey(tester, 'notification-$first');
     expect(find.byType(ListingDetailScreen), findsOneWidget);
     await _tapKey(tester, 'page-back');

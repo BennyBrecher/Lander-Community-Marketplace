@@ -22,6 +22,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/demo/outcome.dart';
 import '../../../core/glass/glass.dart';
 import '../../../core/glass/lcm_glass.dart';
+import '../../../core/router/leave_page.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/chrome_backing.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -195,7 +196,7 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
           context,
           message: _isEdit ? 'Saved. The note on the Bounty Board shows the change.' : bountyPostedWords,
         );
-        Navigator.of(context).pop();
+        leavePage(context);
       case Invalid(:final Map<String, String> problems):
         playHaptic(ref, Haptic.error);
         final Map<BountyField, String> byField = <BountyField, String>{
@@ -286,7 +287,7 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
           leading: LcmGlassTextButton(
             key: const Key('bounty-cancel'),
             label: 'Cancel',
-            onPressed: () => Navigator.of(context).maybePop(),
+            onPressed: () => leavePage(context),
           ),
         ),
         bottomBar: FormSubmitBar(

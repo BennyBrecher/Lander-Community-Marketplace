@@ -7,6 +7,11 @@ import 'package:flutter/foundation.dart';
 
 import '../../settings/data/notification_settings.dart';
 
+/// The first line of the notification a service's owner gets when college staff approve it, and when they turn it
+/// down. Written once: the review writes them, and the owner's business dashboard tells the two apart by them.
+const String serviceApprovedTitle = 'Your service was approved';
+const String serviceNotApprovedTitle = 'Your service was not approved';
+
 @immutable
 class AppNotification {
   const AppNotification({

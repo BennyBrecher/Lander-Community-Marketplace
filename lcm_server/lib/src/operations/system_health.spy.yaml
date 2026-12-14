@@ -1,0 +1,17 @@
+# The developer dashboard's health card: the server itself, its database, Keycloak, the build and the certificate.
+class: SystemHealth
+fields:
+  serverStartedAt: DateTime
+  # The commit this server image was built from; null on a laptop.
+  deployedCommit: String?
+  # The newest commit on GitHub's main branch; null when GitHub could not be asked.
+  latestCommit: String?
+  databaseOk: bool
+  databaseMs: int?
+  databaseVersion: String?
+  databaseSizeBytes: int?
+  migrationVersion: String?
+  keycloakOk: bool
+  keycloakMs: int?
+  # When the site's HTTPS certificate runs out; Caddy renews it about a month before.
+  certificateExpiresAt: DateTime?

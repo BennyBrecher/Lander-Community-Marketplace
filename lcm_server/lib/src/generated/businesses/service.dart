@@ -24,10 +24,14 @@ abstract class Service
     required this.name,
     required this.description,
     this.contactNote,
+    this.priceNote,
+    this.hours,
+    this.area,
     this.posterPhotoId,
     _ivw3jc13.ServiceStatus? status,
     this.reviewedBy,
     this.reviewedAt,
+    this.reviewNote,
     this.unlistedAt,
     this.deleteAfter,
     DateTime? createdAt,
@@ -42,10 +46,14 @@ abstract class Service
     required String name,
     required String description,
     String? contactNote,
+    String? priceNote,
+    String? hours,
+    String? area,
     int? posterPhotoId,
     _ivw3jc13.ServiceStatus? status,
     int? reviewedBy,
     DateTime? reviewedAt,
+    String? reviewNote,
     DateTime? unlistedAt,
     DateTime? deleteAfter,
     DateTime? createdAt,
@@ -60,6 +68,9 @@ abstract class Service
       name: jsonSerialization['name'] as String,
       description: jsonSerialization['description'] as String,
       contactNote: jsonSerialization['contactNote'] as String?,
+      priceNote: jsonSerialization['priceNote'] as String?,
+      hours: jsonSerialization['hours'] as String?,
+      area: jsonSerialization['area'] as String?,
       posterPhotoId: jsonSerialization['posterPhotoId'] as int?,
       status: jsonSerialization['status'] == null
           ? null
@@ -70,6 +81,7 @@ abstract class Service
       reviewedAt: jsonSerialization['reviewedAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['reviewedAt']),
+      reviewNote: jsonSerialization['reviewNote'] as String?,
       unlistedAt: jsonSerialization['unlistedAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['unlistedAt']),
@@ -103,6 +115,12 @@ abstract class Service
 
   String? contactNote;
 
+  String? priceNote;
+
+  String? hours;
+
+  String? area;
+
   int? posterPhotoId;
 
   _ivw3jc13.ServiceStatus status;
@@ -110,6 +128,8 @@ abstract class Service
   int? reviewedBy;
 
   DateTime? reviewedAt;
+
+  String? reviewNote;
 
   DateTime? unlistedAt;
 
@@ -131,10 +151,14 @@ abstract class Service
     String? name,
     String? description,
     String? contactNote,
+    String? priceNote,
+    String? hours,
+    String? area,
     int? posterPhotoId,
     _ivw3jc13.ServiceStatus? status,
     int? reviewedBy,
     DateTime? reviewedAt = const _is.$UndefinedDateTime(),
+    String? reviewNote,
     DateTime? unlistedAt = const _is.$UndefinedDateTime(),
     DateTime? deleteAfter = const _is.$UndefinedDateTime(),
     DateTime? createdAt,
@@ -150,10 +174,14 @@ abstract class Service
       'name': name,
       'description': description,
       if (contactNote != null) 'contactNote': contactNote,
+      if (priceNote != null) 'priceNote': priceNote,
+      if (hours != null) 'hours': hours,
+      if (area != null) 'area': area,
       if (posterPhotoId != null) 'posterPhotoId': posterPhotoId,
       'status': status.toJson(),
       if (reviewedBy != null) 'reviewedBy': reviewedBy,
       if (reviewedAt != null) 'reviewedAt': reviewedAt?.toJson(),
+      if (reviewNote != null) 'reviewNote': reviewNote,
       if (unlistedAt != null) 'unlistedAt': unlistedAt?.toJson(),
       if (deleteAfter != null) 'deleteAfter': deleteAfter?.toJson(),
       'createdAt': createdAt.toJson(),
@@ -204,10 +232,14 @@ class _ServiceImpl extends Service {
     required String name,
     required String description,
     String? contactNote,
+    String? priceNote,
+    String? hours,
+    String? area,
     int? posterPhotoId,
     _ivw3jc13.ServiceStatus? status,
     int? reviewedBy,
     DateTime? reviewedAt,
+    String? reviewNote,
     DateTime? unlistedAt,
     DateTime? deleteAfter,
     DateTime? createdAt,
@@ -219,10 +251,14 @@ class _ServiceImpl extends Service {
          name: name,
          description: description,
          contactNote: contactNote,
+         priceNote: priceNote,
+         hours: hours,
+         area: area,
          posterPhotoId: posterPhotoId,
          status: status,
          reviewedBy: reviewedBy,
          reviewedAt: reviewedAt,
+         reviewNote: reviewNote,
          unlistedAt: unlistedAt,
          deleteAfter: deleteAfter,
          createdAt: createdAt,
@@ -240,10 +276,14 @@ class _ServiceImpl extends Service {
     String? name,
     String? description,
     Object? contactNote = _Undefined,
+    Object? priceNote = _Undefined,
+    Object? hours = _Undefined,
+    Object? area = _Undefined,
     Object? posterPhotoId = _Undefined,
     _ivw3jc13.ServiceStatus? status,
     Object? reviewedBy = _Undefined,
     DateTime? reviewedAt = const _is.$UndefinedDateTime(),
+    Object? reviewNote = _Undefined,
     DateTime? unlistedAt = const _is.$UndefinedDateTime(),
     DateTime? deleteAfter = const _is.$UndefinedDateTime(),
     DateTime? createdAt,
@@ -256,12 +296,16 @@ class _ServiceImpl extends Service {
       name: name ?? this.name,
       description: description ?? this.description,
       contactNote: contactNote is String? ? contactNote : this.contactNote,
+      priceNote: priceNote is String? ? priceNote : this.priceNote,
+      hours: hours is String? ? hours : this.hours,
+      area: area is String? ? area : this.area,
       posterPhotoId: posterPhotoId is int? ? posterPhotoId : this.posterPhotoId,
       status: status ?? this.status,
       reviewedBy: reviewedBy is int? ? reviewedBy : this.reviewedBy,
       reviewedAt: reviewedAt is _is.UndefinedSentinel
           ? this.reviewedAt
           : reviewedAt,
+      reviewNote: reviewNote is String? ? reviewNote : this.reviewNote,
       unlistedAt: unlistedAt is _is.UndefinedSentinel
           ? this.unlistedAt
           : unlistedAt,
@@ -306,6 +350,21 @@ class ServiceUpdateTable extends _is.UpdateTable<ServiceTable> {
     value,
   );
 
+  _is.ColumnValue<String, String> priceNote(String? value) => _is.ColumnValue(
+    table.priceNote,
+    value,
+  );
+
+  _is.ColumnValue<String, String> hours(String? value) => _is.ColumnValue(
+    table.hours,
+    value,
+  );
+
+  _is.ColumnValue<String, String> area(String? value) => _is.ColumnValue(
+    table.area,
+    value,
+  );
+
   _is.ColumnValue<int, int> posterPhotoId(int? value) => _is.ColumnValue(
     table.posterPhotoId,
     value,
@@ -328,6 +387,11 @@ class ServiceUpdateTable extends _is.UpdateTable<ServiceTable> {
         table.reviewedAt,
         value,
       );
+
+  _is.ColumnValue<String, String> reviewNote(String? value) => _is.ColumnValue(
+    table.reviewNote,
+    value,
+  );
 
   _is.ColumnValue<DateTime, DateTime> unlistedAt(DateTime? value) =>
       _is.ColumnValue(
@@ -379,6 +443,19 @@ class ServiceTable extends _is.Table<int?> {
       this,
       fieldName: 'contactNote',
     );
+    priceNote = _is.ColumnString(
+      'price_note',
+      this,
+      fieldName: 'priceNote',
+    );
+    hours = _is.ColumnString(
+      'hours',
+      this,
+    );
+    area = _is.ColumnString(
+      'area',
+      this,
+    );
     posterPhotoId = _is.ColumnInt(
       'poster_photo_id',
       this,
@@ -399,6 +476,11 @@ class ServiceTable extends _is.Table<int?> {
       'reviewed_at',
       this,
       fieldName: 'reviewedAt',
+    );
+    reviewNote = _is.ColumnString(
+      'review_note',
+      this,
+      fieldName: 'reviewNote',
     );
     unlistedAt = _is.ColumnDateTime(
       'unlisted_at',
@@ -432,6 +514,12 @@ class ServiceTable extends _is.Table<int?> {
 
   late final _is.ColumnString contactNote;
 
+  late final _is.ColumnString priceNote;
+
+  late final _is.ColumnString hours;
+
+  late final _is.ColumnString area;
+
   late final _is.ColumnInt posterPhotoId;
 
   late final _is.ColumnEnum<_ivw3jc13.ServiceStatus> status;
@@ -439,6 +527,8 @@ class ServiceTable extends _is.Table<int?> {
   late final _is.ColumnInt reviewedBy;
 
   late final _is.ColumnDateTime reviewedAt;
+
+  late final _is.ColumnString reviewNote;
 
   late final _is.ColumnDateTime unlistedAt;
 
@@ -455,10 +545,14 @@ class ServiceTable extends _is.Table<int?> {
     name,
     description,
     contactNote,
+    priceNote,
+    hours,
+    area,
     posterPhotoId,
     status,
     reviewedBy,
     reviewedAt,
+    reviewNote,
     unlistedAt,
     deleteAfter,
     createdAt,

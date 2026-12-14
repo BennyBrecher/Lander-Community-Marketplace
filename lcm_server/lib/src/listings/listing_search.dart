@@ -2,6 +2,7 @@
 // titles weighted above descriptions, a misspelling fallback, filters, four sort orders and paging.
 import 'package:serverpod/serverpod.dart';
 
+import '../accounts/accounts_service.dart';
 import '../generated/protocol.dart';
 import '../shared/cursor.dart';
 import '../shared/rule_failure.dart';
@@ -65,9 +66,12 @@ class ListingSearch {
     await SchemaExtras.ensure(session);
 
     // Every value a student typed travels as a named parameter (@name), never pasted into the SQL text.
-    final parameters = <String, Object?>{'college': caller.collegeId};
+    final parameters = <String, Object?>{
+      'college': caller.marketCollegeId,
+    };
     final filters = <String>[
       // Tenant scoping: the college comes from the caller's own profile, never from the request (SDD 5.4).
+      // (A developer browsing another college from the dashboard is the one exception; see StudentMarket.)
       'l.college_id = @college',
       "l.status = 'available'",
     ];

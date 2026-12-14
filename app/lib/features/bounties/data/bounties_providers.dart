@@ -10,10 +10,12 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/backend/backend.dart';
 import '../../../core/demo/demo_clock.dart';
 import '../../auth/data/account.dart';
 import '../../auth/data/session.dart';
 import '../../auth/data/tenants.dart';
+import 'bounties_repository.dart';
 import 'bounty.dart';
 import 'demo_bounties.dart';
 
@@ -21,9 +23,12 @@ import 'demo_bounties.dart';
 /// wall clock, which freezes this too.
 final Provider<DateTime> bountiesLaunchTimeProvider = Provider<DateTime>((Ref ref) => ref.read(wallClockProvider)());
 
-/// Where the demo posts come from. Later the AWS-backed repository replaces this one line.
-final Provider<DemoBountiesRepository> bountiesRepositoryProvider = Provider<DemoBountiesRepository>(
-  (Ref ref) => DemoBountiesRepository(launchedAt: ref.watch(bountiesLaunchTimeProvider)),
+/// Where the posts come from: the demo posts, or in the server build none yet (Looking For has no server half), so no
+/// made-up post reaches the live app. Later the AWS-backed repository replaces the server side.
+final Provider<BountiesRepository> bountiesRepositoryProvider = Provider<BountiesRepository>(
+  (Ref ref) => usesServer
+      ? const NotConnectedBountiesRepository()
+      : DemoBountiesRepository(launchedAt: ref.watch(bountiesLaunchTimeProvider)),
 );
 
 /// Posts written on this phone since the app opened, newest first: the ones posted here, and a copy of every post

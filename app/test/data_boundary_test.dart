@@ -1,8 +1,9 @@
 // Keeps LCM's two kinds of data apart (AGENTS.md rule 7): `flutter test` FAILS if listings and businesses reach each
 // other, if a FRAME (Bookmarks, Account, the admin dashboard), the Chats and Bounty Board tabs or the notifications
 // reach either, if
-// anything but the router reaches both, if the people data (accounts, colleges), the demo stand-ins or the shared
-// corkboard reach any feature, if the corkboard names a listing's page, or if either side's stored data is touched from outside it.
+// anything but the router reaches both, if the people data (accounts, colleges), the demo stand-ins, the shared
+// corkboard or the dashboards' shared kit reach any feature, if a businesses file reaches the staff dashboards, if
+// the corkboard names a listing's page, or if either side's stored data is touched from outside it.
 // It reads the source files as text; it does not run the app.
 //
 // Why: items for sale (listings) and student-run services (businesses) are different things. Benny's rule is that
@@ -70,6 +71,14 @@ const String demoDir = 'lib/core/demo/';
 /// The corkboard drawing both boards share: the Service Hub (businesses) and the Bounty Board (bounties). It was moved
 /// out of the businesses world in slice 5 so the Bounty Board could use it, so it imports no feature at all.
 const String corkboardDir = 'lib/core/widgets/corkboard/';
+
+/// The dashboards' shared pieces: the staff and developer dashboards (features/admin) and a student's business
+/// dashboard (features/businesses) both draw with them. They were moved out of features/admin so the businesses
+/// world could use them without importing a frame, so this folder imports no feature at all.
+const String dashboardKitDir = 'lib/core/widgets/dashboard/';
+
+/// The staff and developer dashboards. A frame: it imports neither world, and neither world's dashboard imports it.
+const String adminDir = 'lib/features/admin/';
 
 /// The start of every key each side stores on the phone ("lcm.listings.saved_ids", "lcm.businesses.bookmarked_ids").
 const String listingsKeyPrefix = 'lcm.listings.';
@@ -278,6 +287,10 @@ void main() {
     expect(graph[routerFile], contains('lib/features/listings/data/listing_suggestions.dart'));
     expect(graph[routerFile], contains('lib/features/businesses/data/service_suggestions.dart'));
     expect(graph[routerFile], contains('lib/features/bounties/presentation/post_bounty_screen.dart'));
+    // Both kinds of dashboard really draw with the shared kit (so the checks on that folder guard a live route).
+    expect(findCrossing(graph, businessesDir, dashboardKitDir), isNotNull, reason: 'the business dashboard uses the kit');
+    expect(findCrossing(graph, adminDir, dashboardKitDir), isNotNull, reason: 'the staff dashboards use the kit');
+    expect(graph[routerFile], contains('lib/features/businesses/presentation/business_dashboard_screen.dart'));
     // The router is known to reach businesses, so a feature importing the router WOULD be caught.
     expect(findCrossing(graph, 'lib/core/router/', businessesDir), isNotNull);
     // Each word search finds its words where they are allowed, so a misspelt pattern cannot pass quietly.
@@ -373,6 +386,17 @@ void main() {
     });
     expect(featuresReachedFrom(cork, corkboardDir), isNotEmpty);
 
+    // (I) The dashboards' shared kit importing a feature, even through a helper, is caught; and so is a businesses
+    // file importing one of the staff dashboards' own files.
+    final Map<String, Set<String>> kit = importGraph(<String, String>{
+      '${dashboardKitDir}dashboard_parts.dart': "import 'helper.dart';",
+      '${dashboardKitDir}helper.dart': "import '../../../features/admin/data/admin_models.dart';",
+      '${businessesDir}presentation/business_dashboard_screen.dart':
+          "import '../../admin/presentation/dashboard_parts.dart';",
+    });
+    expect(featuresReachedFrom(kit, dashboardKitDir), isNotEmpty);
+    expect(findCrossing(kit, businessesDir, adminDir), isNotNull);
+
     // And a comment line that only NAMES a rule is not a crossing.
     expect(businessesNamingListingPages(<String, String>{board: withoutCommentLines('// never RoutePaths.listing')}),
         isEmpty);
@@ -424,6 +448,18 @@ void main() {
     expect(graph.keys.where((String f) => f.startsWith(corkboardDir)), isNotEmpty);
     final List<String> found = featuresReachedFrom(graph, corkboardDir);
     expect(found, isEmpty, reason: 'the shared corkboard reaches a feature via:\n${found.join('\n')}');
+  });
+
+  test('nothing under $dashboardKitDir imports any feature (every dashboard draws with it)', () {
+    expect(graph.keys.where((String f) => f.startsWith(dashboardKitDir)), isNotEmpty);
+    final List<String> found = featuresReachedFrom(graph, dashboardKitDir);
+    expect(found, isEmpty, reason: 'the dashboards\' shared kit reaches a feature via:\n${found.join('\n')}');
+  });
+
+  test('nothing under $businessesDir imports $adminDir (the business dashboard uses the shared kit, never the staff '
+      "dashboards' own files or data)", () {
+    final List<String>? chain = findCrossing(graph, businessesDir, adminDir);
+    expect(chain, isNull, reason: 'businesses reach the staff dashboards via: ${chain?.join(' -> ')}');
   });
 
   test('nothing under $demoDir imports any feature (the demo stand-ins serve listings and businesses alike)', () {

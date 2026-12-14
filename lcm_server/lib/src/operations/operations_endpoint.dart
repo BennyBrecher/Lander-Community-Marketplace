@@ -1,8 +1,12 @@
-// The public part of the Operations endpoints (SDD table T-api): getSystemStatus, behind the "Are We Online"
-// page. The developer-only database start, stop and record tools are not built yet.
+// The public part of the Operations endpoints (SDD table T-api): getSystemStatus and startDatabase, behind
+// the status page. Both must work exactly when sign-in does not, so neither asks for one. Everything else
+// about operations needs a developer and lives in admin/admin_endpoint.dart.
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
+import '../shared/guard.dart';
+import '../shared/rule_failure.dart';
+import 'ops_service.dart';
 
 class OperationsEndpoint extends Endpoint {
   /// Anyone may ask, signed in or not: the status page must work exactly when sign-in may not.
@@ -28,4 +32,21 @@ class OperationsEndpoint extends Endpoint {
       checkedAt: DateTime.now().toUtc(),
     );
   }
+
+  /// Starts a stopped database server. It asks for the start passphrase instead of a sign-in, because
+  /// while the database is stopped nobody can sign in (ops_service.dart explains). Answers the database
+  /// server's status: "starting" right after, "available" a few minutes later. Calling it again while the
+  /// server is starting or running changes nothing.
+  Future<DatabaseActionResult> startDatabase(
+    Session session,
+    String passphrase,
+  ) => guard(
+    session,
+    'startDatabase',
+    onFailure: (outcome) => DatabaseActionResult(outcome: outcome),
+    body: () async => DatabaseActionResult(
+      outcome: successOutcome(),
+      status: await OpsService.instance.startDatabase(session, passphrase),
+    ),
+  );
 }

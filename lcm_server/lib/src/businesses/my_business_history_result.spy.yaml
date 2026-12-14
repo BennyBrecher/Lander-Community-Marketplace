@@ -1,0 +1,5 @@
+# The answer of getMyBusinessHistory, or null history when the call was refused.
+class: MyBusinessHistoryResult
+fields:
+  outcome: Outcome
+  history: MyBusinessHistory?

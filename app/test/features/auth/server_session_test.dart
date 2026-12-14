@@ -6,8 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/core/backend/sign_in_gateway.dart';
 import 'package:lcm/core/demo/outcome.dart';
+import 'package:lcm/core/storage/preferences.dart';
 import 'package:lcm/features/auth/data/account.dart';
 import 'package:lcm/features/auth/data/server_session.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const SignedIn _sara = SignedIn(
   subject: '7d0c',
@@ -50,9 +52,14 @@ class _FakeGateway implements SignInGateway {
   @override
   Stream<SignedIn?> get changes => _news.stream;
 
+  /// The address each sign-in was asked to come back to (null: the page the browser is on).
+  final List<Uri?> returnedTo = <Uri?>[];
+
   @override
-  Future<void> signIn({bool createAccount = false, Uri? returnTo}) async =>
-      calls.add(createAccount ? 'sign-up' : 'sign-in');
+  Future<void> signIn({bool createAccount = false, Uri? returnTo}) async {
+    calls.add(createAccount ? 'sign-up' : 'sign-in');
+    returnedTo.add(returnTo);
+  }
 
   @override
   Future<void> signOut() async {
@@ -89,11 +96,16 @@ class _FakeProfiles implements ProfileService {
   }
 }
 
+/// The pretend browser storage of the test that is running. The session keeps one note in it: where to come back to
+/// after "Sign in again".
+late SharedPreferences _prefs;
+
 ProviderContainer _container(_FakeGateway gateway, _FakeProfiles profiles) {
   final ProviderContainer container = ProviderContainer(
     overrides: [
       signInGatewayProvider.overrideWithValue(gateway),
       profileServiceProvider.overrideWithValue(profiles),
+      sharedPreferencesProvider.overrideWithValue(_prefs),
     ],
   );
   addTearDown(container.dispose);
@@ -106,6 +118,11 @@ ProviderContainer _container(_FakeGateway gateway, _FakeProfiles profiles) {
 Future<void> _settle() => Future<void>.delayed(Duration.zero);
 
 void main() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    _prefs = await SharedPreferences.getInstance();
+  });
+
   const ProfileFound found =
       ProfileFound(account: _saraAccount, onboarded: true, collegeName: 'Lander College for Men');
   const ProfileFound notOnboarded =
@@ -226,6 +243,81 @@ void main() {
 
     gateway.tell(_sara);
     await _settle();
+    expect(c.read(serverSessionProvider).step, SignInStep.ready);
+  });
+
+  // ─── The dashboards' additions: browsing another college, and "Sign in again" ──────────────────────────────────
+
+  test('refreshProfile takes the new profile without ever leaving "ready" (so the router moves nothing)', () async {
+    final _FakeProfiles profiles = _FakeProfiles(found);
+    final ProviderContainer c = _container(_FakeGateway(remembered: _sara), profiles);
+    await _settle();
+    expect(c.read(serverSessionProvider).viewingCollegeName, isNull);
+
+    final List<SignInStep> steps = <SignInStep>[];
+    c.listen(serverSessionProvider, (_, ServerSessionState s) => steps.add(s.step));
+    // A developer started browsing the test-data college: the server's profile now names it.
+    profiles.answer = const ProfileFound(
+      account: _saraAccount,
+      onboarded: true,
+      collegeName: 'Lander College for Men',
+      viewingCollegeName: 'LCM Test Data College',
+    );
+    await c.read(serverSessionProvider.notifier).refreshProfile();
+    expect(c.read(serverSessionProvider).viewingCollegeName, 'LCM Test Data College');
+    expect(steps, <SignInStep>[SignInStep.ready], reason: 'never "loading" in between');
+
+    // An answer that is not a profile (the request did not get through) changes nothing.
+    profiles.answer = const ProfileUnavailable(Failed(FailureReason.noConnection));
+    await c.read(serverSessionProvider.notifier).refreshProfile();
+    expect(c.read(serverSessionProvider).step, SignInStep.ready);
+    expect(c.read(serverSessionProvider).viewingCollegeName, 'LCM Test Data College');
+  });
+
+  test('"Sign in again" signs out, then opens the sign-in page with the address to come back to', () async {
+    final _FakeGateway gateway = _FakeGateway(remembered: _sara);
+    final ProviderContainer c = _container(gateway, _FakeProfiles(found));
+    await _settle();
+    final Uri dashboard = Uri.parse('https://lcm.test/#/dev');
+
+    await c.read(serverSessionProvider.notifier).signInAgain(returnTo: dashboard);
+    expect(gateway.calls.sublist(1), <String>['sign-out', 'sign-in']);
+    expect(gateway.returnedTo.single, dashboard);
+    expect(c.read(serverSessionProvider).step, SignInStep.signedOut);
+    // The note is used once: a later plain sign-in comes back to the page the browser is on.
+    expect(_prefs.getString(signInAgainKey), isNull);
+    await c.read(serverSessionProvider.notifier).signIn();
+    expect(gateway.returnedTo.last, isNull);
+  });
+
+  test('a browser that comes back signed out with a fresh "Sign in again" note opens the sign-in page at once', () async {
+    // What a browser leaves behind: the note written before the page left to sign out.
+    await _prefs.setString(signInAgainKey, '${DateTime.now().millisecondsSinceEpoch}|https://lcm.test/#/dev');
+    final _FakeGateway gateway = _FakeGateway();
+    _container(gateway, _FakeProfiles(found));
+    await _settle();
+    expect(gateway.calls, <String>['start', 'sign-in']);
+    expect(gateway.returnedTo.single, Uri.parse('https://lcm.test/#/dev'));
+    expect(_prefs.getString(signInAgainKey), isNull);
+  });
+
+  test('an old "Sign in again" note is forgotten: nobody is sent to the sign-in page by surprise', () async {
+    final int longAgo = DateTime.now().subtract(signInAgainLife * 3).millisecondsSinceEpoch;
+    await _prefs.setString(signInAgainKey, '$longAgo|https://lcm.test/#/dev');
+    final _FakeGateway gateway = _FakeGateway();
+    final ProviderContainer c = _container(gateway, _FakeProfiles(found));
+    await _settle();
+    expect(gateway.calls, <String>['start']);
+    expect(c.read(serverSessionProvider).step, SignInStep.signedOut);
+    expect(_prefs.getString(signInAgainKey), isNull);
+  });
+
+  test('someone already signed in is not sent to sign in again by a leftover note', () async {
+    await _prefs.setString(signInAgainKey, '${DateTime.now().millisecondsSinceEpoch}|https://lcm.test/#/dev');
+    final _FakeGateway gateway = _FakeGateway(remembered: _sara);
+    final ProviderContainer c = _container(gateway, _FakeProfiles(found));
+    await _settle();
+    expect(gateway.calls, <String>['start']);
     expect(c.read(serverSessionProvider).step, SignInStep.ready);
   });
 }

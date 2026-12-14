@@ -1,0 +1,7 @@
+# The answer of listReviewQueue.
+class: ReviewQueueResult
+fields:
+  outcome: Outcome
+  services: List<ReviewServiceRow>
+  # How many rows match in all; more than the list holds when the list was cut at 50.
+  total: int, default=0

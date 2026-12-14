@@ -1,0 +1,8 @@
+# The photo bucket's size, counted by listing its objects (up to the first few thousand).
+class: PhotoStorage
+fields:
+  bucket: String
+  objects: int
+  bytes: int
+  # True when the bucket holds more objects than were counted.
+  truncated: bool

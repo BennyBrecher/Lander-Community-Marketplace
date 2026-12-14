@@ -27,6 +27,7 @@ import 'package:lcm/features/bounties/data/simulated_claims.dart';
 import 'package:lcm/features/businesses/data/business.dart';
 import 'package:lcm/features/businesses/data/businesses_providers.dart';
 import 'package:lcm/features/businesses/data/service_suggestions.dart';
+import 'package:lcm/features/listings/data/category_providers.dart';
 import 'package:lcm/features/listings/data/listing_suggestions.dart';
 import 'package:lcm/features/listings/data/listings_providers.dart';
 import 'package:lcm/features/messages/data/chat_message.dart';
@@ -159,7 +160,7 @@ void main() {
         'only things the student can browse', (WidgetTester tester, ProviderContainer c) async {
       final List<String> words = suggestionWords('Calculus textbook for MAT 201');
       final List<MatchSuggestion> items =
-          suggestListings(c.read(browsableListingsProvider), words);
+          suggestListings(c.read(browsableListingsProvider), words, catalog: c.read(categoryCatalogProvider));
       final List<MatchSuggestion> services = suggestServices(c.read(browsableBusinessesProvider), words);
       expect(items.first.title, startsWith('Calculus'));
       expect(items.first.route, '/listing/${items.first.id}');
@@ -167,10 +168,21 @@ void main() {
       expect(services.map((MatchSuggestion s) => s.title), contains('Calc Clinic'));
       expect(services.first.route, startsWith('/service/'));
       // Nothing matching: nothing to suggest, so the request is posted at once.
-      expect(suggestListings(c.read(browsableListingsProvider), suggestionWords('zzzz qqqq')), isEmpty);
+      expect(
+        suggestListings(
+          c.read(browsableListingsProvider),
+          suggestionWords('zzzz qqqq'),
+          catalog: c.read(categoryCatalogProvider),
+        ),
+        isEmpty,
+      );
       // A Sample College listing is never suggested to a Lander student.
       expect(
-        suggestListings(c.read(browsableListingsProvider), suggestionWords('Sample College hoodie')),
+        suggestListings(
+          c.read(browsableListingsProvider),
+          suggestionWords('Sample College hoodie'),
+          catalog: c.read(categoryCatalogProvider),
+        ),
         isNot(contains(predicate<MatchSuggestion>((MatchSuggestion s) => s.title.contains('Sample College')))),
       );
     });

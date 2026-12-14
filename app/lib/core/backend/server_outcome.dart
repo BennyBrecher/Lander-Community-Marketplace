@@ -13,11 +13,15 @@
 //
 // A request that never got an answer at all becomes Failed too, by what went wrong on the way (SDD table T-cc1,
 // "Filtered networks"): no connection, a network filter answering in LCM's place, or LCM itself failing.
+//
+// Every Failed that can mean "LCM is not answering" is also reported to ServerTrouble (server_trouble.dart), which
+// the maintenance notice listens to.
 import 'dart:async';
 
 import 'package:lcm_client/lcm_client.dart' as api;
 
 import '../demo/outcome.dart';
+import 'server_trouble.dart';
 
 /// The field name an [Invalid] is filed under when Serverpod named none.
 const String wholeFormField = 'form';
@@ -42,7 +46,9 @@ Outcome outcomeFromCode(api.OutcomeCode code, String? reason, {String? field, St
       return NotAllowed(reason ?? 'This needs your approval first.');
     case api.OutcomeCode.temporary_failure:
       final bool slowDown = (reason ?? '').toLowerCase().startsWith('too many requests');
-      return Failed(slowDown ? FailureReason.tooManyRequests : FailureReason.serviceDown);
+      final FailureReason why = slowDown ? FailureReason.tooManyRequests : FailureReason.serviceDown;
+      ServerTrouble.report(why);
+      return Failed(why);
   }
 }
 
@@ -53,8 +59,15 @@ Outcome outcomeFromError(Object error) {
   return failureFromError(error);
 }
 
-/// Why a request that threw did not get through.
-Failed failureFromError(Object error) => switch (error) {
+/// Why a request that threw did not get through (and, when that can mean LCM is not answering, word of it to
+/// ServerTrouble).
+Failed failureFromError(Object error) {
+  final Failed failed = _failureOf(error);
+  ServerTrouble.report(failed.reason);
+  return failed;
+}
+
+Failed _failureOf(Object error) => switch (error) {
       // The request never reached LCM, or its answer never came back.
       api.ServerpodClientNetworkException() || TimeoutException() => const Failed(FailureReason.noConnection),
       // Something answered that is not LCM: a filter's block page where LCM's reply should be cannot be read as one.

@@ -1,0 +1,669 @@
+// Deleting a student, a listing, a service or a Looking For post, together with everything that hangs on it
+// (developer dashboard).
+//
+// LCM's tables point at each other with foreign keys that refuse to orphan a row: PostgreSQL will not delete
+// a student who still has a listing, or a listing that still has an auction. So a delete has to walk the
+// tables in order, children before parents. This file is that order, written once. The first time it was
+// done on the live database it was twelve statements typed by hand; this is the same walk, covering every
+// table, as one call.
+//
+// Every method here runs inside the caller's transaction and returns how many rows of each kind went. The
+// caller commits or rolls back. A preview is the same call with a rollback at the end, so the preview and the
+// real delete can never disagree, and a foreign key that this file forgot would fail the preview first.
+//
+// Policy, stated once:
+// - A conversation is deleted for BOTH sides when either side is deleted, with its messages. A thread with
+//   half its messages gone would not make sense to the student who stays.
+// - A student who has bid on someone else's auction is not deleted (see [studentsBlockedBy]): removing their
+//   bids would rewrite another student's auction. Their account is closed instead.
+// - Photo rows are deleted here; the files in the photo bucket are removed by the Photos module's sweep,
+//   which is not built yet. No photo row can exist until it is, so nothing is left behind today. A service's
+//   poster photo goes with the service.
+// - Bookmarks can point at listings and services only; a Looking For post has none to remove.
+import 'package:serverpod/serverpod.dart' hide Message;
+
+import '../generated/protocol.dart';
+
+class Purge {
+  const Purge();
+
+  /// Why these students cannot be deleted, as one plain sentence, or null when they can.
+  Future<String?> studentsBlockedBy(
+    Session session,
+    Transaction tx,
+    Set<int> studentIds,
+  ) async {
+    if (studentIds.isEmpty) return null;
+    final ownListings = await _ids<Listing>(
+      await Listing.db.find(
+        session,
+        where: (t) => t.sellerId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    final ownAuctions = ownListings.isEmpty
+        ? <int>{}
+        : await _ids<Auction>(
+            await Auction.db.find(
+              session,
+              where: (t) => t.listingId.inSet(ownListings),
+              transaction: tx,
+            ),
+          );
+    final foreignBids = await Bid.db.count(
+      session,
+      where: (t) => ownAuctions.isEmpty
+          ? t.bidderId.inSet(studentIds)
+          : t.bidderId.inSet(studentIds) & t.auctionId.notInSet(ownAuctions),
+      transaction: tx,
+    );
+    if (foreignBids > 0) {
+      return 'This student has bid on another student\'s auction. Deleting '
+          'them would rewrite that auction, so close the account instead.';
+    }
+    final foreignLeads = await Auction.db.count(
+      session,
+      where: (t) {
+        final involved =
+            t.leaderId.inSet(studentIds) | t.winnerId.inSet(studentIds);
+        return ownAuctions.isEmpty
+            ? involved
+            : involved & t.id.notInSet(ownAuctions);
+      },
+      transaction: tx,
+    );
+    if (foreignLeads > 0) {
+      return 'This student is leading or has won another student\'s '
+          'auction, so close the account instead.';
+    }
+    return null;
+  }
+
+  /// Deletes [studentIds] and everything that belongs to them. Call [studentsBlockedBy] first.
+  Future<List<PurgeCount>> students(
+    Session session,
+    Transaction tx,
+    Set<int> studentIds,
+  ) async {
+    final counts = _Counts();
+    if (studentIds.isEmpty) return counts.list;
+
+    // 1. What they posted: listings, services, Looking For posts. Each takes its own children with it.
+    final listings = await _ids<Listing>(
+      await Listing.db.find(
+        session,
+        where: (t) => t.sellerId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    await _listings(session, tx, listings, counts);
+
+    final services = await _ids<Service>(
+      await Service.db.find(
+        session,
+        where: (t) => t.ownerId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    await _services(session, tx, services, counts);
+
+    final posts = await _ids<LookingForPost>(
+      await LookingForPost.db.find(
+        session,
+        where: (t) => t.requesterId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    await _lookingForPosts(session, tx, posts, counts);
+
+    // 2. Every conversation they took part in, for both sides.
+    final conversations = (await ConversationParticipant.db.find(
+      session,
+      where: (t) => t.studentId.inSet(studentIds),
+      transaction: tx,
+    )).map((p) => p.conversationId).toSet();
+    await _conversations(session, tx, conversations, counts);
+
+    // 3. Their traces on other students' things. Each line is a table that points at student.
+    counts.add(
+      'bounty claims',
+      await BountyClaim.db.deleteWhere(
+        session,
+        where: (t) => t.claimantId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'notifications',
+      await Notification.db.deleteWhere(
+        session,
+        where: (t) =>
+            t.recipientId.inSet(studentIds) | t.actorId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'agent bid requests',
+      await BidRequest.db.deleteWhere(
+        session,
+        where: (t) => t.studentId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'agent bid limits',
+      await AuctionBidGrant.db.deleteWhere(
+        session,
+        where: (t) => t.studentId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'agent audit lines',
+      await AgentAudit.db.deleteWhere(
+        session,
+        where: (t) => t.studentId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'agent connections',
+      await AgentConnection.db.deleteWhere(
+        session,
+        where: (t) => t.studentId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'auction follows',
+      await AuctionFollow.db.deleteWhere(
+        session,
+        where: (t) => t.studentId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'listing views',
+      await ListingView.db.deleteWhere(
+        session,
+        where: (t) => t.studentId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'service views',
+      await ServiceView.db.deleteWhere(
+        session,
+        where: (t) => t.studentId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'bookmarks',
+      await Bookmark.db.deleteWhere(
+        session,
+        where: (t) => t.studentId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'interest scores',
+      await UserCategoryInterest.db.deleteWhere(
+        session,
+        where: (t) => t.studentId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'request records',
+      await IdempotencyRecord.db.deleteWhere(
+        session,
+        where: (t) => t.studentId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'notification settings',
+      await NotificationSetting.db.deleteWhere(
+        session,
+        where: (t) => t.studentId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'push subscriptions',
+      await PushSubscription.db.deleteWhere(
+        session,
+        where: (t) => t.studentId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+
+    // 4. Marks they left on rows that stay: who reviewed a service, who helped with a request, who last changed
+    //    a rule on the Rules page.
+    await Service.db.updateWhere(
+      session,
+      columnValues: (t) => [t.reviewedBy(null)],
+      where: (t) => t.reviewedBy.inSet(studentIds),
+      transaction: tx,
+      noReturn: true,
+    );
+    await LookingForPost.db.updateWhere(
+      session,
+      columnValues: (t) => [t.settledClaimantId(null)],
+      where: (t) => t.settledClaimantId.inSet(studentIds),
+      transaction: tx,
+      noReturn: true,
+    );
+    await Setting.db.updateWhere(
+      session,
+      columnValues: (t) => [t.updatedBy(null)],
+      where: (t) => t.updatedBy.inSet(studentIds),
+      transaction: tx,
+      noReturn: true,
+    );
+
+    // 5. Their photos. A profile picture is pointed at by the student row, so that pointer goes first.
+    await Student.db.updateWhere(
+      session,
+      columnValues: (t) => [t.avatarPhotoId(null)],
+      where: (t) => t.id.inSet(studentIds) & t.avatarPhotoId.notEquals(null),
+      transaction: tx,
+      noReturn: true,
+    );
+    counts.add(
+      'photos',
+      await Photo.db.deleteWhere(
+        session,
+        where: (t) => t.ownerId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+
+    // 6. The students themselves, last: by now nothing points at them.
+    counts.add(
+      'students',
+      await Student.db.deleteWhere(
+        session,
+        where: (t) => t.id.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    return counts.list;
+  }
+
+  /// Deletes [listingIds] and everything that belongs to them.
+  Future<List<PurgeCount>> listings(
+    Session session,
+    Transaction tx,
+    Set<int> listingIds,
+  ) async {
+    final counts = _Counts();
+    await _listings(session, tx, listingIds, counts);
+    return counts.list;
+  }
+
+  /// Deletes [serviceIds] and everything that belongs to them.
+  Future<List<PurgeCount>> services(
+    Session session,
+    Transaction tx,
+    Set<int> serviceIds,
+  ) async {
+    final counts = _Counts();
+    await _services(session, tx, serviceIds, counts);
+    return counts.list;
+  }
+
+  /// Deletes the Looking For posts [postIds] and everything that belongs to them.
+  Future<List<PurgeCount>> lookingForPosts(
+    Session session,
+    Transaction tx,
+    Set<int> postIds,
+  ) async {
+    final counts = _Counts();
+    await _lookingForPosts(session, tx, postIds, counts);
+    return counts.list;
+  }
+
+  Future<void> _listings(
+    Session session,
+    Transaction tx,
+    Set<int> listingIds,
+    _Counts counts,
+  ) async {
+    if (listingIds.isEmpty) return;
+
+    final auctions = await _ids<Auction>(
+      await Auction.db.find(
+        session,
+        where: (t) => t.listingId.inSet(listingIds),
+        transaction: tx,
+      ),
+    );
+    if (auctions.isNotEmpty) {
+      // A bid request can point at the bid it became, so requests go before bids.
+      counts.add(
+        'agent bid requests',
+        await BidRequest.db.deleteWhere(
+          session,
+          where: (t) => t.auctionId.inSet(auctions),
+          transaction: tx,
+        ),
+      );
+      counts.add(
+        'agent bid limits',
+        await AuctionBidGrant.db.deleteWhere(
+          session,
+          where: (t) => t.auctionId.inSet(auctions),
+          transaction: tx,
+        ),
+      );
+      counts.add(
+        'auction follows',
+        await AuctionFollow.db.deleteWhere(
+          session,
+          where: (t) => t.auctionId.inSet(auctions),
+          transaction: tx,
+        ),
+      );
+      counts.add(
+        'bids',
+        await Bid.db.deleteWhere(
+          session,
+          where: (t) => t.auctionId.inSet(auctions),
+          transaction: tx,
+        ),
+      );
+      counts.add(
+        'notifications',
+        await Notification.db.deleteWhere(
+          session,
+          where: (t) =>
+              t.subjectKind.equals(NotificationSubjectKind.auction) &
+              t.subjectId.inSet(auctions),
+          transaction: tx,
+        ),
+      );
+      counts.add(
+        'auctions',
+        await Auction.db.deleteWhere(
+          session,
+          where: (t) => t.id.inSet(auctions),
+          transaction: tx,
+        ),
+      );
+    }
+
+    final conversations = await _ids<Conversation>(
+      await Conversation.db.find(
+        session,
+        where: (t) =>
+            t.contextKind.equals(ConversationContextKind.listing) &
+            t.contextId.inSet(listingIds),
+        transaction: tx,
+      ),
+    );
+    await _conversations(session, tx, conversations, counts);
+
+    counts.add(
+      'listing views',
+      await ListingView.db.deleteWhere(
+        session,
+        where: (t) => t.listingId.inSet(listingIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'bookmarks',
+      await Bookmark.db.deleteWhere(
+        session,
+        where: (t) =>
+            t.targetKind.equals(BookmarkTargetKind.listing) &
+            t.targetId.inSet(listingIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'notifications',
+      await Notification.db.deleteWhere(
+        session,
+        where: (t) =>
+            t.subjectKind.equals(NotificationSubjectKind.listing) &
+            t.subjectId.inSet(listingIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'photos',
+      await Photo.db.deleteWhere(
+        session,
+        where: (t) => t.listingId.inSet(listingIds),
+        transaction: tx,
+      ),
+    );
+    // The listing's search row goes with it: a database trigger removes it (shared/schema_extras.dart).
+    counts.add(
+      'listings',
+      await Listing.db.deleteWhere(
+        session,
+        where: (t) => t.id.inSet(listingIds),
+        transaction: tx,
+      ),
+    );
+  }
+
+  Future<void> _services(
+    Session session,
+    Transaction tx,
+    Set<int> serviceIds,
+    _Counts counts,
+  ) async {
+    if (serviceIds.isEmpty) return;
+    final conversations = await _ids<Conversation>(
+      await Conversation.db.find(
+        session,
+        where: (t) =>
+            t.contextKind.equals(ConversationContextKind.service) &
+            t.contextId.inSet(serviceIds),
+        transaction: tx,
+      ),
+    );
+    await _conversations(session, tx, conversations, counts);
+    counts.add(
+      'service views',
+      await ServiceView.db.deleteWhere(
+        session,
+        where: (t) => t.serviceId.inSet(serviceIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'bookmarks',
+      await Bookmark.db.deleteWhere(
+        session,
+        where: (t) =>
+            t.targetKind.equals(BookmarkTargetKind.service) &
+            t.targetId.inSet(serviceIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'notifications',
+      await Notification.db.deleteWhere(
+        session,
+        where: (t) =>
+            t.subjectKind.equals(NotificationSubjectKind.service) &
+            t.subjectId.inSet(serviceIds),
+        transaction: tx,
+      ),
+    );
+    // The poster photo is pointed at BY the service, so the service goes first and its photo after.
+    final posters = <int>{
+      for (final service in await Service.db.find(
+        session,
+        where: (t) => t.id.inSet(serviceIds) & t.posterPhotoId.notEquals(null),
+        transaction: tx,
+      ))
+        service.posterPhotoId!,
+    };
+    counts.add(
+      'services',
+      await Service.db.deleteWhere(
+        session,
+        where: (t) => t.id.inSet(serviceIds),
+        transaction: tx,
+      ),
+    );
+    if (posters.isNotEmpty) {
+      counts.add(
+        'photos',
+        await Photo.db.deleteWhere(
+          session,
+          where: (t) =>
+              t.id.inSet(posters) &
+              t.purpose.equals(PhotoPurpose.service_poster),
+          transaction: tx,
+        ),
+      );
+    }
+  }
+
+  Future<void> _lookingForPosts(
+    Session session,
+    Transaction tx,
+    Set<int> postIds,
+    _Counts counts,
+  ) async {
+    if (postIds.isEmpty) return;
+    counts.add(
+      'bounty claims',
+      await BountyClaim.db.deleteWhere(
+        session,
+        where: (t) => t.postId.inSet(postIds),
+        transaction: tx,
+      ),
+    );
+    final conversations = await _ids<Conversation>(
+      await Conversation.db.find(
+        session,
+        where: (t) =>
+            t.contextKind.equals(ConversationContextKind.looking_for) &
+            t.contextId.inSet(postIds),
+        transaction: tx,
+      ),
+    );
+    await _conversations(session, tx, conversations, counts);
+    counts.add(
+      'notifications',
+      await Notification.db.deleteWhere(
+        session,
+        where: (t) =>
+            t.subjectKind.equals(NotificationSubjectKind.looking_for) &
+            t.subjectId.inSet(postIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'requests',
+      await LookingForPost.db.deleteWhere(
+        session,
+        where: (t) => t.id.inSet(postIds),
+        transaction: tx,
+      ),
+    );
+  }
+
+  Future<void> _conversations(
+    Session session,
+    Transaction tx,
+    Set<int> conversationIds,
+    _Counts counts,
+  ) async {
+    if (conversationIds.isEmpty) return;
+    // A bounty claim points at the message that made it. Claims are few, so they are read and matched here
+    // instead of reading every message of these conversations.
+    final claims = await BountyClaim.db.find(session, transaction: tx);
+    if (claims.isNotEmpty) {
+      final theirMessages = await _ids<Message>(
+        await Message.db.find(
+          session,
+          where: (t) =>
+              t.id.inSet(<int>{for (final c in claims) c.messageId}) &
+              t.conversationId.inSet(conversationIds),
+          transaction: tx,
+        ),
+      );
+      if (theirMessages.isNotEmpty) {
+        counts.add(
+          'bounty claims',
+          await BountyClaim.db.deleteWhere(
+            session,
+            where: (t) => t.messageId.inSet(theirMessages),
+            transaction: tx,
+          ),
+        );
+      }
+    }
+    counts.add(
+      'notifications',
+      await Notification.db.deleteWhere(
+        session,
+        where: (t) =>
+            t.subjectKind.equals(NotificationSubjectKind.conversation) &
+            t.subjectId.inSet(conversationIds),
+        transaction: tx,
+      ),
+    );
+    // Message rows are not read back: their text has no business in the server's memory just to be counted.
+    final messages = await Message.db.count(
+      session,
+      where: (t) => t.conversationId.inSet(conversationIds),
+      transaction: tx,
+    );
+    await Message.db.deleteWhere(
+      session,
+      where: (t) => t.conversationId.inSet(conversationIds),
+      transaction: tx,
+      noReturn: true,
+    );
+    counts.addCount('messages', messages);
+    counts.add(
+      'conversation memberships',
+      await ConversationParticipant.db.deleteWhere(
+        session,
+        where: (t) => t.conversationId.inSet(conversationIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'conversations',
+      await Conversation.db.deleteWhere(
+        session,
+        where: (t) => t.id.inSet(conversationIds),
+        transaction: tx,
+      ),
+    );
+  }
+
+  Future<Set<int>> _ids<T extends TableRow<int?>>(List<T> rows) async => {
+    for (final row in rows) row.id!,
+  };
+}
+
+/// Adds up rows per kind, keeping the order in which each kind first appeared and leaving out zeros.
+class _Counts {
+  final Map<String, int> _byKind = {};
+
+  void add(String what, List<Object?> deleted) =>
+      addCount(what, deleted.length);
+
+  void addCount(String what, int rows) {
+    if (rows == 0) return;
+    _byKind[what] = (_byKind[what] ?? 0) + rows;
+  }
+
+  List<PurgeCount> get list => [
+    for (final entry in _byKind.entries)
+      PurgeCount(what: entry.key, rows: entry.value),
+  ];
+}

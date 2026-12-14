@@ -40,6 +40,11 @@ ENV serverid=default
 ENV logging=normal
 ENV role=monolith
 
+# Which commit this image was built from. The build on GitHub passes it in (--build-arg LCM_COMMIT=...), and
+# the developer dashboard shows it beside the newest commit on GitHub. Left out, the dashboard says "unknown".
+ARG LCM_COMMIT=""
+ENV LCM_COMMIT=$LCM_COMMIT
+
 # The few system libraries a compiled Dart program needs, taken from the Dart image.
 COPY --from=build /runtime/ /
 

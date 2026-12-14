@@ -1,5 +1,9 @@
-# Local development on a laptop. The API port is LCM's own (project-config.json, ports.api); Serverpod starts and
-# manages its own PostgreSQL in .serverpod/, so nothing else has to be installed or running.
+# Local development on a laptop. The API port is LCM's own (project-config.json, ports.api).
+#
+# The database is the PostgreSQL 18 that tool/postgres18.sh runs on this laptop, on LCM's own port
+# (project-config.json, ports.postgres_local); start it before the server. There is no dataPath here on purpose.
+# With one, Serverpod would start a PostgreSQL of its own, and Serverpod 4.1 can only start version 16, while RDS
+# runs 18.
 # The Insights server is left out on purpose: LCM does not use it, and it would need a second port.
 
 apiServer:
@@ -10,10 +14,9 @@ apiServer:
 
 database:
   host: localhost
-  port: 0
+  port: 43898
   name: lcm
   user: postgres
-  dataPath: .serverpod/development/pgdata
 
 maxRequestSize: 524288 # The largest request body allowed, in bytes.
 

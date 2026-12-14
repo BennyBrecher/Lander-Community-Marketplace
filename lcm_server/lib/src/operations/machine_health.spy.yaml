@@ -1,0 +1,9 @@
+# The EC2 machine LCM runs on, read from CloudWatch. The dashboard never stops or starts it (SDD 12).
+class: MachineHealth
+fields:
+  instanceId: String?
+  # True when AWS's own status checks failed in the last ten minutes.
+  statusCheckFailed: bool?
+  # A burstable machine spends credits when busy; near zero it is throttled.
+  cpuCreditBalance: double?
+  cpuPercent: double?

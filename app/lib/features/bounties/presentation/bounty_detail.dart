@@ -18,6 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/glass/lcm_glass.dart';
+import '../../../core/router/leave_page.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/account_avatar.dart';
@@ -138,7 +139,7 @@ class BountyDetail extends ConsumerWidget {
             excludeSemantics: true,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => Navigator.of(context).maybePop(),
+              onTap: () => leavePage(context, orElse: RoutePaths.bounties),
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
                 child: const ColoredBox(color: AppBoard.flyerDim),
@@ -179,7 +180,7 @@ class BountyDetail extends ConsumerWidget {
             label: 'Close',
             icon: AppIcons.close,
             scheme: GlassScheme.board,
-            onPressed: () => Navigator.of(context).maybePop(),
+            onPressed: () => leavePage(context, orElse: RoutePaths.bounties),
           ),
         ),
       ],

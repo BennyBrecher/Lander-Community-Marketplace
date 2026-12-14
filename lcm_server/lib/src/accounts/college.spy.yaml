@@ -8,6 +8,9 @@ fields:
   shortName: String, column=short_name
   # The SDD draws this as text[]; Serverpod stores a list as a JSON column.
   emailDomains: List<String>, column=email_domains
+  # True for the demo college: nobody can sign up into it, and the developer dashboard loads and clears its
+  # content. Populate and Clear refuse to touch a college where this is false.
+  isDemo: bool, default=false, column=is_demo
   createdAt: DateTime, default=now, column=created_at
 indexes:
   college_short_name_idx:

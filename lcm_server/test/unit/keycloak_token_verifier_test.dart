@@ -113,6 +113,47 @@ void main() {
       expect(claims.sessionId, 'session-1');
     });
 
+    test('when the token carries realm roles and a sign-in time then both '
+        'are read, for the developer dashboard\'s two rules', () async {
+      final signedInAt = DateTime.utc(2026, 11, 30, 11, 58);
+      final claims = await newVerifier().verify(
+        token(
+          extra: {
+            'realm_access': {
+              'roles': ['default-roles-lcm', 'lcm-developer'],
+            },
+            'auth_time': signedInAt.millisecondsSinceEpoch ~/ 1000,
+          },
+        ),
+      );
+      expect(claims!.realmRoles, containsAll(['lcm-developer']));
+      expect(claims.authenticatedAt, signedInAt);
+    });
+
+    test('when the token carries neither then the roles are empty and the '
+        'sign-in time is unknown', () async {
+      final claims = await newVerifier().verify(token());
+      expect(claims!.realmRoles, isEmpty);
+      expect(claims.authenticatedAt, isNull);
+    });
+
+    test('when realm_access is not the shape Keycloak sends then no role '
+        'is read from it', () async {
+      for (final odd in [
+        'lcm-developer',
+        ['lcm-developer'],
+        {'roles': 'lcm-developer'},
+        {
+          'roles': [7, null],
+        },
+      ]) {
+        final claims = await newVerifier().verify(
+          token(extra: {'realm_access': odd}),
+        );
+        expect(claims!.realmRoles, isEmpty, reason: '$odd');
+      }
+    });
+
     test('when the token has expired then it is refused', () async {
       final expired = token(expiresIn: const Duration(seconds: -30));
       expect(await newVerifier().verify(expired), isNull);

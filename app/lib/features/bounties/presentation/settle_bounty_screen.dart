@@ -14,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/demo/outcome.dart';
 import '../../../core/glass/glass.dart';
 import '../../../core/glass/lcm_glass.dart';
+import '../../../core/router/leave_page.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/account_avatar.dart';
 import '../../../core/widgets/chrome_backing.dart';
@@ -83,7 +84,7 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
           message: 'Settled with ${helper.claimantName}. '
               '${now == null ? '' : 'Their rating is now ${now.words}.'}',
         );
-        Navigator.of(context).pop();
+        leavePage(context);
       case Invalid(:final Map<String, String> problems):
         playHaptic(ref, Haptic.error);
         setState(() {
@@ -164,7 +165,7 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
           leading: LcmGlassTextButton(
             key: const Key('settle-cancel'),
             label: 'Cancel',
-            onPressed: () => Navigator.of(context).maybePop(),
+            onPressed: () => leavePage(context),
           ),
         ),
         bottomBar: FormSubmitBar(

@@ -13,11 +13,18 @@ import 'package:lcm/core/backend/sign_in_gateway.dart';
 import 'package:lcm/core/demo/outcome.dart';
 import 'package:lcm/core/router/app_router.dart';
 import 'package:lcm/core/router/route_paths.dart';
+import 'package:lcm/core/theme/app_tokens.dart';
+import 'package:lcm/core/widgets/corkboard/cork_pieces.dart';
+import 'package:lcm/core/widgets/corkboard/empty_corkboard.dart';
+import 'package:lcm/core/widgets/corkboard/paper_sheet.dart';
+import 'package:lcm/core/widgets/empty_state.dart';
+import 'package:lcm/core/widgets/not_connected.dart';
 import 'package:lcm/features/auth/data/server_session.dart';
 import 'package:lcm/features/auth/data/session.dart';
 import 'package:lcm/features/auth/presentation/onboarding/onboarding_draft.dart';
+import 'package:lcm/features/bounties/data/bounties_providers.dart';
+import 'package:lcm/features/businesses/data/businesses_providers.dart';
 import 'package:lcm/features/listings/data/listing.dart';
-import 'package:lcm/features/listings/data/listing_categories.dart';
 import 'package:lcm/features/listings/data/listing_draft.dart';
 import 'package:lcm/features/listings/data/listings_providers.dart';
 import 'package:lcm/features/listings/data/server_listings.dart';
@@ -163,6 +170,109 @@ void main() {
     expect(find.byKey(const Key('notifications-not-connected')), findsOneWidget);
   });
 
+  testOnPhone('Services and Bounties keep their corkboard: bare cork and one honest note, nothing made up', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(
+      tester,
+      overrides: _fakes(gateway: FakeGateway(remembered: sara), profiles: FakeProfiles()),
+    );
+    final ProviderContainer c = containerOf(tester);
+
+    // What each of the two tabs must show: its own board, in its place between the header and the tab bar, with
+    // ONE piece of paper on it, the note that names the board and says what is not connected.
+    Future<void> expectBareBoard({
+      required String tabName,
+      required String pageTitle,
+      required Key tabKey,
+      required String board,
+      required String what,
+    }) async {
+      await tester.tap(tab(tabName));
+      await tester.pumpAndSettle();
+      final Finder page = find.byKey(tabKey);
+      expect(page, findsOneWidget);
+      expect(tester.widget(page), isA<NotConnectedBoard>());
+      expect(titlePill(pageTitle), findsOneWidget);
+      Finder onPage(Finder what) => find.descendant(of: page, matching: what);
+
+      expect(onPage(find.byType(EmptyState)), findsNothing, reason: 'the plain page is gone from $tabName');
+      expect(onPage(find.byType(PaperSheet)), findsOneWidget, reason: 'one note, and nothing else pinned up');
+      expect(onPage(find.text(board)), findsOneWidget);
+      expect(onPage(find.text('Not connected yet')), findsOneWidget);
+      expect(
+        onPage(find.text('The server part for $what is still being built. Nothing here would be real yet, so nothing '
+            'is pinned up.')),
+        findsOneWidget,
+      );
+
+      // The board sits under the header and above the tab bar, and the note is wholly on its cork.
+      final Rect boardRect = tester.getRect(onPage(find.byKey(const Key('corkboard-empty'))));
+      final Rect note = tester.getRect(onPage(find.byKey(const Key('corkboard-empty-note'))));
+      expect(boardRect.top, greaterThan(tester.getRect(find.byKey(const Key('title-pill'))).bottom));
+      expect(boardRect.bottom, lessThan(tester.getRect(find.byKey(const Key('shell-tab-bar'))).top));
+      expect(boardRect.left, CorkMetrics.boardSideInset);
+      final Rect cork = boardRect.deflate(CorkMetrics.frame + CorkMetrics.corkPadding);
+      expect(note.left >= cork.left && note.right <= cork.right, isTrue, reason: 'note $note, cork $cork');
+      expect(note.top >= cork.top && note.bottom <= cork.bottom, isTrue, reason: 'note $note, cork $cork');
+    }
+
+    await expectBareBoard(
+      tabName: 'Services',
+      pageTitle: 'Service Hub',
+      tabKey: const Key('services-not-connected'),
+      board: 'THE SERVICES BOARD',
+      what: 'student services',
+    );
+    // None of the demo Service Hub: no chips, no demo board, no card.
+    expect(find.byKey(const Key('board-filter-strip')), findsNothing);
+    expect(find.byKey(const Key('corkboard')), findsNothing);
+    expect(find.byKey(const Key('business-featured')), findsNothing);
+
+    await expectBareBoard(
+      tabName: 'Bounties',
+      pageTitle: 'Bounty Board',
+      tabKey: const Key('bounties-not-connected'),
+      board: 'THE BOUNTY BOARD',
+      what: 'Looking For requests',
+    );
+    // None of the demo Bounty Board: no chips, no demo board, no button that posts a request.
+    expect(find.byKey(const Key('bounty-chip-all')), findsNothing);
+    expect(find.byKey(const Key('bounty-board')), findsNothing);
+    expect(find.byKey(const Key('bounty-post')), findsNothing);
+
+    // And the demo's made-up services and requests were never even read.
+    expect(c.exists(serviceStoreProvider), isFalse, reason: 'the demo services were read');
+    expect(c.exists(boardBusinessesProvider), isFalse);
+    expect(c.exists(bountyStoreProvider), isFalse, reason: 'the demo requests were read');
+    expect(c.exists(boardBountiesProvider), isFalse);
+  });
+
+  testOnPhone('the cork is only on those two tabs: Bookmarks and Notifications keep the plain page', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(
+      tester,
+      overrides: _fakes(gateway: FakeGateway(remembered: sara), profiles: FakeProfiles()),
+    );
+    await tester.tap(tab('Bookmarks'));
+    await tester.pumpAndSettle();
+    final Finder bookmarks = find.byKey(const Key('bookmarks-not-connected'));
+    expect(tester.widget(bookmarks), isA<NotConnectedTab>());
+    expect(find.descendant(of: bookmarks, matching: find.byType(EmptyState)), findsOneWidget);
+    expect(find.descendant(of: bookmarks, matching: find.text('Bookmarks are not connected yet')), findsOneWidget);
+    expect(find.descendant(of: bookmarks, matching: find.byIcon(AppIcons.savedOff)), findsOneWidget);
+    expect(find.byType(EmptyCorkboard), findsNothing);
+    expect(find.byType(PaperSheet), findsNothing);
+
+    await _open(tester, RoutePaths.notifications);
+    final Finder notifications = find.byKey(const Key('notifications-not-connected'));
+    expect(tester.widget(notifications), isA<NotConnectedPage>());
+    expect(find.descendant(of: notifications, matching: find.byType(EmptyState)), findsOneWidget);
+    expect(find.descendant(of: notifications, matching: find.byType(EmptyCorkboard)), findsNothing);
+    expect(find.descendant(of: notifications, matching: find.byType(PaperSheet)), findsNothing);
+  });
+
   testOnPhone('posting goes to the server once, even when the first try did not get through', (WidgetTester tester) async {
     final FakeListings listings = FakeListings();
     await pumpApp(
@@ -170,7 +280,7 @@ void main() {
       overrides: _fakes(gateway: FakeGateway(remembered: sara), profiles: FakeProfiles(), listings: listings),
     );
     final ProviderContainer c = containerOf(tester);
-    const ListingDraft draft = ListingDraft(title: 'Calculus textbook', category: ListingCategory.textbooks, priceText: '20');
+    const ListingDraft draft = ListingDraft(title: 'Calculus textbook', categorySlug: 'textbooks', priceText: '20');
 
     listings.nextCreate = const Failed(FailureReason.noConnection);
     expect(await c.read(listingWritesProvider).post(draft), isA<Failed>());

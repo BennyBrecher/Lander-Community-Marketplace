@@ -7,8 +7,9 @@
 // Nothing inside the sheet is glass: glass on glass turns to mud, so the chips are flat ("inset chips") and the two
 // price boxes are solid white.
 //
-// The categories are whatever listing_categories.dart holds: the chips are made by going through that list, and
-// nothing here names one.
+// The categories are whatever the category catalog offers (category_catalog.dart): the top-level ones not retired,
+// by their current names and in their current order. The chips are made by going through that list, and nothing
+// here names one.
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,8 +21,9 @@ import '../../../core/widgets/fade_mask.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/inset_chip.dart';
 import '../../../core/widgets/main_button.dart';
+import '../data/category_catalog.dart';
+import '../data/category_providers.dart';
 import '../data/listing.dart';
-import '../data/listing_categories.dart';
 import '../data/listing_filters.dart';
 import '../data/listings_providers.dart';
 
@@ -46,21 +48,35 @@ String? priceRangeLabel(int? min, int? max) {
   return priceRangeWords(min, max);
 }
 
-/// What the button at the bottom of the sheet says for [count] matches.
-String showListingsLabel(int count) => switch (count) {
-      0 => 'No matches',
-      1 => 'Show 1 listing',
-      _ => 'Show $count listings',
-    };
+/// What the button at the bottom of the sheet says for [count] matches. It states a number only when the app has
+/// one: the whole answer ("Show 23 listings"), or a floor ("Show 50+ listings") when the server has another page or
+/// more match than LCM loads. While the server is still being asked, or did not answer, it says "Show listings".
+String showListingsLabel(ListingCount count) {
+  final int shown = count.shown;
+  return switch (count.progress) {
+    ResultsProgress.complete => switch (shown) {
+        0 => 'No matches',
+        1 => 'Show 1 listing',
+        _ => 'Show $shown listings',
+      },
+    ResultsProgress.moreToLoad => shown == 0 ? 'Show listings' : 'Show $shown+ listings',
+    ResultsProgress.beyondLimit => shown == 0 ? 'No matches' : 'Show $shown+ listings',
+    ResultsProgress.searching || ResultsProgress.unanswered => 'Show listings',
+  };
+}
 
 /// Opens the filters sheet. It slides up from the bottom; the filters button stays where it is in the search
 /// row. (It used to grow out of the button, which hid the button while the sheet was open and left a hole in
 /// the row.)
 Future<void> showFiltersSheet(BuildContext context) {
-  final ListingFilters filters = ProviderScope.containerOf(context, listen: false).read(listingFiltersProvider);
+  final ProviderContainer providers = ProviderScope.containerOf(context, listen: false);
   return showLcmGlassSheet<void>(
     context: context,
-    halfHeight: FiltersSheet.restingHeight(context, filters),
+    halfHeight: FiltersSheet.restingHeight(
+      context,
+      providers.read(listingFiltersProvider),
+      providers.read(categoryCatalogProvider),
+    ),
     builder: (BuildContext context) => const FiltersSheet(),
   );
 }
@@ -82,7 +98,7 @@ class FiltersSheet extends ConsumerWidget {
   /// (since SRS slice 2 the price section has two boxes as well as its chips, and the sort list a fifth row, so at
   /// the reference phone's text size it rests after CATEGORY; PRICE and FORMAT are one short scroll away). Worked
   /// out from the same sizes the list is drawn with, at the phone's text size and width.
-  static double restingHeight(BuildContext context, ListingFilters filters) {
+  static double restingHeight(BuildContext context, ListingFilters filters, CategoryCatalog catalog) {
     final Size screen = MediaQuery.sizeOf(context);
     final TextScaler scaler = MediaQuery.textScalerOf(context);
     final TextStyle base = DefaultTextStyle.of(context).style;
@@ -92,11 +108,14 @@ class FiltersSheet extends ConsumerWidget {
     final double label = lineOf(AppType.kicker) + AppSpace.s8 + AppSpace.s2;
     final double sortRow = lineOf(AppType.headline) > AppCards.sortRow ? lineOf(AppType.headline) : AppCards.sortRow;
     final double categories = InsetChipWrap.heightFor(
-      <String>[for (final ListingCategory c in ListingCategory.values) c.label],
+      <String>[for (final CatalogCategory c in catalog.offeredTopLevel) c.name],
       maxWidth: listWidth,
       scaler: scaler,
       base: base,
-      ticked: <String>{for (final ListingCategory c in filters.categories) c.label},
+      ticked: <String>{
+        for (final CatalogCategory c in catalog.offeredTopLevel)
+          if (filters.categories.contains(c.slug)) c.name,
+      },
     );
     final double prices = InsetChipWrap.heightFor(
       <String>['Any', for (final int band in priceBands) priceBandLabel(band)],
@@ -124,7 +143,7 @@ class FiltersSheet extends ConsumerWidget {
     final ListingFilters filters = ref.watch(listingFiltersProvider);
     final ListingFiltersNotifier change = ref.read(listingFiltersProvider.notifier);
     final List<String> majors = ref.watch(listingMajorsProvider);
-    final int count = ref.watch(visibleListingCountProvider);
+    final ListingCount count = ref.watch(visibleListingCountProvider);
     // The keyboard (for the price boxes) covers the bottom of a glass sheet, so the list gets that much more room
     // at its end and the box being typed in can scroll up above the keyboard.
     final double keyboard = MediaQuery.viewInsetsOf(context).bottom;
@@ -184,12 +203,12 @@ class FiltersSheet extends ConsumerWidget {
                 const _SectionLabel('Category'),
                 InsetChipWrap(
                   children: <Widget>[
-                    for (final ListingCategory category in ListingCategory.values)
+                    for (final CatalogCategory category in ref.watch(categoryCatalogProvider).offeredTopLevel)
                       InsetChip(
-                        key: Key('filter-category-${category.name}'),
-                        label: category.label,
-                        selected: filters.categories.contains(category),
-                        onTap: () => tapped(() => change.toggleCategory(category)),
+                        key: Key('filter-category-${category.slug}'),
+                        label: category.name,
+                        selected: filters.categories.contains(category.slug),
+                        onTap: () => tapped(() => change.toggleCategory(category.slug)),
                       ),
                   ],
                 ),
@@ -263,7 +282,7 @@ class FiltersSheet extends ConsumerWidget {
           child: MainButton(
             key: const Key('filters-show'),
             label: showListingsLabel(count),
-            onPressed: count == 0 ? null : () => Navigator.of(context).maybePop(),
+            onPressed: count.isNone ? null : () => Navigator.of(context).maybePop(),
           ),
         ),
       ],

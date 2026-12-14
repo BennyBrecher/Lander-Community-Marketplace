@@ -9,7 +9,7 @@
 import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 
-import '../../data/listing_categories.dart';
+import '../../data/category_catalog.dart';
 
 /// Which colour of the paper stock a step is cut from.
 enum TileRole {
@@ -707,9 +707,9 @@ typedef TileRule = ({List<String> words, TileSubject subject});
 /// The keyword table (spec 5.3). It is checked top to bottom and the FIRST match wins, which is why "desk lamp"
 /// is a lamp (lamp comes before desk) and "folding chairs" is a folding chair (folding comes before chair).
 ///
-/// One rule is not in this list because it is about the category, not a word: a TEXTBOOK gets a book cover. It
-/// is applied right after the first line below (see [tileSubjectFor]), so a Gemara filed under Textbooks is
-/// still drawn as a sefer.
+/// One rule is not in this list because it is about the category, not a word: a TEXTBOOK (anything under Textbooks
+/// & course materials) gets a book cover. It is applied right after the first line below (see [tileSubjectFor]), so
+/// a Gemara filed under Textbooks is still drawn as a sefer.
 final List<TileRule> tileRules = <TileRule>[
   (words: <String>['gemara', 'shas', 'sefer'], subject: HandCutSubject(TileObject.volume)),
   (words: <String>['notebook', 'binder'], subject: HandCutSubject(TileObject.books)),
@@ -766,27 +766,31 @@ TileRule? matchingRule(String title) {
 /// The longest a course code on a cover may be. A longer first word is not cut: the cover then shows no code.
 const int coverCodeMaxLength = 8;
 
-/// The picture for a listing (spec 5.3).
-TileSubject tileSubjectFor({required String title, required ListingCategory category, String? course}) {
+/// The picture for a listing (spec 5.3). [topSlug] is the top-level category the listing's category belongs to
+/// ([CategoryCatalog.familyOf]).
+///
+/// The drawings are code, not data, so the last step's pictures are keyed by a top-level category's slug, which
+/// never changes. A category with no picture of its own (one added on the dashboard, say) gets the generic box.
+TileSubject tileSubjectFor({required String title, required String topSlug, String? course}) {
   // 1. Sefarim first, whatever the category.
   final TileRule sefer = tileRules.first;
   if (sefer.words.any((String word) => titleHasWord(title, word))) return sefer.subject;
 
   // 2. A textbook gets a cover with its course code lettered on it.
-  if (category == ListingCategory.textbooks) return _cover(title, course);
+  if (topSlug == textbooksCategorySlug) return _cover(title, course);
 
   // 3. Then the table, top to bottom.
   final TileRule? rule = matchingRule(title);
   if (rule != null) return rule.subject;
 
-  // 4. No match: the category's own picture.
-  return switch (category) {
-    ListingCategory.textbooks => _cover(title, course),
-    ListingCategory.housing => HandCutSubject(TileObject.door),
-    ListingCategory.clothing => HandCutSubject(TileObject.tshirt),
-    ListingCategory.appliances => HandCutSubject(TileObject.lamp),
-    ListingCategory.electronics => HandCutSubject(TileObject.headphones),
-    ListingCategory.other => HandCutSubject(TileObject.box),
+  // 4. No match: the category's own picture, or the generic box.
+  return switch (topSlug) {
+    housingCategorySlug => HandCutSubject(TileObject.door),
+    'clothing-shoes-accessories' => HandCutSubject(TileObject.tshirt),
+    // Appliances sit under Home, furniture & kitchen; the lamp was their picture before.
+    'home-furniture-kitchen' => HandCutSubject(TileObject.lamp),
+    'electronics' => HandCutSubject(TileObject.headphones),
+    _ => HandCutSubject(TileObject.box),
   };
 }
 

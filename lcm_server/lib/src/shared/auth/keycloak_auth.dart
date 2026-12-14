@@ -24,7 +24,9 @@ abstract final class KeycloakAuth {
     _claimsBySession[session] = claims;
     return AuthenticationInfo(
       claims.subject,
-      const <Scope>{},
+      // Keycloak's realm roles travel as Serverpod scopes, so a rule can ask "does this sign-in carry
+      // lcm-developer?" without reading the token again.
+      {for (final role in claims.realmRoles) Scope(role)},
       authId: claims.sessionId ?? claims.subject,
     );
   }

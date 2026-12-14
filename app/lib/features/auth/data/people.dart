@@ -1,16 +1,17 @@
 // The made-up people who already "use" LCM in the demo, as accounts. There is no backend, so this file is where
 // they live. Every name here is invented.
 //
-// Three people anyone can sign in as, from "Try the demo": Yoni Adler, the demo student, who owns three of the demo
-// listings (e8, e9, o8) because his id is the one those listings name as their seller; and the two demo admins of
-// SRS 2.3 C (slice 3): a Lander College staff member, who sees Lander's data only, and a developer, who sees every
-// college's.
+// Four people anyone can sign in as, from "Try the demo": Yoni Adler, the demo student, who owns three of the demo
+// listings (e8, e9, o8) because his id is the one those listings name as their seller; Noam Sternberg, a student who
+// runs services, for the business dashboard; and the two demo admins of SRS 2.3 C (slice 3): a Lander College staff
+// member, who sees Lander's data only, and a developer, who sees every college's.
 //
 // Since slice 4 the directory also holds the SIMULATED students: the 14 demo sellers and the 28 demo service owners.
 // Nobody can sign in as them. They exist so that a message sent to one of them has someone to answer it (SRS 3.5;
 // the reply comes by itself a few seconds later, see features/messages/data/demo_peers.dart). Their ids are the ones
 // the demo listings and services already name as their seller or owner ("s1", "owner-b01"); a test checks that every
 // demo seller and owner is here under the same name.
+import '../../../core/app_info.dart';
 import 'account.dart';
 import 'tenants.dart';
 
@@ -25,6 +26,23 @@ const Account demoStudent = Account(
   tenantId: landerCollegeId,
   email: 'yadler@student.touro.edu',
   major: 'Computer Science',
+  classYear: 2027,
+);
+
+/// The demo business owner's account id. The demo services he runs name this id as their owner
+/// (features/businesses/data/demo_owner_businesses.dart).
+const String demoOwnerId = 'demo-owner';
+
+/// A Lander student who runs services, so the business dashboard has someone to show it to: one of his services is
+/// on the Service Hub, one waits for review, one was turned down and one is unlisted. His address uses ".test", an
+/// ending the internet keeps for testing, so it can never be a real inbox.
+const Account demoOwner = Account(
+  id: demoOwnerId,
+  username: 'noam.sternberg',
+  name: 'Noam Sternberg',
+  tenantId: landerCollegeId,
+  email: 'nsternberg@lander.test',
+  major: 'Business Management',
   classYear: 2027,
 );
 
@@ -129,15 +147,16 @@ final List<Account> simulatedServiceOwners = <Account>[
 /// The simulated students: the demo sellers, then the demo service owners.
 final List<Account> simulatedPeople = <Account>[...simulatedSellers, ...simulatedServiceOwners];
 
-/// Everyone in the demo directory: the three demo sign-ins, then the simulated students.
-final List<Account> demoPeople = <Account>[demoStudent, demoStaff, demoDeveloper, ...simulatedPeople];
+/// Everyone in the demo directory: the four demo sign-ins, then the simulated students.
+final List<Account> demoPeople = <Account>[demoStudent, demoOwner, demoStaff, demoDeveloper, ...simulatedPeople];
 
 /// The ids of the simulated students, for a quick "is this one simulated?" check.
 final Set<String> _simulatedIds = <String>{for (final Account a in simulatedPeople) a.id};
 
 /// True when [accountId] belongs to a simulated student: someone nobody can sign in as, whose replies the demo
-/// writes by itself. False for Yoni, the demo admins, and every account made on this phone.
-bool isSimulatedPerson(String accountId) => _simulatedIds.contains(accountId);
+/// writes by itself. False for Yoni, the demo business owner, the demo admins, and every account made on this phone. Always false in the
+/// server build: appIsDemo is a compile-time constant, so the compiler then drops the simulated students entirely.
+bool isSimulatedPerson(String accountId) => appIsDemo && _simulatedIds.contains(accountId);
 
 /// The person in the demo directory with [accountId], or null.
 Account? demoPersonById(String accountId) {

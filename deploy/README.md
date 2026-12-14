@@ -21,6 +21,19 @@ machine holds no GitHub login, because public images need none. Every password s
 | `../.github/workflows/images.yml` | The build recipe GitHub runs | Builds and publishes the three images on every push to main |
 | `../lcm_server/Dockerfile` | The recipe for the server image | Written by Serverpod's project generator; it belongs to the server, and the workflow builds it from the repository root |
 
+## Settings the server reads, and where each comes from
+| Setting | Set in | What it is |
+|---|---|---|
+| `LCM_AWS_REGION`, `LCM_RDS_INSTANCE_ID`, `LCM_PHOTO_BUCKET`, `LCM_SITE_HOST` | `compose.yaml` | Where the developer dashboard looks in AWS. Names only, no secret |
+| `LCM_OPS_START_PASSPHRASE` | `.env` | Starts a stopped database from the public status page. Not set: Start and Stop are both refused |
+| `LCM_KEYCLOAK_ADMIN_URL`, `LCM_KEYCLOAK_ADMIN_CLIENT_ID` | `compose.yaml` | Keycloak's private address and the name of the server's own login there |
+| `LCM_KEYCLOAK_ADMIN_SECRET` | `.env` | That login's secret. Not set: deleting a student leaves their sign-in to be removed by hand |
+| `LCM_MAIL_FROM` | `compose.yaml` (`.env` may override) | The sender of the email every developer gets after a destructive dashboard action. Empty: no email |
+| `LCM_NOTIFICATION_QUEUE_URL`, `LCM_NOTIFICATION_DLQ_URL`, `LCM_IMAGE_QUEUE_URL`, `LCM_IMAGE_DLQ_URL` | `.env` (empty in `compose.yaml`) | The two SQS job queues and their dead-letter queues, for the dashboard's queue card. Not set: that queue shows "not set up" and is never asked. The queues come with the photos update (guide step 33) |
+| `LCM_COMMIT` | the image itself | The commit the server image was built from; the build on GitHub writes it in |
+
+The server holds no AWS key. On the machine it uses the machine's own role (guide step 25).
+
 ## Three containers today, seven in the design
 `compose.yaml` starts Caddy, Serverpod and Keycloak. The SDD's other four (the MCP adapter, two general workers,
 the image worker) are not written yet, so they are not in the file; no empty stand-ins run.

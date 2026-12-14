@@ -1,0 +1,5 @@
+# The answer of every Categories-page call: the categories of the board asked about, as they now stand.
+class: AdminCategoriesResult
+fields:
+  outcome: Outcome
+  categories: List<AdminCategoryRow>

@@ -1,0 +1,7 @@
+# The answer of findServices: newest first, at most 50.
+class: AdminServicesResult
+fields:
+  outcome: Outcome
+  services: List<AdminServiceRow>
+  # How many services match in all; more than the list holds when the list was cut at 50.
+  total: int, default=0

@@ -1,0 +1,5 @@
+# The answer of getAccess.
+class: AdminAccessResult
+fields:
+  outcome: Outcome
+  access: AdminAccess?

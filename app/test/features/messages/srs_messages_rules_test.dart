@@ -223,7 +223,11 @@ void main() {
       expect(await _writes(c).send(peerId: 's1', peerName: 'M', subject: _lamp, text: 'Hi').outcome, isA<NotAllowed>());
       c.read(sessionProvider.notifier).signOut();
       expect(await _writes(c).send(peerId: 's1', peerName: 'M', subject: _lamp, text: 'Hi').outcome, isA<NotAllowed>());
-      expect(c.read(messagesStoreProvider), isEmpty);
+      // Nothing was stored: the store holds only what the demo starts it with (the demo business owner's chats).
+      expect(
+        c.read(messagesStoreProvider).where((Conversation k) => k.ownerId != demoOwnerId),
+        isEmpty,
+      );
     });
   });
 
@@ -395,7 +399,7 @@ void main() {
         title: 'Reading lamp',
         description: 'Warm light.',
         priceText: '10',
-        category: c.read(listingByIdProvider('p2'))!.category,
+        categorySlug: c.read(listingByIdProvider('p2'))!.categorySlug,
       );
       final Outcome posted = await c.read(listingWritesProvider).post(draft);
       final String id = (posted as Succeeded).id!;

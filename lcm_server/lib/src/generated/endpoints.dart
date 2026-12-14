@@ -10,10 +10,20 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:lcm_server/src/generated/accounts/student_role.dart'
+    as _irhgcg8e;
+import 'package:lcm_server/src/generated/businesses/looking_for_status.dart'
+    as _ijvceb73;
+import 'package:lcm_server/src/generated/businesses/service_status.dart'
+    as _icbohq8i;
+import 'package:lcm_server/src/generated/listings/category_kind.dart'
+    as _izly8xon;
 import 'package:lcm_server/src/generated/listings/listing_draft.dart'
     as _i950qowi;
 import 'package:lcm_server/src/generated/listings/listing_sort.dart'
     as _ilml4fg6;
+import 'package:lcm_server/src/generated/listings/listing_status.dart'
+    as _ifv106y1;
 import 'package:lcm_server/src/generated/listings/sale_format.dart'
     as _ifgrvtfo;
 import 'package:lcm_server/src/generated/messaging/conversation_context_kind.dart'
@@ -22,6 +32,8 @@ import 'package:lcm_server/src/generated/notifications/notification_kind.dart'
     as _iayfgna3;
 import 'package:serverpod/serverpod.dart' as _is;
 import '../accounts/account_endpoint.dart' as _izzfgwyn;
+import '../admin/admin_endpoint.dart' as _ido5l6pj;
+import '../businesses/business_endpoint.dart' as _i3pxfdhi;
 import '../listings/listings_endpoint.dart' as _irrnqcdl;
 import '../messaging/chat_endpoint.dart' as _i3s1ogsq;
 import '../notifications/notifications_endpoint.dart' as _iv7z3d3n;
@@ -40,6 +52,18 @@ class Endpoints extends _is.EndpointDispatch {
         ..initialize(
           server,
           'account',
+          null,
+        ),
+      'admin': _ido5l6pj.AdminEndpoint()
+        ..initialize(
+          server,
+          'admin',
+          null,
+        ),
+      'business': _i3pxfdhi.BusinessEndpoint()
+        ..initialize(
+          server,
+          'business',
           null,
         ),
       'listings': _irrnqcdl.ListingsEndpoint()
@@ -146,6 +170,1064 @@ class Endpoints extends _is.EndpointDispatch {
                 Map<String, dynamic> params,
               ) async => (endpoints['account'] as _izzfgwyn.AccountEndpoint)
                   .listMyPosts(session),
+        ),
+      },
+    );
+    connectors['admin'] = _is.EndpointConnector(
+      name: 'admin',
+      endpoint: endpoints['admin']!,
+      methodConnectors: {
+        'getAccess': _is.MethodConnector(
+          name: 'getAccess',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .getAccess(session),
+        ),
+        'getCloudOverview': _is.MethodConnector(
+          name: 'getCloudOverview',
+          params: {
+            'refresh': _is.ParameterDescription(
+              name: 'refresh',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .getCloudOverview(
+                    session,
+                    refresh: params['refresh'],
+                  ),
+        ),
+        'stopDatabase': _is.MethodConnector(
+          name: 'stopDatabase',
+          params: {
+            'confirm': _is.ParameterDescription(
+              name: 'confirm',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).stopDatabase(
+                    session,
+                    params['confirm'],
+                  ),
+        ),
+        'snapshotDatabase': _is.MethodConnector(
+          name: 'snapshotDatabase',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .snapshotDatabase(session),
+        ),
+        'addTesterEmail': _is.MethodConnector(
+          name: 'addTesterEmail',
+          params: {
+            'address': _is.ParameterDescription(
+              name: 'address',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .addTesterEmail(
+                    session,
+                    params['address'],
+                  ),
+        ),
+        'getMonthCost': _is.MethodConnector(
+          name: 'getMonthCost',
+          params: {
+            'refresh': _is.ParameterDescription(
+              name: 'refresh',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).getMonthCost(
+                    session,
+                    refresh: params['refresh'],
+                  ),
+        ),
+        'getHealth': _is.MethodConnector(
+          name: 'getHealth',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .getHealth(session),
+        ),
+        'listColleges': _is.MethodConnector(
+          name: 'listColleges',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .listColleges(session),
+        ),
+        'addCollege': _is.MethodConnector(
+          name: 'addCollege',
+          params: {
+            'name': _is.ParameterDescription(
+              name: 'name',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'shortName': _is.ParameterDescription(
+              name: 'shortName',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'emailDomains': _is.ParameterDescription(
+              name: 'emailDomains',
+              type: _is.getType<List<String>>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).addCollege(
+                    session,
+                    params['name'],
+                    params['shortName'],
+                    params['emailDomains'],
+                  ),
+        ),
+        'getCollegeSummary': _is.MethodConnector(
+          name: 'getCollegeSummary',
+          params: {
+            'collegeId': _is.ParameterDescription(
+              name: 'collegeId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .getCollegeSummary(
+                    session,
+                    collegeId: params['collegeId'],
+                  ),
+        ),
+        'getLifetimeActivity': _is.MethodConnector(
+          name: 'getLifetimeActivity',
+          params: {
+            'collegeId': _is.ParameterDescription(
+              name: 'collegeId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .getLifetimeActivity(
+                    session,
+                    collegeId: params['collegeId'],
+                  ),
+        ),
+        'resetLifetimeActivity': _is.MethodConnector(
+          name: 'resetLifetimeActivity',
+          params: {
+            'confirm': _is.ParameterDescription(
+              name: 'confirm',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .resetLifetimeActivity(
+                    session,
+                    params['confirm'],
+                  ),
+        ),
+        'findStudents': _is.MethodConnector(
+          name: 'findStudents',
+          params: {
+            'query': _is.ParameterDescription(
+              name: 'query',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'collegeId': _is.ParameterDescription(
+              name: 'collegeId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).findStudents(
+                    session,
+                    query: params['query'],
+                    collegeId: params['collegeId'],
+                  ),
+        ),
+        'setStudentRole': _is.MethodConnector(
+          name: 'setStudentRole',
+          params: {
+            'studentId': _is.ParameterDescription(
+              name: 'studentId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'role': _is.ParameterDescription(
+              name: 'role',
+              type: _is.getType<_irhgcg8e.StudentRole>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .setStudentRole(
+                    session,
+                    params['studentId'],
+                    params['role'],
+                  ),
+        ),
+        'setStudentClosed': _is.MethodConnector(
+          name: 'setStudentClosed',
+          params: {
+            'studentId': _is.ParameterDescription(
+              name: 'studentId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'closed': _is.ParameterDescription(
+              name: 'closed',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .setStudentClosed(
+                    session,
+                    params['studentId'],
+                    params['closed'],
+                  ),
+        ),
+        'previewDeleteStudent': _is.MethodConnector(
+          name: 'previewDeleteStudent',
+          params: {
+            'studentId': _is.ParameterDescription(
+              name: 'studentId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .previewDeleteStudent(
+                    session,
+                    params['studentId'],
+                  ),
+        ),
+        'deleteStudent': _is.MethodConnector(
+          name: 'deleteStudent',
+          params: {
+            'studentId': _is.ParameterDescription(
+              name: 'studentId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'confirm': _is.ParameterDescription(
+              name: 'confirm',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).deleteStudent(
+                    session,
+                    params['studentId'],
+                    params['confirm'],
+                  ),
+        ),
+        'findListings': _is.MethodConnector(
+          name: 'findListings',
+          params: {
+            'query': _is.ParameterDescription(
+              name: 'query',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'collegeId': _is.ParameterDescription(
+              name: 'collegeId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+            'status': _is.ParameterDescription(
+              name: 'status',
+              type: _is.getType<_ifv106y1.ListingStatus?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).findListings(
+                    session,
+                    query: params['query'],
+                    collegeId: params['collegeId'],
+                    status: params['status'],
+                  ),
+        ),
+        'setListingListed': _is.MethodConnector(
+          name: 'setListingListed',
+          params: {
+            'listingId': _is.ParameterDescription(
+              name: 'listingId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'listed': _is.ParameterDescription(
+              name: 'listed',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .setListingListed(
+                    session,
+                    params['listingId'],
+                    params['listed'],
+                  ),
+        ),
+        'previewDeleteListing': _is.MethodConnector(
+          name: 'previewDeleteListing',
+          params: {
+            'listingId': _is.ParameterDescription(
+              name: 'listingId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .previewDeleteListing(
+                    session,
+                    params['listingId'],
+                  ),
+        ),
+        'deleteListing': _is.MethodConnector(
+          name: 'deleteListing',
+          params: {
+            'listingId': _is.ParameterDescription(
+              name: 'listingId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'confirm': _is.ParameterDescription(
+              name: 'confirm',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).deleteListing(
+                    session,
+                    params['listingId'],
+                    params['confirm'],
+                  ),
+        ),
+        'findServices': _is.MethodConnector(
+          name: 'findServices',
+          params: {
+            'query': _is.ParameterDescription(
+              name: 'query',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'collegeId': _is.ParameterDescription(
+              name: 'collegeId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+            'status': _is.ParameterDescription(
+              name: 'status',
+              type: _is.getType<_icbohq8i.ServiceStatus?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).findServices(
+                    session,
+                    query: params['query'],
+                    collegeId: params['collegeId'],
+                    status: params['status'],
+                  ),
+        ),
+        'setServiceListed': _is.MethodConnector(
+          name: 'setServiceListed',
+          params: {
+            'serviceId': _is.ParameterDescription(
+              name: 'serviceId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'listed': _is.ParameterDescription(
+              name: 'listed',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .setServiceListed(
+                    session,
+                    params['serviceId'],
+                    params['listed'],
+                  ),
+        ),
+        'previewDeleteService': _is.MethodConnector(
+          name: 'previewDeleteService',
+          params: {
+            'serviceId': _is.ParameterDescription(
+              name: 'serviceId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .previewDeleteService(
+                    session,
+                    params['serviceId'],
+                  ),
+        ),
+        'deleteService': _is.MethodConnector(
+          name: 'deleteService',
+          params: {
+            'serviceId': _is.ParameterDescription(
+              name: 'serviceId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'confirm': _is.ParameterDescription(
+              name: 'confirm',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).deleteService(
+                    session,
+                    params['serviceId'],
+                    params['confirm'],
+                  ),
+        ),
+        'findRequests': _is.MethodConnector(
+          name: 'findRequests',
+          params: {
+            'query': _is.ParameterDescription(
+              name: 'query',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'collegeId': _is.ParameterDescription(
+              name: 'collegeId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+            'status': _is.ParameterDescription(
+              name: 'status',
+              type: _is.getType<_ijvceb73.LookingForStatus?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).findRequests(
+                    session,
+                    query: params['query'],
+                    collegeId: params['collegeId'],
+                    status: params['status'],
+                  ),
+        ),
+        'closeRequest': _is.MethodConnector(
+          name: 'closeRequest',
+          params: {
+            'requestId': _is.ParameterDescription(
+              name: 'requestId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).closeRequest(
+                    session,
+                    params['requestId'],
+                  ),
+        ),
+        'previewDeleteRequest': _is.MethodConnector(
+          name: 'previewDeleteRequest',
+          params: {
+            'requestId': _is.ParameterDescription(
+              name: 'requestId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .previewDeleteRequest(
+                    session,
+                    params['requestId'],
+                  ),
+        ),
+        'deleteRequest': _is.MethodConnector(
+          name: 'deleteRequest',
+          params: {
+            'requestId': _is.ParameterDescription(
+              name: 'requestId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'confirm': _is.ParameterDescription(
+              name: 'confirm',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).deleteRequest(
+                    session,
+                    params['requestId'],
+                    params['confirm'],
+                  ),
+        ),
+        'listReviewQueue': _is.MethodConnector(
+          name: 'listReviewQueue',
+          params: {
+            'collegeId': _is.ParameterDescription(
+              name: 'collegeId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .listReviewQueue(
+                    session,
+                    collegeId: params['collegeId'],
+                  ),
+        ),
+        'decideService': _is.MethodConnector(
+          name: 'decideService',
+          params: {
+            'serviceId': _is.ParameterDescription(
+              name: 'serviceId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'approve': _is.ParameterDescription(
+              name: 'approve',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+            'reason': _is.ParameterDescription(
+              name: 'reason',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).decideService(
+                    session,
+                    params['serviceId'],
+                    params['approve'],
+                    reason: params['reason'],
+                  ),
+        ),
+        'listLogins': _is.MethodConnector(
+          name: 'listLogins',
+          params: {
+            'query': _is.ParameterDescription(
+              name: 'query',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).listLogins(
+                    session,
+                    query: params['query'],
+                  ),
+        ),
+        'deleteLogin': _is.MethodConnector(
+          name: 'deleteLogin',
+          params: {
+            'keycloakUserId': _is.ParameterDescription(
+              name: 'keycloakUserId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).deleteLogin(
+                    session,
+                    params['keycloakUserId'],
+                  ),
+        ),
+        'resendVerification': _is.MethodConnector(
+          name: 'resendVerification',
+          params: {
+            'keycloakUserId': _is.ParameterDescription(
+              name: 'keycloakUserId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .resendVerification(
+                    session,
+                    params['keycloakUserId'],
+                  ),
+        ),
+        'getDemoStatus': _is.MethodConnector(
+          name: 'getDemoStatus',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .getDemoStatus(session),
+        ),
+        'populateDemo': _is.MethodConnector(
+          name: 'populateDemo',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .populateDemo(session),
+        ),
+        'clearDemo': _is.MethodConnector(
+          name: 'clearDemo',
+          params: {
+            'confirm': _is.ParameterDescription(
+              name: 'confirm',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).clearDemo(
+                    session,
+                    params['confirm'],
+                  ),
+        ),
+        'setViewingCollege': _is.MethodConnector(
+          name: 'setViewingCollege',
+          params: {
+            'collegeId': _is.ParameterDescription(
+              name: 'collegeId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .setViewingCollege(
+                    session,
+                    params['collegeId'],
+                  ),
+        ),
+        'listCategoriesAdmin': _is.MethodConnector(
+          name: 'listCategoriesAdmin',
+          params: {
+            'kind': _is.ParameterDescription(
+              name: 'kind',
+              type: _is.getType<_izly8xon.CategoryKind?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .listCategoriesAdmin(
+                    session,
+                    kind: params['kind'],
+                  ),
+        ),
+        'addCategory': _is.MethodConnector(
+          name: 'addCategory',
+          params: {
+            'kind': _is.ParameterDescription(
+              name: 'kind',
+              type: _is.getType<_izly8xon.CategoryKind>(),
+              nullable: false,
+            ),
+            'parentId': _is.ParameterDescription(
+              name: 'parentId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+            'name': _is.ParameterDescription(
+              name: 'name',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'freeOnly': _is.ParameterDescription(
+              name: 'freeOnly',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).addCategory(
+                    session,
+                    params['kind'],
+                    params['parentId'],
+                    params['name'],
+                    params['freeOnly'],
+                  ),
+        ),
+        'updateCategory': _is.MethodConnector(
+          name: 'updateCategory',
+          params: {
+            'id': _is.ParameterDescription(
+              name: 'id',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'name': _is.ParameterDescription(
+              name: 'name',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'freeOnly': _is.ParameterDescription(
+              name: 'freeOnly',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .updateCategory(
+                    session,
+                    params['id'],
+                    params['name'],
+                    params['freeOnly'],
+                  ),
+        ),
+        'reorderCategories': _is.MethodConnector(
+          name: 'reorderCategories',
+          params: {
+            'kind': _is.ParameterDescription(
+              name: 'kind',
+              type: _is.getType<_izly8xon.CategoryKind>(),
+              nullable: false,
+            ),
+            'parentId': _is.ParameterDescription(
+              name: 'parentId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+            'orderedIds': _is.ParameterDescription(
+              name: 'orderedIds',
+              type: _is.getType<List<int>>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .reorderCategories(
+                    session,
+                    params['kind'],
+                    params['parentId'],
+                    params['orderedIds'],
+                  ),
+        ),
+        'setCategoryRetired': _is.MethodConnector(
+          name: 'setCategoryRetired',
+          params: {
+            'id': _is.ParameterDescription(
+              name: 'id',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'retired': _is.ParameterDescription(
+              name: 'retired',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .setCategoryRetired(
+                    session,
+                    params['id'],
+                    params['retired'],
+                  ),
+        ),
+        'listSettings': _is.MethodConnector(
+          name: 'listSettings',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .listSettings(session),
+        ),
+        'setSetting': _is.MethodConnector(
+          name: 'setSetting',
+          params: {
+            'key': _is.ParameterDescription(
+              name: 'key',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'value': _is.ParameterDescription(
+              name: 'value',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).setSetting(
+                    session,
+                    params['key'],
+                    params['value'],
+                  ),
+        ),
+        'resetSetting': _is.MethodConnector(
+          name: 'resetSetting',
+          params: {
+            'key': _is.ParameterDescription(
+              name: 'key',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).resetSetting(
+                    session,
+                    params['key'],
+                  ),
+        ),
+        'listAuditLog': _is.MethodConnector(
+          name: 'listAuditLog',
+          params: {
+            'beforeId': _is.ParameterDescription(
+              name: 'beforeId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).listAuditLog(
+                    session,
+                    beforeId: params['beforeId'],
+                  ),
+        ),
+      },
+    );
+    connectors['business'] = _is.EndpointConnector(
+      name: 'business',
+      endpoint: endpoints['business']!,
+      methodConnectors: {
+        'getMyBusiness': _is.MethodConnector(
+          name: 'getMyBusiness',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['business'] as _i3pxfdhi.BusinessEndpoint)
+                  .getMyBusiness(session),
+        ),
+        'getMyBusinessHistory': _is.MethodConnector(
+          name: 'getMyBusinessHistory',
+          params: {
+            'serviceId': _is.ParameterDescription(
+              name: 'serviceId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['business'] as _i3pxfdhi.BusinessEndpoint)
+                  .getMyBusinessHistory(
+                    session,
+                    serviceId: params['serviceId'],
+                  ),
+        ),
+        'delistMyService': _is.MethodConnector(
+          name: 'delistMyService',
+          params: {
+            'serviceId': _is.ParameterDescription(
+              name: 'serviceId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['business'] as _i3pxfdhi.BusinessEndpoint)
+                  .delistMyService(
+                    session,
+                    params['serviceId'],
+                  ),
         ),
       },
     );
@@ -682,6 +1764,26 @@ class Endpoints extends _is.EndpointDispatch {
               ) async =>
                   (endpoints['operations'] as _i76b48cj.OperationsEndpoint)
                       .getSystemStatus(session),
+        ),
+        'startDatabase': _is.MethodConnector(
+          name: 'startDatabase',
+          params: {
+            'passphrase': _is.ParameterDescription(
+              name: 'passphrase',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['operations'] as _i76b48cj.OperationsEndpoint)
+                      .startDatabase(
+                        session,
+                        params['passphrase'],
+                      ),
         ),
       },
     );

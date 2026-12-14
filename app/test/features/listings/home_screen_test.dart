@@ -8,7 +8,6 @@ import 'package:lcm/core/theme/app_tokens.dart';
 import 'package:lcm/core/widgets/section_header.dart';
 import 'package:lcm/features/auth/data/people.dart';
 import 'package:lcm/features/listings/data/listing.dart';
-import 'package:lcm/features/listings/data/listing_categories.dart';
 import 'package:lcm/features/listings/data/listing_filters.dart';
 import 'package:lcm/features/listings/data/listings_providers.dart';
 import 'package:lcm/features/listings/presentation/filters_sheet.dart';
@@ -60,8 +59,8 @@ void main() {
       ('history', 'Recommended based on history'),
       ('major', 'Recommended based on major'),
       ('auctions', 'Bids ending soon'),
-      ('textbooks', 'Textbooks'),
-      ('housing', 'Housing'),
+      ('textbooks', 'Textbooks & course materials'),
+      ('electronics', 'Electronics'),
     ];
     for (int i = 0; i < expected.length; i++) {
       final (String id, String title) = expected[i];
@@ -165,7 +164,7 @@ void main() {
     expect(tester.testTextInput.isVisible, isTrue);
     // While the field is empty it offers the categories to browse.
     expect(find.text('BROWSE'), findsOneWidget);
-    expect(find.byKey(const Key('browse-textbooks')), findsOneWidget);
+    expect(find.byKey(const Key('browse-textbooks-course-materials')), findsOneWidget);
   });
 
   testOnPhone('search is live: every keystroke changes the results, and the rows give way to a grid', (
@@ -229,7 +228,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('browse-housing')));
     await tester.pumpAndSettle();
-    expect(containerOf(tester).read(listingFiltersProvider).categories, <ListingCategory>{ListingCategory.housing});
+    expect(containerOf(tester).read(listingFiltersProvider).categories, <String>{'housing'});
     expect(find.text('4 listings match'), findsOneWidget);
     expect(find.byKey(const Key('card-results-h1')), findsOneWidget);
   });
@@ -252,12 +251,15 @@ void main() {
         findsOneWidget,
       );
 
-      await scrollSheetTo(tester, find.text('PRICE'));
+      // With the eleven categories above it, scrolling to the PRICE heading leaves its chips under the button:
+      // scrolling on to the format chips under them brings them up.
+      await scrollSheetTo(tester, find.byKey(const Key('filter-format-priced')));
       await tester.tap(find.byKey(const Key('filter-price-100')));
       await tester.pumpAndSettle();
       expect(find.text('No matches'), findsOneWidget); // no room costs under $100
-      // Scrolling to the section's label brings the whole row of price chips under it into view.
-      await scrollSheetTo(tester, find.text('PRICE'));
+      // Any is the first chip of the same row, still on show.
+      await tester.ensureVisible(find.byKey(const Key('filter-price-any')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('filter-price-any')));
       await tester.pumpAndSettle();
       expect(find.text('Show 4 listings'), findsOneWidget);

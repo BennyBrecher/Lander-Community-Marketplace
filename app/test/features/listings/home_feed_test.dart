@@ -4,7 +4,7 @@ import 'package:lcm/core/widgets/section_header.dart';
 import 'package:lcm/features/listings/data/demo_listings.dart';
 import 'package:lcm/features/listings/data/home_feed.dart';
 import 'package:lcm/features/listings/data/listing.dart';
-import 'package:lcm/features/listings/data/listing_categories.dart';
+import 'package:lcm/features/listings/data/category_catalog.dart';
 
 import '../../support/test_container.dart';
 
@@ -18,6 +18,7 @@ void main() {
         major: major,
         ownSellerId: currentStudentSellerId,
         now: testNow,
+        catalog: CategoryCatalog.builtIn,
       );
 
   test('the rows are the whiteboard\'s, in its order and in Benny\'s words', () {
@@ -27,12 +28,12 @@ void main() {
         'Recommended based on history',
         'Recommended based on major',
         'Bids ending soon',
-        'Textbooks',
-        // "5. ..." on the whiteboard: every other category, in the order the category file lists them.
-        'Housing',
-        'Clothing & shoes',
-        'Appliances',
+        'Textbooks & course materials',
+        // "5. ..." on the whiteboard: every other top-level category that has listings, in the catalog's order.
         'Electronics',
+        'Clothing, shoes & accessories',
+        'Home, furniture & kitchen',
+        'Housing',
         'Other',
       ],
     );
@@ -55,7 +56,7 @@ void main() {
     final HomeRow first = rows(history: <String>['t3']).first; // Campbell Biology
     expect(first.kickerWords, 'From what you viewed');
     expect(first.listings.map((Listing l) => l.id), isNot(contains('t3')));
-    expect(first.listings.first.category, ListingCategory.textbooks);
+    expect(CategoryCatalog.builtIn.shownUnder(first.listings.first.categorySlug), textbooksCategorySlug);
     // t10 (General Chemistry) shares the category AND the Biology major, so it outranks every other book.
     expect(first.listings.first.id, 't10');
   });
@@ -97,6 +98,7 @@ void main() {
       major: 'Computer Science',
       ownSellerId: currentStudentSellerId,
       now: twoHoursOn,
+      catalog: CategoryCatalog.builtIn,
     );
     final HomeRow auctions = later.firstWhere((HomeRow r) => r.kind == HomeRowKind.auctions);
     expect(auctions.kickerWords, '6 live auctions');
@@ -106,7 +108,7 @@ void main() {
   test('row 4 counts the books, with a word, never a bare number', () {
     final HomeRow books = rows()[3];
     expect(books.kickerWords, '12 books');
-    expect(books.listings.every((Listing l) => l.category == ListingCategory.textbooks), isTrue);
+    expect(books.listings.every((Listing l) => l.categorySlug == 'textbooks'), isTrue);
   });
 
   test('a row with nothing in it is left out, and the numbers close up', () {
@@ -131,7 +133,7 @@ void main() {
             id: l.id,
             title: l.title,
             price: l.price,
-            category: l.category,
+            categorySlug: l.categorySlug,
             condition: l.condition,
             description: l.description,
             seller: l.seller,
@@ -149,6 +151,7 @@ void main() {
       major: 'Speech-Language Pathology and Audiology',
       ownSellerId: currentStudentSellerId,
       now: testNow,
+      catalog: CategoryCatalog.builtIn,
     );
     expect(long.firstWhere((HomeRow r) => r.kind == HomeRowKind.major).kickerWords, 'Your major');
   });

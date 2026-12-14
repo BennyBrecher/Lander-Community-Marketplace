@@ -230,6 +230,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                           ),
                 ),
               ),
+              // "Is LCM up?": a quiet way to the public status page, top right, clear of the words and the card.
+              // It is here in every sign-in state, because that page is where a stopped database is started.
+              Positioned(
+                right: AppSpace.s24,
+                top: MediaQuery.paddingOf(context).top,
+                child: GateLink(
+                  key: const Key('login-status'),
+                  label: 'Is LCM up?',
+                  onBlue: true,
+                  onTap: () => unawaited(context.push(RoutePaths.status)),
+                ),
+              ),
             ],
           ),
         ),

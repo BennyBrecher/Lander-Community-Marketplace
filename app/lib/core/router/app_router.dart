@@ -14,10 +14,18 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:go_router/go_router.dart';
 
 import '../../features/account/presentation/account_screen.dart';
+import '../../features/admin/data/admin_models.dart';
+import '../../features/admin/data/admin_providers.dart';
+import '../../features/admin/data/category_port.dart';
 import '../../features/admin/presentation/admin_screen.dart';
+import '../../features/admin/presentation/browsing_banner.dart';
+import '../../features/admin/presentation/dashboard_entry.dart';
+import '../../features/admin/presentation/dashboard_screen.dart';
+import '../../features/admin/presentation/status_screen.dart';
 import '../../features/auth/data/account.dart';
 import '../../features/auth/data/server_session.dart';
 import '../../features/auth/data/session.dart';
@@ -38,12 +46,15 @@ import '../../features/bounties/presentation/settle_bounty_screen.dart';
 import '../../features/businesses/data/businesses_providers.dart';
 import '../../features/businesses/data/service_suggestions.dart';
 import '../../features/businesses/presentation/bookmarked_services_tab.dart';
+import '../../features/businesses/presentation/business_dashboard_screen.dart';
 import '../../features/businesses/presentation/business_flyer.dart';
 import '../../features/businesses/presentation/my_services_section.dart';
 import '../../features/businesses/presentation/service_form_screen.dart';
 import '../../features/businesses/presentation/service_review_queue.dart';
 import '../../features/businesses/presentation/service_search_results.dart';
 import '../../features/businesses/presentation/services_screen.dart';
+import '../../features/listings/data/category_catalog.dart';
+import '../../features/listings/data/demo_category_store.dart';
 import '../../features/listings/data/listing_suggestions.dart';
 import '../../features/listings/data/listings_providers.dart';
 import '../../features/listings/presentation/admin_listings_section.dart';
@@ -170,6 +181,11 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
   ref.read(recentSearchesProvider);
   if (!usesServer) ref.read(bookmarkedBusinessIdsProvider);
 
+  // The practice dashboard's Categories page changes the demo build's own category list, which the listings world
+  // keeps (Home's chips, the filters and the post form read it there). The dashboard may not reach that world, so
+  // this file hands its stand-in the way in. The server build has no such list: its categories are the server's.
+  if (!usesServer) ref.read(demoAdminApiProvider).categoryPort = DemoCategoryDesk(ref.read);
+
   final GoRouter router = GoRouter(
     initialLocation: RoutePaths.home,
     refreshListenable: Listenable.merge(<Listenable>[signedInAs, signInStep]),
@@ -196,18 +212,23 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
         // the next time the student is sent to sign in.
         return to;
       }
+      // "Is LCM up?" opens for everyone, signed in or not (features/admin/presentation/status_screen.dart).
+      if (at == RoutePaths.status) return null;
       // The login screen and every step of the wizard are open to someone who is signed out.
       final bool outside = at == RoutePaths.login || at.startsWith(RoutePaths.onboardingPrefix);
       final AccountRole? role = signedInAs.value;
       if (role == null) return outside ? null : RoutePaths.login; // not signed in: login (or the wizard)
+      // The developer and staff dashboards, opened from the admin page. Each asks what the account may open, so
+      // college staff who ask for the developer one are told it is not theirs.
+      final bool dashboard = at == RoutePaths.dev || at == RoutePaths.staff;
       if (role.isAdmin) {
         // An admin's app is the dashboard (SRS 2.3 C), plus Settings and a service's flyer (a preview from the
         // review queue). Everything else, the student app included, sends them back to the dashboard.
         final bool flyer = at.startsWith('/service/') && at != RoutePaths.newService && !at.endsWith('/edit');
-        return at == RoutePaths.admin || at == RoutePaths.settings || flyer ? null : RoutePaths.admin;
+        return at == RoutePaths.admin || at == RoutePaths.settings || flyer || dashboard ? null : RoutePaths.admin;
       }
       // A student never reaches the dashboard (SRS 5.2), the login screen or the wizard: Home instead.
-      if (outside || at == RoutePaths.admin) return RoutePaths.home;
+      if (outside || at == RoutePaths.admin || dashboard) return RoutePaths.home;
       return null; // otherwise go where you asked
     },
     routes: <RouteBase>[
@@ -257,11 +278,10 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
               GoRoute(
                 path: RoutePaths.services,
                 builder: (_, _) => usesServer
-                    ? const NotConnectedTab(
+                    ? const NotConnectedBoard(
                         key: Key('services-not-connected'),
-                        title: 'Services are not connected yet',
+                        board: 'THE SERVICES BOARD',
                         what: 'student services',
-                        icon: AppIcons.servicesOff,
                       )
                     : const ServicesScreen(),
               ),
@@ -272,11 +292,10 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
               GoRoute(
                 path: RoutePaths.bounties,
                 builder: (_, _) => usesServer
-                    ? const NotConnectedTab(
+                    ? const NotConnectedBoard(
                         key: Key('bounties-not-connected'),
-                        title: 'The Bounty Board is not connected yet',
+                        board: 'THE BOUNTY BOARD',
                         what: 'Looking For requests',
-                        icon: AppIcons.bountiesOff,
                       )
                     : const BountyBoardScreen(),
               ),
@@ -286,9 +305,13 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
             routes: <RouteBase>[
               // Home's search results show matching services too; this hands Home the function that finds them.
               // (Not in the server build: services are not connected there, and these would be the demo's.)
+              // The server build also hands Home the banner a developer sees while browsing another college.
               GoRoute(
                 path: RoutePaths.home,
-                builder: (_, _) => const HomeScreen(serviceResults: usesServer ? null : serviceSearchResults),
+                builder: (_, _) => const HomeScreen(
+                  serviceResults: usesServer ? null : serviceSearchResults,
+                  banner: usesServer ? BrowsingBanner() : null,
+                ),
               ),
             ],
           ),
@@ -328,8 +351,10 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
           s,
           // The server build hands in the student's items only: their services and Looking For requests are not
           // connected to the server yet (core/widgets/not_connected.dart), and the page leaves an absent section out.
+          // It also hands in the row that opens the staff or developer dashboard, which shows itself only when the
+          // server says this person may open one.
           usesServer
-              ? const AccountScreen(itemsSection: MyItemsSection())
+              ? const AccountScreen(itemsSection: MyItemsSection(), dashboardSection: DashboardEntry())
               : const AccountScreen(
                   itemsSection: MyItemsSection(),
                   servicesSection: MyServicesSection(),
@@ -351,12 +376,30 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
           ),
         ),
       ),
+      // The developer and staff dashboards (SDD, table of routes): one screen, whose cards are chosen by what the
+      // server says the signed-in person may open, not by the address alone. They import neither world.
+      GoRoute(
+        path: RoutePaths.dev,
+        pageBuilder: (_, GoRouterState s) => _slideIn(s, const DashboardScreen(kind: DashboardKind.developer)),
+      ),
+      GoRoute(
+        path: RoutePaths.staff,
+        pageBuilder: (_, GoRouterState s) => _slideIn(s, const DashboardScreen(kind: DashboardKind.staff)),
+      ),
+      // "Is LCM up?": the public status page. The redirect above lets it through in every sign-in state.
+      GoRoute(path: RoutePaths.status, pageBuilder: (_, GoRouterState s) => _slideIn(s, const StatusScreen())),
       // The service form (SRS 3.4): empty from "Create Service", filled in to edit. "/service/new" is listed before
       // "/service/:id", so "new" is never read as a service's id.
       GoRoute(path: RoutePaths.newService, pageBuilder: (_, GoRouterState s) => _slideIn(s, const ServiceFormScreen())),
       GoRoute(
         path: RoutePaths.editServicePattern,
         pageBuilder: (_, GoRouterState s) => _slideIn(s, ServiceFormScreen(editingId: s.pathParameters['id'])),
+      ),
+      // A student's business dashboard: everything about the services they run, in the businesses world. An admin
+      // account never reaches it (the redirect above sends an admin's every other address to their own dashboard).
+      GoRoute(
+        path: RoutePaths.business,
+        pageBuilder: (_, GoRouterState s) => _slideIn(s, const BusinessDashboardScreen()),
       ),
       // A service's flyer, over whatever page opened it (the board, a bookmark, a search result, the review queue).
       GoRoute(
@@ -442,3 +485,83 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
   });
   return router;
 });
+
+/// The practice dashboard's way to the demo build's category list (features/admin/data/category_port.dart, filled
+/// in with features/listings/data/demo_category_store.dart). It only translates between the two sides' own shapes:
+/// every rule, and every refusal's sentence, is the store's.
+///
+/// [read] reads a provider: the router's own `ref.read`, or a test's `container.read`.
+class DemoCategoryDesk implements DemoCategoryPort {
+  const DemoCategoryDesk(this._read);
+
+  final T Function<T>(ProviderListenable<T> provider) _read;
+
+  DemoCategoryStore get _store => _read(demoCategoryStoreProvider.notifier);
+
+  static CategoryBoard _board(CategoryBoardKind board) => switch (board) {
+        CategoryBoardKind.item => CategoryBoard.item,
+        CategoryBoardKind.service => CategoryBoard.service,
+        CategoryBoardKind.request => CategoryBoard.request,
+      };
+
+  static CategoryBoardKind _kind(CategoryBoard board) => switch (board) {
+        CategoryBoard.item => CategoryBoardKind.item,
+        CategoryBoard.service => CategoryBoardKind.service,
+        CategoryBoard.request => CategoryBoardKind.request,
+      };
+
+  static CategoryRow _row(DemoCategoryRow row) => CategoryRow(
+        id: row.category.slug,
+        parentId: row.category.parentSlug,
+        board: _kind(row.category.board),
+        slug: row.category.slug,
+        name: row.category.name,
+        sortOrder: row.category.sortOrder,
+        freeOnly: row.category.freeOnly,
+        retired: row.category.retired,
+        uses: row.uses,
+        protected: row.protected,
+      );
+
+  static CategoryPortAnswer _answer(CategoryChange change) => change.done
+      ? CategoryPortAnswer.done(change.slug)
+      : CategoryPortAnswer.refused(change.sentence!, field: change.field);
+
+  @override
+  List<CategoryRow> rows(CategoryBoardKind board) =>
+      <CategoryRow>[for (final DemoCategoryRow row in _read(demoCategoryRowsProvider(_board(board)))) _row(row)];
+
+  @override
+  CategoryRow? bySlug(String slug) {
+    final CatalogCategory? category = _read(demoCategoryStoreProvider).bySlug(slug);
+    if (category == null) return null;
+    for (final CategoryRow row in rows(_kind(category.board))) {
+      if (row.slug == slug) return row;
+    }
+    return null;
+  }
+
+  @override
+  CategoryPortAnswer add({
+    required CategoryBoardKind board,
+    required String name,
+    required bool freeOnly,
+    String? parentSlug,
+  }) =>
+      _answer(_store.add(board: _board(board), parentSlug: parentSlug, name: name, freeOnly: freeOnly));
+
+  @override
+  CategoryPortAnswer update(String slug, {required String name, required bool freeOnly}) =>
+      _answer(_store.update(slug, name: name, freeOnly: freeOnly));
+
+  @override
+  CategoryPortAnswer reorder({
+    required CategoryBoardKind board,
+    required List<String> orderedSlugs,
+    String? parentSlug,
+  }) =>
+      _answer(_store.reorder(board: _board(board), parentSlug: parentSlug, orderedSlugs: orderedSlugs));
+
+  @override
+  CategoryPortAnswer setRetired(String slug, {required bool retired}) => _answer(_store.setRetired(slug, retired));
+}

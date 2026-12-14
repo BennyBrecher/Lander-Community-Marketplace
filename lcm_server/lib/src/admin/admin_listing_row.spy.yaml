@@ -1,0 +1,15 @@
+# One listing as the developer dashboard lists it.
+class: AdminListingRow
+fields:
+  id: int
+  title: String
+  collegeId: int
+  collegeName: String
+  sellerId: int
+  sellerUsername: String
+  status: ListingStatus
+  saleFormat: SaleFormat
+  priceCents: int?
+  conversations: int
+  unlistedAt: DateTime?
+  createdAt: DateTime

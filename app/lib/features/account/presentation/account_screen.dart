@@ -35,6 +35,7 @@ class AccountScreen extends ConsumerWidget {
     this.servicesSection,
     this.requestsSection,
     this.ownerChip,
+    this.dashboardSection,
     super.key,
   });
 
@@ -54,6 +55,11 @@ class AccountScreen extends ConsumerWidget {
   /// The "Business Owner" chip, which shows itself only once one of the student's services is approved. Built by
   /// the businesses world and handed in by the router.
   final Widget? ownerChip;
+
+  /// The row that opens the staff or developer dashboard (server build). It shows itself only when the server says
+  /// this person may open one, and brings its own gap above, so for a student nothing is here at all. Built by the
+  /// dashboards' feature (features/admin/presentation/dashboard_entry.dart) and handed in by the router.
+  final Widget? dashboardSection;
 
   Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
     final bool? out = await showLcmGlassSheet<bool>(
@@ -164,6 +170,7 @@ class AccountScreen extends ConsumerWidget {
           const SliverPadding(padding: EdgeInsets.only(top: AppSpace.groupGap)),
           SliverToBoxAdapter(child: requestsSection),
         ],
+        if (dashboardSection != null) SliverToBoxAdapter(child: dashboardSection),
         const SliverPadding(padding: EdgeInsets.only(top: AppSpace.groupGap)),
         SliverToBoxAdapter(
           child: GroupedPanel(

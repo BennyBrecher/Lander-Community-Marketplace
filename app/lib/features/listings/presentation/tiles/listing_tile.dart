@@ -3,8 +3,11 @@
 // tile_painter.dart; what is drawn is decided in tile_objects.dart; the colours and the turn come from
 // tile_look.dart.
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_tokens.dart';
+import '../../data/category_catalog.dart';
+import '../../data/category_providers.dart';
 import '../../data/listing.dart';
 import '../../data/listing_photo.dart';
 import 'tile_look.dart';
@@ -45,14 +48,14 @@ Widget tileFlightShuttle(
   );
 }
 
-/// What the picture of [listing] shows.
-TileSubject subjectOf(Listing listing) =>
-    tileSubjectFor(title: listing.title, category: listing.category, course: listing.course);
+/// What the picture of [listing] shows. [catalog] says which top-level category its category belongs to.
+TileSubject subjectOf(Listing listing, CategoryCatalog catalog) =>
+    tileSubjectFor(title: listing.title, topSlug: catalog.familyOf(listing.categorySlug), course: listing.course);
 
 /// The picture of a listing: the seller's photo when they chose one, otherwise the drawing on its coloured paper.
 ///
 /// It fills the space it is given. [corners] is how round its corners are (a squircle: Apple's smooth corner).
-class ListingTile extends StatelessWidget {
+class ListingTile extends ConsumerWidget {
   const ListingTile({
     required this.listing,
     this.stockIndex,
@@ -68,7 +71,7 @@ class ListingTile extends StatelessWidget {
   final BorderRadius corners;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ListingPhoto? photo = listing.photo;
     if (photo != null) {
       return ClipRSuperellipse(
@@ -76,7 +79,7 @@ class ListingTile extends StatelessWidget {
         child: ListingPhotoView(photo: photo, label: 'Photo of ${listing.title}'),
       );
     }
-    final TileSubject subject = subjectOf(listing);
+    final TileSubject subject = subjectOf(listing, ref.watch(categoryCatalogProvider));
     final TileLook look = TileLook.forId(listing.id, stockIndex: stockIndex);
     return Semantics(
       image: true,
@@ -97,7 +100,7 @@ class ListingTile extends StatelessWidget {
 }
 
 /// A book cover standing on its own, with a soft shadow under it and no paper behind: the shelf row.
-class StandingCover extends StatelessWidget {
+class StandingCover extends ConsumerWidget {
   const StandingCover({required this.listing, super.key});
 
   final Listing listing;
@@ -106,9 +109,9 @@ class StandingCover extends StatelessWidget {
   static String seferWords(String title) => title.split(RegExp(r'\s—\s|,')).first.trim();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ListingPhoto? photo = listing.photo;
-    final TileSubject subject = subjectOf(listing);
+    final TileSubject subject = subjectOf(listing, ref.watch(categoryCatalogProvider));
     final TileLook look = TileLook.forId(listing.id);
     final bool courseBook = subject is BookCoverSubject;
     return Semantics(

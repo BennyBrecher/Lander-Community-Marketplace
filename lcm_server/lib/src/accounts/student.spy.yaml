@@ -12,6 +12,9 @@ fields:
   major: String?
   avatarPhotoId: int?, relation(parent=photo, onDelete=NoAction), column=avatar_photo_id
   role: StudentRole, default=student
+  # Developers only: the college whose marketplace they are browsing instead of their own (the demo college,
+  # usually). Reading follows it; posting, bidding and chat are refused while it is set.
+  viewingCollegeId: int?, relation(parent=college, onDelete=NoAction), column=viewing_college_id
   # Null blocks listing, bidding and chat (SDD 7.4).
   onboardingCompletedAt: DateTime?, column=onboarding_completed_at
   ratingSum: int, default=0, column=rating_sum
@@ -30,3 +33,5 @@ indexes:
     unique: true
   student_avatar_photo_id_idx:
     fields: avatarPhotoId
+  student_viewing_college_id_idx:
+    fields: viewingCollegeId

@@ -3,6 +3,58 @@ account:
   - completeOnboarding:
   - updateMyProfile:
   - listMyPosts:
+admin:
+  - getAccess:
+  - getCloudOverview:
+  - stopDatabase:
+  - snapshotDatabase:
+  - addTesterEmail:
+  - getMonthCost:
+  - getHealth:
+  - listColleges:
+  - addCollege:
+  - getCollegeSummary:
+  - getLifetimeActivity:
+  - resetLifetimeActivity:
+  - findStudents:
+  - setStudentRole:
+  - setStudentClosed:
+  - previewDeleteStudent:
+  - deleteStudent:
+  - findListings:
+  - setListingListed:
+  - previewDeleteListing:
+  - deleteListing:
+  - findServices:
+  - setServiceListed:
+  - previewDeleteService:
+  - deleteService:
+  - findRequests:
+  - closeRequest:
+  - previewDeleteRequest:
+  - deleteRequest:
+  - listReviewQueue:
+  - decideService:
+  - listLogins:
+  - deleteLogin:
+  - resendVerification:
+  - getDemoStatus:
+  - populateDemo:
+  - clearDemo:
+  - setViewingCollege:
+  - listCategoriesAdmin:
+  - addCategory:
+  - updateCategory:
+  - reorderCategories:
+  - setCategoryRetired:
+  - listSettings:
+  - setSetting:
+  - resetSetting:
+  - listAuditLog:
+business:
+  - getMyBusiness:
+  - getMyBusinessHistory:
+  - delistMyService:
 listings:
   - listCategories:
   - searchListings:
@@ -27,3 +79,4 @@ notifications:
   - setNotificationSetting:
 operations:
   - getSystemStatus:
+  - startDatabase:

@@ -5,6 +5,9 @@ fields:
   id: int
   collegeId: int
   collegeName: String
+  # Set only while a developer browses another college: the college whose listings the app is showing.
+  viewingCollegeId: int?
+  viewingCollegeName: String?
   username: String
   email: String
   major: String?

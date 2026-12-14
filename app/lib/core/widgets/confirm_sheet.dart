@@ -6,6 +6,11 @@
 // sheet stays open, says why in red, and the button becomes "Try again" (SRS 4.1.1, request feedback).
 //
 // Nothing on it is glass: it sits ON glass (spec 3.4).
+//
+// Opened from a dashboard's DESKTOP layout (a student's business dashboard, in a laptop's browser) the same question
+// is a dialog in the middle of the window instead, drawn with the dashboards' own dialog pieces: the two buttons
+// side by side at its foot, Escape or a click outside to keep the thing. The words, the keys and what the buttons
+// do are the same.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -14,6 +19,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../demo/outcome.dart';
 import '../glass/lcm_glass.dart';
 import '../theme/app_tokens.dart';
+import 'dashboard/dashboard_desktop_parts.dart';
+import 'dashboard/dashboard_layout.dart';
+import 'dashboard/dashboard_sheets.dart';
 import 'error_line.dart';
 import 'haptics.dart';
 import 'main_button.dart';
@@ -22,7 +30,8 @@ import 'main_button.dart';
 /// false when the student kept the thing or closed the sheet.
 ///
 /// [notDone] starts the failure sentence ("Not deleted: no connection. ..."). [confirmKey] and [cancelKey] are for
-/// tests.
+/// tests. [asDialog] true opens it as a dashboard's desktop dialog, false as the sheet; left out, it is a dialog
+/// exactly when it is opened from inside a dashboard's desktop layout.
 Future<bool> showConfirmSheet(
   BuildContext context, {
   required String title,
@@ -33,22 +42,28 @@ Future<bool> showConfirmSheet(
   required FutureOr<Outcome> Function() onConfirm,
   Key? confirmKey,
   Key? cancelKey,
+  bool? asDialog,
 }) async {
-  final bool? done = await showLcmGlassSheet<bool>(
-    context: context,
-    // A fixed height in points, so the two buttons sit at the same place on every phone.
-    halfHeight: 360,
-    builder: (BuildContext sheetContext) => ConfirmSheet(
-      title: title,
-      message: message,
-      confirmLabel: confirmLabel,
-      cancelLabel: cancelLabel,
-      notDone: notDone,
-      onConfirm: onConfirm,
-      confirmKey: confirmKey,
-      cancelKey: cancelKey,
-    ),
-  );
+  Widget sheet(BuildContext sheetContext) => ConfirmSheet(
+        title: title,
+        message: message,
+        confirmLabel: confirmLabel,
+        cancelLabel: cancelLabel,
+        notDone: notDone,
+        onConfirm: onConfirm,
+        confirmKey: confirmKey,
+        cancelKey: cancelKey,
+      );
+  // A dialog when it is asked from inside a dashboard's desktop layout, or when the page that asks says so (a page
+  // that stands above its own desktop layout cannot be found inside it).
+  final bool? done = asDialog ?? DashDesktop.at(context)
+      ? await showDeskDialog<bool>(context, builder: sheet)
+      : await showLcmGlassSheet<bool>(
+          context: context,
+          // A fixed height in points, so the two buttons sit at the same place on every phone.
+          halfHeight: 360,
+          builder: sheet,
+        );
   return done ?? false;
 }
 
@@ -123,6 +138,31 @@ class _ConfirmSheetState extends ConsumerState<ConfirmSheet> {
   @override
   Widget build(BuildContext context) {
     final String? problem = _problem;
+    final String confirmWords = problem != null && _canRetry ? 'Try again' : widget.confirmLabel;
+    // In a dashboard's desktop dialog: the same words from the left, and the two buttons at its foot.
+    if (DashDesktop.of(context)) {
+      return DashSheetBody(
+        children: <Widget>[
+          Semantics(header: true, child: Text(widget.title, style: AppType.title3)),
+          const SizedBox(height: AppSpace.s8),
+          Text(widget.message, style: AppType.subhead.copyWith(color: AppColors.inkSecondary)),
+          const SizedBox(height: AppSpace.s16),
+          if (problem != null) ...<Widget>[
+            ErrorLine(problem, key: const Key('confirm-problem')),
+            const SizedBox(height: AppSpace.s12),
+          ],
+          DashSheetButtons(
+            mainKey: widget.confirmKey ?? const Key('confirm-main'),
+            label: confirmWords,
+            danger: true,
+            onPressed: _canRetry ? () => unawaited(_confirm()) : null,
+            cancelKey: widget.cancelKey,
+            cancelLabel: widget.cancelLabel,
+            onCancel: () => Navigator.of(context).pop(false),
+          ),
+        ],
+      );
+    }
     // Scrolls, so at large text sizes the buttons are still reachable inside the sheet's fixed height.
     return SingleChildScrollView(
       // The top 20 points of a sheet hold its drag handle.
@@ -141,7 +181,7 @@ class _ConfirmSheetState extends ConsumerState<ConfirmSheet> {
           ],
           MainButton(
             key: widget.confirmKey,
-            label: problem != null && _canRetry ? 'Try again' : widget.confirmLabel,
+            label: confirmWords,
             danger: true,
             onPressed: _canRetry ? _confirm : null,
           ),

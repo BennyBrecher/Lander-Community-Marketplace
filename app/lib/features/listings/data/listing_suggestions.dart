@@ -9,6 +9,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/router/route_paths.dart';
+import 'category_catalog.dart';
+import 'category_providers.dart';
 import 'listing.dart';
 import 'listing_words.dart';
 import 'listings_providers.dart';
@@ -23,20 +25,23 @@ String _wordsOf(String text) => ' ${text.toLowerCase().replaceAll(RegExp(r'[^a-z
 
 /// [from], scored against the request [words]: a listing matches when at least one word is found in it, at the start
 /// of one of its words. Each word found counts 100 (so a listing holding more of the words always comes first) plus
-/// the weight of the best part it was found in. Best first, at most [limit].
+/// the weight of the best part it was found in. Best first, at most [limit]. [catalog] names each listing's top-level
+/// category.
 List<({String id, String title, String detail, String route, int score})> suggestListings(
   List<Listing> from,
   List<String> words, {
+  required CategoryCatalog catalog,
   int limit = 5,
 }) {
   if (words.isEmpty) return const <({String id, String title, String detail, String route, int score})>[];
   final List<({String id, String title, String detail, String route, int score})> found =
       <({String id, String title, String detail, String route, int score})>[];
   for (final Listing l in from) {
+    final String category = catalog.shownNameOf(l.categorySlug);
     final List<String> parts = <String>[
       _wordsOf(l.title),
       _wordsOf(l.course ?? ''),
-      _wordsOf(l.category.label),
+      _wordsOf(category),
       _wordsOf(l.description),
     ];
     int score = 0;
@@ -57,7 +62,7 @@ List<({String id, String title, String detail, String route, int score})> sugges
     found.add((
       id: l.id,
       title: displayTitle(l),
-      detail: '${l.category.label} · $price',
+      detail: '$category · $price',
       route: RoutePaths.listing(l.id),
       score: score,
     ));
@@ -75,4 +80,4 @@ List<({String id, String title, String detail, String route, int score})> listin
   WidgetRef ref,
   List<String> words,
 ) =>
-    suggestListings(ref.read(browsableListingsProvider), words);
+    suggestListings(ref.read(browsableListingsProvider), words, catalog: ref.read(categoryCatalogProvider));

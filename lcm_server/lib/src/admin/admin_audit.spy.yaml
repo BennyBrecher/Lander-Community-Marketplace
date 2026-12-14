@@ -1,0 +1,21 @@
+# One line per write made from the staff or developer dashboard: who, when, what (SDD 8, dashboards).
+# The actor and target are plain numbers, not links to other tables, so a line outlives the account or the
+# listing it is about. Server only: the app gets the AuditEntry view instead.
+class: AdminAudit
+table: admin_audit
+serverOnly: true
+fields:
+  actorId: int, column=actor_id
+  # The actor's username at the time, kept because the account may later be deleted.
+  actorName: String, column=actor_name
+  # What was done, as a fixed word: database.stop, student.delete, listing.unlist, college.add ...
+  action: String
+  targetKind: String?, column=target_kind
+  targetId: int?, column=target_id
+  collegeId: int?, column=college_id
+  # One short plain sentence. Never an email address and never message text.
+  detail: String?
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  admin_audit_created_idx:
+    fields: createdAt

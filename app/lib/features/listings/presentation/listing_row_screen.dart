@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/pushed_page.dart';
+import '../data/category_providers.dart';
 import '../data/home_feed.dart';
 import '../data/listing.dart';
 import '../data/listing_filters.dart';
@@ -40,7 +41,13 @@ final Provider<List<HomeRow>> fullRowsProvider = Provider<List<HomeRow>>((Ref re
         listings: switch (row.kind) {
           HomeRowKind.history => history.isEmpty
               ? newestListings(all, ownSellerId: student.id, limit: noLimit)
-              : recommendFromHistory(all, history, ownSellerId: student.id, limit: noLimit),
+              : recommendFromHistory(
+                  all,
+                  history,
+                  ownSellerId: student.id,
+                  catalog: ref.watch(categoryCatalogProvider),
+                  limit: noLimit,
+                ),
           HomeRowKind.major => recommendForMajor(
               all,
               student.major,
@@ -57,7 +64,7 @@ final Provider<List<HomeRow>> fullRowsProvider = Provider<List<HomeRow>>((Ref re
 class ListingRowScreen extends ConsumerWidget {
   const ListingRowScreen({required this.rowId, super.key});
 
-  /// Which row: "history", "major", "auctions", "textbooks", or a category's name.
+  /// Which row: "history", "major", "auctions", "textbooks", or a top-level category's slug.
   final String rowId;
 
   @override

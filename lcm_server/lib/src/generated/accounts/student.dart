@@ -25,6 +25,7 @@ abstract class Student
     this.major,
     this.avatarPhotoId,
     _iwvmmj6n.StudentRole? role,
+    this.viewingCollegeId,
     this.onboardingCompletedAt,
     int? ratingSum,
     int? ratingCount,
@@ -44,6 +45,7 @@ abstract class Student
     String? major,
     int? avatarPhotoId,
     _iwvmmj6n.StudentRole? role,
+    int? viewingCollegeId,
     DateTime? onboardingCompletedAt,
     int? ratingSum,
     int? ratingCount,
@@ -67,6 +69,7 @@ abstract class Student
           : _iwvmmj6n.StudentRole.fromJson(
               (jsonSerialization['role'] as String),
             ),
+      viewingCollegeId: jsonSerialization['viewingCollegeId'] as int?,
       onboardingCompletedAt: jsonSerialization['onboardingCompletedAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(
@@ -104,6 +107,8 @@ abstract class Student
 
   _iwvmmj6n.StudentRole role;
 
+  int? viewingCollegeId;
+
   DateTime? onboardingCompletedAt;
 
   int ratingSum;
@@ -129,6 +134,7 @@ abstract class Student
     String? major,
     int? avatarPhotoId,
     _iwvmmj6n.StudentRole? role,
+    int? viewingCollegeId,
     DateTime? onboardingCompletedAt = const _is.$UndefinedDateTime(),
     int? ratingSum,
     int? ratingCount,
@@ -147,6 +153,7 @@ abstract class Student
       if (major != null) 'major': major,
       if (avatarPhotoId != null) 'avatarPhotoId': avatarPhotoId,
       'role': role.toJson(),
+      if (viewingCollegeId != null) 'viewingCollegeId': viewingCollegeId,
       if (onboardingCompletedAt != null)
         'onboardingCompletedAt': onboardingCompletedAt?.toJson(),
       'ratingSum': ratingSum,
@@ -201,6 +208,7 @@ class _StudentImpl extends Student {
     String? major,
     int? avatarPhotoId,
     _iwvmmj6n.StudentRole? role,
+    int? viewingCollegeId,
     DateTime? onboardingCompletedAt,
     int? ratingSum,
     int? ratingCount,
@@ -215,6 +223,7 @@ class _StudentImpl extends Student {
          major: major,
          avatarPhotoId: avatarPhotoId,
          role: role,
+         viewingCollegeId: viewingCollegeId,
          onboardingCompletedAt: onboardingCompletedAt,
          ratingSum: ratingSum,
          ratingCount: ratingCount,
@@ -235,6 +244,7 @@ class _StudentImpl extends Student {
     Object? major = _Undefined,
     Object? avatarPhotoId = _Undefined,
     _iwvmmj6n.StudentRole? role,
+    Object? viewingCollegeId = _Undefined,
     DateTime? onboardingCompletedAt = const _is.$UndefinedDateTime(),
     int? ratingSum,
     int? ratingCount,
@@ -250,6 +260,9 @@ class _StudentImpl extends Student {
       major: major is String? ? major : this.major,
       avatarPhotoId: avatarPhotoId is int? ? avatarPhotoId : this.avatarPhotoId,
       role: role ?? this.role,
+      viewingCollegeId: viewingCollegeId is int?
+          ? viewingCollegeId
+          : this.viewingCollegeId,
       onboardingCompletedAt: onboardingCompletedAt is _is.UndefinedSentinel
           ? this.onboardingCompletedAt
           : onboardingCompletedAt,
@@ -302,6 +315,11 @@ class StudentUpdateTable extends _is.UpdateTable<StudentTable> {
     _iwvmmj6n.StudentRole value,
   ) => _is.ColumnValue(
     table.role,
+    value,
+  );
+
+  _is.ColumnValue<int, int> viewingCollegeId(int? value) => _is.ColumnValue(
+    table.viewingCollegeId,
     value,
   );
 
@@ -370,6 +388,11 @@ class StudentTable extends _is.Table<int?> {
       _is.EnumSerialization.byName,
       hasDefault: true,
     );
+    viewingCollegeId = _is.ColumnInt(
+      'viewing_college_id',
+      this,
+      fieldName: 'viewingCollegeId',
+    );
     onboardingCompletedAt = _is.ColumnDateTime(
       'onboarding_completed_at',
       this,
@@ -416,6 +439,8 @@ class StudentTable extends _is.Table<int?> {
 
   late final _is.ColumnEnum<_iwvmmj6n.StudentRole> role;
 
+  late final _is.ColumnInt viewingCollegeId;
+
   late final _is.ColumnDateTime onboardingCompletedAt;
 
   late final _is.ColumnInt ratingSum;
@@ -436,6 +461,7 @@ class StudentTable extends _is.Table<int?> {
     major,
     avatarPhotoId,
     role,
+    viewingCollegeId,
     onboardingCompletedAt,
     ratingSum,
     ratingCount,

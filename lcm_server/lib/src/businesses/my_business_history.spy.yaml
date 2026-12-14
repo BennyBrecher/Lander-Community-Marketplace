@@ -1,0 +1,15 @@
+# The all-time figures of a student's own services, day by day: one service, or every service the dashboard lists
+# added together. The totals are the sums of the days and equal the dashboard's "in all" figures for the same
+# services.
+class: MyBusinessHistory
+fields:
+  # The service counted, or null for the caller's services added together.
+  serviceId: int?
+  # Midnight UTC of the day counting starts: the day the service (or the oldest of them) was created, or of the
+  # earliest counted row if that is earlier. Null when the caller has no service.
+  countingSince: DateTime?
+  # One entry per UTC day from countingSince to today, oldest first. Days with nothing are zeros.
+  days: List<MyServiceDay>
+  views: int
+  bookmarks: int
+  chats: int

@@ -1,0 +1,12 @@
+# One chat about one of the caller's services, for the inbox on their business dashboard. No message text.
+class: MyServiceChat
+fields:
+  conversationId: int
+  serviceId: int
+  serviceName: String
+  # The student the owner is talking to.
+  otherUsername: String
+  # When the newest message was sent.
+  lastMessageAt: DateTime
+  # True when the newest message is the other student's, so the owner owes a reply.
+  fromOther: bool

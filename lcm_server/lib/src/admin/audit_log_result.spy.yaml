@@ -1,0 +1,5 @@
+# The answer of listAuditLog: newest first, 50 at a time.
+class: AuditLogResult
+fields:
+  outcome: Outcome
+  entries: List<AuditEntry>

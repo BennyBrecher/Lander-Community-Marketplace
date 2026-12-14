@@ -9,8 +9,13 @@
 // THERE IS NO BACKEND YET. The demo people start with a few made-up ratings ([seededRatings]; Settings → About says
 // the ratings are demo data), and a rating given on this phone is kept in its memory until LCM closes, like posted
 // listings. A rating is always shown in words too ("4.6 from 5 students"), never as stars alone.
+//
+// The made-up ratings belong to the demo build only. The server build never reads them ([starsFor]), so the
+// compiler leaves the whole table out of the live site's files.
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/backend/backend.dart';
 
 /// The fewest and most stars a rating can give.
 const int lowestStars = 1;
@@ -29,6 +34,8 @@ const Map<int, String> starWords = <int, String>{
 const Map<String, List<int>> seededRatings = <String, List<int>>{
   // Yoni Adler, the demo student.
   'me': <int>[5, 4, 5],
+  // Noam Sternberg, the demo business owner (below the Service Hub's spotlight, which stays where it was).
+  'demo-owner': <int>[5, 4, 5, 4, 5],
   // Some of the demo sellers.
   's1': <int>[5, 5, 4],
   's2': <int>[4, 5],
@@ -123,9 +130,10 @@ class RatingsStore extends Notifier<List<Rating>> {
 final NotifierProvider<RatingsStore, List<Rating>> ratingsStoreProvider =
     NotifierProvider<RatingsStore, List<Rating>>(RatingsStore.new);
 
-/// Every rating [personId] has: the made-up ones the demo starts with, then the ones given on this phone.
+/// Every rating [personId] has: in the demo build the made-up ones it starts with, then the ones given on this
+/// phone. The server build has no made-up ones.
 List<int> starsFor(String personId, List<Rating> given) => <int>[
-      ...?seededRatings[personId],
+      if (!usesServer) ...?seededRatings[personId],
       for (final Rating r in given)
         if (r.ratedId == personId) r.stars,
     ];

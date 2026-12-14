@@ -8,3 +8,6 @@ fields:
   name: String
   sortOrder: int
   freeOnly: bool
+  # True when the category is retired, or sits under a retired parent: nothing new may be filed under it.
+  # Old posts keep it, so the app still needs its name.
+  retired: bool, default=false

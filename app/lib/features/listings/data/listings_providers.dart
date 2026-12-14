@@ -20,16 +20,17 @@ import '../../auth/data/session.dart';
 import '../../auth/data/tenants.dart';
 import '../../notifications/data/notifications_repository.dart';
 import '../../notifications/data/simulated_interest.dart';
+import 'category_providers.dart';
 import 'demo_listings.dart';
 import 'home_feed.dart';
 import 'listing.dart';
-import 'listing_categories.dart';
 import 'listing_draft.dart';
 import 'listing_filters.dart';
 import 'listing_words.dart';
 import 'listings_repository.dart';
 import 'pickup_spots.dart';
 import 'server_listings.dart';
+import 'server_search.dart';
 
 // ─── Time ─────────────────────────────────────────────────────────────────────
 
@@ -175,6 +176,9 @@ final listingByIdProvider = Provider.family<Listing?, String>((Ref ref, String i
   for (final Listing listing in ref.watch(openableListingsProvider)) {
     if (listing.id == id) return listing;
   }
+  // Server build: a search result can be older than the newest listings Home holds, so the app has no copy of it
+  // yet. Its row in the results is enough to open its page, which then fetches the rest like any other listing's.
+  if (usesServer) return ref.watch(serverSearchProvider.select((ServerSearchState search) => search.row(id)));
   return null;
 });
 
@@ -207,8 +211,8 @@ class ListingFiltersNotifier extends Notifier<ListingFilters> {
     return ListingFilters.none;
   }
 
-  /// Adds the category if it is not selected, removes it if it is.
-  void toggleCategory(ListingCategory category) => state = _copy(categories: _toggled(state.categories, category));
+  /// Adds the top-level category [slug] if it is not selected, removes it if it is.
+  void toggleCategory(String slug) => state = _copy(categories: _toggled(state.categories, slug));
 
   /// Null on either side means "no limit on that side".
   void setPriceRange({int? min, int? max}) => state = ListingFilters(
@@ -235,7 +239,7 @@ class ListingFiltersNotifier extends Notifier<ListingFilters> {
 
   /// A new ListingFilters with the given fields replaced and the price range kept as it is.
   ListingFilters _copy({
-    Set<ListingCategory>? categories,
+    Set<String>? categories,
     Set<SaleFormat>? formats,
     Set<ListingCondition>? conditions,
     Set<String>? majors,
@@ -258,21 +262,35 @@ class ListingFiltersNotifier extends Notifier<ListingFilters> {
 final NotifierProvider<ListingFiltersNotifier, ListingFilters> listingFiltersProvider =
     NotifierProvider<ListingFiltersNotifier, ListingFilters>(ListingFiltersNotifier.new);
 
-/// The listings the Home feed shows: search text + filters applied, sorted. Only browsable listings: a deleted one
-/// or another college's never appears in results.
-final Provider<List<Listing>> visibleListingsProvider = Provider<List<Listing>>(
-  (Ref ref) => applyFilters(
-    ref.watch(browsableListingsProvider),
-    ref.watch(listingFiltersProvider),
-    ref.watch(listingSearchQueryProvider),
-    now: ref.watch(listingsNowProvider),
-  ),
-);
+/// What the results page shows: search text + filters applied, sorted, and how much of the whole answer that is.
+/// Only browsable listings: a deleted one or another college's never appears in results.
+///
+/// The demo build works it out on the phone, from the catalogue it holds, and its answer is always complete. The
+/// server build asks the server's search when there are words or a filter the server can apply (server_search.dart).
+final Provider<ListingResults> listingResultsProvider = Provider<ListingResults>((Ref ref) {
+  if (usesServer) return ref.watch(serverResultsProvider);
+  return ListingResults(
+    applyFilters(
+      ref.watch(browsableListingsProvider),
+      ref.watch(listingFiltersProvider),
+      ref.watch(listingSearchQueryProvider),
+      now: ref.watch(listingsNowProvider),
+      catalog: ref.watch(categoryCatalogProvider),
+    ),
+  );
+});
 
-/// How many listings a set of filters would show, with the search text as it is now. The filters sheet uses it
-/// for its "Show 23 listings" button.
-final Provider<int> visibleListingCountProvider =
-    Provider<int>((Ref ref) => ref.watch(visibleListingsProvider).length);
+/// The listings the Home feed shows (the list inside [listingResultsProvider]).
+final Provider<List<Listing>> visibleListingsProvider =
+    Provider<List<Listing>>((Ref ref) => ref.watch(listingResultsProvider).listings);
+
+/// How many listings a set of filters would show, with the search text as it is now, and whether that is the whole
+/// answer. The filters sheet uses it for its "Show 23 listings" button, which says "Show 50+ listings" or just
+/// "Show listings" when the app does not have the total.
+final Provider<ListingCount> visibleListingCountProvider = Provider<ListingCount>((Ref ref) {
+  final ListingResults results = ref.watch(listingResultsProvider);
+  return ListingCount(results.listings.length, results.progress);
+});
 
 /// The choices for the "major" filter.
 final Provider<List<String>> listingMajorsProvider =
@@ -442,10 +460,11 @@ final NotifierProvider<RecentSearches, List<String>> recentSearchesProvider =
 /// major; "My listings" picks out the listings whose seller id matches.
 ///
 /// Nobody signed in only happens on the login screen, where no listing is shown; the demo student stands in then,
-/// so a listings provider never has to ask "is anyone there?".
+/// so a listings provider never has to ask "is anyone there?". The server build has no demo student, so a blank
+/// seller stands in there instead, and the demo student's details stay out of that build.
 final Provider<Seller> currentStudentProvider = Provider<Seller>((Ref ref) {
   final Account? account = ref.watch(currentAccountProvider);
-  if (account == null) return currentStudent;
+  if (account == null) return usesServer ? const Seller(id: '', name: '', major: '', verified: false) : currentStudent;
   return Seller(
     id: account.id,
     name: account.displayName,
@@ -466,6 +485,7 @@ final Provider<List<HomeRow>> homeRowsProvider = Provider<List<HomeRow>>((Ref re
     major: student.major,
     ownSellerId: student.id,
     now: ref.watch(listingsNowProvider),
+    catalog: ref.watch(categoryCatalogProvider),
   );
 });
 

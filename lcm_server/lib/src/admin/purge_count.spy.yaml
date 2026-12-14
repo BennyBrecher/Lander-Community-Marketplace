@@ -1,0 +1,5 @@
+# How many rows of one kind a delete removes: "listings", 3.
+class: PurgeCount
+fields:
+  what: String
+  rows: int

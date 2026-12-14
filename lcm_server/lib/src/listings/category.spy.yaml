@@ -11,6 +11,9 @@ fields:
   name: String
   sortOrder: int, column=sort_order
   freeOnly: bool, default=false, column=free_only
+  # Set when a developer retires the category: nothing new may be filed under it (or under its children), and
+  # posts already in it keep it. There is no delete, because posts point at the row.
+  retiredAt: DateTime?, column=retired_at
   createdAt: DateTime, default=now, column=created_at
 indexes:
   category_slug_idx:

@@ -16,10 +16,20 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/backend/sign_in_gateway.dart';
 import '../../../core/demo/outcome.dart';
+import '../../../core/storage/preferences.dart';
 import 'account.dart';
+
+/// Where "Sign in again" (the dashboards' button) keeps the address to come back to, and when it was pressed, as
+/// `milliseconds|address`. It has to outlive the page: in a browser, signing out leaves LCM for the sign-in
+/// server and the app starts afresh on the way back. It is an address inside LCM, never a token or a password.
+const String signInAgainKey = 'lcm.auth.sign_in_again';
+
+/// How long that note counts. Older than this, it is forgotten: nobody is waiting for it any more.
+const Duration signInAgainLife = Duration(minutes: 5);
 
 /// What Serverpod answered when asked "who is this, to LCM?".
 sealed class ProfileAnswer {
@@ -28,7 +38,12 @@ sealed class ProfileAnswer {
 
 /// LCM has a profile for them. [onboarded] is false until the wizard's Done.
 final class ProfileFound extends ProfileAnswer {
-  const ProfileFound({required this.account, required this.onboarded, required this.collegeName});
+  const ProfileFound({
+    required this.account,
+    required this.onboarded,
+    required this.collegeName,
+    this.viewingCollegeName,
+  });
 
   final Account account;
   final bool onboarded;
@@ -36,6 +51,10 @@ final class ProfileFound extends ProfileAnswer {
   /// The college LCM matched from the school email's ending ("Lander College for Men"), for the wizard's first
   /// screen, where the student confirms it.
   final String collegeName;
+
+  /// Set only while a developer browses another college instead of their own (the developer dashboard's demo
+  /// college): the college whose listings the app is showing, read only.
+  final String? viewingCollegeName;
 }
 
 /// LCM will not make a profile for them. [reason] is one plain sentence saying why.
@@ -74,7 +93,14 @@ enum SignInStep { starting, signedOut, loading, onboarding, ready, refused, unre
 
 @immutable
 class ServerSessionState {
-  const ServerSessionState({required this.step, this.who, this.account, this.collegeName, this.message});
+  const ServerSessionState({
+    required this.step,
+    this.who,
+    this.account,
+    this.collegeName,
+    this.viewingCollegeName,
+    this.message,
+  });
 
   static const ServerSessionState starting = ServerSessionState(step: SignInStep.starting);
 
@@ -86,6 +112,9 @@ class ServerSessionState {
   /// Their LCM profile, once fetched (steps onboarding and ready).
   final Account? account;
   final String? collegeName;
+
+  /// The college a developer is browsing instead of their own, or null (everyone else, always).
+  final String? viewingCollegeName;
 
   /// The sentence to show for [SignInStep.refused] and [SignInStep.unreachable].
   final String? message;
@@ -100,10 +129,11 @@ class ServerSessionState {
       other.who == who &&
       other.account == account &&
       other.collegeName == collegeName &&
+      other.viewingCollegeName == viewingCollegeName &&
       other.message == message;
 
   @override
-  int get hashCode => Object.hash(step, who, account, collegeName, message);
+  int get hashCode => Object.hash(step, who, account, collegeName, viewingCollegeName, message);
 }
 
 class ServerSession extends Notifier<ServerSessionState> {
@@ -138,6 +168,9 @@ class ServerSession extends Notifier<ServerSessionState> {
     _changes ??= _gateway.changes.listen((SignedIn? next) {
       if (next != state.who) unawaited(_became(next));
     });
+    // The second half of "Sign in again" in a browser: the app has just come back from signing out, and the note
+    // left before leaving says to open the sign-in page at once ([signInAgain]).
+    if (who == null && _signInAgainNote(take: false) != null) await signIn();
   }
 
   /// Keycloak now says [who] is signed in (null: nobody).
@@ -156,11 +189,18 @@ class ServerSession extends Notifier<ServerSessionState> {
     final ProfileAnswer answer = await ref.read(profileServiceProvider).me(who);
     if (!ref.mounted || asking != _asked) return;
     state = switch (answer) {
-      ProfileFound(:final Account account, :final bool onboarded, :final String collegeName) => ServerSessionState(
+      ProfileFound(
+        :final Account account,
+        :final bool onboarded,
+        :final String collegeName,
+        :final String? viewingCollegeName,
+      ) =>
+        ServerSessionState(
           step: onboarded ? SignInStep.ready : SignInStep.onboarding,
           who: who,
           account: account,
           collegeName: collegeName,
+          viewingCollegeName: viewingCollegeName,
         ),
       ProfileRefused(:final String reason) => ServerSessionState(step: SignInStep.refused, who: who, message: reason),
       ProfileUnavailable(:final Failed failure) => ServerSessionState(
@@ -182,11 +222,41 @@ class ServerSession extends Notifier<ServerSessionState> {
     }
   }
 
+  /// Fetches the signed-in student's profile again WITHOUT leaving the page they are on: the step stays "ready"
+  /// while the answer is on its way, so the router moves nothing. Used after something about the profile changed
+  /// on the server (a developer started or stopped browsing another college). An answer that is not a profile
+  /// (the request did not get through) changes nothing.
+  Future<void> refreshProfile() async {
+    final SignedIn? who = state.who;
+    if (who == null || state.step != SignInStep.ready) return;
+    final int asking = _asked;
+    final ProfileAnswer answer = await ref.read(profileServiceProvider).me(who);
+    // A sign-out or another fetch in the meantime makes this answer stale.
+    if (!ref.mounted || asking != _asked || state.step != SignInStep.ready) return;
+    if (answer case ProfileFound(
+      :final Account account,
+      onboarded: true,
+      :final String collegeName,
+      :final String? viewingCollegeName,
+    )) {
+      state = ServerSessionState(
+        step: SignInStep.ready,
+        who: who,
+        account: account,
+        collegeName: collegeName,
+        viewingCollegeName: viewingCollegeName,
+      );
+    }
+  }
+
   /// Opens Keycloak's login page, or its sign-up page. The browser leaves LCM; when it comes back the app starts
   /// again and finds the session. A failure to even open the page is shown on the sign-in screen.
+  ///
+  /// With no [returnTo], a fresh "Sign in again" note decides where to come back to; otherwise it is the page the
+  /// browser is on.
   Future<void> signIn({bool createAccount = false, Uri? returnTo}) async {
     try {
-      await _gateway.signIn(createAccount: createAccount, returnTo: returnTo);
+      await _gateway.signIn(createAccount: createAccount, returnTo: returnTo ?? _signInAgainNote(take: true));
     } on SignInFailure catch (failure) {
       if (!ref.mounted) return;
       state = ServerSessionState(step: SignInStep.unreachable, message: failure.message);
@@ -198,6 +268,35 @@ class ServerSession extends Notifier<ServerSessionState> {
     _asked += 1;
     state = const ServerSessionState(step: SignInStep.signedOut);
     await _gateway.signOut();
+  }
+
+  /// "Sign in again": signs out, then opens the sign-in page, and comes back to [returnTo]. The dashboards offer it
+  /// when the server asks for a password typed in the last few minutes (stopping the database, deleting a student).
+  /// Signing out first is what makes Keycloak ask for the password instead of waving the browser through.
+  ///
+  /// In a browser the sign-out makes the whole page leave LCM, so nothing after it in this method runs. The note
+  /// written first survives that: when the app starts again, signed out, [_start] finds it and opens the sign-in
+  /// page. Anywhere the app keeps running (a phone app, a test), this method carries straight on.
+  Future<void> signInAgain({required Uri returnTo}) async {
+    final SharedPreferences prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setString(signInAgainKey, '${DateTime.now().millisecondsSinceEpoch}|$returnTo');
+    await signOut();
+    if (!kIsWeb && ref.mounted) await signIn();
+  }
+
+  /// The address a fresh "Sign in again" note names, or null when there is none (or it is too old to count). [take]
+  /// removes the note, so it is used once.
+  Uri? _signInAgainNote({required bool take}) {
+    final SharedPreferences prefs = ref.read(sharedPreferencesProvider);
+    final String? note = prefs.getString(signInAgainKey);
+    if (note == null) return null;
+    final int bar = note.indexOf('|');
+    final int? written = bar < 0 ? null : int.tryParse(note.substring(0, bar));
+    final bool fresh =
+        written != null &&
+        DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(written)).abs() <= signInAgainLife;
+    if (take || !fresh) unawaited(prefs.remove(signInAgainKey));
+    return fresh ? Uri.tryParse(note.substring(bar + 1)) : null;
   }
 
   /// The wizard's Done (SDD 7.4): tells Serverpod, and on success fetches the profile again, which now says

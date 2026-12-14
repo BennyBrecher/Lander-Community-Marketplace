@@ -21,6 +21,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/glass/glass.dart';
 import '../../../core/glass/lcm_glass.dart';
+import '../../../core/router/leave_page.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/account_avatar.dart';
 import '../../../core/widgets/badge.dart';
@@ -34,6 +35,8 @@ import '../../../core/widgets/pushed_page.dart';
 import '../../../core/widgets/rating_line.dart';
 import '../../auth/data/ratings.dart';
 import '../../messages/presentation/message_someone.dart';
+import '../data/category_catalog.dart';
+import '../data/category_providers.dart';
 import '../data/listing.dart';
 import '../data/listing_chat.dart';
 import '../data/listing_words.dart';
@@ -257,7 +260,7 @@ class _FloatingButtons extends StatelessWidget implements PreferredSizeWidget {
                 label: 'Back',
                 icon: AppIcons.back,
                 tier: pictureButtonTier,
-                onPressed: () => Navigator.of(context).maybePop(),
+                onPressed: () => leavePage(context),
               ),
               const Spacer(),
               _GlassSaveButton(listing: listing),
@@ -319,7 +322,8 @@ class _Panel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final DateTime now = ref.watch(listingsNowProvider);
     final Auction? auction = listing.auction;
-    final bool perMonth = pricedPerMonth(listing.category);
+    final CategoryCatalog catalog = ref.watch(categoryCatalogProvider);
+    final bool perMonth = pricedPerMonth(catalog, listing.categorySlug);
 
     return DecoratedBox(
       decoration: const ShapeDecoration(
@@ -344,7 +348,7 @@ class _Panel extends ConsumerWidget {
                   children: <Widget>[
                     Expanded(
                       child: Text(
-                        kickerChoices(listing, showCategory: true).first,
+                        kickerChoices(listing, catalog, showCategory: true).first,
                         style: AppType.kicker,
                       ),
                     ),
@@ -407,7 +411,7 @@ class _Panel extends ConsumerWidget {
             dividers: true,
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
             children: <Widget>[
-              FactRow(label: 'Category', value: listing.category.label),
+              FactRow(label: 'Category', value: catalog.shownNameOf(listing.categorySlug)),
               if (!perMonth) FactRow(label: 'Condition', value: listing.condition.label),
               if (listing.course != null) FactRow(label: 'Course', value: listing.course!),
               if (listing.majors.isNotEmpty) FactRow(label: 'Useful for', value: listing.majors.join(', ')),

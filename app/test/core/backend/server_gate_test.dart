@@ -49,6 +49,7 @@ void main() {
     expect(go(SignInStep.ready, RoutePaths.login, wanted: RoutePaths.login), RoutePaths.home);
     expect(go(SignInStep.ready, RoutePaths.login, wanted: RoutePaths.onboarding('major')), RoutePaths.home);
     expect(go(SignInStep.ready, RoutePaths.login, wanted: RoutePaths.admin), RoutePaths.home);
+    expect(go(SignInStep.ready, RoutePaths.login, wanted: RoutePaths.business), RoutePaths.home);
   });
 
   test('pages whose server part is not connected yet send an onboarded student Home', () {
@@ -60,6 +61,8 @@ void main() {
       RoutePaths.bounty('lf-1'),
       RoutePaths.settleBounty('lf-1'),
       RoutePaths.admin,
+      // A student's business dashboard: it leads to the service pages above, so it opens the day they do.
+      RoutePaths.business,
     ]) {
       expect(isNotConnectedYet(page), isTrue, reason: page);
       expect(go(SignInStep.ready, page), RoutePaths.home, reason: page);
@@ -68,5 +71,29 @@ void main() {
     for (final String page in <String>[RoutePaths.services, RoutePaths.bounties, RoutePaths.bookmarks, RoutePaths.postListing]) {
       expect(isNotConnectedYet(page), isFalse, reason: page);
     }
+  });
+
+  test('the public status page opens in EVERY step: it is where a stopped database is started', () {
+    for (final SignInStep step in SignInStep.values) {
+      expect(go(step, RoutePaths.status), isNull, reason: '$step');
+    }
+    // Being let through is not the same as being sent there: it is never where a sign-in lands by itself.
+    expect(go(SignInStep.ready, RoutePaths.login), RoutePaths.home);
+  });
+
+  test('the staff and developer dashboards are ordinary pages to the router: the page and the server decide', () {
+    for (final String page in <String>[RoutePaths.dev, RoutePaths.staff]) {
+      expect(isNotConnectedYet(page), isFalse, reason: page);
+      // Any signed-in, onboarded student is let through (the page then asks the server what they may open).
+      expect(go(SignInStep.ready, page), isNull, reason: page);
+      // Nobody else is: sign in first, finish the wizard first.
+      expect(go(SignInStep.signedOut, page), RoutePaths.login, reason: page);
+      expect(go(SignInStep.unreachable, page), RoutePaths.login, reason: page);
+      expect(go(SignInStep.onboarding, page), wizardAtMajor, reason: page);
+      // Asked for before signing in (or on the way back from "Sign in again"), it is where they land afterwards.
+      expect(go(SignInStep.ready, RoutePaths.login, wanted: page), page, reason: page);
+    }
+    // The demo build's admin page stays closed in the server build, as before.
+    expect(go(SignInStep.ready, RoutePaths.admin), RoutePaths.home);
   });
 }

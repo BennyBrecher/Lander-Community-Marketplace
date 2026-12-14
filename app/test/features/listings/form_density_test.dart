@@ -1,6 +1,6 @@
 // Widget tests for how much the post form and the filters sheet show at rest (review round 2, item 4, and round
-// 3): the post form's preview is one line whatever is filled in, so Title, Category and Condition fit on the first
-// screen with or without a photo; and neither the form nor the filters sheet leaves a half-hidden row in the fade above its button.
+// 3): the post form's preview is one line whatever is filled in, so Title and Category start on the first screen
+// with or without a photo; and neither the form nor the filters sheet leaves a half-hidden row in the fade above its button.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/core/theme/app_tokens.dart';
@@ -16,7 +16,7 @@ import 'post_listing_test.dart' show openForm;
 const double postBarHeight = AppCards.formRow + AppSpace.s12 + 18 + AppSpace.s8 + AppSpace.s8;
 
 void main() {
-  testOnPhone('at 440 x 956 the post form shows Title, Category and Condition whole without scrolling', (
+  testOnPhone('at 440 x 956 the post form shows Title and the first Category chips whole without scrolling', (
     WidgetTester tester,
   ) async {
     await openForm(tester);
@@ -26,18 +26,19 @@ void main() {
     // more rows (Category takes four rows here, two on the phone; Condition two, one on the phone). So the check
     // is on each heading's FIRST row, which is on the first screen even with the wide font; the phone's capture
     // (reports/captures/ios/fix-r2/10-post-form.png) shows every row.
+    //
+    // Condition was on the first screen too while the form offered six placeholder categories. Since the categories
+    // are the server's eleven (2026-12-13) their chips take more rows, and Condition is one short scroll away.
     for (final Key key in const <Key>[
       Key('post-title'),
-      Key('post-category-textbooks'),
-      Key('post-category-housing'),
-      Key('post-condition-newItem'),
+      Key('post-category-textbooks-course-materials'),
     ]) {
       final Rect rect = tester.getRect(find.byKey(key));
       expect(rect.top, greaterThan(phoneSafeTop + AppMetrics.headerHeight), reason: '$key under the header');
       expect(rect.bottom, lessThanOrEqualTo(clearBottom), reason: '$key reaches into the fade above the button');
     }
-    // The labels of all three are on the first screen too (Title and Category carry "Required" since SRS slice 2).
-    for (final String label in const <String>['Title  Required', 'Category  Required', 'Condition']) {
+    // Their labels are on the first screen too (Title and Category carry "Required" since SRS slice 2).
+    for (final String label in const <String>['Title  Required', 'Category  Required']) {
       expect(tester.getRect(find.text(label, findRichText: true)).bottom, lessThanOrEqualTo(clearBottom), reason: label);
     }
   });
@@ -54,9 +55,9 @@ void main() {
     final Finder preview = find.byKey(const Key('post-preview'));
     expect(tester.getSize(preview).height, lessThan(AppCards.standardTileHeight));
     expect(find.descendant(of: preview, matching: find.text('Your title')), findsOneWidget);
-    // Where the price heading and the Title box sit before anything is filled in.
+    // Where the Title box and the first Condition chip sit before anything is filled in.
     final double titleTop = tester.getRect(find.byKey(const Key('post-title'))).top;
-    final double saleKindTop = tester.getRect(find.byKey(const Key('post-sale-kind'))).top;
+    final double conditionTop = tester.getRect(find.byKey(const Key('post-condition-newItem'))).top;
 
     await tester.enterText(find.byKey(const Key('post-title')), 'Desk lamp');
     await tester.pumpAndSettle();
@@ -70,7 +71,7 @@ void main() {
     expect(find.byKey(const Key('post-photo-remove')), findsOneWidget);
     // Nothing below the preview moved: the form's first screen is the same with a photo as without one.
     expect(tester.getRect(find.byKey(const Key('post-title'))).top, titleTop);
-    expect(tester.getRect(find.byKey(const Key('post-sale-kind'))).top, saleKindTop);
+    expect(tester.getRect(find.byKey(const Key('post-condition-newItem'))).top, conditionTop);
   });
 
   testOnPhone('the filters sheet rests with every heading on show above one whole row, and nothing half-hidden', (
@@ -84,7 +85,7 @@ void main() {
     // Each heading with the first control under it.
     const Map<String, Key> firstControl = <String, Key>{
       'SORT BY': Key('sort-bestMatch'),
-      'CATEGORY': Key('filter-category-textbooks'),
+      'CATEGORY': Key('filter-category-textbooks-course-materials'),
       'PRICE': Key('filter-price-any'),
       'MAJOR': Key('filter-major-Accounting'),
       'CONDITION': Key('filter-condition-newItem'),

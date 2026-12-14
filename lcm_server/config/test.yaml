@@ -1,5 +1,10 @@
-# `dart test`. Ports are 0 so every test group gets a free port; Serverpod starts its own PostgreSQL in
-# .serverpod/test and gives each test group an empty database of its own.
+# `dart test`. The API ports are 0 so every test group gets a free port.
+#
+# The database is the PostgreSQL 18 that tool/postgres18.sh runs on this laptop: `bash tool/postgres18.sh test`
+# starts it, runs the tests and stops it. The port is LCM's own (project-config.json, ports.postgres_local).
+# There is no dataPath here on purpose. With one, Serverpod would start a PostgreSQL of its own, and Serverpod 4.1
+# can only start version 16, while RDS runs 18. GitHub points the same tests at its own PostgreSQL 18 with the
+# LCM_TEST_PG_* variables (test/integration/support.dart).
 
 apiServer:
   port: 0
@@ -9,10 +14,9 @@ apiServer:
 
 database:
   host: localhost
-  port: 0
+  port: 43898
   name: lcm_test
   user: postgres
-  dataPath: .serverpod/test/pgdata
 
 sessionLogs:
   persistentEnabled: false

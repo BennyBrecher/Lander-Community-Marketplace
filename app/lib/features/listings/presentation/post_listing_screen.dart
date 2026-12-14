@@ -39,6 +39,7 @@ import '../../../core/backend/backend.dart';
 import '../../../core/demo/outcome.dart';
 import '../../../core/glass/glass.dart';
 import '../../../core/glass/lcm_glass.dart';
+import '../../../core/router/leave_page.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/chrome_backing.dart';
@@ -53,8 +54,9 @@ import '../../../core/widgets/price_tag.dart';
 import '../../../core/widgets/pushed_page.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../core/widgets/whole_word_text.dart';
+import '../data/category_catalog.dart';
+import '../data/category_providers.dart';
 import '../data/listing.dart';
-import '../data/listing_categories.dart';
 import '../data/listing_draft.dart';
 import '../data/listing_photo.dart';
 import '../data/listing_words.dart';
@@ -327,7 +329,7 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
     // The toast lives above every page, so it stays while the form goes back to where it was opened from
     // (Account), where the listing is no longer in the list.
     showLcmToast(context, message: 'Listing deleted. Bookmarks show it as no longer available for 30 days.');
-    Navigator.of(context).pop();
+    leavePage(context);
   }
 
   /// What the preview card shows while the form is still half empty.
@@ -338,7 +340,7 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
       id: 'preview',
       title: d.title.trim().isEmpty ? 'Your title' : d.title.trim(),
       price: amount,
-      category: d.category ?? ListingCategory.values.last,
+      categorySlug: d.categorySlug ?? otherCategorySlug,
       condition: d.condition,
       description: d.description,
       seller: seller,
@@ -378,7 +380,11 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
     final DateTime now = ref.watch(listingsNowProvider);
     final List<String> majors = ref.watch(listingMajorsProvider);
     final ListingDraft d = _draft;
-    final bool textbook = d.category == ListingCategory.textbooks;
+    final CategoryCatalog catalog = ref.watch(categoryCatalogProvider);
+    // The top-level category picked (the family of what the listing is filed under), and the "Type" choices under it.
+    final String? pickedTop = d.categorySlug == null ? null : catalog.familyOf(d.categorySlug!);
+    final List<CatalogCategory> types = pickedTop == null ? const <CatalogCategory>[] : catalog.offeredChildrenOf(pickedTop);
+    final bool textbook = pickedTop == textbooksCategorySlug;
     final Map<DraftField, String> problems = _shownProblems(now);
     // The line above the button: in red what failed, or what to fix, what is still needed, or that it is ready.
     final String? barLine = _failure != null
@@ -421,7 +427,7 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
           leading: LcmGlassTextButton(
             key: const Key('post-cancel'),
             label: 'Cancel',
-            onPressed: () => Navigator.of(context).maybePop(),
+            onPressed: () => leavePage(context),
           ),
           // SRS 3.2: "a clearly visible 'delete' button-icon in the top right corner of the form".
           trailing: _isEdit
@@ -476,7 +482,7 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
                         hasTitle: d.title.trim().isNotEmpty,
                         // Until a price is typed (or Free is chosen), the line says "Price" in grey.
                         hasPrice: d.isFree || d.price != null,
-                        showCategory: d.category != null,
+                        showCategory: d.categorySlug != null,
                         hasPhoto: d.photo != null,
                         onPick: () => unawaited(_addPhoto()),
                         onRemove: () => _choose(d.copyWith(removePhoto: true)),
@@ -502,16 +508,37 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
                       FormFieldLabel('Category', required: true, key: _fieldKeys[DraftField.category]),
                       InsetChipWrap(
                         children: <Widget>[
-                          for (final ListingCategory category in ListingCategory.values)
+                          for (final CatalogCategory category in catalog.offeredTopLevel)
                             InsetChip(
-                              key: Key('post-category-${category.name}'),
-                              label: category.label,
-                              selected: d.category == category,
-                              onTap: () => _choose(d.copyWith(category: category)),
+                              key: Key('post-category-${category.slug}'),
+                              label: category.name,
+                              selected: pickedTop == category.slug,
+                              // Choosing a category files the listing under it, with no Type picked yet.
+                              onTap: () => _choose(d.copyWith(categorySlug: category.slug)),
                             ),
                         ],
                       ),
                       ...errorFor(DraftField.category),
+                      // A second, optional picker when the category has kinds of its own: the listing is then filed
+                      // under the kind picked, or under the category itself when none is.
+                      if (types.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: AppSpace.s16),
+                        const FormFieldLabel('Type', key: Key('post-type-label')),
+                        InsetChipWrap(
+                          children: <Widget>[
+                            for (final CatalogCategory type in types)
+                              InsetChip(
+                                key: Key('post-type-${type.slug}'),
+                                label: type.name,
+                                selected: d.categorySlug == type.slug,
+                                // Tapping the Type picked again takes it off, leaving the category itself.
+                                onTap: () => _choose(
+                                  d.copyWith(categorySlug: d.categorySlug == type.slug ? pickedTop : type.slug),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: AppSpace.s16),
                       const FormFieldLabel('Condition'),
                       InsetChipWrap(
@@ -736,7 +763,7 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
 /// grey stand-ins ("Your title", "Price") until they are typed. At the end, the photo buttons: "Photo" to add
 /// one; "Change" and "Remove" once there is one. Above 130 % text the buttons move under the line, so the words
 /// keep their width.
-class _PreviewLine extends StatelessWidget {
+class _PreviewLine extends ConsumerWidget {
   const _PreviewLine({
     required this.listing,
     required this.hasTitle,
@@ -761,7 +788,8 @@ class _PreviewLine extends StatelessWidget {
   static const Size tileSize = Size(120, 100);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final CategoryCatalog catalog = ref.watch(categoryCatalogProvider);
     final TextStyle placeholder = AppType.subheadStrong.copyWith(color: AppColors.inkTertiary);
     // The picture and the words are for looking at only (a screen reader reads them from the form below).
     final Widget look = ExcludeSemantics(
@@ -778,7 +806,7 @@ class _PreviewLine extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Text(
-                  kickerChoices(listing, showCategory: showCategory).first,
+                  kickerChoices(listing, catalog, showCategory: showCategory).first,
                   maxLines: 1,
                   softWrap: false,
                   overflow: TextOverflow.fade,
@@ -793,7 +821,7 @@ class _PreviewLine extends StatelessWidget {
                   Text('Your title', style: placeholder),
                 const SizedBox(height: AppSpace.s2),
                 if (hasPrice)
-                  PriceTag(amount: listing.currentPrice.toDouble(), perMonth: pricedPerMonth(listing.category))
+                  PriceTag(amount: listing.currentPrice.toDouble(), perMonth: pricedPerMonth(catalog, listing.categorySlug))
                 else
                   Text('Price', style: AppType.priceSmall.copyWith(color: AppColors.inkTertiary)),
               ],

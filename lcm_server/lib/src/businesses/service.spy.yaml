@@ -10,10 +10,16 @@ fields:
   name: String
   description: String
   contactNote: String?, column=contact_note
+  # What the owner charges, in their own words ("$15 a cut"), and when and where they work.
+  priceNote: String?, column=price_note
+  hours: String?
+  area: String?
   posterPhotoId: int?, relation(parent=photo, onDelete=NoAction), column=poster_photo_id
   status: ServiceStatus, default=pending_review
   reviewedBy: int?, relation(parent=student, onDelete=NoAction), column=reviewed_by
   reviewedAt: DateTime?, column=reviewed_at
+  # Why staff turned the service down, shown to its owner. Cleared when it is approved.
+  reviewNote: String?, column=review_note
   unlistedAt: DateTime?, column=unlisted_at
   deleteAfter: DateTime?, column=delete_after
   createdAt: DateTime, default=now, column=created_at

@@ -32,6 +32,7 @@ import '../../../core/widgets/pushed_page.dart';
 import '../../auth/data/account.dart';
 import '../../auth/data/session.dart';
 import '../../auth/data/tenants.dart';
+import 'dashboard_entry.dart';
 
 /// Builds one section of the dashboard for the college [tenantFilter] (null = every college the admin may see).
 typedef AdminSectionBuilder = Widget Function(String? tenantFilter);
@@ -130,6 +131,17 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                 ),
               ],
             ),
+          ),
+        ),
+        // The way into the new dashboard for this role (database and server status and the record tools for a
+        // developer; the review queue and figures for college staff). It runs on made-up data here, in the demo build.
+        const SliverPadding(padding: EdgeInsets.only(top: AppSpace.groupGap)),
+        SliverToBoxAdapter(
+          child: GroupedPanel(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
+            children: <Widget>[
+              DashboardLinkRow(key: Key(developer ? 'admin-open-dev' : 'admin-open-staff'), developer: developer),
+            ],
           ),
         ),
         if (developer) ...<Widget>[

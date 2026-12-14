@@ -70,6 +70,36 @@ services:
       LCM_KEYCLOAK_ISSUER: https://lcmarketplace.com/auth/realms/lcm
       LCM_KEYCLOAK_AUDIENCE: lcm-api
       LCM_KEYCLOAK_JWKS_URL: http://keycloak:8180/auth/realms/lcm/protocol/openid-connect/certs
+      # The developer dashboard (SDD 6.5, Operations). None of these is a key to AWS: the server reaches AWS
+      # with the machine's own role, whose short-lived credentials AWS hands out by itself. They only say
+      # WHERE to look: the region, the database server's name in RDS, and the photo bucket.
+      LCM_AWS_REGION: us-east-2
+      LCM_RDS_INSTANCE_ID: lcm-prod
+      LCM_PHOTO_BUCKET: lcm-prod-photos
+      # The site's address, for reading when its HTTPS certificate runs out.
+      LCM_SITE_HOST: lcmarketplace.com
+      # The words that start a stopped database from the public status page. With the database stopped nobody
+      # can sign in, so Start cannot ask for a sign-in; it asks for this instead. Left out of .env, the
+      # dashboard's Stop button is refused too, so the database can never be stopped with no way back.
+      LCM_OPS_START_PASSPHRASE: ${LCM_OPS_START_PASSPHRASE:-}
+      # The server's own login to Keycloak's admin interface, over the private network only, for removing a
+      # sign-in when a student is deleted. Left out of .env, deleting a student still works and the dashboard
+      # says the sign-in has to be removed by hand.
+      LCM_KEYCLOAK_ADMIN_URL: http://keycloak:8180/auth
+      LCM_KEYCLOAK_ADMIN_CLIENT_ID: lcm-admin-api
+      LCM_KEYCLOAK_ADMIN_CLIENT_SECRET: ${LCM_KEYCLOAK_ADMIN_SECRET:-}
+      # The sender of the email every developer gets after a destructive dashboard action (a delete, a role
+      # change, stopping the database). The same no-reply address Keycloak sends from, so SES already trusts it.
+      # .env may name another verified address; an empty value turns the email off.
+      LCM_MAIL_FROM: ${LCM_MAIL_FROM-no-reply@lcmarketplace.com}
+      # The addresses of the two SQS job queues and their dead-letter queues, for the dashboard's queue figures
+      # (guide step 33). The queues do not exist yet: they come with the photos update. Until .env sets these,
+      # the dashboard says "not set up" and asks AWS nothing about queues. An address holds the account number,
+      # so it lives in .env, never here.
+      LCM_NOTIFICATION_QUEUE_URL: ${LCM_NOTIFICATION_QUEUE_URL:-}
+      LCM_NOTIFICATION_DLQ_URL: ${LCM_NOTIFICATION_DLQ_URL:-}
+      LCM_IMAGE_QUEUE_URL: ${LCM_IMAGE_QUEUE_URL:-}
+      LCM_IMAGE_DLQ_URL: ${LCM_IMAGE_DLQ_URL:-}
     healthcheck:
       # /readyz is Serverpod's own check: it answers OK only when the server is up and can reach the database.
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:43891/readyz"]

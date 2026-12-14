@@ -1,0 +1,7 @@
+# The answer of findListings.
+class: AdminListingsResult
+fields:
+  outcome: Outcome
+  listings: List<AdminListingRow>
+  # How many rows match in all; more than the list holds when the list was cut at 50.
+  total: int, default=0

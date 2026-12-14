@@ -1,0 +1,20 @@
+# One rule value that a developer changed from the dashboard (the Rules page). Only changed values have a row:
+# no row means the rule's default, which is written in settings/settings_registry.dart. A few internal values the
+# server keeps for itself (such as when lifetime counting started) live here too, under keys that are not in the
+# registry, so the dashboard can neither show nor change them.
+# Server only: the app gets the SettingRow view instead.
+class: Setting
+table: setting
+serverOnly: true
+fields:
+  key: String
+  # The value as text: "30", "2.5". The registry says how to read it.
+  value: String
+  updatedBy: int?, relation(parent=student, onDelete=NoAction), column=updated_by
+  updatedAt: DateTime, default=now, column=updated_at
+indexes:
+  setting_key_idx:
+    fields: key
+    unique: true
+  setting_updated_by_idx:
+    fields: updatedBy

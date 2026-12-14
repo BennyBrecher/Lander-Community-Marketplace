@@ -17,18 +17,25 @@
 // banner and count; the list still keeps it.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/backend/backend.dart';
 import '../../../core/demo/demo_clock.dart';
 import '../../auth/data/account.dart';
 import '../../auth/data/session.dart';
 import '../../settings/data/notification_settings.dart';
 import 'app_notification.dart';
+import 'demo_notifications.dart';
 
 class NotificationsStore extends Notifier<List<AppNotification>> {
   /// Counts up to give each notification its own id.
   int _made = 0;
 
+  /// Empty in the server build. The demo build starts with the demo business owner's made-up notifications
+  /// (demo_notifications.dart), dated back from when the app was opened: the wall clock, read once, so a demo clock
+  /// that jumps ahead neither starts the store again nor moves them.
   @override
-  List<AppNotification> build() => const <AppNotification>[];
+  List<AppNotification> build() => usesServer
+      ? const <AppNotification>[]
+      : List<AppNotification>.unmodifiable(demoNotifications(ref.read(wallClockProvider)()));
 
   /// Adds a notification for [recipientId] and, when that student is the one signed in now and has that kind
   /// switched on, shows it as the banner. [alreadyRead] is for a message that arrives in the conversation the student

@@ -1,0 +1,17 @@
+# One student business waiting for staff review.
+class: ReviewServiceRow
+fields:
+  id: int
+  name: String
+  description: String
+  ownerUsername: String
+  collegeId: int
+  collegeName: String
+  categoryName: String
+  createdAt: DateTime
+  # What the owner wrote about price, hours, where they work and how to reach them. Null until the service form
+  # sends them.
+  priceNote: String?
+  hours: String?
+  area: String?
+  contactNote: String?

@@ -3,9 +3,14 @@
 // The demo build runs every tab on made-up data kept on the phone. The server build shows real listings and real
 // chats, so a tab still running on made-up data would pass that data off as real. Until its server part exists, such
 // a tab says so plainly, here. Each one goes away as its feature is wired.
+//
+// The two corkboard tabs (Services, Bounties) say it ON their board: the wall, the frame and the cork are the
+// design, not data, so they stay, with nothing pinned up but one note ([NotConnectedBoard]). Every other page says it
+// on a plain page ([NotConnectedTab], [NotConnectedPage]); the cork belongs to those two tabs only.
 import 'package:flutter/widgets.dart';
 
 import '../theme/app_tokens.dart';
+import 'corkboard/empty_corkboard.dart';
 import 'empty_state.dart';
 import 'pushed_page.dart';
 import 'tab_page.dart';
@@ -15,14 +20,39 @@ String notConnectedMessage(String what) =>
     'This is LCM running on its real server, and the server part for $what is still being built. Nothing shown '
     'here would be real yet, so nothing is shown.';
 
-/// A whole tab: "Services are not connected yet".
+/// The same sentence, cut down to fit a note pinned to a corkboard. The note's title already says "Not connected
+/// yet", so this keeps the two facts that matter: the server part is still being built, and nothing is pinned up
+/// because nothing would be real.
+String notConnectedNote(String what) =>
+    'The server part for $what is still being built. Nothing here would be real yet, so nothing is pinned up.';
+
+/// The title on a corkboard's note. The line of capitals above it names the board.
+const String notConnectedNoteTitle = 'Not connected yet';
+
+/// A whole CORKBOARD tab (Services, Bounties): the tab's own wall, frame and cork, bare, with one pinned note that
+/// says the board is not connected yet. No chips, no masthead and nothing made up: this widget reads no data at all.
+class NotConnectedBoard extends StatelessWidget {
+  const NotConnectedBoard({required this.board, required this.what, super.key});
+
+  /// The board's name as its masthead writes it, in capitals: "THE SERVICES BOARD".
+  final String board;
+
+  /// What the sentence names: "student services", "Looking For requests".
+  final String what;
+
+  @override
+  Widget build(BuildContext context) =>
+      EmptyCorkboardTab(kicker: board, title: notConnectedNoteTitle, message: notConnectedNote(what));
+}
+
+/// A whole tab: "Bookmarks are not connected yet".
 class NotConnectedTab extends StatelessWidget {
   const NotConnectedTab({required this.title, required this.what, required this.icon, super.key});
 
-  /// "Services are not connected yet".
+  /// "Bookmarks are not connected yet".
   final String title;
 
-  /// What the sentence names: "services", "the Bounty Board", "bookmarks".
+  /// What the sentence names: "bookmarks".
   final String what;
   final IconData icon;
 

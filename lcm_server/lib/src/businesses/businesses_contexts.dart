@@ -1,6 +1,6 @@
-// What a chat needs to know about a student business or a Looking For post. This is the only built part of the
-// Student businesses and Looking For module: its tables exist, and Messaging can already hold a chat about one,
-// but the endpoints that create services and posts (submitService, createRequest and the rest) are not built.
+// What a chat needs to know about a student business or a Looking For post. Besides this, the Student businesses
+// and Looking For module has its tables and the owner's dashboard (business_endpoint.dart); the endpoints that
+// create services and posts (submitService, createRequest and the rest) are not built.
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
@@ -40,6 +40,7 @@ class ServiceContexts implements ConversationContextSource {
     collegeId: service.collegeId,
     available: service.status == ServiceStatus.available,
     title: service.name,
+    interestCategoryId: service.categoryId,
   );
 }
 
@@ -80,5 +81,6 @@ class LookingForContexts implements ConversationContextSource {
     collegeId: post.collegeId,
     available: post.status == LookingForStatus.open,
     title: post.title,
+    interestCategoryId: post.categoryId,
   );
 }

@@ -1,0 +1,6 @@
+# One CloudWatch alarm and its state: OK, ALARM or INSUFFICIENT_DATA.
+class: CloudAlarm
+fields:
+  name: String
+  state: String
+  reason: String?

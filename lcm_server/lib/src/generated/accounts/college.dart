@@ -21,14 +21,17 @@ abstract class College
     required this.name,
     required this.shortName,
     required this.emailDomains,
+    bool? isDemo,
     DateTime? createdAt,
-  }) : createdAt = createdAt ?? DateTime.now();
+  }) : isDemo = isDemo ?? false,
+       createdAt = createdAt ?? DateTime.now();
 
   factory College({
     int? id,
     required String name,
     required String shortName,
     required List<String> emailDomains,
+    bool? isDemo,
     DateTime? createdAt,
   }) = _CollegeImpl;
 
@@ -40,6 +43,9 @@ abstract class College
       emailDomains: _iayh4srm.Protocol().deserialize<List<String>>(
         jsonSerialization['emailDomains'],
       ),
+      isDemo: jsonSerialization['isDemo'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(jsonSerialization['isDemo']),
       createdAt: jsonSerialization['createdAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['createdAt']),
@@ -59,6 +65,8 @@ abstract class College
 
   List<String> emailDomains;
 
+  bool isDemo;
+
   DateTime createdAt;
 
   @override
@@ -72,6 +80,7 @@ abstract class College
     String? name,
     String? shortName,
     List<String>? emailDomains,
+    bool? isDemo,
     DateTime? createdAt,
   });
   @override
@@ -82,6 +91,7 @@ abstract class College
       'name': name,
       'shortName': shortName,
       'emailDomains': emailDomains.toJson(),
+      'isDemo': isDemo,
       'createdAt': createdAt.toJson(),
     };
   }
@@ -127,12 +137,14 @@ class _CollegeImpl extends College {
     required String name,
     required String shortName,
     required List<String> emailDomains,
+    bool? isDemo,
     DateTime? createdAt,
   }) : super._(
          id: id,
          name: name,
          shortName: shortName,
          emailDomains: emailDomains,
+         isDemo: isDemo,
          createdAt: createdAt,
        );
 
@@ -145,6 +157,7 @@ class _CollegeImpl extends College {
     String? name,
     String? shortName,
     List<String>? emailDomains,
+    bool? isDemo,
     DateTime? createdAt,
   }) {
     return College(
@@ -152,6 +165,7 @@ class _CollegeImpl extends College {
       name: name ?? this.name,
       shortName: shortName ?? this.shortName,
       emailDomains: emailDomains ?? this.emailDomains.map((e0) => e0).toList(),
+      isDemo: isDemo ?? this.isDemo,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -174,6 +188,11 @@ class CollegeUpdateTable extends _is.UpdateTable<CollegeTable> {
     List<String> value,
   ) => _is.ColumnValue(
     table.emailDomains,
+    value,
+  );
+
+  _is.ColumnValue<bool, bool> isDemo(bool value) => _is.ColumnValue(
+    table.isDemo,
     value,
   );
 
@@ -201,6 +220,12 @@ class CollegeTable extends _is.Table<int?> {
       this,
       fieldName: 'emailDomains',
     );
+    isDemo = _is.ColumnBool(
+      'is_demo',
+      this,
+      hasDefault: true,
+      fieldName: 'isDemo',
+    );
     createdAt = _is.ColumnDateTime(
       'created_at',
       this,
@@ -217,6 +242,8 @@ class CollegeTable extends _is.Table<int?> {
 
   late final _is.ColumnSerializable<List<String>> emailDomains;
 
+  late final _is.ColumnBool isDemo;
+
   late final _is.ColumnDateTime createdAt;
 
   @override
@@ -225,6 +252,7 @@ class CollegeTable extends _is.Table<int?> {
     name,
     shortName,
     emailDomains,
+    isDemo,
     createdAt,
   ];
 }

@@ -24,6 +24,7 @@ abstract class Category
     required this.name,
     required this.sortOrder,
     bool? freeOnly,
+    this.retiredAt,
     DateTime? createdAt,
   }) : freeOnly = freeOnly ?? false,
        createdAt = createdAt ?? DateTime.now();
@@ -36,6 +37,7 @@ abstract class Category
     required String name,
     required int sortOrder,
     bool? freeOnly,
+    DateTime? retiredAt,
     DateTime? createdAt,
   }) = _CategoryImpl;
 
@@ -52,6 +54,9 @@ abstract class Category
       freeOnly: jsonSerialization['freeOnly'] == null
           ? null
           : _is.BoolJsonExtension.fromJson(jsonSerialization['freeOnly']),
+      retiredAt: jsonSerialization['retiredAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(jsonSerialization['retiredAt']),
       createdAt: jsonSerialization['createdAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['createdAt']),
@@ -77,6 +82,8 @@ abstract class Category
 
   bool freeOnly;
 
+  DateTime? retiredAt;
+
   DateTime createdAt;
 
   @override
@@ -93,6 +100,7 @@ abstract class Category
     String? name,
     int? sortOrder,
     bool? freeOnly,
+    DateTime? retiredAt = const _is.$UndefinedDateTime(),
     DateTime? createdAt,
   });
   @override
@@ -106,6 +114,7 @@ abstract class Category
       'name': name,
       'sortOrder': sortOrder,
       'freeOnly': freeOnly,
+      if (retiredAt != null) 'retiredAt': retiredAt?.toJson(),
       'createdAt': createdAt.toJson(),
     };
   }
@@ -154,6 +163,7 @@ class _CategoryImpl extends Category {
     required String name,
     required int sortOrder,
     bool? freeOnly,
+    DateTime? retiredAt,
     DateTime? createdAt,
   }) : super._(
          id: id,
@@ -163,6 +173,7 @@ class _CategoryImpl extends Category {
          name: name,
          sortOrder: sortOrder,
          freeOnly: freeOnly,
+         retiredAt: retiredAt,
          createdAt: createdAt,
        );
 
@@ -178,6 +189,7 @@ class _CategoryImpl extends Category {
     String? name,
     int? sortOrder,
     bool? freeOnly,
+    DateTime? retiredAt = const _is.$UndefinedDateTime(),
     DateTime? createdAt,
   }) {
     return Category(
@@ -188,6 +200,9 @@ class _CategoryImpl extends Category {
       name: name ?? this.name,
       sortOrder: sortOrder ?? this.sortOrder,
       freeOnly: freeOnly ?? this.freeOnly,
+      retiredAt: retiredAt is _is.UndefinedSentinel
+          ? this.retiredAt
+          : retiredAt,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -228,6 +243,12 @@ class CategoryUpdateTable extends _is.UpdateTable<CategoryTable> {
     value,
   );
 
+  _is.ColumnValue<DateTime, DateTime> retiredAt(DateTime? value) =>
+      _is.ColumnValue(
+        table.retiredAt,
+        value,
+      );
+
   _is.ColumnValue<DateTime, DateTime> createdAt(DateTime value) =>
       _is.ColumnValue(
         table.createdAt,
@@ -267,6 +288,11 @@ class CategoryTable extends _is.Table<int?> {
       hasDefault: true,
       fieldName: 'freeOnly',
     );
+    retiredAt = _is.ColumnDateTime(
+      'retired_at',
+      this,
+      fieldName: 'retiredAt',
+    );
     createdAt = _is.ColumnDateTime(
       'created_at',
       this,
@@ -289,6 +315,8 @@ class CategoryTable extends _is.Table<int?> {
 
   late final _is.ColumnBool freeOnly;
 
+  late final _is.ColumnDateTime retiredAt;
+
   late final _is.ColumnDateTime createdAt;
 
   @override
@@ -300,6 +328,7 @@ class CategoryTable extends _is.Table<int?> {
     name,
     sortOrder,
     freeOnly,
+    retiredAt,
     createdAt,
   ];
 }

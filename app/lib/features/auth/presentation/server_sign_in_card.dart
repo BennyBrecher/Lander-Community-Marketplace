@@ -7,8 +7,10 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/backend/backend.dart';
+import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/main_button.dart';
@@ -115,6 +117,14 @@ class ServerSignInCard extends ConsumerWidget {
             const SizedBox(height: AppSpace.s4),
             GateLink(key: const Key('login-sign-out'), label: 'Sign out', onTap: () => go(actions.signOut)),
           ],
+          // When LCM cannot be reached, the next question is whether it is LCM or this network: the public status
+          // page answers it, and is where a developer starts a stopped database.
+          const SizedBox(height: AppSpace.s4),
+          GateLink(
+            key: const Key('login-status-card'),
+            label: 'Is LCM up? Open the status page',
+            onTap: () => go(() => context.push<void>(RoutePaths.status)),
+          ),
         ];
     }
   }

@@ -18,6 +18,7 @@ import '../../../core/demo/outcome.dart';
 import '../../../core/router/route_paths.dart';
 import '../../auth/data/account.dart';
 import '../../auth/data/session.dart';
+import '../../notifications/data/app_notification.dart';
 import '../../notifications/data/notifications_repository.dart';
 import '../../notifications/data/simulated_interest.dart';
 import '../../settings/data/notification_settings.dart';
@@ -146,7 +147,7 @@ class ServiceWrites {
     _ref.read(notificationsStoreProvider.notifier).raise(
           recipientId: b.ownerId,
           kind: NotificationKind.approvals,
-          title: 'Your service was approved',
+          title: serviceApprovedTitle,
           body: '${b.name} is on the Service Hub now.',
           route: RoutePaths.service(b.id),
           actorId: _me?.id,
@@ -178,7 +179,7 @@ class ServiceWrites {
     _ref.read(notificationsStoreProvider.notifier).raise(
           recipientId: b.ownerId,
           kind: NotificationKind.approvals,
-          title: 'Your service was not approved',
+          title: serviceNotApprovedTitle,
           body: '${b.name}: $why',
           route: RoutePaths.service(b.id),
           actorId: _me?.id,

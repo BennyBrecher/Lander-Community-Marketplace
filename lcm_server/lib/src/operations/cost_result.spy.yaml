@@ -1,0 +1,8 @@
+# The answer of getMonthCost: this month's AWS charges so far. AWS bills one cent per fresh reading, so the
+# server keeps each reading for a day.
+class: CostResult
+fields:
+  outcome: Outcome
+  # A decimal number as text, in US dollars: "3.41".
+  monthToDateUsd: String?
+  readAt: DateTime?

@@ -33,10 +33,20 @@ const List<String> simulatedClaimerLines = <String>[
   'Sounds good, see you then.',
 ];
 
+/// What a simulated student who wrote to YOU about your service answers when you write back (the demo business
+/// owner's made-up conversations, demo_conversations.dart): they are the customer, not the one offering.
+const List<String> simulatedCustomerLines = <String>[
+  'Thanks! That works for me.',
+  'Great, see you then.',
+  'Sounds good.',
+];
+
 /// The line a simulated student sends in a conversation about [kind] when they have already sent [sentBefore]
 /// messages in it. [claimer] is true when the conversation is about a Looking For post they claimed (someone else's
-/// request), so they answer as the helper, not as the one asking.
-String simulatedReply(ChatSubjectKind kind, int sentBefore, {bool claimer = false}) {
-  final List<String> lines = claimer ? simulatedClaimerLines : simulatedReplies[kind]!;
+/// request), so they answer as the helper, not as the one asking. [customer] is true when it is about a service
+/// that is not theirs, so they answer as the one asking about it.
+String simulatedReply(ChatSubjectKind kind, int sentBefore, {bool claimer = false, bool customer = false}) {
+  final List<String> lines =
+      claimer ? simulatedClaimerLines : (customer ? simulatedCustomerLines : simulatedReplies[kind]!);
   return lines[sentBefore < lines.length ? sentBefore : lines.length - 1];
 }

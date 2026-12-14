@@ -2,6 +2,7 @@
 // the database extras in place (bin/main.dart calls run).
 import 'dart:io';
 
+import 'src/admin/activity_service.dart';
 import 'src/generated/serverpod.dart';
 import 'src/shared/auth/keycloak_auth.dart';
 import 'src/shared/auth/keycloak_token_verifier.dart';
@@ -44,6 +45,18 @@ Future<void> run(List<String> args) async {
     session.log(
       'The database extras could not be applied: ${error.runtimeType}. '
       'The next request that needs them will try again.',
+      level: LogLevel.error,
+      exception: error,
+      stackTrace: stackTrace,
+    );
+  }
+  // Write down the finished days of the lifetime activity chart that are not written yet.
+  try {
+    await const ActivityService().settle(session);
+  } catch (error, stackTrace) {
+    session.log(
+      'The lifetime activity could not be settled: ${error.runtimeType}. '
+      'The next dashboard read will try again.',
       level: LogLevel.error,
       exception: error,
       stackTrace: stackTrace,

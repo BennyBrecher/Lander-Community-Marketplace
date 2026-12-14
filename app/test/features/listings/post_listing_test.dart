@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/core/theme/app_tokens.dart';
 import 'package:lcm/core/widgets/main_button.dart';
 import 'package:lcm/features/listings/data/listing.dart';
-import 'package:lcm/features/listings/data/listing_categories.dart';
 import 'package:lcm/features/listings/data/listings_providers.dart';
 import 'package:lcm/features/listings/presentation/post_listing_screen.dart';
 
@@ -91,15 +90,15 @@ void main() {
     expect(find.descendant(of: preview, matching: find.textContaining('OTHER')), findsNothing);
     expect(find.textContaining('a category'), findsOneWidget);
 
-    await scrollFormTo(tester, find.byKey(const Key('post-category-appliances')));
-    await tester.tap(find.byKey(const Key('post-category-appliances')));
+    await scrollFormTo(tester, find.byKey(const Key('post-category-home-furniture-kitchen')));
+    await tester.tap(find.byKey(const Key('post-category-home-furniture-kitchen')));
     await tester.pumpAndSettle();
     await scrollFormTo(tester, find.byKey(const Key('post-condition-likeNew')));
     await tester.tap(find.byKey(const Key('post-condition-likeNew')));
     await tester.pumpAndSettle();
     await scrollFormTo(tester, preview);
-    // (The card shows as much of "APPLIANCES · LIKE NEW" as fits its width whole.)
-    expect(find.descendant(of: preview, matching: find.textContaining('APPLIANCES')), findsOneWidget);
+    // The small line names the top-level category by its catalog name: "HOME, FURNITURE & KITCHEN · LIKE NEW".
+    expect(find.descendant(of: preview, matching: find.textContaining('HOME, FURNITURE & KITCHEN')), findsOneWidget);
     expect(find.text('Still needed: a price, or Free.'), findsOneWidget);
   });
 
@@ -108,8 +107,12 @@ void main() {
   ) async {
     await openForm(tester);
     await tester.enterText(find.byKey(const Key('post-title')), 'Desk lamp, barely used');
-    await scrollFormTo(tester, find.byKey(const Key('post-category-appliances')));
-    await tester.tap(find.byKey(const Key('post-category-appliances')));
+    await scrollFormTo(tester, find.byKey(const Key('post-category-home-furniture-kitchen')));
+    await tester.tap(find.byKey(const Key('post-category-home-furniture-kitchen')));
+    await tester.pumpAndSettle();
+    // The optional second picker: the kinds of Home, furniture & kitchen.
+    await scrollFormTo(tester, find.byKey(const Key('post-type-appliances')));
+    await tester.tap(find.byKey(const Key('post-type-appliances')));
     await tester.pumpAndSettle();
     expect(find.text('Still needed: a price, or Free.'), findsOneWidget);
     await scrollFormTo(tester, find.byKey(const Key('post-price')));
@@ -132,7 +135,7 @@ void main() {
 
     final Listing posted = containerOf(tester).read(postedListingsProvider).single;
     expect(posted.id, 'new-1');
-    expect(posted.category, ListingCategory.appliances);
+    expect(posted.categorySlug, 'appliances');
     expect(posted.pickupSpot, 'Dorm lobby, 150th St');
     expect(posted.seller, containerOf(tester).read(currentStudentProvider));
     expect(posted.postedAt, appTestNow);
@@ -145,8 +148,12 @@ void main() {
     expect(titlePill('Account'), findsOneWidget);
     await tester.tap(find.byKey(const Key('page-back')));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.byKey(const Key('home-row-appliances')), 300, scrollable: homeScroll());
-    expect(find.byKey(const Key('card-appliances-new-1')), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('home-row-home-furniture-kitchen')),
+      300,
+      scrollable: homeScroll(),
+    );
+    expect(find.byKey(const Key('card-home-furniture-kitchen-new-1')), findsOneWidget);
     expect(find.byKey(const Key('card-history-new-1')), findsNothing);
   });
 
@@ -194,8 +201,8 @@ void main() {
     WidgetTester tester,
   ) async {
     await openForm(tester);
-    await scrollFormTo(tester, find.byKey(const Key('post-category-textbooks')));
-    await tester.tap(find.byKey(const Key('post-category-textbooks')));
+    await scrollFormTo(tester, find.byKey(const Key('post-category-textbooks-course-materials')));
+    await tester.tap(find.byKey(const Key('post-category-textbooks-course-materials')));
     await tester.pumpAndSettle();
     await scrollFormTo(tester, find.byKey(const Key('post-course')));
     await tester.enterText(find.byKey(const Key('post-course')), 'mcon 357');
@@ -214,7 +221,7 @@ void main() {
   testOnPhone('every chip and box on the form is at least 44 points to tap', (WidgetTester tester) async {
     await openForm(tester);
     for (final Key key in const <Key>[
-      Key('post-category-textbooks'),
+      Key('post-category-textbooks-course-materials'),
       Key('post-condition-fair'),
       Key('post-title'),
       Key('post-cancel'),

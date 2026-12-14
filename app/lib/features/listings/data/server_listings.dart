@@ -12,6 +12,10 @@
 // - [ServerListingWrites] sends post, edit and delete to Serverpod and answers with the same four outcomes.
 // - [ListingsApi] is the short list of calls this file makes. serverpod_listings_api.dart fills it in with the
 //   generated client; a test fills it in with a fake.
+// - Search is in server_search.dart. Words in the search box, a category, a price range, one sale format or a price
+//   order are answered by the server's own search (SDD tracer bullet TB2), a page of 50 at a time, up to 200
+//   results. Until the server answers, and if it does not, the page shows what matches among the listings held
+//   here. With no words and no filters Home shows the listings held here, as before.
 //
 // What is NOT connected yet, and what the server build does about it (nothing here pretends):
 // - Photos: uploading needs the server's Photos part. The post form offers no photo, and LCM draws each listing's
@@ -19,8 +23,8 @@
 // - Bids: the server's auction part is not connected, so the post form does not offer "Auction" and [bid] refuses.
 // - Pickup spot, course and "useful for these majors": the listing table of the design (SDD 5.3) has no column for
 //   them, so the post form does not ask and a listing's page does not show them.
-// - Search still filters the fetched listings on the device; the server's own search (SDD tracer bullet TB2) is not
-//   wired to the search box yet.
+// - Filtering by condition: the server's search has no such filter, so the app applies it to the rows the server
+//   returns (server_search.dart). The major filter has no chips in this build, because no listing carries a major.
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -30,13 +34,20 @@ import '../../../core/backend/backend.dart';
 import '../../../core/backend/request_id.dart';
 import '../../../core/demo/outcome.dart';
 import '../../auth/data/session.dart';
+import 'category_catalog.dart';
+import 'category_providers.dart';
 import 'listing.dart';
 import 'listing_draft.dart';
 import 'listings_providers.dart';
 import 'listings_repository.dart';
+import 'server_search.dart';
 
 /// How often Home's listings are fetched again while LCM is open.
 const Duration listingsRefreshEvery = Duration(seconds: 30);
+
+/// The most listings Home's fetch holds: the newest 200. A college with more up than that has listings the app
+/// never fetched, which is one reason the search box asks the server (server_search.dart).
+const int homeListingsLimit = 200;
 
 /// The sale formats the post form offers in this build. The server build leaves out Auction until bidding is
 /// connected: an auction nobody can bid on would be a listing that cannot be bought.
@@ -58,9 +69,17 @@ class ListingAnswer {
 
 /// The calls listings make to Serverpod's Listings module (SDD table T-api, "Listings").
 abstract interface class ListingsApi {
+  /// listCategories: every category of the three boards, retired ones included. Null: the request did not get
+  /// through (category_providers.dart keeps the list it has).
+  Future<List<CatalogCategory>?> categories();
+
   /// The newest available listings of the student's college, as short rows. Null: the request did not get through.
   /// [tenantId] is the college id the app files them under.
   Future<List<Listing>?> newest({required String tenantId});
+
+  /// searchListings: one page of the available listings that match [request], as short rows in the server's
+  /// order, and where the next page starts. [cursor] is that marker from the page before; null asks for the first.
+  Future<ListingSearchAnswer> search(ListingSearchRequest request, {String? cursor, required String tenantId});
 
   /// getListing: one listing in full.
   Future<ListingAnswer> detail(String id, {required String tenantId});
@@ -87,7 +106,12 @@ final Provider<ListingsApi> listingsApiProvider = Provider<ListingsApi>(
 /// What the app has fetched.
 @immutable
 class ServerListingsState {
-  const ServerListingsState({this.listings = const <Listing>[], this.loading = false, this.failure});
+  const ServerListingsState({
+    this.listings = const <Listing>[],
+    this.loading = false,
+    this.failure,
+    this.reachedLimit = false,
+  });
 
   /// Every listing the app holds, newest first.
   final List<Listing> listings;
@@ -98,15 +122,20 @@ class ServerListingsState {
   /// Why the last fetch did not get through, or null. Home says so and offers to try again.
   final Failed? failure;
 
+  /// True when the last fetch stopped at [homeListingsLimit]: the college may have more listings up than the app
+  /// holds, so a count made from the held ones is "at least", not a total.
+  final bool reachedLimit;
+
   @override
   bool operator ==(Object other) =>
       other is ServerListingsState &&
       listEquals(other.listings, listings) &&
       other.loading == loading &&
-      other.failure == failure;
+      other.failure == failure &&
+      other.reachedLimit == reachedLimit;
 
   @override
-  int get hashCode => Object.hash(Object.hashAll(listings), loading, failure);
+  int get hashCode => Object.hash(Object.hashAll(listings), loading, failure, reachedLimit);
 }
 
 class ServerListings extends Notifier<ServerListingsState> {
@@ -124,6 +153,9 @@ class ServerListings extends Notifier<ServerListingsState> {
     _poll?.cancel();
     // The listings belong to whoever is signed in (their college's): a different student starts from nothing.
     final String? student = ref.watch(signedInStudentIdProvider);
+    // A developer who starts or stops browsing another college (the dashboard's demo college) is shown a different
+    // college's listings by the server, so the fetched ones start again from nothing then too.
+    ref.watch(browsingCollegeNameProvider);
     if (student == null) return const ServerListingsState();
     unawaited(Future<void>.microtask(refresh));
     _poll = Timer.periodic(listingsRefreshEvery, (_) => unawaited(refresh()));
@@ -134,13 +166,18 @@ class ServerListings extends Notifier<ServerListingsState> {
 
   String get _tenant => ref.read(currentTenantIdProvider);
 
-  /// Fetches Home's listings again.
+  /// Fetches Home's listings again, and the category list with them (a developer may have changed it).
   Future<void> refresh() async {
     if (!ref.mounted) return;
+    if (usesServer) unawaited(ref.read(serverCategoriesProvider.notifier).refresh());
     final List<Listing>? rows = await _api.newest(tenantId: _tenant);
     if (!ref.mounted) return;
     if (rows == null) {
-      state = ServerListingsState(listings: state.listings, failure: const Failed(FailureReason.serviceDown));
+      state = ServerListingsState(
+        listings: state.listings,
+        failure: const Failed(FailureReason.serviceDown),
+        reachedLimit: state.reachedLimit,
+      );
       return;
     }
     _rows = rows;
@@ -156,13 +193,14 @@ class ServerListings extends Notifier<ServerListingsState> {
       _full[id] = listing;
       _publish();
     } else if (answer.failure == null) {
-      // Gone for good: it leaves the app's copy too.
+      // Gone for good: it leaves the app's copy too, and the search results if it was found there.
       _full.remove(id);
       _rows = <Listing>[
         for (final Listing l in _rows)
           if (l.id != id) l,
       ];
       _publish();
+      ref.read(serverSearchProvider.notifier).forget(id);
     }
     return answer;
   }
@@ -175,7 +213,10 @@ class ServerListings extends Notifier<ServerListingsState> {
       for (final Listing full in _full.values)
         if (!listed.contains(full.id)) full,
     ]..sort((Listing a, Listing b) => b.postedAt.compareTo(a.postedAt));
-    state = ServerListingsState(listings: List<Listing>.unmodifiable(all));
+    state = ServerListingsState(
+      listings: List<Listing>.unmodifiable(all),
+      reachedLimit: _rows.length >= homeListingsLimit,
+    );
   }
 }
 

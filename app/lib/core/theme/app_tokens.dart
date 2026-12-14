@@ -132,6 +132,19 @@ abstract final class AppColors {
   /// The swipe action that deletes a chat: the danger red with white words (9.49 to 1).
   static const Color deleteAction = danger;
 
+  // The desktop dashboards (features/admin/presentation/dashboard_desktop*.dart), added 2026-12-02.
+
+  /// The row of a desktop table the mouse is over: a paler step of [emblemFill], so the row reads as picked out
+  /// and its words lose nothing (ink on it 16.5, [inkSecondary] 7.8, [brandBlueBright] 7.3, [danger] 8.4).
+  static const Color rowHover = Color(0xFFEBF1FB);
+
+  /// A scrollbar's thumb, which the desktop dashboards always show: 3.38 on white, 3.12 on the page colour (3 is
+  /// the standard for a shape).
+  static const Color scrollThumb = Color(0xFF7E8CAA);
+
+  /// A red button while the mouse is over it: [danger], one step deeper. White words on it read at 12.47.
+  static const Color dangerDeep = Color(0xFF6E0408);
+
   /// A rating's star and a chosen star when rating someone (SRS slice 5): the flame pin's own dark gold, so it reads
   /// as gold and still stands out from white paper and the pale page (4.6 to 1 on white). A star is never alone: the
   /// number and the words ("4.6 from 5 students") always sit beside it (spec 7).
@@ -788,6 +801,69 @@ abstract final class AppCards {
   static const double bannerHeight = 72;
 }
 
+/// The desktop dashboards: the sizes of the console a laptop or desktop browser gets in place of the phone layout
+/// (features/admin/presentation/dashboard_desktop.dart). Not in the phone's design spec: added 2026-12-02, when the
+/// dashboards were given a layout of their own for a mouse and a keyboard.
+abstract final class AppDesk {
+  /// From this window width up the dashboards and the status page use the desktop layout. Below it (a phone, a
+  /// narrow window) they use the phone layout. 1024 is the narrowest window every table still fits in.
+  static const double from = 1024;
+
+  /// The rail down the left side: this wide with its words, from [railWideFrom] up...
+  static const double railWide = 232;
+
+  /// ...and this wide, icons only, in a narrower window, so the tables keep the room.
+  static const double railNarrow = 72;
+  static const double railWideFrom = 1200;
+
+  /// The widest a page's content grows, in the middle of what the rail leaves.
+  static const double maxContent = 1360;
+
+  /// The margin each side of a page's content, and the wider one from [gutterRoomyFrom] up.
+  static const double gutter = 24;
+  static const double gutterRoomy = 32;
+  static const double gutterRoomyFrom = 1360;
+
+  /// One row of the rail's navigation: short enough that all fourteen pages show at once in a laptop window 900
+  /// points tall. In a shorter window the list scrolls under the dashboard's name.
+  static const double navItem = 32;
+
+  /// Buttons, menus and the boxes of a toolbar: all one height, so a toolbar is one straight line.
+  static const double control = 36;
+
+  /// A small button at the end of a table row.
+  static const double rowControl = 30;
+
+  /// A table's row (at least; a cell that wraps makes its row taller) and its header.
+  static const double tableRow = 48;
+  static const double tableHead = 36;
+
+  /// The gap between two columns of a table, and the margin at each end of a row.
+  static const double tableGap = 16;
+  static const double tableSide = 16;
+
+  /// One fact on a panel: the phone's row is 52 tall for a thumb; a mouse needs less.
+  static const double factRow = 36;
+
+  /// A box to type in.
+  static const double field = 40;
+
+  /// A stat tile on the Overview (at least), and a chart's bars.
+  static const double tile = 112;
+  static const double chart = 132;
+
+  /// The widest a dialog's column of words runs, and the margin around it inside the dialog.
+  static const double dialogWidth = 520;
+  static const double dialogPadding = 28;
+
+  /// The outline of whatever the keyboard is on: two points, [AppColors.brandBlueBright], this far outside it.
+  static const double focusRing = 2;
+  static const double focusGap = 2;
+
+  /// The status page's two columns together.
+  static const double statusWidth = 960;
+}
+
 /// Spec 4.1: the sign-in gate. Deep blue at the top shading to Lander blue, with three drawn pictures drifting
 /// behind a glass card.
 abstract final class AppGate {
@@ -909,6 +985,25 @@ abstract final class AppIcons {
 
   /// A choice not yet made in a list where one is picked (who helped you, when settling a request).
   static const IconData choiceOff = Icons.radio_button_unchecked_rounded;
+
+  // The desktop dashboards' rail and menus (2026-12-02). The other sections reuse icons above: the cloud for AWS,
+  // the college, the group, the price tag, the review queue, the flask, the clock-with-arrow.
+  static const IconData overview = Icons.space_dashboard_outlined;
+  static const IconData health = Icons.monitor_heart_outlined;
+  static const IconData signIns = Icons.key_outlined;
+  static const IconData figures = Icons.bar_chart_rounded;
+  static const IconData openPage = Icons.open_in_new_rounded;
+
+  // The dashboards' marketplace pages (2026-12-13): Categories, Rules, a Looking For post, and the two arrows that
+  // move a category up or down its list.
+  static const IconData categories = Icons.category_outlined;
+  static const IconData rules = Icons.rule_rounded;
+  static const IconData lookingFor = Icons.manage_search_rounded;
+  static const IconData moveUp = Icons.arrow_upward_rounded;
+  static const IconData moveDown = Icons.arrow_downward_rounded;
+
+  /// The small arrow on a button that opens a menu.
+  static const IconData menuDown = Icons.expand_more_rounded;
 }
 
 /// Spec 6: how long things take to move, and the shape of the movement (its "curve").

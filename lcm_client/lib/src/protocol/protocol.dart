@@ -16,10 +16,47 @@ import 'accounts/account_result.dart' as _izdtrbpe;
 import 'accounts/account_view.dart' as _i054pu60;
 import 'accounts/my_posts_result.dart' as _iq6j3n7c;
 import 'accounts/student_role.dart' as _idobj5w4;
+import 'admin/admin_access.dart' as _ihuj30ec;
+import 'admin/admin_access_result.dart' as _il1q3124;
+import 'admin/admin_categories_result.dart' as _ior5pmz3;
+import 'admin/admin_category_row.dart' as _idru9aqz;
+import 'admin/admin_college_row.dart' as _ipnfnqb3;
+import 'admin/admin_colleges_result.dart' as _ivanjio6;
+import 'admin/admin_listing_row.dart' as _ifefb393;
+import 'admin/admin_listings_result.dart' as _is1g8qho;
+import 'admin/admin_request_row.dart' as _izpxbjk8;
+import 'admin/admin_requests_result.dart' as _i1hg0uwv;
+import 'admin/admin_service_row.dart' as _i3l1tmlp;
+import 'admin/admin_services_result.dart' as _ixhlb9m9;
+import 'admin/admin_student_row.dart' as _ie2p3com;
+import 'admin/admin_students_result.dart' as _is1xraia;
+import 'admin/audit_entry.dart' as _i9ofkwf2;
+import 'admin/audit_log_result.dart' as _ij2hhfrr;
+import 'admin/college_summary.dart' as _ibf1q9ir;
+import 'admin/college_summary_result.dart' as _ixsjulev;
+import 'admin/daily_count.dart' as _id8qceti;
+import 'admin/lifetime_activity.dart' as _it3hf7am;
+import 'admin/lifetime_activity_result.dart' as _in1lsguy;
+import 'admin/login_row.dart' as _i8mekzzt;
+import 'admin/logins_result.dart' as _idmfy4ju;
+import 'admin/purge_count.dart' as _ialal72z;
+import 'admin/purge_report.dart' as _ilv1t6yq;
+import 'admin/review_queue_result.dart' as _iysoqd3v;
+import 'admin/review_service_row.dart' as _il46wtko;
 import 'agents/bid_request_status.dart' as _i8lfm64t;
 import 'bookmarks/bookmark_target_kind.dart' as _ifljhz6n;
 import 'businesses/looking_for_status.dart' as _ik6o21dl;
+import 'businesses/my_business.dart' as _irejowj6;
+import 'businesses/my_business_history.dart' as _ikprke15;
+import 'businesses/my_business_history_result.dart' as _idxo7mrz;
+import 'businesses/my_business_result.dart' as _idp9blpl;
+import 'businesses/my_service_chat.dart' as _iv495axd;
+import 'businesses/my_service_day.dart' as _iyc928bj;
+import 'businesses/my_service_event.dart' as _i71m8snr;
+import 'businesses/my_service_row.dart' as _iubkja83;
 import 'businesses/service_status.dart' as _i8a1nub1;
+import 'demo/demo_status.dart' as _irx6y4ay;
+import 'demo/demo_status_result.dart' as _iwy1aicm;
 import 'listings/auction_status.dart' as _i3arxpje;
 import 'listings/auction_view.dart' as _iup484e1;
 import 'listings/categories_result.dart' as _iu4pwvel;
@@ -48,9 +85,25 @@ import 'notifications/notification_kind.dart' as _ihfeodge;
 import 'notifications/notification_list_result.dart' as _ijtu1wmc;
 import 'notifications/notification_subject_kind.dart' as _ilkfkruk;
 import 'notifications/notification_view.dart' as _ic8owd4q;
+import 'operations/cloud_alarm.dart' as _isf66gd5;
+import 'operations/cloud_overview.dart' as _imcqazi3;
+import 'operations/cloud_overview_result.dart' as _iol6dxvd;
+import 'operations/cost_result.dart' as _imyc5ar6;
+import 'operations/database_action_result.dart' as _ia251cpc;
+import 'operations/database_power.dart' as _iy3j49qa;
+import 'operations/email_identity_row.dart' as _icge4g56;
+import 'operations/email_service_status.dart' as _im9zz142;
+import 'operations/machine_health.dart' as _ixfdbmbf;
+import 'operations/photo_storage.dart' as _ixpz4n7x;
+import 'operations/queue_figures.dart' as _il3yxiqb;
+import 'operations/system_health.dart' as _i6dcmj6f;
+import 'operations/system_health_result.dart' as _id8dlru1;
 import 'operations/system_status.dart' as _ijy4q1g0;
 import 'photos/photo_purpose.dart' as _ip6eua7a;
 import 'photos/photo_status.dart' as _inyq1lch;
+import 'settings/setting_kind.dart' as _i15d2qcx;
+import 'settings/setting_row.dart' as _iccmge69;
+import 'settings/settings_result.dart' as _icnqc47d;
 import 'shared/action_result.dart' as _izix4pg5;
 import 'shared/lcm_failure.dart' as _igem3nan;
 import 'shared/outcome.dart' as _iuxtutzl;
@@ -59,10 +112,47 @@ export 'accounts/account_result.dart';
 export 'accounts/account_view.dart';
 export 'accounts/my_posts_result.dart';
 export 'accounts/student_role.dart';
+export 'admin/admin_access.dart';
+export 'admin/admin_access_result.dart';
+export 'admin/admin_categories_result.dart';
+export 'admin/admin_category_row.dart';
+export 'admin/admin_college_row.dart';
+export 'admin/admin_colleges_result.dart';
+export 'admin/admin_listing_row.dart';
+export 'admin/admin_listings_result.dart';
+export 'admin/admin_request_row.dart';
+export 'admin/admin_requests_result.dart';
+export 'admin/admin_service_row.dart';
+export 'admin/admin_services_result.dart';
+export 'admin/admin_student_row.dart';
+export 'admin/admin_students_result.dart';
+export 'admin/audit_entry.dart';
+export 'admin/audit_log_result.dart';
+export 'admin/college_summary.dart';
+export 'admin/college_summary_result.dart';
+export 'admin/daily_count.dart';
+export 'admin/lifetime_activity.dart';
+export 'admin/lifetime_activity_result.dart';
+export 'admin/login_row.dart';
+export 'admin/logins_result.dart';
+export 'admin/purge_count.dart';
+export 'admin/purge_report.dart';
+export 'admin/review_queue_result.dart';
+export 'admin/review_service_row.dart';
 export 'agents/bid_request_status.dart';
 export 'bookmarks/bookmark_target_kind.dart';
 export 'businesses/looking_for_status.dart';
+export 'businesses/my_business.dart';
+export 'businesses/my_business_history.dart';
+export 'businesses/my_business_history_result.dart';
+export 'businesses/my_business_result.dart';
+export 'businesses/my_service_chat.dart';
+export 'businesses/my_service_day.dart';
+export 'businesses/my_service_event.dart';
+export 'businesses/my_service_row.dart';
 export 'businesses/service_status.dart';
+export 'demo/demo_status.dart';
+export 'demo/demo_status_result.dart';
 export 'listings/auction_status.dart';
 export 'listings/auction_view.dart';
 export 'listings/categories_result.dart';
@@ -91,9 +181,25 @@ export 'notifications/notification_kind.dart';
 export 'notifications/notification_list_result.dart';
 export 'notifications/notification_subject_kind.dart';
 export 'notifications/notification_view.dart';
+export 'operations/cloud_alarm.dart';
+export 'operations/cloud_overview.dart';
+export 'operations/cloud_overview_result.dart';
+export 'operations/cost_result.dart';
+export 'operations/database_action_result.dart';
+export 'operations/database_power.dart';
+export 'operations/email_identity_row.dart';
+export 'operations/email_service_status.dart';
+export 'operations/machine_health.dart';
+export 'operations/photo_storage.dart';
+export 'operations/queue_figures.dart';
+export 'operations/system_health.dart';
+export 'operations/system_health_result.dart';
 export 'operations/system_status.dart';
 export 'photos/photo_purpose.dart';
 export 'photos/photo_status.dart';
+export 'settings/setting_kind.dart';
+export 'settings/setting_row.dart';
+export 'settings/settings_result.dart';
 export 'shared/action_result.dart';
 export 'shared/lcm_failure.dart';
 export 'shared/outcome.dart';
@@ -117,10 +223,47 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_i054pu60.AccountView>,
           _isc.getType<_iq6j3n7c.MyPostsResult>,
           _isc.getType<_idobj5w4.StudentRole>,
+          _isc.getType<_ihuj30ec.AdminAccess>,
+          _isc.getType<_il1q3124.AdminAccessResult>,
+          _isc.getType<_ior5pmz3.AdminCategoriesResult>,
+          _isc.getType<_idru9aqz.AdminCategoryRow>,
+          _isc.getType<_ipnfnqb3.AdminCollegeRow>,
+          _isc.getType<_ivanjio6.AdminCollegesResult>,
+          _isc.getType<_ifefb393.AdminListingRow>,
+          _isc.getType<_is1g8qho.AdminListingsResult>,
+          _isc.getType<_izpxbjk8.AdminRequestRow>,
+          _isc.getType<_i1hg0uwv.AdminRequestsResult>,
+          _isc.getType<_i3l1tmlp.AdminServiceRow>,
+          _isc.getType<_ixhlb9m9.AdminServicesResult>,
+          _isc.getType<_ie2p3com.AdminStudentRow>,
+          _isc.getType<_is1xraia.AdminStudentsResult>,
+          _isc.getType<_i9ofkwf2.AuditEntry>,
+          _isc.getType<_ij2hhfrr.AuditLogResult>,
+          _isc.getType<_ibf1q9ir.CollegeSummary>,
+          _isc.getType<_ixsjulev.CollegeSummaryResult>,
+          _isc.getType<_id8qceti.DailyCount>,
+          _isc.getType<_it3hf7am.LifetimeActivity>,
+          _isc.getType<_in1lsguy.LifetimeActivityResult>,
+          _isc.getType<_i8mekzzt.LoginRow>,
+          _isc.getType<_idmfy4ju.LoginsResult>,
+          _isc.getType<_ialal72z.PurgeCount>,
+          _isc.getType<_ilv1t6yq.PurgeReport>,
+          _isc.getType<_iysoqd3v.ReviewQueueResult>,
+          _isc.getType<_il46wtko.ReviewServiceRow>,
           _isc.getType<_i8lfm64t.BidRequestStatus>,
           _isc.getType<_ifljhz6n.BookmarkTargetKind>,
           _isc.getType<_ik6o21dl.LookingForStatus>,
+          _isc.getType<_irejowj6.MyBusiness>,
+          _isc.getType<_ikprke15.MyBusinessHistory>,
+          _isc.getType<_idxo7mrz.MyBusinessHistoryResult>,
+          _isc.getType<_idp9blpl.MyBusinessResult>,
+          _isc.getType<_iv495axd.MyServiceChat>,
+          _isc.getType<_iyc928bj.MyServiceDay>,
+          _isc.getType<_i71m8snr.MyServiceEvent>,
+          _isc.getType<_iubkja83.MyServiceRow>,
           _isc.getType<_i8a1nub1.ServiceStatus>,
+          _isc.getType<_irx6y4ay.DemoStatus>,
+          _isc.getType<_iwy1aicm.DemoStatusResult>,
           _isc.getType<_i3arxpje.AuctionStatus>,
           _isc.getType<_iup484e1.AuctionView>,
           _isc.getType<_iu4pwvel.CategoriesResult>,
@@ -149,9 +292,25 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_ijtu1wmc.NotificationListResult>,
           _isc.getType<_ilkfkruk.NotificationSubjectKind>,
           _isc.getType<_ic8owd4q.NotificationView>,
+          _isc.getType<_isf66gd5.CloudAlarm>,
+          _isc.getType<_imcqazi3.CloudOverview>,
+          _isc.getType<_iol6dxvd.CloudOverviewResult>,
+          _isc.getType<_imyc5ar6.CostResult>,
+          _isc.getType<_ia251cpc.DatabaseActionResult>,
+          _isc.getType<_iy3j49qa.DatabasePower>,
+          _isc.getType<_icge4g56.EmailIdentityRow>,
+          _isc.getType<_im9zz142.EmailServiceStatus>,
+          _isc.getType<_ixfdbmbf.MachineHealth>,
+          _isc.getType<_ixpz4n7x.PhotoStorage>,
+          _isc.getType<_il3yxiqb.QueueFigures>,
+          _isc.getType<_i6dcmj6f.SystemHealth>,
+          _isc.getType<_id8dlru1.SystemHealthResult>,
           _isc.getType<_ijy4q1g0.SystemStatus>,
           _isc.getType<_ip6eua7a.PhotoPurpose>,
           _isc.getType<_inyq1lch.PhotoStatus>,
+          _isc.getType<_i15d2qcx.SettingKind>,
+          _isc.getType<_iccmge69.SettingRow>,
+          _isc.getType<_icnqc47d.SettingsResult>,
           _isc.getType<_izix4pg5.ActionResult>,
           _isc.getType<_igem3nan.LcmFailure>,
           _isc.getType<_iuxtutzl.Outcome>,
@@ -160,10 +319,47 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_i054pu60.AccountView?>,
           _isc.getType<_iq6j3n7c.MyPostsResult?>,
           _isc.getType<_idobj5w4.StudentRole?>,
+          _isc.getType<_ihuj30ec.AdminAccess?>,
+          _isc.getType<_il1q3124.AdminAccessResult?>,
+          _isc.getType<_ior5pmz3.AdminCategoriesResult?>,
+          _isc.getType<_idru9aqz.AdminCategoryRow?>,
+          _isc.getType<_ipnfnqb3.AdminCollegeRow?>,
+          _isc.getType<_ivanjio6.AdminCollegesResult?>,
+          _isc.getType<_ifefb393.AdminListingRow?>,
+          _isc.getType<_is1g8qho.AdminListingsResult?>,
+          _isc.getType<_izpxbjk8.AdminRequestRow?>,
+          _isc.getType<_i1hg0uwv.AdminRequestsResult?>,
+          _isc.getType<_i3l1tmlp.AdminServiceRow?>,
+          _isc.getType<_ixhlb9m9.AdminServicesResult?>,
+          _isc.getType<_ie2p3com.AdminStudentRow?>,
+          _isc.getType<_is1xraia.AdminStudentsResult?>,
+          _isc.getType<_i9ofkwf2.AuditEntry?>,
+          _isc.getType<_ij2hhfrr.AuditLogResult?>,
+          _isc.getType<_ibf1q9ir.CollegeSummary?>,
+          _isc.getType<_ixsjulev.CollegeSummaryResult?>,
+          _isc.getType<_id8qceti.DailyCount?>,
+          _isc.getType<_it3hf7am.LifetimeActivity?>,
+          _isc.getType<_in1lsguy.LifetimeActivityResult?>,
+          _isc.getType<_i8mekzzt.LoginRow?>,
+          _isc.getType<_idmfy4ju.LoginsResult?>,
+          _isc.getType<_ialal72z.PurgeCount?>,
+          _isc.getType<_ilv1t6yq.PurgeReport?>,
+          _isc.getType<_iysoqd3v.ReviewQueueResult?>,
+          _isc.getType<_il46wtko.ReviewServiceRow?>,
           _isc.getType<_i8lfm64t.BidRequestStatus?>,
           _isc.getType<_ifljhz6n.BookmarkTargetKind?>,
           _isc.getType<_ik6o21dl.LookingForStatus?>,
+          _isc.getType<_irejowj6.MyBusiness?>,
+          _isc.getType<_ikprke15.MyBusinessHistory?>,
+          _isc.getType<_idxo7mrz.MyBusinessHistoryResult?>,
+          _isc.getType<_idp9blpl.MyBusinessResult?>,
+          _isc.getType<_iv495axd.MyServiceChat?>,
+          _isc.getType<_iyc928bj.MyServiceDay?>,
+          _isc.getType<_i71m8snr.MyServiceEvent?>,
+          _isc.getType<_iubkja83.MyServiceRow?>,
           _isc.getType<_i8a1nub1.ServiceStatus?>,
+          _isc.getType<_irx6y4ay.DemoStatus?>,
+          _isc.getType<_iwy1aicm.DemoStatusResult?>,
           _isc.getType<_i3arxpje.AuctionStatus?>,
           _isc.getType<_iup484e1.AuctionView?>,
           _isc.getType<_iu4pwvel.CategoriesResult?>,
@@ -192,21 +388,58 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_ijtu1wmc.NotificationListResult?>,
           _isc.getType<_ilkfkruk.NotificationSubjectKind?>,
           _isc.getType<_ic8owd4q.NotificationView?>,
+          _isc.getType<_isf66gd5.CloudAlarm?>,
+          _isc.getType<_imcqazi3.CloudOverview?>,
+          _isc.getType<_iol6dxvd.CloudOverviewResult?>,
+          _isc.getType<_imyc5ar6.CostResult?>,
+          _isc.getType<_ia251cpc.DatabaseActionResult?>,
+          _isc.getType<_iy3j49qa.DatabasePower?>,
+          _isc.getType<_icge4g56.EmailIdentityRow?>,
+          _isc.getType<_im9zz142.EmailServiceStatus?>,
+          _isc.getType<_ixfdbmbf.MachineHealth?>,
+          _isc.getType<_ixpz4n7x.PhotoStorage?>,
+          _isc.getType<_il3yxiqb.QueueFigures?>,
+          _isc.getType<_i6dcmj6f.SystemHealth?>,
+          _isc.getType<_id8dlru1.SystemHealthResult?>,
           _isc.getType<_ijy4q1g0.SystemStatus?>,
           _isc.getType<_ip6eua7a.PhotoPurpose?>,
           _isc.getType<_inyq1lch.PhotoStatus?>,
+          _isc.getType<_i15d2qcx.SettingKind?>,
+          _isc.getType<_iccmge69.SettingRow?>,
+          _isc.getType<_icnqc47d.SettingsResult?>,
           _isc.getType<_izix4pg5.ActionResult?>,
           _isc.getType<_igem3nan.LcmFailure?>,
           _isc.getType<_iuxtutzl.Outcome?>,
           _isc.getType<_ie6uhax6.OutcomeCode?>,
           _isc.getType<List<_ibqw6njw.ListingCard>>,
-          _isc.getType<List<_itj1uida.CategoryView>>,
+          _isc.getType<List<_idru9aqz.AdminCategoryRow>>,
           _isc.getType<List<String>>,
+          _isc.getType<List<_ipnfnqb3.AdminCollegeRow>>,
+          _isc.getType<List<_ifefb393.AdminListingRow>>,
+          _isc.getType<List<_izpxbjk8.AdminRequestRow>>,
+          _isc.getType<List<_i3l1tmlp.AdminServiceRow>>,
+          _isc.getType<List<_ie2p3com.AdminStudentRow>>,
+          _isc.getType<List<_i9ofkwf2.AuditEntry>>,
+          _isc.getType<List<_id8qceti.DailyCount>>,
+          _isc.getType<List<_i8mekzzt.LoginRow>>,
+          _isc.getType<List<_ialal72z.PurgeCount>>,
+          _isc.getType<List<_il46wtko.ReviewServiceRow>>,
+          _isc.getType<List<_iubkja83.MyServiceRow>>,
+          _isc.getType<List<_iv495axd.MyServiceChat>>,
+          _isc.getType<List<_i71m8snr.MyServiceEvent>>,
+          _isc.getType<List<_iyc928bj.MyServiceDay>>,
+          _isc.getType<List<_itj1uida.CategoryView>>,
           _isc.getType<List<int>>,
           _isc.getType<List<_ii3y65f1.ConversationView>>,
           _isc.getType<List<_ihqd1ayt.MessageView>>,
           _isc.getType<List<_ic8owd4q.NotificationView>>,
+          _isc.getType<List<_isf66gd5.CloudAlarm>>,
+          _isc.getType<List<_isf66gd5.CloudAlarm>?>,
+          _isc.getType<List<_il3yxiqb.QueueFigures>>,
+          _isc.getType<List<_icge4g56.EmailIdentityRow>>,
+          _isc.getType<List<_iccmge69.SettingRow>>,
           _isc.getType<List<String>>,
+          _isc.getType<List<int>>,
           _isc.getType<List<String>?>,
         ],
         modules: const [],
@@ -215,10 +448,47 @@ class Protocol extends _isc.SerializationManager
           'AccountView',
           'MyPostsResult',
           'StudentRole',
+          'AdminAccess',
+          'AdminAccessResult',
+          'AdminCategoriesResult',
+          'AdminCategoryRow',
+          'AdminCollegeRow',
+          'AdminCollegesResult',
+          'AdminListingRow',
+          'AdminListingsResult',
+          'AdminRequestRow',
+          'AdminRequestsResult',
+          'AdminServiceRow',
+          'AdminServicesResult',
+          'AdminStudentRow',
+          'AdminStudentsResult',
+          'AuditEntry',
+          'AuditLogResult',
+          'CollegeSummary',
+          'CollegeSummaryResult',
+          'DailyCount',
+          'LifetimeActivity',
+          'LifetimeActivityResult',
+          'LoginRow',
+          'LoginsResult',
+          'PurgeCount',
+          'PurgeReport',
+          'ReviewQueueResult',
+          'ReviewServiceRow',
           'BidRequestStatus',
           'BookmarkTargetKind',
           'LookingForStatus',
+          'MyBusiness',
+          'MyBusinessHistory',
+          'MyBusinessHistoryResult',
+          'MyBusinessResult',
+          'MyServiceChat',
+          'MyServiceDay',
+          'MyServiceEvent',
+          'MyServiceRow',
           'ServiceStatus',
+          'DemoStatus',
+          'DemoStatusResult',
           'AuctionStatus',
           'AuctionView',
           'CategoriesResult',
@@ -247,9 +517,25 @@ class Protocol extends _isc.SerializationManager
           'NotificationListResult',
           'NotificationSubjectKind',
           'NotificationView',
+          'CloudAlarm',
+          'CloudOverview',
+          'CloudOverviewResult',
+          'CostResult',
+          'DatabaseActionResult',
+          'DatabasePower',
+          'EmailIdentityRow',
+          'EmailServiceStatus',
+          'MachineHealth',
+          'PhotoStorage',
+          'QueueFigures',
+          'SystemHealth',
+          'SystemHealthResult',
           'SystemStatus',
           'PhotoPurpose',
           'PhotoStatus',
+          'SettingKind',
+          'SettingRow',
+          'SettingsResult',
           'ActionResult',
           'LcmFailure',
           'Outcome',
@@ -293,6 +579,87 @@ class Protocol extends _isc.SerializationManager
     if (t == _idobj5w4.StudentRole) {
       return _idobj5w4.StudentRole.fromJson(data) as T;
     }
+    if (t == _ihuj30ec.AdminAccess) {
+      return _ihuj30ec.AdminAccess.fromJson(data) as T;
+    }
+    if (t == _il1q3124.AdminAccessResult) {
+      return _il1q3124.AdminAccessResult.fromJson(data) as T;
+    }
+    if (t == _ior5pmz3.AdminCategoriesResult) {
+      return _ior5pmz3.AdminCategoriesResult.fromJson(data) as T;
+    }
+    if (t == _idru9aqz.AdminCategoryRow) {
+      return _idru9aqz.AdminCategoryRow.fromJson(data) as T;
+    }
+    if (t == _ipnfnqb3.AdminCollegeRow) {
+      return _ipnfnqb3.AdminCollegeRow.fromJson(data) as T;
+    }
+    if (t == _ivanjio6.AdminCollegesResult) {
+      return _ivanjio6.AdminCollegesResult.fromJson(data) as T;
+    }
+    if (t == _ifefb393.AdminListingRow) {
+      return _ifefb393.AdminListingRow.fromJson(data) as T;
+    }
+    if (t == _is1g8qho.AdminListingsResult) {
+      return _is1g8qho.AdminListingsResult.fromJson(data) as T;
+    }
+    if (t == _izpxbjk8.AdminRequestRow) {
+      return _izpxbjk8.AdminRequestRow.fromJson(data) as T;
+    }
+    if (t == _i1hg0uwv.AdminRequestsResult) {
+      return _i1hg0uwv.AdminRequestsResult.fromJson(data) as T;
+    }
+    if (t == _i3l1tmlp.AdminServiceRow) {
+      return _i3l1tmlp.AdminServiceRow.fromJson(data) as T;
+    }
+    if (t == _ixhlb9m9.AdminServicesResult) {
+      return _ixhlb9m9.AdminServicesResult.fromJson(data) as T;
+    }
+    if (t == _ie2p3com.AdminStudentRow) {
+      return _ie2p3com.AdminStudentRow.fromJson(data) as T;
+    }
+    if (t == _is1xraia.AdminStudentsResult) {
+      return _is1xraia.AdminStudentsResult.fromJson(data) as T;
+    }
+    if (t == _i9ofkwf2.AuditEntry) {
+      return _i9ofkwf2.AuditEntry.fromJson(data) as T;
+    }
+    if (t == _ij2hhfrr.AuditLogResult) {
+      return _ij2hhfrr.AuditLogResult.fromJson(data) as T;
+    }
+    if (t == _ibf1q9ir.CollegeSummary) {
+      return _ibf1q9ir.CollegeSummary.fromJson(data) as T;
+    }
+    if (t == _ixsjulev.CollegeSummaryResult) {
+      return _ixsjulev.CollegeSummaryResult.fromJson(data) as T;
+    }
+    if (t == _id8qceti.DailyCount) {
+      return _id8qceti.DailyCount.fromJson(data) as T;
+    }
+    if (t == _it3hf7am.LifetimeActivity) {
+      return _it3hf7am.LifetimeActivity.fromJson(data) as T;
+    }
+    if (t == _in1lsguy.LifetimeActivityResult) {
+      return _in1lsguy.LifetimeActivityResult.fromJson(data) as T;
+    }
+    if (t == _i8mekzzt.LoginRow) {
+      return _i8mekzzt.LoginRow.fromJson(data) as T;
+    }
+    if (t == _idmfy4ju.LoginsResult) {
+      return _idmfy4ju.LoginsResult.fromJson(data) as T;
+    }
+    if (t == _ialal72z.PurgeCount) {
+      return _ialal72z.PurgeCount.fromJson(data) as T;
+    }
+    if (t == _ilv1t6yq.PurgeReport) {
+      return _ilv1t6yq.PurgeReport.fromJson(data) as T;
+    }
+    if (t == _iysoqd3v.ReviewQueueResult) {
+      return _iysoqd3v.ReviewQueueResult.fromJson(data) as T;
+    }
+    if (t == _il46wtko.ReviewServiceRow) {
+      return _il46wtko.ReviewServiceRow.fromJson(data) as T;
+    }
     if (t == _i8lfm64t.BidRequestStatus) {
       return _i8lfm64t.BidRequestStatus.fromJson(data) as T;
     }
@@ -302,8 +669,38 @@ class Protocol extends _isc.SerializationManager
     if (t == _ik6o21dl.LookingForStatus) {
       return _ik6o21dl.LookingForStatus.fromJson(data) as T;
     }
+    if (t == _irejowj6.MyBusiness) {
+      return _irejowj6.MyBusiness.fromJson(data) as T;
+    }
+    if (t == _ikprke15.MyBusinessHistory) {
+      return _ikprke15.MyBusinessHistory.fromJson(data) as T;
+    }
+    if (t == _idxo7mrz.MyBusinessHistoryResult) {
+      return _idxo7mrz.MyBusinessHistoryResult.fromJson(data) as T;
+    }
+    if (t == _idp9blpl.MyBusinessResult) {
+      return _idp9blpl.MyBusinessResult.fromJson(data) as T;
+    }
+    if (t == _iv495axd.MyServiceChat) {
+      return _iv495axd.MyServiceChat.fromJson(data) as T;
+    }
+    if (t == _iyc928bj.MyServiceDay) {
+      return _iyc928bj.MyServiceDay.fromJson(data) as T;
+    }
+    if (t == _i71m8snr.MyServiceEvent) {
+      return _i71m8snr.MyServiceEvent.fromJson(data) as T;
+    }
+    if (t == _iubkja83.MyServiceRow) {
+      return _iubkja83.MyServiceRow.fromJson(data) as T;
+    }
     if (t == _i8a1nub1.ServiceStatus) {
       return _i8a1nub1.ServiceStatus.fromJson(data) as T;
+    }
+    if (t == _irx6y4ay.DemoStatus) {
+      return _irx6y4ay.DemoStatus.fromJson(data) as T;
+    }
+    if (t == _iwy1aicm.DemoStatusResult) {
+      return _iwy1aicm.DemoStatusResult.fromJson(data) as T;
     }
     if (t == _i3arxpje.AuctionStatus) {
       return _i3arxpje.AuctionStatus.fromJson(data) as T;
@@ -389,6 +786,45 @@ class Protocol extends _isc.SerializationManager
     if (t == _ic8owd4q.NotificationView) {
       return _ic8owd4q.NotificationView.fromJson(data) as T;
     }
+    if (t == _isf66gd5.CloudAlarm) {
+      return _isf66gd5.CloudAlarm.fromJson(data) as T;
+    }
+    if (t == _imcqazi3.CloudOverview) {
+      return _imcqazi3.CloudOverview.fromJson(data) as T;
+    }
+    if (t == _iol6dxvd.CloudOverviewResult) {
+      return _iol6dxvd.CloudOverviewResult.fromJson(data) as T;
+    }
+    if (t == _imyc5ar6.CostResult) {
+      return _imyc5ar6.CostResult.fromJson(data) as T;
+    }
+    if (t == _ia251cpc.DatabaseActionResult) {
+      return _ia251cpc.DatabaseActionResult.fromJson(data) as T;
+    }
+    if (t == _iy3j49qa.DatabasePower) {
+      return _iy3j49qa.DatabasePower.fromJson(data) as T;
+    }
+    if (t == _icge4g56.EmailIdentityRow) {
+      return _icge4g56.EmailIdentityRow.fromJson(data) as T;
+    }
+    if (t == _im9zz142.EmailServiceStatus) {
+      return _im9zz142.EmailServiceStatus.fromJson(data) as T;
+    }
+    if (t == _ixfdbmbf.MachineHealth) {
+      return _ixfdbmbf.MachineHealth.fromJson(data) as T;
+    }
+    if (t == _ixpz4n7x.PhotoStorage) {
+      return _ixpz4n7x.PhotoStorage.fromJson(data) as T;
+    }
+    if (t == _il3yxiqb.QueueFigures) {
+      return _il3yxiqb.QueueFigures.fromJson(data) as T;
+    }
+    if (t == _i6dcmj6f.SystemHealth) {
+      return _i6dcmj6f.SystemHealth.fromJson(data) as T;
+    }
+    if (t == _id8dlru1.SystemHealthResult) {
+      return _id8dlru1.SystemHealthResult.fromJson(data) as T;
+    }
     if (t == _ijy4q1g0.SystemStatus) {
       return _ijy4q1g0.SystemStatus.fromJson(data) as T;
     }
@@ -397,6 +833,15 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _inyq1lch.PhotoStatus) {
       return _inyq1lch.PhotoStatus.fromJson(data) as T;
+    }
+    if (t == _i15d2qcx.SettingKind) {
+      return _i15d2qcx.SettingKind.fromJson(data) as T;
+    }
+    if (t == _iccmge69.SettingRow) {
+      return _iccmge69.SettingRow.fromJson(data) as T;
+    }
+    if (t == _icnqc47d.SettingsResult) {
+      return _icnqc47d.SettingsResult.fromJson(data) as T;
     }
     if (t == _izix4pg5.ActionResult) {
       return _izix4pg5.ActionResult.fromJson(data) as T;
@@ -424,6 +869,123 @@ class Protocol extends _isc.SerializationManager
     if (t == _isc.getType<_idobj5w4.StudentRole?>()) {
       return (data != null ? _idobj5w4.StudentRole.fromJson(data) : null) as T;
     }
+    if (t == _isc.getType<_ihuj30ec.AdminAccess?>()) {
+      return (data != null ? _ihuj30ec.AdminAccess.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_il1q3124.AdminAccessResult?>()) {
+      return (data != null ? _il1q3124.AdminAccessResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ior5pmz3.AdminCategoriesResult?>()) {
+      return (data != null
+              ? _ior5pmz3.AdminCategoriesResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_idru9aqz.AdminCategoryRow?>()) {
+      return (data != null ? _idru9aqz.AdminCategoryRow.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ipnfnqb3.AdminCollegeRow?>()) {
+      return (data != null ? _ipnfnqb3.AdminCollegeRow.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ivanjio6.AdminCollegesResult?>()) {
+      return (data != null
+              ? _ivanjio6.AdminCollegesResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_ifefb393.AdminListingRow?>()) {
+      return (data != null ? _ifefb393.AdminListingRow.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_is1g8qho.AdminListingsResult?>()) {
+      return (data != null
+              ? _is1g8qho.AdminListingsResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_izpxbjk8.AdminRequestRow?>()) {
+      return (data != null ? _izpxbjk8.AdminRequestRow.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_i1hg0uwv.AdminRequestsResult?>()) {
+      return (data != null
+              ? _i1hg0uwv.AdminRequestsResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_i3l1tmlp.AdminServiceRow?>()) {
+      return (data != null ? _i3l1tmlp.AdminServiceRow.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ixhlb9m9.AdminServicesResult?>()) {
+      return (data != null
+              ? _ixhlb9m9.AdminServicesResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_ie2p3com.AdminStudentRow?>()) {
+      return (data != null ? _ie2p3com.AdminStudentRow.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_is1xraia.AdminStudentsResult?>()) {
+      return (data != null
+              ? _is1xraia.AdminStudentsResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_i9ofkwf2.AuditEntry?>()) {
+      return (data != null ? _i9ofkwf2.AuditEntry.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ij2hhfrr.AuditLogResult?>()) {
+      return (data != null ? _ij2hhfrr.AuditLogResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ibf1q9ir.CollegeSummary?>()) {
+      return (data != null ? _ibf1q9ir.CollegeSummary.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ixsjulev.CollegeSummaryResult?>()) {
+      return (data != null
+              ? _ixsjulev.CollegeSummaryResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_id8qceti.DailyCount?>()) {
+      return (data != null ? _id8qceti.DailyCount.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_it3hf7am.LifetimeActivity?>()) {
+      return (data != null ? _it3hf7am.LifetimeActivity.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_in1lsguy.LifetimeActivityResult?>()) {
+      return (data != null
+              ? _in1lsguy.LifetimeActivityResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_i8mekzzt.LoginRow?>()) {
+      return (data != null ? _i8mekzzt.LoginRow.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_idmfy4ju.LoginsResult?>()) {
+      return (data != null ? _idmfy4ju.LoginsResult.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ialal72z.PurgeCount?>()) {
+      return (data != null ? _ialal72z.PurgeCount.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ilv1t6yq.PurgeReport?>()) {
+      return (data != null ? _ilv1t6yq.PurgeReport.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_iysoqd3v.ReviewQueueResult?>()) {
+      return (data != null ? _iysoqd3v.ReviewQueueResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_il46wtko.ReviewServiceRow?>()) {
+      return (data != null ? _il46wtko.ReviewServiceRow.fromJson(data) : null)
+          as T;
+    }
     if (t == _isc.getType<_i8lfm64t.BidRequestStatus?>()) {
       return (data != null ? _i8lfm64t.BidRequestStatus.fromJson(data) : null)
           as T;
@@ -436,8 +998,46 @@ class Protocol extends _isc.SerializationManager
       return (data != null ? _ik6o21dl.LookingForStatus.fromJson(data) : null)
           as T;
     }
+    if (t == _isc.getType<_irejowj6.MyBusiness?>()) {
+      return (data != null ? _irejowj6.MyBusiness.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ikprke15.MyBusinessHistory?>()) {
+      return (data != null ? _ikprke15.MyBusinessHistory.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_idxo7mrz.MyBusinessHistoryResult?>()) {
+      return (data != null
+              ? _idxo7mrz.MyBusinessHistoryResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_idp9blpl.MyBusinessResult?>()) {
+      return (data != null ? _idp9blpl.MyBusinessResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_iv495axd.MyServiceChat?>()) {
+      return (data != null ? _iv495axd.MyServiceChat.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_iyc928bj.MyServiceDay?>()) {
+      return (data != null ? _iyc928bj.MyServiceDay.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i71m8snr.MyServiceEvent?>()) {
+      return (data != null ? _i71m8snr.MyServiceEvent.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_iubkja83.MyServiceRow?>()) {
+      return (data != null ? _iubkja83.MyServiceRow.fromJson(data) : null) as T;
+    }
     if (t == _isc.getType<_i8a1nub1.ServiceStatus?>()) {
       return (data != null ? _i8a1nub1.ServiceStatus.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_irx6y4ay.DemoStatus?>()) {
+      return (data != null ? _irx6y4ay.DemoStatus.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_iwy1aicm.DemoStatusResult?>()) {
+      return (data != null ? _iwy1aicm.DemoStatusResult.fromJson(data) : null)
           as T;
     }
     if (t == _isc.getType<_i3arxpje.AuctionStatus?>()) {
@@ -560,6 +1160,57 @@ class Protocol extends _isc.SerializationManager
       return (data != null ? _ic8owd4q.NotificationView.fromJson(data) : null)
           as T;
     }
+    if (t == _isc.getType<_isf66gd5.CloudAlarm?>()) {
+      return (data != null ? _isf66gd5.CloudAlarm.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_imcqazi3.CloudOverview?>()) {
+      return (data != null ? _imcqazi3.CloudOverview.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_iol6dxvd.CloudOverviewResult?>()) {
+      return (data != null
+              ? _iol6dxvd.CloudOverviewResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_imyc5ar6.CostResult?>()) {
+      return (data != null ? _imyc5ar6.CostResult.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ia251cpc.DatabaseActionResult?>()) {
+      return (data != null
+              ? _ia251cpc.DatabaseActionResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_iy3j49qa.DatabasePower?>()) {
+      return (data != null ? _iy3j49qa.DatabasePower.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_icge4g56.EmailIdentityRow?>()) {
+      return (data != null ? _icge4g56.EmailIdentityRow.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_im9zz142.EmailServiceStatus?>()) {
+      return (data != null ? _im9zz142.EmailServiceStatus.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ixfdbmbf.MachineHealth?>()) {
+      return (data != null ? _ixfdbmbf.MachineHealth.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ixpz4n7x.PhotoStorage?>()) {
+      return (data != null ? _ixpz4n7x.PhotoStorage.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_il3yxiqb.QueueFigures?>()) {
+      return (data != null ? _il3yxiqb.QueueFigures.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i6dcmj6f.SystemHealth?>()) {
+      return (data != null ? _i6dcmj6f.SystemHealth.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_id8dlru1.SystemHealthResult?>()) {
+      return (data != null ? _id8dlru1.SystemHealthResult.fromJson(data) : null)
+          as T;
+    }
     if (t == _isc.getType<_ijy4q1g0.SystemStatus?>()) {
       return (data != null ? _ijy4q1g0.SystemStatus.fromJson(data) : null) as T;
     }
@@ -568,6 +1219,16 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _isc.getType<_inyq1lch.PhotoStatus?>()) {
       return (data != null ? _inyq1lch.PhotoStatus.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i15d2qcx.SettingKind?>()) {
+      return (data != null ? _i15d2qcx.SettingKind.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_iccmge69.SettingRow?>()) {
+      return (data != null ? _iccmge69.SettingRow.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_icnqc47d.SettingsResult?>()) {
+      return (data != null ? _icnqc47d.SettingsResult.fromJson(data) : null)
+          as T;
     }
     if (t == _isc.getType<_izix4pg5.ActionResult?>()) {
       return (data != null ? _izix4pg5.ActionResult.fromJson(data) : null) as T;
@@ -587,14 +1248,104 @@ class Protocol extends _isc.SerializationManager
               .toList()
           as T;
     }
-    if (t == List<_itj1uida.CategoryView>) {
+    if (t == List<_idru9aqz.AdminCategoryRow>) {
       return (data as List)
-              .map((e) => deserialize<_itj1uida.CategoryView>(e))
+              .map((e) => deserialize<_idru9aqz.AdminCategoryRow>(e))
               .toList()
           as T;
     }
     if (t == List<String>) {
       return (data as List).map((e) => deserialize<String>(e)).toList() as T;
+    }
+    if (t == List<_ipnfnqb3.AdminCollegeRow>) {
+      return (data as List)
+              .map((e) => deserialize<_ipnfnqb3.AdminCollegeRow>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_ifefb393.AdminListingRow>) {
+      return (data as List)
+              .map((e) => deserialize<_ifefb393.AdminListingRow>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_izpxbjk8.AdminRequestRow>) {
+      return (data as List)
+              .map((e) => deserialize<_izpxbjk8.AdminRequestRow>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_i3l1tmlp.AdminServiceRow>) {
+      return (data as List)
+              .map((e) => deserialize<_i3l1tmlp.AdminServiceRow>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_ie2p3com.AdminStudentRow>) {
+      return (data as List)
+              .map((e) => deserialize<_ie2p3com.AdminStudentRow>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_i9ofkwf2.AuditEntry>) {
+      return (data as List)
+              .map((e) => deserialize<_i9ofkwf2.AuditEntry>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_id8qceti.DailyCount>) {
+      return (data as List)
+              .map((e) => deserialize<_id8qceti.DailyCount>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_i8mekzzt.LoginRow>) {
+      return (data as List)
+              .map((e) => deserialize<_i8mekzzt.LoginRow>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_ialal72z.PurgeCount>) {
+      return (data as List)
+              .map((e) => deserialize<_ialal72z.PurgeCount>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_il46wtko.ReviewServiceRow>) {
+      return (data as List)
+              .map((e) => deserialize<_il46wtko.ReviewServiceRow>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_iubkja83.MyServiceRow>) {
+      return (data as List)
+              .map((e) => deserialize<_iubkja83.MyServiceRow>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_iv495axd.MyServiceChat>) {
+      return (data as List)
+              .map((e) => deserialize<_iv495axd.MyServiceChat>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_i71m8snr.MyServiceEvent>) {
+      return (data as List)
+              .map((e) => deserialize<_i71m8snr.MyServiceEvent>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_iyc928bj.MyServiceDay>) {
+      return (data as List)
+              .map((e) => deserialize<_iyc928bj.MyServiceDay>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_itj1uida.CategoryView>) {
+      return (data as List)
+              .map((e) => deserialize<_itj1uida.CategoryView>(e))
+              .toList()
+          as T;
     }
     if (t == List<int>) {
       return (data as List).map((e) => deserialize<int>(e)).toList() as T;
@@ -617,8 +1368,43 @@ class Protocol extends _isc.SerializationManager
               .toList()
           as T;
     }
+    if (t == List<_isf66gd5.CloudAlarm>) {
+      return (data as List)
+              .map((e) => deserialize<_isf66gd5.CloudAlarm>(e))
+              .toList()
+          as T;
+    }
+    if (t == _isc.getType<List<_isf66gd5.CloudAlarm>?>()) {
+      return (data != null
+              ? (data as List)
+                    .map((e) => deserialize<_isf66gd5.CloudAlarm>(e))
+                    .toList()
+              : null)
+          as T;
+    }
+    if (t == List<_il3yxiqb.QueueFigures>) {
+      return (data as List)
+              .map((e) => deserialize<_il3yxiqb.QueueFigures>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_icge4g56.EmailIdentityRow>) {
+      return (data as List)
+              .map((e) => deserialize<_icge4g56.EmailIdentityRow>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_iccmge69.SettingRow>) {
+      return (data as List)
+              .map((e) => deserialize<_iccmge69.SettingRow>(e))
+              .toList()
+          as T;
+    }
     if (t == List<String>) {
       return (data as List).map((e) => deserialize<String>(e)).toList() as T;
+    }
+    if (t == List<int>) {
+      return (data as List).map((e) => deserialize<int>(e)).toList() as T;
     }
     if (t == _isc.getType<List<String>?>()) {
       return (data != null
@@ -635,10 +1421,47 @@ class Protocol extends _isc.SerializationManager
       _i054pu60.AccountView => 'AccountView',
       _iq6j3n7c.MyPostsResult => 'MyPostsResult',
       _idobj5w4.StudentRole => 'StudentRole',
+      _ihuj30ec.AdminAccess => 'AdminAccess',
+      _il1q3124.AdminAccessResult => 'AdminAccessResult',
+      _ior5pmz3.AdminCategoriesResult => 'AdminCategoriesResult',
+      _idru9aqz.AdminCategoryRow => 'AdminCategoryRow',
+      _ipnfnqb3.AdminCollegeRow => 'AdminCollegeRow',
+      _ivanjio6.AdminCollegesResult => 'AdminCollegesResult',
+      _ifefb393.AdminListingRow => 'AdminListingRow',
+      _is1g8qho.AdminListingsResult => 'AdminListingsResult',
+      _izpxbjk8.AdminRequestRow => 'AdminRequestRow',
+      _i1hg0uwv.AdminRequestsResult => 'AdminRequestsResult',
+      _i3l1tmlp.AdminServiceRow => 'AdminServiceRow',
+      _ixhlb9m9.AdminServicesResult => 'AdminServicesResult',
+      _ie2p3com.AdminStudentRow => 'AdminStudentRow',
+      _is1xraia.AdminStudentsResult => 'AdminStudentsResult',
+      _i9ofkwf2.AuditEntry => 'AuditEntry',
+      _ij2hhfrr.AuditLogResult => 'AuditLogResult',
+      _ibf1q9ir.CollegeSummary => 'CollegeSummary',
+      _ixsjulev.CollegeSummaryResult => 'CollegeSummaryResult',
+      _id8qceti.DailyCount => 'DailyCount',
+      _it3hf7am.LifetimeActivity => 'LifetimeActivity',
+      _in1lsguy.LifetimeActivityResult => 'LifetimeActivityResult',
+      _i8mekzzt.LoginRow => 'LoginRow',
+      _idmfy4ju.LoginsResult => 'LoginsResult',
+      _ialal72z.PurgeCount => 'PurgeCount',
+      _ilv1t6yq.PurgeReport => 'PurgeReport',
+      _iysoqd3v.ReviewQueueResult => 'ReviewQueueResult',
+      _il46wtko.ReviewServiceRow => 'ReviewServiceRow',
       _i8lfm64t.BidRequestStatus => 'BidRequestStatus',
       _ifljhz6n.BookmarkTargetKind => 'BookmarkTargetKind',
       _ik6o21dl.LookingForStatus => 'LookingForStatus',
+      _irejowj6.MyBusiness => 'MyBusiness',
+      _ikprke15.MyBusinessHistory => 'MyBusinessHistory',
+      _idxo7mrz.MyBusinessHistoryResult => 'MyBusinessHistoryResult',
+      _idp9blpl.MyBusinessResult => 'MyBusinessResult',
+      _iv495axd.MyServiceChat => 'MyServiceChat',
+      _iyc928bj.MyServiceDay => 'MyServiceDay',
+      _i71m8snr.MyServiceEvent => 'MyServiceEvent',
+      _iubkja83.MyServiceRow => 'MyServiceRow',
       _i8a1nub1.ServiceStatus => 'ServiceStatus',
+      _irx6y4ay.DemoStatus => 'DemoStatus',
+      _iwy1aicm.DemoStatusResult => 'DemoStatusResult',
       _i3arxpje.AuctionStatus => 'AuctionStatus',
       _iup484e1.AuctionView => 'AuctionView',
       _iu4pwvel.CategoriesResult => 'CategoriesResult',
@@ -667,9 +1490,25 @@ class Protocol extends _isc.SerializationManager
       _ijtu1wmc.NotificationListResult => 'NotificationListResult',
       _ilkfkruk.NotificationSubjectKind => 'NotificationSubjectKind',
       _ic8owd4q.NotificationView => 'NotificationView',
+      _isf66gd5.CloudAlarm => 'CloudAlarm',
+      _imcqazi3.CloudOverview => 'CloudOverview',
+      _iol6dxvd.CloudOverviewResult => 'CloudOverviewResult',
+      _imyc5ar6.CostResult => 'CostResult',
+      _ia251cpc.DatabaseActionResult => 'DatabaseActionResult',
+      _iy3j49qa.DatabasePower => 'DatabasePower',
+      _icge4g56.EmailIdentityRow => 'EmailIdentityRow',
+      _im9zz142.EmailServiceStatus => 'EmailServiceStatus',
+      _ixfdbmbf.MachineHealth => 'MachineHealth',
+      _ixpz4n7x.PhotoStorage => 'PhotoStorage',
+      _il3yxiqb.QueueFigures => 'QueueFigures',
+      _i6dcmj6f.SystemHealth => 'SystemHealth',
+      _id8dlru1.SystemHealthResult => 'SystemHealthResult',
       _ijy4q1g0.SystemStatus => 'SystemStatus',
       _ip6eua7a.PhotoPurpose => 'PhotoPurpose',
       _inyq1lch.PhotoStatus => 'PhotoStatus',
+      _i15d2qcx.SettingKind => 'SettingKind',
+      _iccmge69.SettingRow => 'SettingRow',
+      _icnqc47d.SettingsResult => 'SettingsResult',
       _izix4pg5.ActionResult => 'ActionResult',
       _igem3nan.LcmFailure => 'LcmFailure',
       _iuxtutzl.Outcome => 'Outcome',
@@ -696,14 +1535,88 @@ class Protocol extends _isc.SerializationManager
         return 'MyPostsResult';
       case _idobj5w4.StudentRole():
         return 'StudentRole';
+      case _ihuj30ec.AdminAccess():
+        return 'AdminAccess';
+      case _il1q3124.AdminAccessResult():
+        return 'AdminAccessResult';
+      case _ior5pmz3.AdminCategoriesResult():
+        return 'AdminCategoriesResult';
+      case _idru9aqz.AdminCategoryRow():
+        return 'AdminCategoryRow';
+      case _ipnfnqb3.AdminCollegeRow():
+        return 'AdminCollegeRow';
+      case _ivanjio6.AdminCollegesResult():
+        return 'AdminCollegesResult';
+      case _ifefb393.AdminListingRow():
+        return 'AdminListingRow';
+      case _is1g8qho.AdminListingsResult():
+        return 'AdminListingsResult';
+      case _izpxbjk8.AdminRequestRow():
+        return 'AdminRequestRow';
+      case _i1hg0uwv.AdminRequestsResult():
+        return 'AdminRequestsResult';
+      case _i3l1tmlp.AdminServiceRow():
+        return 'AdminServiceRow';
+      case _ixhlb9m9.AdminServicesResult():
+        return 'AdminServicesResult';
+      case _ie2p3com.AdminStudentRow():
+        return 'AdminStudentRow';
+      case _is1xraia.AdminStudentsResult():
+        return 'AdminStudentsResult';
+      case _i9ofkwf2.AuditEntry():
+        return 'AuditEntry';
+      case _ij2hhfrr.AuditLogResult():
+        return 'AuditLogResult';
+      case _ibf1q9ir.CollegeSummary():
+        return 'CollegeSummary';
+      case _ixsjulev.CollegeSummaryResult():
+        return 'CollegeSummaryResult';
+      case _id8qceti.DailyCount():
+        return 'DailyCount';
+      case _it3hf7am.LifetimeActivity():
+        return 'LifetimeActivity';
+      case _in1lsguy.LifetimeActivityResult():
+        return 'LifetimeActivityResult';
+      case _i8mekzzt.LoginRow():
+        return 'LoginRow';
+      case _idmfy4ju.LoginsResult():
+        return 'LoginsResult';
+      case _ialal72z.PurgeCount():
+        return 'PurgeCount';
+      case _ilv1t6yq.PurgeReport():
+        return 'PurgeReport';
+      case _iysoqd3v.ReviewQueueResult():
+        return 'ReviewQueueResult';
+      case _il46wtko.ReviewServiceRow():
+        return 'ReviewServiceRow';
       case _i8lfm64t.BidRequestStatus():
         return 'BidRequestStatus';
       case _ifljhz6n.BookmarkTargetKind():
         return 'BookmarkTargetKind';
       case _ik6o21dl.LookingForStatus():
         return 'LookingForStatus';
+      case _irejowj6.MyBusiness():
+        return 'MyBusiness';
+      case _ikprke15.MyBusinessHistory():
+        return 'MyBusinessHistory';
+      case _idxo7mrz.MyBusinessHistoryResult():
+        return 'MyBusinessHistoryResult';
+      case _idp9blpl.MyBusinessResult():
+        return 'MyBusinessResult';
+      case _iv495axd.MyServiceChat():
+        return 'MyServiceChat';
+      case _iyc928bj.MyServiceDay():
+        return 'MyServiceDay';
+      case _i71m8snr.MyServiceEvent():
+        return 'MyServiceEvent';
+      case _iubkja83.MyServiceRow():
+        return 'MyServiceRow';
       case _i8a1nub1.ServiceStatus():
         return 'ServiceStatus';
+      case _irx6y4ay.DemoStatus():
+        return 'DemoStatus';
+      case _iwy1aicm.DemoStatusResult():
+        return 'DemoStatusResult';
       case _i3arxpje.AuctionStatus():
         return 'AuctionStatus';
       case _iup484e1.AuctionView():
@@ -760,12 +1673,44 @@ class Protocol extends _isc.SerializationManager
         return 'NotificationSubjectKind';
       case _ic8owd4q.NotificationView():
         return 'NotificationView';
+      case _isf66gd5.CloudAlarm():
+        return 'CloudAlarm';
+      case _imcqazi3.CloudOverview():
+        return 'CloudOverview';
+      case _iol6dxvd.CloudOverviewResult():
+        return 'CloudOverviewResult';
+      case _imyc5ar6.CostResult():
+        return 'CostResult';
+      case _ia251cpc.DatabaseActionResult():
+        return 'DatabaseActionResult';
+      case _iy3j49qa.DatabasePower():
+        return 'DatabasePower';
+      case _icge4g56.EmailIdentityRow():
+        return 'EmailIdentityRow';
+      case _im9zz142.EmailServiceStatus():
+        return 'EmailServiceStatus';
+      case _ixfdbmbf.MachineHealth():
+        return 'MachineHealth';
+      case _ixpz4n7x.PhotoStorage():
+        return 'PhotoStorage';
+      case _il3yxiqb.QueueFigures():
+        return 'QueueFigures';
+      case _i6dcmj6f.SystemHealth():
+        return 'SystemHealth';
+      case _id8dlru1.SystemHealthResult():
+        return 'SystemHealthResult';
       case _ijy4q1g0.SystemStatus():
         return 'SystemStatus';
       case _ip6eua7a.PhotoPurpose():
         return 'PhotoPurpose';
       case _inyq1lch.PhotoStatus():
         return 'PhotoStatus';
+      case _i15d2qcx.SettingKind():
+        return 'SettingKind';
+      case _iccmge69.SettingRow():
+        return 'SettingRow';
+      case _icnqc47d.SettingsResult():
+        return 'SettingsResult';
       case _izix4pg5.ActionResult():
         return 'ActionResult';
       case _igem3nan.LcmFailure():
@@ -796,6 +1741,87 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName == 'StudentRole') {
       return deserialize<_idobj5w4.StudentRole>(data['data']);
     }
+    if (dataClassName == 'AdminAccess') {
+      return deserialize<_ihuj30ec.AdminAccess>(data['data']);
+    }
+    if (dataClassName == 'AdminAccessResult') {
+      return deserialize<_il1q3124.AdminAccessResult>(data['data']);
+    }
+    if (dataClassName == 'AdminCategoriesResult') {
+      return deserialize<_ior5pmz3.AdminCategoriesResult>(data['data']);
+    }
+    if (dataClassName == 'AdminCategoryRow') {
+      return deserialize<_idru9aqz.AdminCategoryRow>(data['data']);
+    }
+    if (dataClassName == 'AdminCollegeRow') {
+      return deserialize<_ipnfnqb3.AdminCollegeRow>(data['data']);
+    }
+    if (dataClassName == 'AdminCollegesResult') {
+      return deserialize<_ivanjio6.AdminCollegesResult>(data['data']);
+    }
+    if (dataClassName == 'AdminListingRow') {
+      return deserialize<_ifefb393.AdminListingRow>(data['data']);
+    }
+    if (dataClassName == 'AdminListingsResult') {
+      return deserialize<_is1g8qho.AdminListingsResult>(data['data']);
+    }
+    if (dataClassName == 'AdminRequestRow') {
+      return deserialize<_izpxbjk8.AdminRequestRow>(data['data']);
+    }
+    if (dataClassName == 'AdminRequestsResult') {
+      return deserialize<_i1hg0uwv.AdminRequestsResult>(data['data']);
+    }
+    if (dataClassName == 'AdminServiceRow') {
+      return deserialize<_i3l1tmlp.AdminServiceRow>(data['data']);
+    }
+    if (dataClassName == 'AdminServicesResult') {
+      return deserialize<_ixhlb9m9.AdminServicesResult>(data['data']);
+    }
+    if (dataClassName == 'AdminStudentRow') {
+      return deserialize<_ie2p3com.AdminStudentRow>(data['data']);
+    }
+    if (dataClassName == 'AdminStudentsResult') {
+      return deserialize<_is1xraia.AdminStudentsResult>(data['data']);
+    }
+    if (dataClassName == 'AuditEntry') {
+      return deserialize<_i9ofkwf2.AuditEntry>(data['data']);
+    }
+    if (dataClassName == 'AuditLogResult') {
+      return deserialize<_ij2hhfrr.AuditLogResult>(data['data']);
+    }
+    if (dataClassName == 'CollegeSummary') {
+      return deserialize<_ibf1q9ir.CollegeSummary>(data['data']);
+    }
+    if (dataClassName == 'CollegeSummaryResult') {
+      return deserialize<_ixsjulev.CollegeSummaryResult>(data['data']);
+    }
+    if (dataClassName == 'DailyCount') {
+      return deserialize<_id8qceti.DailyCount>(data['data']);
+    }
+    if (dataClassName == 'LifetimeActivity') {
+      return deserialize<_it3hf7am.LifetimeActivity>(data['data']);
+    }
+    if (dataClassName == 'LifetimeActivityResult') {
+      return deserialize<_in1lsguy.LifetimeActivityResult>(data['data']);
+    }
+    if (dataClassName == 'LoginRow') {
+      return deserialize<_i8mekzzt.LoginRow>(data['data']);
+    }
+    if (dataClassName == 'LoginsResult') {
+      return deserialize<_idmfy4ju.LoginsResult>(data['data']);
+    }
+    if (dataClassName == 'PurgeCount') {
+      return deserialize<_ialal72z.PurgeCount>(data['data']);
+    }
+    if (dataClassName == 'PurgeReport') {
+      return deserialize<_ilv1t6yq.PurgeReport>(data['data']);
+    }
+    if (dataClassName == 'ReviewQueueResult') {
+      return deserialize<_iysoqd3v.ReviewQueueResult>(data['data']);
+    }
+    if (dataClassName == 'ReviewServiceRow') {
+      return deserialize<_il46wtko.ReviewServiceRow>(data['data']);
+    }
     if (dataClassName == 'BidRequestStatus') {
       return deserialize<_i8lfm64t.BidRequestStatus>(data['data']);
     }
@@ -805,8 +1831,38 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName == 'LookingForStatus') {
       return deserialize<_ik6o21dl.LookingForStatus>(data['data']);
     }
+    if (dataClassName == 'MyBusiness') {
+      return deserialize<_irejowj6.MyBusiness>(data['data']);
+    }
+    if (dataClassName == 'MyBusinessHistory') {
+      return deserialize<_ikprke15.MyBusinessHistory>(data['data']);
+    }
+    if (dataClassName == 'MyBusinessHistoryResult') {
+      return deserialize<_idxo7mrz.MyBusinessHistoryResult>(data['data']);
+    }
+    if (dataClassName == 'MyBusinessResult') {
+      return deserialize<_idp9blpl.MyBusinessResult>(data['data']);
+    }
+    if (dataClassName == 'MyServiceChat') {
+      return deserialize<_iv495axd.MyServiceChat>(data['data']);
+    }
+    if (dataClassName == 'MyServiceDay') {
+      return deserialize<_iyc928bj.MyServiceDay>(data['data']);
+    }
+    if (dataClassName == 'MyServiceEvent') {
+      return deserialize<_i71m8snr.MyServiceEvent>(data['data']);
+    }
+    if (dataClassName == 'MyServiceRow') {
+      return deserialize<_iubkja83.MyServiceRow>(data['data']);
+    }
     if (dataClassName == 'ServiceStatus') {
       return deserialize<_i8a1nub1.ServiceStatus>(data['data']);
+    }
+    if (dataClassName == 'DemoStatus') {
+      return deserialize<_irx6y4ay.DemoStatus>(data['data']);
+    }
+    if (dataClassName == 'DemoStatusResult') {
+      return deserialize<_iwy1aicm.DemoStatusResult>(data['data']);
     }
     if (dataClassName == 'AuctionStatus') {
       return deserialize<_i3arxpje.AuctionStatus>(data['data']);
@@ -892,6 +1948,45 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName == 'NotificationView') {
       return deserialize<_ic8owd4q.NotificationView>(data['data']);
     }
+    if (dataClassName == 'CloudAlarm') {
+      return deserialize<_isf66gd5.CloudAlarm>(data['data']);
+    }
+    if (dataClassName == 'CloudOverview') {
+      return deserialize<_imcqazi3.CloudOverview>(data['data']);
+    }
+    if (dataClassName == 'CloudOverviewResult') {
+      return deserialize<_iol6dxvd.CloudOverviewResult>(data['data']);
+    }
+    if (dataClassName == 'CostResult') {
+      return deserialize<_imyc5ar6.CostResult>(data['data']);
+    }
+    if (dataClassName == 'DatabaseActionResult') {
+      return deserialize<_ia251cpc.DatabaseActionResult>(data['data']);
+    }
+    if (dataClassName == 'DatabasePower') {
+      return deserialize<_iy3j49qa.DatabasePower>(data['data']);
+    }
+    if (dataClassName == 'EmailIdentityRow') {
+      return deserialize<_icge4g56.EmailIdentityRow>(data['data']);
+    }
+    if (dataClassName == 'EmailServiceStatus') {
+      return deserialize<_im9zz142.EmailServiceStatus>(data['data']);
+    }
+    if (dataClassName == 'MachineHealth') {
+      return deserialize<_ixfdbmbf.MachineHealth>(data['data']);
+    }
+    if (dataClassName == 'PhotoStorage') {
+      return deserialize<_ixpz4n7x.PhotoStorage>(data['data']);
+    }
+    if (dataClassName == 'QueueFigures') {
+      return deserialize<_il3yxiqb.QueueFigures>(data['data']);
+    }
+    if (dataClassName == 'SystemHealth') {
+      return deserialize<_i6dcmj6f.SystemHealth>(data['data']);
+    }
+    if (dataClassName == 'SystemHealthResult') {
+      return deserialize<_id8dlru1.SystemHealthResult>(data['data']);
+    }
     if (dataClassName == 'SystemStatus') {
       return deserialize<_ijy4q1g0.SystemStatus>(data['data']);
     }
@@ -900,6 +1995,15 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'PhotoStatus') {
       return deserialize<_inyq1lch.PhotoStatus>(data['data']);
+    }
+    if (dataClassName == 'SettingKind') {
+      return deserialize<_i15d2qcx.SettingKind>(data['data']);
+    }
+    if (dataClassName == 'SettingRow') {
+      return deserialize<_iccmge69.SettingRow>(data['data']);
+    }
+    if (dataClassName == 'SettingsResult') {
+      return deserialize<_icnqc47d.SettingsResult>(data['data']);
     }
     if (dataClassName == 'ActionResult') {
       return deserialize<_izix4pg5.ActionResult>(data['data']);

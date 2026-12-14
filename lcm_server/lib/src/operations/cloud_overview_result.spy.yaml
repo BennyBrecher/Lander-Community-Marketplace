@@ -1,0 +1,5 @@
+# The answer of getCloudOverview.
+class: CloudOverviewResult
+fields:
+  outcome: Outcome
+  overview: CloudOverview?

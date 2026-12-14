@@ -1,0 +1,5 @@
+# The answer of startDatabase, stopDatabase and snapshotDatabase: the outcome and the database's status after.
+class: DatabaseActionResult
+fields:
+  outcome: Outcome
+  status: String?

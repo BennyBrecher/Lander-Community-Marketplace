@@ -1,0 +1,98 @@
+/* AUTOMATICALLY GENERATED CODE DO NOT MODIFY */
+/*   To generate run: "serverpod generate"    */
+
+// ignore_for_file: implementation_imports
+// ignore_for_file: library_private_types_in_public_api
+// ignore_for_file: non_constant_identifier_names
+// ignore_for_file: public_member_api_docs
+// ignore_for_file: type_literal_in_constant_pattern
+// ignore_for_file: use_super_parameters
+// ignore_for_file: invalid_use_of_internal_member
+
+// ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:lcm_server/src/generated/protocol.dart' as _iayh4srm;
+import 'package:serverpod/serverpod.dart' as _is;
+import '../admin/audit_entry.dart' as _ijkn10i3;
+import '../shared/outcome.dart' as _iwtswu9h;
+
+abstract class AuditLogResult
+    implements _is.SerializableModel, _is.ProtocolSerialization {
+  AuditLogResult._({
+    required this.outcome,
+    required this.entries,
+  });
+
+  factory AuditLogResult({
+    required _iwtswu9h.Outcome outcome,
+    required List<_ijkn10i3.AuditEntry> entries,
+  }) = _AuditLogResultImpl;
+
+  factory AuditLogResult.fromJson(Map<String, dynamic> jsonSerialization) {
+    return AuditLogResult(
+      outcome: _iayh4srm.Protocol().deserialize<_iwtswu9h.Outcome>(
+        jsonSerialization['outcome'],
+      ),
+      entries: _iayh4srm.Protocol().deserialize<List<_ijkn10i3.AuditEntry>>(
+        jsonSerialization['entries'],
+      ),
+    );
+  }
+
+  _iwtswu9h.Outcome outcome;
+
+  List<_ijkn10i3.AuditEntry> entries;
+
+  /// Returns a shallow copy of this [AuditLogResult]
+  /// with some or all fields replaced by the given arguments.
+  @_is.useResult
+  AuditLogResult copyWith({
+    _iwtswu9h.Outcome? outcome,
+    List<_ijkn10i3.AuditEntry>? entries,
+  });
+  @override
+  Map<String, dynamic> toJson() {
+    return {
+      '__className__': 'AuditLogResult',
+      'outcome': outcome.toJson(),
+      'entries': entries.toJson(valueToJson: (v) => v.toJson()),
+    };
+  }
+
+  @override
+  Map<String, dynamic> toJsonForProtocol() {
+    return {
+      '__className__': 'AuditLogResult',
+      'outcome': outcome.toJsonForProtocol(),
+      'entries': entries.toJson(valueToJson: (v) => v.toJsonForProtocol()),
+    };
+  }
+
+  @override
+  String toString() {
+    return _is.SerializationManager.encode(this);
+  }
+}
+
+class _AuditLogResultImpl extends AuditLogResult {
+  _AuditLogResultImpl({
+    required _iwtswu9h.Outcome outcome,
+    required List<_ijkn10i3.AuditEntry> entries,
+  }) : super._(
+         outcome: outcome,
+         entries: entries,
+       );
+
+  /// Returns a shallow copy of this [AuditLogResult]
+  /// with some or all fields replaced by the given arguments.
+  @_is.useResult
+  @override
+  AuditLogResult copyWith({
+    _iwtswu9h.Outcome? outcome,
+    List<_ijkn10i3.AuditEntry>? entries,
+  }) {
+    return AuditLogResult(
+      outcome: outcome ?? this.outcome.copyWith(),
+      entries: entries ?? this.entries.map((e0) => e0.copyWith()).toList(),
+    );
+  }
+}

@@ -1,0 +1,16 @@
+# What the signed-in person may do on the dashboards, and which of the two developer keys they hold.
+class: AdminAccess
+fields:
+  # The role in LCM's own student table (key one).
+  role: StudentRole
+  # True when the sign-in token carries Keycloak's lcm-developer role (key two).
+  tokenHasDeveloperRole: bool
+  # True only with both keys: the developer dashboard opens.
+  developer: bool
+  # True for college staff and for developers: the review queue and the college's figures open.
+  staff: bool
+  collegeId: int
+  collegeName: String
+  # The college a developer is browsing instead of their own, if any.
+  viewingCollegeId: int?
+  viewingCollegeName: String?

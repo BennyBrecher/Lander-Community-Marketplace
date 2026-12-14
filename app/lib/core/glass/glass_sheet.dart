@@ -41,6 +41,10 @@ class LcmGlassSheetOrigin extends StatelessWidget {
 ///
 /// The top 20 points of a sheet hold its drag handle, so start the sheet's own content below that.
 ///
+/// [maxWidth] keeps the sheet from growing wider than that, in the middle of a wide window (a laptop browser), where
+/// a sheet as wide as the window would be a slab with its few words lost in it. Null = 8 in from each side, as on a
+/// phone.
+///
 /// What goes INSIDE a sheet is never glass (spec 3.4): use flat widgets there.
 Future<T?> showLcmGlassSheet<T>({
   required BuildContext context,
@@ -48,6 +52,7 @@ Future<T?> showLcmGlassSheet<T>({
   GlassScheme? scheme,
   double halfHeight = 0.64,
   GlassMorphAnchor? morphFrom,
+  double? maxWidth,
 }) {
   // A function cannot "watch" a provider the way a widget does, so it reads the current mode once, here.
   final GlassMode mode = ProviderScope.containerOf(context, listen: false).read(glassModeProvider);
@@ -61,6 +66,8 @@ Future<T?> showLcmGlassSheet<T>({
       useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
+      // Flutter keeps a bottom sheet this narrow in the middle of the window, at the bottom.
+      constraints: maxWidth == null ? null : BoxConstraints(maxWidth: maxWidth),
       backgroundColor: AppColors.transparent,
       barrierColor: AppColors.scrim,
       elevation: 0,
@@ -78,6 +85,9 @@ Future<T?> showLcmGlassSheet<T>({
   // the bottom never goes under the edge of the screen.
   final GlassModalSheetController controller = GlassModalSheetController();
   final double sink = MediaQuery.paddingOf(context).bottom + AppRadius.sheet;
+  // The glass sheet is as wide as the window less a margin each side, so a width limit becomes a wider margin.
+  final double spare = maxWidth == null ? 0 : (MediaQuery.sizeOf(context).width - maxWidth) / 2;
+  final double sideMargin = spare > AppSpace.s8 ? spare : AppSpace.s8;
 
   return GlassModalSheet.show<T>(
     context: context,
@@ -91,7 +101,7 @@ Future<T?> showLcmGlassSheet<T>({
     halfSize: halfHeight,
     topBorderRadius: AppRadius.sheet,
     bottomBorderRadius: AppRadius.sheet,
-    horizontalMargin: AppSpace.s8,
+    horizontalMargin: sideMargin,
     bottomMargin: AppSpace.s8,
     barrierColor: AppColors.scrim,
     settings: lcmGlass(GlassTier.sheet, room, mode),

@@ -29,7 +29,10 @@ flutter build web --release --dart-define=LCM_BACKEND=server --dart-define=LCM_A
 
 In the server build, sign-in, the four-screen onboarding wizard, posting and browsing listings, and chat are real.
 Services, the Bounty Board, bookmarks, the notifications list, photos and bidding are not connected to the server
-yet; each says so on its own page instead of showing made-up data. `web/redirect.html` is the page Keycloak sends
+yet; each says so on its own page instead of showing made-up data. The two corkboard tabs (Services, Bounties) say
+it ON their board: the wall, the frame and the cork, bare, with one pinned note, "Not connected yet"
+(`NotConnectedBoard` in `lib/core/widgets/not_connected.dart`); Bookmarks and Notifications say it on a plain page.
+The cork is for those two tabs only. `web/redirect.html` is the page Keycloak sends
 the browser back to after sign-in; it is the `oidc` package's own file plus one marked addition.
 
 ## Test it
@@ -120,7 +123,12 @@ Feature-first: each feature keeps its own data and screens together.
 - `core/widgets/corkboard/` — since slice 5, the corkboard drawing both boards share, moved out of the businesses
   world so the Bounty Board could use it: the cork, frame, strings, pins and tape (`cork_painters.dart`), the
   pieces they are drawn from (`cork_pieces.dart`: paper and pin kinds, a pin, a strip of tape, a string, the shared
-  sizes) and the paper itself (`paper_sheet.dart`). It imports no feature. `core/widgets/rating_line.dart` draws a
+  sizes) and the paper itself (`paper_sheet.dart`). It imports no feature. Since 2026-12-02 the folder also holds
+  the board's prepared EMPTY STATE (`empty_corkboard.dart`): the same framed cork with nothing on it but one white
+  note on a flame pin (a line of capitals, a title, a sentence), as a piece (`PinnedNote`), a board
+  (`EmptyCorkboard`) and a whole tab (`EmptyCorkboardTab`, which fills the screen between the header and the tab bar
+  and has no chips). Only the two corkboard tabs may use it; its first use is the server build's two "not connected
+  yet" tabs. Its keys: `corkboard-empty`, `corkboard-empty-note`. `core/widgets/rating_line.dart` draws a
   person's rating as a gold star and words ("4.6 from 5 students").
 - `core/storage/` — the one phone-storage handle every feature uses (and, since slice 5, `takePerPhoneList`, which
   hands a list an older build kept for the whole phone to the student signed in). `core/util/seed.dart` — the one recipe that
@@ -143,7 +151,9 @@ Feature-first: each feature keeps its own data and screens together.
   `features/listings/presentation/bookmarked_items_tab.dart` (with `listings/data/bookmarked_listings.dart`; it was
   `features/saved/` until slice 3), the Services tab `features/businesses/presentation/bookmarked_services_tab.dart`.
 - `features/admin/` — the admin dashboard: a FRAME; its sections are `businesses/presentation/service_review_queue.dart`
-  and `listings/presentation/admin_listings_section.dart`.
+  and `listings/presentation/admin_listings_section.dart`. Since 2026-12-02 it also holds the developer and staff
+  dashboards (`/dev`, `/staff`) and the public status page (`/status`), with their own `data/` folder; the last
+  section of this file describes them.
 - `features/auth/` — people and signing in. `data/` imports no feature (both kinds of data read it): the account
   (`account.dart`), the colleges (`tenants.dart`), the majors, the wizard's rules (`account_rules.dart`), the
   password hash (`password_hash.dart`), the accounts on this phone (`accounts_repository.dart`), the demo people
@@ -460,3 +470,153 @@ demo sheet's `demo-sign-in-<accountId>`; the wizard's `onboarding-back`, `onboar
 `account-no-requests`, `account-request-<id>`, `account-request-status-<id>`, `account-request-<settle|edit|take-down>-<id>`,
 `bounty-take-down-confirm`, `bounty-take-down-cancel`; the ratings' `detail-seller-rating`, `flyer-owner-rating`,
 `featured-rating`, `chat-peer-rating`; Settings' `settings-notify-lookingFor`.
+
+## The staff and developer dashboards, and the status page (2026-12-02)
+
+Three new pages, all in `features/admin/` (still a FRAME: it imports neither listings nor businesses):
+
+- **`/dev`, the developer dashboard**, and **`/staff`, the staff dashboard**: ONE screen
+  (`presentation/dashboard_screen.dart`) whose cards depend on what the SERVER says the signed-in person may open.
+  Staff: the service review queue and their own college's figures. A developer, in this order: Health; AWS
+  (database, email, machine, alarms, photo storage, cost); Colleges and figures; Students; Listings; the review
+  queue; Sign-ins; the demo college; the activity log. It has TWO LAYOUTS, a phone's and a desktop's ("Two
+  layouts, one core", below); on a phone a strip of section chips shows one section at a time.
+- **`/status`, "Is LCM up?"** (`presentation/status_screen.dart`): open in EVERY sign-in state, signed out
+  included. It asks every 10 seconds whether the server and its database answer. When the database is stopped it
+  says what that means and takes the START PASSPHRASE (dots; sent once; never kept, never logged), because nobody
+  can sign in while the database is off.
+
+**Two layouts, one core (2026-12-02).** The dashboards and the status page were designed for a phone first; in a
+laptop or desktop browser they now have a layout of their own, made for a mouse and a keyboard. Which one shows
+depends only on the window's width: from **1024 points** (`AppDesk.from` in `core/theme/app_tokens.dart`) the
+desktop layout, below it the phone layout, which did not change.
+
+- **The desktop layout** (`presentation/dashboard_desktop.dart`) is a console. A RAIL is fixed down the left: the
+  product and the dashboard's name, who is looking ("Developer · All colleges"), and the sections in groups
+  (Overview; System: Health, AWS; Records: Colleges, Students, Listings, Review queue with the number waiting,
+  Sign-ins; Tools: Demo college, Activity log); at its foot the public status page and the way back. From 1200
+  points wide the rail shows its words (232 wide); between 1024 and 1200 it is icons only (72 wide, each with its
+  name in a tooltip) and who is looking is said across the top of the page, so the tables keep the room. Beside
+  the rail is ONE PAGE at a time, with its title, one sentence and the page's own button at the right, at most
+  1360 points wide.
+- **Overview** (`dashboard_desktop_overview.dart`) is the page a developer lands on, and the only one the phone
+  does not have: six stat tiles (server and build, database, email, alarms, review queue, students and listings),
+  the three daily charts side by side, and the newest lines of the activity log. It SHOWS NOTHING OF ITS OWN: every
+  number is one a section already shows, read with that section's own call, and it never reads what the phone
+  waits for a tap to read (above all not the month's cost). A test counts the calls.
+- **Health, AWS, Demo college** (`dashboard_desktop_system.dart`) are grids of PANELS: three columns from about a
+  1280-point window, two below. The panels are the phone's own cards drawing themselves for a mouse.
+- **Colleges, Students, Listings, Review queue, Sign-ins, Activity log** (`dashboard_desktop_records.dart`,
+  `dashboard_desktop_log.dart`) are TABLES: a toolbar (search, filters, the count), a header row that stays put,
+  short rows, the row under the mouse tinted, the row's actions at its end with the one that removes something
+  last, apart and red. A table lists every row the server answered with (the phone shows eight and "Show more").
+  A student's role is a small menu in its own column; the college filter is a menu too. A value too long for its
+  column ends in "…" and shows whole in a tooltip; text on a page can be selected and copied.
+- **Confirmations are dialogs** in the middle of the window, not sheets from the bottom edge: the same words and
+  the same keys (`showDashSheet` chooses). The box to type in has the keyboard at once, Enter presses the main
+  button when it is not grey, Escape or a click outside cancels.
+- **The keyboard.** Tab goes through the rail, then the page's header, a table's toolbar, and its rows; Enter and
+  Space press what it is on; the down arrow opens a menu. What the keyboard is on gets a two-point outline, and
+  only while the keyboard is being used (`deskKeyboardInUse`).
+- **The status page** gets a page of its own too: the answer in large type at the left (with the Start form under
+  it when the database is off), the "Right now" panel at the right.
+
+How the two layouts stay the same underneath:
+
+- **The cores.** Everything about a list that is not drawing lives in a class both layouts stand on
+  (`StudentsCore`, `ListingsCore`, `ReviewCore`, `LoginsCore`, `FiguresCore` in `dashboard_records.dart`;
+  `HealthCore` in `dashboard_system.dart`; `ActivityLogCore` in `dashboard_demo_log.dart`): the search and filters,
+  the answer, each action and its confirmation. The phone's card and the desktop's table each extend the core and
+  only draw.
+- **One description per action.** A row's action is written once as a `DashDo` (key, words, what a screen reader
+  says, colour, what it does); the phone draws it as a word you can tap, the desktop as a button or an icon.
+- **The shared pieces know which layout they are in.** The desktop layout puts one `DashDesktop`
+  (`dashboard_layout.dart`) around itself and around each dialog. Inside it a `DashCard` is a panel with its title
+  inside, a `DashFact` is a shorter row, a `DashAction` is a button that shows the mouse and the keyboard, a
+  `DashTextBox` is 40 tall. So a card built from those pieces shows the same facts and actions in both layouts
+  without being written twice.
+- **The tests** hold them together: `test/features/admin/dashboard_desktop_test.dart` compares, for the same
+  made-up data, the rows and action keys of the phone list with those of the desktop table for every record type,
+  and the facts of Health, AWS and the figures one for one.
+
+The desktop's own sizes and its two colours are in `AppDesk` and `AppColors` (`rowHover`, `dangerDeep`,
+`scrollThumb`). Its pieces (button, menu, table, panel, tile, chart, dialog) are in
+`presentation/dashboard_desktop_parts.dart`.
+
+**The server is the lock.** Any signed-in student can type `/dev`; the page asks the server what they may open
+(`getAccess`) and shows "This page is for LCM's developers" and a way Home when the answer is nothing. Every card's
+request is checked again on the server. The demo build keeps its old rule on top: a demo student who asks for
+`/dev` or `/staff` is sent Home, as with `/admin`.
+
+**One interface, two fillings** (`data/admin_api.dart`), like listings and chat:
+`data/serverpod_admin_api.dart` calls the server's `admin` and `operations` endpoints and turns Serverpod's shapes
+into the app's own (`data/admin_models.dart`); `data/demo_admin_api.dart` answers the same calls from made-up data
+in memory, so the whole dashboard can be clicked through with no server (its database really goes available →
+stopping → stopped → starting → available, a few seconds a step; the demo's start passphrase is shown on the demo
+status page). `data/admin_providers.dart` says which one runs. A server-build test that opens Account or a
+dashboard must hand in `adminApiProvider` (the demo stand-in does: `DemoAdminApi.as(...)`).
+
+**Every answer** is the thing, or an `AdminProblem`: the server's own sentence, shown as it is, of one of four
+kinds (invalid entry, not allowed, sign in again, did not get through). "Sign in again" (the server wants a password
+typed in the last few minutes) signs out through the sign-in gateway and opens sign-in again, coming back to the
+dashboard (`ServerSession.signInAgain`; in a browser the note `lcm.auth.sign_in_again` carries the address across
+the two page loads, for five minutes at most).
+
+**Dangerous actions go through one sheet** (`presentation/dashboard_sheets.dart`): what will happen, for a delete
+what WOULD be removed (the server's preview), a box for the typed confirmation (the database server's name, the
+student's username, the listing's title, the words `clear demo`), a button that stays grey until it matches, and
+afterwards what WAS removed and the server's note. The soft action comes first on every row (Close account,
+Unlist); "Delete for good" is last, on its own line, at the right, in red (`DashDangerLine`; the same for "Stop
+database", "Remove sign-in" and "Clear the demo college"). A sheet is as tall as its words need; on a phone one with
+a box to type in rests tall, scrolls, and keeps its box, its button and "Cancel" above the keyboard (a glass sheet
+does not move when the keyboard comes up, so the sheet makes the room itself: `DashSheetBody`,
+`DashTextBox.clearBelow`). In a window too narrow for the desktop layout a sheet is 608 points wide at most, in the
+middle of the window (`showLcmGlassSheet`'s `maxWidth`); in the desktop layout the same content is a dialog.
+
+**Stop can be switched off by the server.** The AWS reading says whether the server would accept a Stop at all
+(`CloudOverview.stopAllowed`: false while no start passphrase is set on the machine, because nothing could start the
+database again). The database card then shows one sentence in place of "Stop database" (`dash-database-stop-off`,
+pointing at step 27 of the setup guide). The demo stand-in has one by default; a test sets
+`DemoAdminApi.startPassphraseSet = false` to see the other case.
+
+**The cost is never read by itself** (AWS bills a cent per fresh reading): the cost card does nothing until its
+button is pressed.
+
+**Ways in.** Demo build: "Try the demo" → Developer (or Lander College staff) → the row at the top of the admin
+page; "Is LCM up?" top right of the sign-in screen. Server build: a row on the Account page, shown only when the
+server says so (`presentation/dashboard_entry.dart`, handed in by the router), and the same "Is LCM up?" link (also
+inside the sign-in card when LCM cannot be reached).
+
+**Browsing the demo college** (server build): while a developer browses another college, the profile carries its
+name (`browsingCollegeNameProvider` in `features/auth/data/session.dart`), Home shows one slim banner, "Browsing
+... (read only)", with "Back to my college" (`presentation/browsing_banner.dart`, handed to Home by the router), and
+the fetched listings start again whenever it changes.
+
+**Keys the dashboard tests use**: the ways in `admin-open-dev`, `admin-open-staff`, `account-dashboard`,
+`account-dashboard-<dev|staff>`, `login-status`, `login-status-card`; the page's `dash-context`, `dash-scope`,
+`dash-browsing`, `dash-status-link`, `dash-sections`, `dash-section-<name>`, `dash-checking`,
+`dash-unreachable`, `dash-not-for-you`, `dash-open-staff`, `dash-open-status`; the cards `dash-<health|database|
+email|machine|alarms|storage|cost|colleges|figures|students|listings|review|logins|demo|log>` and `dash-aws-off`,
+each with `-loading`, `-problem`, `-retry`, `-sign-in-again` and, for lists, `-empty`, `-search`, `-search-go`; rows
+`dash-college-<id>`, `dash-student-<id>`, `dash-listing-<id>`, `dash-review-<id>`, `dash-login-<id>`,
+`dash-alarm-<name>`, `dash-log-<id>`; row actions `dash-student-<role-<role>|close|reopen|delete>-<id>`,
+`dash-listing-<unlist|restore|delete>-<id>`, `dash-review-<approve|reject>-<id>`,
+`dash-login-<resend|remove>-<id>`, `dash-database-<refresh|snapshot|stop|stop-off|stop-note|open-status>`,
+`dash-email-<address|add>`, `dash-cost-<unread|read|fresh|amount|read-at>`, `dash-colleges-add`,
+`dash-college-<name|short|domains|submit|cancel>`, `dash-demo-<load|browse|back|clear|viewing|none>`,
+`dash-log-<refresh|older>`; a sheet's `<prefix>-<title|type-this|typed|preview|permanent|problem|confirm|
+sign-in-again|signed-in-again|cancel|done-title|done>` with the prefixes `dash-stop`, `dash-snapshot`, `dash-role`,
+`dash-close`, `dash-delete-student`, `dash-unlist`, `dash-delete-listing`, `dash-turn-down`, `dash-remove-login`,
+`dash-demo-load`, `dash-demo-browse`, `dash-demo-clear`; the status page's `status-card`, `status-server`,
+`status-database`, `status-check-now`, `status-up`, `status-down`, `status-unreachable`, `status-aws-word`,
+`status-passphrase`, `status-passphrase-note`, `status-start`, `status-start-problem`, `status-leave`; Home's
+`home-browsing-banner`, `home-browsing-words`, `home-browsing-back`.
+
+**Keys only the desktop layout has** (everything above is under the same key in both layouts): the rail `dash-rail`,
+`dash-title`, `dash-nav-<overview|health|aws|colleges|students|listings|review|logins|demo|log|figures>`,
+`dash-nav-review-count`; a page's `desk-page-title`; the Overview's `dash-overview`, `dash-overview-refresh`,
+`dash-overview-<server|database|email|alarms|review|records|aws-off>`, `dash-overview-<signups|listings|messages>`,
+`dash-overview-figures`, `dash-overview-log`, `dash-overview-open-<colleges|log>`; the menus
+`dash-<students|listings|figures>-college-menu` and `dash-student-role-menu-<id>` (their lines carry the phone's
+keys: `-college-all`, `-college-<id>`, `dash-student-role-<role>-<id>`); `dash-try-again`, `dash-go-home`; the status
+page's `status-title`.

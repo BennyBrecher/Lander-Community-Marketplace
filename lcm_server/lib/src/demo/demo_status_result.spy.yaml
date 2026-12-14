@@ -1,0 +1,5 @@
+# The answer of getDemoStatus, populateDemo, clearDemo and setViewingCollege.
+class: DemoStatusResult
+fields:
+  outcome: Outcome
+  status: DemoStatus?

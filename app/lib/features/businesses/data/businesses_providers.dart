@@ -14,6 +14,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/backend/backend.dart';
 import '../../../core/demo/demo_clock.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/storage/preferences.dart';
@@ -27,9 +28,19 @@ import 'businesses_repository.dart';
 
 // ─── The catalogue ────────────────────────────────────────────────────────────
 
-/// Where businesses come from. Today the demo data; later the AWS-backed repository replaces this one line.
-final Provider<BusinessesRepository> businessesRepositoryProvider =
-    Provider<BusinessesRepository>((Ref ref) => const DemoBusinessesRepository());
+/// When the app was opened, by the wall clock. The demo business owner's services are dated back from it ("unlisted
+/// 12 days ago"), so they read the same on any day. Read once: it does not move when the demo clock jumps ahead,
+/// which is what lets the jump carry an unlisted service past its 30 days. (The listings keep a launch time of
+/// their own; the two worlds never share one.)
+final Provider<DateTime> servicesLaunchTimeProvider = Provider<DateTime>((Ref ref) => ref.read(wallClockProvider)());
+
+/// Where businesses come from: the demo data, or in the server build nothing yet (services have no server half),
+/// so no made-up service reaches the live app. Later the AWS-backed repository replaces the server side.
+final Provider<BusinessesRepository> businessesRepositoryProvider = Provider<BusinessesRepository>(
+  (Ref ref) => usesServer
+      ? const NotConnectedBusinessesRepository()
+      : DemoBusinessesRepository(launchedAt: ref.watch(servicesLaunchTimeProvider)),
+);
 
 /// Services written from this phone since the app started, newest first: the ones created here, and a copy of every
 /// service edited, reviewed or delisted here (that copy then wins over the repository's; see allBusinessesProvider).

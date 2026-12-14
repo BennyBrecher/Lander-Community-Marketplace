@@ -1,0 +1,7 @@
+# One sender or recipient address (or domain) SES knows, and whether its owner confirmed it.
+class: EmailIdentityRow
+fields:
+  name: String
+  # "email" or "domain".
+  kind: String
+  verified: bool

@@ -8,7 +8,6 @@
 import 'package:flutter/foundation.dart';
 
 import '../../auth/data/tenants.dart';
-import 'listing_categories.dart';
 import 'listing_photo.dart';
 
 /// How a listing is sold (SRS 3.2, item 4: a regular price, free, or auction style). The post form's switch and the
@@ -134,7 +133,7 @@ class Listing {
     required this.id,
     required this.title,
     required this.price,
-    required this.category,
+    required this.categorySlug,
     required this.condition,
     required this.description,
     required this.seller,
@@ -156,7 +155,9 @@ class Listing {
   /// Whole dollars. 0 means free. Housing is per month. For an auction this is the starting price; what a buyer
   /// pays today is [currentPrice].
   final int price;
-  final ListingCategory category;
+  /// The slug of the category it is filed under (category_catalog.dart): a top-level category, or one of its
+  /// children. Its name is looked up in the catalog each time it is shown, so a rename never touches a listing.
+  final String categorySlug;
   final ListingCondition condition;
   final String description;
   final Seller seller;
@@ -226,7 +227,7 @@ class Listing {
         id: id,
         title: title,
         price: price,
-        category: category,
+        categorySlug: categorySlug,
         condition: condition,
         description: description,
         seller: seller,
@@ -248,7 +249,7 @@ class Listing {
       other.id == id &&
       other.title == title &&
       other.price == price &&
-      other.category == category &&
+      other.categorySlug == categorySlug &&
       other.condition == condition &&
       other.description == description &&
       other.seller == seller &&
@@ -268,7 +269,7 @@ class Listing {
         id,
         title,
         price,
-        category,
+        categorySlug,
         condition,
         description,
         seller,

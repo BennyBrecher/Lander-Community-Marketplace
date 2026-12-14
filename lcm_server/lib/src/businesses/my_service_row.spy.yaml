@@ -1,0 +1,33 @@
+# One of the caller's own services on their business dashboard, with its figures. Days are UTC days.
+class: MyServiceRow
+fields:
+  id: int
+  name: String
+  categoryId: int
+  categoryName: String
+  status: ServiceStatus
+  # Why staff turned it down; null unless it was turned down.
+  reviewNote: String?
+  createdAt: DateTime
+  # When staff approved or turned it down; null while it waits for review.
+  reviewedAt: DateTime?
+  # When it was taken off the hub, and when it will be deleted for good; both null unless it is unlisted.
+  unlistedAt: DateTime?
+  deleteAfter: DateTime?
+  priceNote: String?
+  hours: String?
+  area: String?
+  contactNote: String?
+  # Students who opened it, counted once per student per day, ever and in the last 14 days (today included).
+  viewsTotal: int
+  views14: int
+  # Bookmarks it holds now, and how many of them were made in the last 14 days.
+  bookmarksTotal: int
+  bookmarks14: int
+  # Chats about it, ever and started in the last 14 days.
+  chatsTotal: int
+  chats14: int
+  # Chats about it whose newest message was written by the other student, not the owner.
+  awaitingReply: int
+  # The last 14 days, oldest first, today last: always 14 entries, zeros included.
+  days: List<MyServiceDay>

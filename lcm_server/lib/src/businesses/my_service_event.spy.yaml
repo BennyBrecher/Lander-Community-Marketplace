@@ -1,0 +1,7 @@
+# One notification the caller received about one of their services (approved, turned down, bookmarked...).
+class: MyServiceEvent
+fields:
+  kind: NotificationKind
+  serviceId: int
+  serviceName: String
+  at: DateTime

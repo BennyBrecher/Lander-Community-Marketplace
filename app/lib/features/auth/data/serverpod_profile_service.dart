@@ -32,6 +32,7 @@ class ServerpodProfileService implements ProfileService {
           account: accountFromView(view, who),
           onboarded: view.onboardingCompletedAt != null,
           collegeName: view.collegeName,
+          viewingCollegeName: view.viewingCollegeName,
         );
       case NotAllowed(:final String reason):
         return ProfileRefused(reason);

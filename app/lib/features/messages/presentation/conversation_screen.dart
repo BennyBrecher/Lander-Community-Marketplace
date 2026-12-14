@@ -21,6 +21,8 @@ import '../../../core/demo/demo_simulation.dart';
 import '../../../core/demo/outcome.dart';
 import '../../../core/glass/glass.dart';
 import '../../../core/glass/lcm_glass.dart';
+import '../../../core/router/leave_page.dart';
+import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/badge.dart';
 import '../../../core/widgets/chrome_backing.dart';
@@ -191,7 +193,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
             key: const Key('page-back'),
             label: 'Back',
             icon: AppIcons.back,
-            onPressed: () => Navigator.of(context).maybePop(),
+            onPressed: () => leavePage(context, orElse: RoutePaths.chats),
           ),
         ),
         body: Column(

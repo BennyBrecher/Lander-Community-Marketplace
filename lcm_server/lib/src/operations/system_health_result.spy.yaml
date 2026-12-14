@@ -1,0 +1,5 @@
+# The answer of getHealth.
+class: SystemHealthResult
+fields:
+  outcome: Outcome
+  health: SystemHealth?

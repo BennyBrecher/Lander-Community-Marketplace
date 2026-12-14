@@ -102,6 +102,19 @@ final Provider<Account?> currentAccountProvider = Provider<Account?>((Ref ref) {
   return null;
 });
 
+/// The name of the college a developer is BROWSING instead of their own, or null (everyone else, always; and always
+/// in the demo build). While it is set, the server answers Home, search and listing pages with that college's
+/// listings, read only, and refuses posting and chat with a plain sentence (the developer dashboard's demo college).
+/// Home shows a banner while it is set, and the fetched listings start again whenever it changes.
+final Provider<String?> browsingCollegeNameProvider = Provider<String?>((Ref ref) {
+  if (!usesServer) return null;
+  return ref.watch(
+    serverSessionProvider.select(
+      (ServerSessionState s) => s.step == SignInStep.ready ? s.viewingCollegeName : null,
+    ),
+  );
+});
+
 /// The account id of the STUDENT signed in now, or null (nobody, or an admin: admins have no bookmarks and no
 /// searches). Bookmarks, recent searches, the search box, the filters and the viewing history all belong to this
 /// student (SRS 3.3: a bookmark is kept "in the user's archive collection"), so each of them watches this and starts

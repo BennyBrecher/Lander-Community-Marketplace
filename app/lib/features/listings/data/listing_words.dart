@@ -1,8 +1,8 @@
 // The words LCM uses for time and money on a listing: "2h 14m", "Posted 5h ago", "$850/mo". Plain functions, no UI.
 //
 // They live in one file so a countdown reads the same on a card, on the listing's page and in a test.
+import 'category_catalog.dart';
 import 'listing.dart';
-import 'listing_categories.dart';
 
 /// How much time is left, in whole units (spec 4.3): "2d 5h", "2h 14m", under an hour "47m", and seconds only
 /// inside the last minute ("38s"). Nothing left reads "Ended".
@@ -44,8 +44,9 @@ String postedAgo(DateTime postedAt, DateTime now) {
   return 'Posted ${age.inDays}d ago';
 }
 
-/// True for a category whose price is per month (a room, not an object).
-bool pricedPerMonth(ListingCategory category) => category == ListingCategory.housing;
+/// True for a listing filed under [slug] whose price is per month: anything in the Housing family (a room, not an
+/// object), even after Housing was retired.
+bool pricedPerMonth(CategoryCatalog catalog, String slug) => catalog.familyOf(slug) == housingCategorySlug;
 
 /// The step an OFFER moves by on the offer sheet, in dollars. (A bid moves by its auction's own minimum increase.)
 const int bidStep = 5;

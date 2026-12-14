@@ -1,15 +1,15 @@
 // Which rows Home shows, in what order, and which listings go in each. Plain functions, no UI.
 //
 // The order is the whiteboard's, word for word: 1. Recommended based on history, 2. Recommended based on major,
-// 3. Bids ending soon, 4. Textbooks, 5. ... (every other category, in the order listing_categories.dart lists them).
+// 3. Bids ending soon, 4. Textbooks, 5. ... (every other top-level category, in the category catalog's order).
 //
 // THE RECOMMENDATIONS ARE A SIMPLE RULE, NOT MACHINE LEARNING. "Based on history" means: look at what the student
 // opened, and show other listings that share a category or a major with those. That is easy to explain and easy
 // to test; a smarter rule can replace `recommendFromHistory` later without touching any screen.
 import 'package:flutter/foundation.dart';
 
+import 'category_catalog.dart';
 import 'listing.dart';
-import 'listing_categories.dart';
 import 'listing_filters.dart';
 
 /// What kind of row this is. The screen picks a card shape from it.
@@ -26,7 +26,7 @@ enum HomeRowKind {
   /// Row 4: textbooks.
   textbooks,
 
-  /// Rows 5 and on: one per remaining category.
+  /// Rows 5 and on: one per remaining top-level category.
   category,
 }
 
@@ -41,7 +41,8 @@ class HomeRow {
     required this.listings,
   });
 
-  /// A short name used in addresses and picture tags: "history", "major", "auctions", "textbooks", "housing".
+  /// A short name used in addresses and picture tags: "history", "major", "auctions", "textbooks", or a category row's
+  /// top-level category slug ("housing", "clothing-shoes-accessories").
   final String id;
   final HomeRowKind kind;
 
@@ -80,25 +81,28 @@ String countWords(int count, String one, String many) => '$count ${count == 1 ? 
 ///
 /// How a listing scores: 3 points if it is in the same category as the LAST thing viewed, 2 if it is in the
 /// category of anything viewed, 1 for each major it shares with anything viewed. Listings already viewed are
-/// left out (the student has seen them), and so are the student's own. Ties go to the newer listing.
+/// left out (the student has seen them), and so are the student's own. Ties go to the newer listing. "The same
+/// category" is the same top-level category, as the catalog shows it ([CategoryCatalog.shownUnder]).
 List<Listing> recommendFromHistory(
   List<Listing> all,
   List<String> historyIds, {
   required String ownSellerId,
+  required CategoryCatalog catalog,
   int limit = recommendationLimit,
 }) {
   final Map<String, Listing> byId = <String, Listing>{for (final Listing l in all) l.id: l};
   final List<Listing> viewed = <Listing>[for (final String id in historyIds) ?byId[id]];
   if (viewed.isEmpty) return const <Listing>[];
 
-  final ListingCategory lastCategory = viewed.first.category;
-  final Set<ListingCategory> categories = <ListingCategory>{for (final Listing l in viewed) l.category};
+  String topOf(Listing l) => catalog.shownUnder(l.categorySlug);
+  final String lastCategory = topOf(viewed.first);
+  final Set<String> categories = <String>{for (final Listing l in viewed) topOf(l)};
   final Set<String> majors = <String>{for (final Listing l in viewed) ...l.majors};
   final Set<String> seen = historyIds.toSet();
 
   int score(Listing l) =>
-      (l.category == lastCategory ? 3 : 0) +
-      (categories.contains(l.category) ? 2 : 0) +
+      (topOf(l) == lastCategory ? 3 : 0) +
+      (categories.contains(topOf(l)) ? 2 : 0) +
       l.majors.where(majors.contains).length;
 
   final List<Listing> candidates = <Listing>[
@@ -138,14 +142,20 @@ List<Listing> newestListings(List<Listing> all, {required String ownSellerId, in
 
 /// Home's rows, top to bottom. A row with nothing in it is left out, so the screen can number what is left
 /// 01, 02, 03 with no gaps.
+///
+/// The category rows follow [catalog]: one for Textbooks (while that top-level category is offered), then one for
+/// every other top-level category offered, by the catalog's names and order. Other always has its row (at its place,
+/// or last if it is somehow missing from the list), because a listing whose top-level category was retired shows
+/// there.
 List<HomeRow> buildHomeRows({
   required List<Listing> all,
   required List<String> historyIds,
   required String major,
   required String ownSellerId,
   required DateTime now,
+  required CategoryCatalog catalog,
 }) {
-  final List<Listing> fromHistory = recommendFromHistory(all, historyIds, ownSellerId: ownSellerId);
+  final List<Listing> fromHistory = recommendFromHistory(all, historyIds, ownSellerId: ownSellerId, catalog: catalog);
   // Row 1 shows these until there is some history to go on.
   final List<Listing> firstRow = fromHistory.isNotEmpty ? fromHistory : newestListings(all, ownSellerId: ownSellerId);
   final List<Listing> forMajor = recommendForMajor(
@@ -155,12 +165,18 @@ List<HomeRow> buildHomeRows({
     excludeIds: <String>{for (final Listing l in firstRow) l.id},
   );
   final List<Listing> auctions = liveAuctions(all, now: now);
-  List<Listing> inCategory(ListingCategory category) => sortListings(
-        all.where((Listing l) => l.category == category),
-        ListingSort.newest,
-        now: now,
-      );
-  final List<Listing> textbooks = inCategory(ListingCategory.textbooks);
+  final Map<String, List<Listing>> byTop = <String, List<Listing>>{};
+  for (final Listing l in all) {
+    (byTop[catalog.shownUnder(l.categorySlug)] ??= <Listing>[]).add(l);
+  }
+  List<Listing> inCategory(String topSlug) =>
+      sortListings(byTop[topSlug] ?? const <Listing>[], ListingSort.newest, now: now);
+  final List<String> tops = <String>[
+    for (final CatalogCategory c in catalog.offeredTopLevel) c.slug,
+    if (!catalog.offeredTopLevel.any((CatalogCategory c) => c.slug == otherCategorySlug)) otherCategorySlug,
+  ];
+  final List<Listing> textbooks =
+      tops.contains(textbooksCategorySlug) ? inCategory(textbooksCategorySlug) : const <Listing>[];
 
   final List<HomeRow> rows = <HomeRow>[
     HomeRow(
@@ -188,18 +204,18 @@ List<HomeRow> buildHomeRows({
     HomeRow(
       id: 'textbooks',
       kind: HomeRowKind.textbooks,
-      title: ListingCategory.textbooks.label,
+      title: catalog.nameOf(textbooksCategorySlug),
       kickerWords: countWords(textbooks.length, 'book', 'books'),
       listings: textbooks,
     ),
-    for (final ListingCategory category in ListingCategory.values)
-      if (category != ListingCategory.textbooks)
+    for (final String top in tops)
+      if (top != textbooksCategorySlug)
         HomeRow(
-          id: category.name,
+          id: top,
           kind: HomeRowKind.category,
-          title: category.label,
-          kickerWords: countWords(inCategory(category).length, 'listing', 'listings'),
-          listings: inCategory(category),
+          title: catalog.nameOf(top),
+          kickerWords: countWords(inCategory(top).length, 'listing', 'listings'),
+          listings: inCategory(top),
         ),
   ];
   return <HomeRow>[

@@ -5,22 +5,24 @@
 // - Money: Serverpod keeps cents (SDD 5: "money is stored as integer cents"); the app's forms and cards use whole
 //   dollars, so a price is multiplied by 100 on the way out and divided on the way in.
 // - Ids: Serverpod's are numbers; the app's are text, so "42" stands for 42.
-// - Categories: see listing_categories.dart ([serverSlugForCategory], [categoryForServerSlug]).
+// - Categories: none. A listing is filed under the server's category slug as it is, and the app's category catalog
+//   (category_catalog.dart) is the server's own list, fetched with [categories].
 // - What Serverpod's listing does not carry (pickup spot, course, majors) is left empty, and the screens leave an
 //   empty one out. Photos are not connected yet, so no listing has one and LCM draws its picture.
 import 'package:lcm_client/lcm_client.dart' as api;
 
 import '../../../core/backend/server_outcome.dart';
 import '../../../core/demo/outcome.dart';
+import 'category_catalog.dart';
 import 'listing.dart';
-import 'listing_categories.dart';
 import 'listing_draft.dart';
 import 'server_listings.dart';
+import 'server_search.dart';
 
 /// How many list rows one request asks for (the most Serverpod gives), and how many requests Home's fetch makes at
-/// most: 200 listings, which is more than a campus has up at once.
+/// most: 200 listings ([homeListingsLimit]). A college with more up than that is what the search is for.
 const int _pageSize = 50;
-const int _mostPages = 4;
+const int _mostPages = homeListingsLimit ~/ _pageSize;
 
 class ServerpodListingsApi implements ListingsApi {
   const ServerpodListingsApi(this._client);
@@ -38,15 +40,85 @@ class ServerpodListingsApi implements ListingsApi {
           cursor: cursor,
           pageSize: _pageSize,
         );
-        if (result.outcome.code != api.OutcomeCode.success) return page == 0 ? null : found;
+        if (result.outcome.code != api.OutcomeCode.success) {
+          outcomeFrom(result.outcome); // a temporary failure is reported to the maintenance notice
+          return page == 0 ? null : found;
+        }
         found.addAll(<Listing>[for (final api.ListingCard card in result.items) _fromCard(card, tenantId)]);
         cursor = result.nextCursor;
         if (cursor == null) break;
       }
-    } on Object {
+    } on Object catch (error) {
+      failureFromError(error); // reported to the maintenance notice
       return found.isEmpty ? null : found;
     }
     return found;
+  }
+
+  @override
+  Future<List<CatalogCategory>?> categories() async {
+    try {
+      final api.CategoriesResult result = await _client.listings.listCategories();
+      if (outcomeFrom(result.outcome) is! Succeeded) return null;
+      // The server names a parent by its id; the app names every category by its slug.
+      final Map<int, String> slugOf = <int, String>{for (final api.CategoryView c in result.categories) c.id: c.slug};
+      return <CatalogCategory>[
+        for (final api.CategoryView c in result.categories)
+          CatalogCategory(
+            slug: c.slug,
+            parentSlug: c.parentId == null ? null : slugOf[c.parentId],
+            board: switch (c.kind) {
+              api.CategoryKind.item => CategoryBoard.item,
+              api.CategoryKind.service => CategoryBoard.service,
+              api.CategoryKind.request => CategoryBoard.request,
+            },
+            name: c.name,
+            sortOrder: c.sortOrder,
+            freeOnly: c.freeOnly,
+            retired: c.retired,
+          ),
+      ];
+    } on Object catch (error) {
+      failureFromError(error); // reported to the maintenance notice
+      return null;
+    }
+  }
+
+  @override
+  Future<ListingSearchAnswer> search(
+    ListingSearchRequest request, {
+    String? cursor,
+    required String tenantId,
+  }) async {
+    try {
+      final api.ListingSearchResult result = await _client.listings.searchListings(
+        query: request.words.isEmpty ? null : request.words,
+        categorySlugs: request.categorySlugs.isEmpty ? null : request.categorySlugs,
+        minPriceCents: request.minPriceCents,
+        maxPriceCents: request.maxPriceCents,
+        saleFormat: request.saleFormat == null ? null : _saleFormat(request.saleFormat!),
+        sort: switch (request.order) {
+          SearchOrder.relevance => api.ListingSort.relevance,
+          SearchOrder.newest => api.ListingSort.newest,
+          SearchOrder.priceLowToHigh => api.ListingSort.price_low_to_high,
+          SearchOrder.priceHighToLow => api.ListingSort.price_high_to_low,
+        },
+        cursor: cursor,
+        pageSize: searchPageSize,
+      );
+      return switch (outcomeFrom(result.outcome)) {
+        Succeeded() => ListingSearchAnswer.page(
+            <Listing>[for (final api.ListingCard card in result.items) _fromCard(card, tenantId)],
+            nextCursor: result.nextCursor,
+          ),
+        final Failed failed => ListingSearchAnswer.failed(failed),
+        // Serverpod refused the question itself (signed out, or an entry it will not take). There is no form to
+        // put a sentence under, so to the search box it is a search that did not answer.
+        Invalid() || NotAllowed() => const ListingSearchAnswer.failed(Failed(FailureReason.serviceDown)),
+      };
+    } on Object catch (error) {
+      return ListingSearchAnswer.failed(failureFromError(error));
+    }
   }
 
   @override
@@ -128,18 +200,14 @@ class ServerpodListingsApi implements ListingsApi {
     return api.ListingDraft(
       title: draft.title.trim(),
       description: draft.description.trim(),
-      categorySlug: serverSlugForCategory[draft.category] ?? serverSlugForCategory[ListingCategory.other]!,
+      categorySlug: draft.categorySlug ?? otherCategorySlug,
       condition: switch (draft.condition) {
         ListingCondition.newItem => api.ListingCondition.brand_new,
         ListingCondition.likeNew => api.ListingCondition.like_new,
         ListingCondition.good => api.ListingCondition.good,
         ListingCondition.fair => api.ListingCondition.fair,
       },
-      saleFormat: switch (draft.format) {
-        SaleFormat.priced => api.SaleFormat.fixed,
-        SaleFormat.free => api.SaleFormat.free,
-        SaleFormat.auction => api.SaleFormat.auction,
-      },
+      saleFormat: _saleFormat(draft.format),
       priceCents: draft.format == SaleFormat.priced && dollars != null ? dollars * 100 : null,
       startingPriceCents: auction && dollars != null ? dollars * 100 : null,
       minIncrementCents: auction && increase != null ? increase * 100 : null,
@@ -148,6 +216,13 @@ class ServerpodListingsApi implements ListingsApi {
       photoIds: const <int>[],
     );
   }
+
+  /// The app's three ways of selling, in Serverpod's words. The post form and the search both send one.
+  static api.SaleFormat _saleFormat(SaleFormat format) => switch (format) {
+        SaleFormat.priced => api.SaleFormat.fixed,
+        SaleFormat.free => api.SaleFormat.free,
+        SaleFormat.auction => api.SaleFormat.auction,
+      };
 
   static int _dollars(int? cents) => cents == null ? 0 : (cents / 100).round();
 
@@ -172,7 +247,7 @@ class ServerpodListingsApi implements ListingsApi {
       id: '${card.id}',
       title: card.title,
       price: _dollars(auction ? card.startingPriceCents : card.priceCents),
-      category: categoryForServerSlug(card.categorySlug),
+      categorySlug: card.categorySlug,
       condition: _condition(card.condition),
       description: '',
       seller: Seller(id: '${card.sellerId}', name: '', major: '', verified: true),
@@ -197,7 +272,7 @@ class ServerpodListingsApi implements ListingsApi {
       id: '${detail.id}',
       title: detail.title,
       price: _dollars(auction?.startingPriceCents ?? detail.priceCents),
-      category: categoryForServerSlug(detail.categorySlug),
+      categorySlug: detail.categorySlug,
       condition: _condition(detail.condition),
       description: detail.description,
       // Every LCM account has a verified school email: Keycloak does not let an unverified one sign in.

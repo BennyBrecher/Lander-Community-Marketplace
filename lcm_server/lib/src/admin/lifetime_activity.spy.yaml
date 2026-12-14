@@ -1,0 +1,15 @@
+# Sign-ups, listings and messages for every day since counting started, for one college or for all real colleges
+# added together (developer and staff dashboards). Finished days come from activity_day, so they survive later
+# deletes; today is counted live.
+class: LifetimeActivity
+fields:
+  # The college counted, or null for every real college added together. The test data college is never in it.
+  collegeId: int?
+  collegeName: String?
+  # When counting started. Null when there is nothing to count yet.
+  countingSince: DateTime?
+  # One entry per day from the first day to today, oldest first. Days with nothing are zeros.
+  days: List<DailyCount>
+  signUps: int
+  listings: int
+  messages: int

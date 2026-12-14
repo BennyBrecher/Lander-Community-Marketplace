@@ -1,0 +1,7 @@
+# How a rule's value is read: a whole number, a number with a decimal point, or a number of days.
+enum: SettingKind
+serialized: byName
+values:
+  - whole_number
+  - decimal
+  - days

@@ -1,0 +1,12 @@
+# One college as the developer dashboard lists it.
+class: AdminCollegeRow
+fields:
+  id: int
+  name: String
+  shortName: String
+  emailDomains: List<String>
+  # True for the demo college, whose content is loaded and cleared from the dashboard.
+  isDemo: bool
+  students: int
+  listings: int
+  createdAt: DateTime

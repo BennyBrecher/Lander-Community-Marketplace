@@ -33,15 +33,17 @@ import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/inset_chip.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/tab_page.dart';
+import '../data/category_catalog.dart';
+import '../data/category_providers.dart';
 import '../data/home_feed.dart';
 import '../data/listing.dart';
-import '../data/listing_categories.dart';
 import '../data/listing_filters.dart';
 import '../data/listings_providers.dart';
 import '../data/server_listings.dart';
 import 'filters_sheet.dart';
 import 'listing_card.dart';
 import 'listing_grid.dart';
+import 'search_results_parts.dart';
 import 'tiles/tile_look.dart';
 
 /// Given the words typed, how many student-run services match and the section that shows them. Handed in by the
@@ -49,10 +51,15 @@ import 'tiles/tile_look.dart';
 typedef ServiceResults = ({int count, Widget section}) Function(WidgetRef ref, String query);
 
 class HomeScreen extends ConsumerStatefulWidget {
-  const HomeScreen({this.serviceResults, super.key});
+  const HomeScreen({this.serviceResults, this.banner, super.key});
 
   /// The services part of the results, or null to show listings only.
   final ServiceResults? serviceResults;
+
+  /// One slim line above everything Home shows, or null. The server build hands in the banner a developer sees
+  /// while browsing another college ("Browsing ... (read only)"); it takes no room for anyone else. Handed in by
+  /// the router, so Home knows nothing about the dashboards.
+  final Widget? banner;
 
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
@@ -125,10 +132,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     setState(() {});
   }
 
-  void _browse(ListingCategory category) {
+  void _browse(String slug) {
     playHaptic(ref, Haptic.selection);
     final ListingFiltersNotifier filters = ref.read(listingFiltersProvider.notifier);
-    if (!ref.read(listingFiltersProvider).categories.contains(category)) filters.toggleCategory(category);
+    if (!ref.read(listingFiltersProvider).categories.contains(slug)) filters.toggleCategory(slug);
     _focus.unfocus();
     setState(() {});
   }
@@ -149,6 +156,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             recent: ref.watch(recentSearchesProvider),
             onRecent: _searchFor,
             onClearRecent: () => ref.read(recentSearchesProvider.notifier).clear(),
+            categories: ref.watch(categoryCatalogProvider).offeredTopLevel,
             onBrowse: _browse,
           ),
         ),
@@ -183,7 +191,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         onBack: _leaveSearch,
         onSearchButton: _searching ? _submit : _focus.requestFocus,
       ),
-      slivers: slivers,
+      slivers: <Widget>[
+        if (widget.banner != null) SliverToBoxAdapter(child: widget.banner),
+        ...slivers,
+      ],
     );
   }
 
@@ -232,8 +243,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ];
 
   List<Widget> _results(String query, ListingFilters filters) {
-    final List<Listing> found = ref.watch(visibleListingsProvider);
+    // In the server build the server answers the search a page at a time, so the results also say how much of the
+    // whole answer they are (search_results_parts.dart words it). The demo build's are always the whole answer.
+    final ListingResults results = ref.watch(listingResultsProvider);
+    final List<Listing> found = results.listings;
     final ListingFiltersNotifier change = ref.read(listingFiltersProvider.notifier);
+    final CategoryCatalog catalog = ref.watch(categoryCatalogProvider);
     // Services match words only (the filters are about items: price, category, format), so they show while words
     // are typed.
     final ({int count, Widget section})? services = query.isEmpty ? null : widget.serviceResults?.call(ref, query);
@@ -248,7 +263,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               Semantics(
                 liveRegion: true, // VoiceOver reads the new count as the student types
                 child: Text(
-                  resultsLine(found.length, query),
+                  unsettledResultsLine(results, query) ?? resultsLine(found.length, query),
                   key: const Key('results-count'),
                   style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
                 ),
@@ -258,12 +273,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 // One chip for each filter that is on. Tapping a chip takes that filter off.
                 InsetChipWrap(
                   children: <Widget>[
-                    for (final ListingCategory category in filters.categories)
+                    for (final String slug in filters.categories)
                       InsetChip(
-                        label: category.label,
+                        label: catalog.nameOf(slug),
                         selected: false,
                         onRemove: true,
-                        onTap: () => change.toggleCategory(category),
+                        onTap: () => change.toggleCategory(slug),
                       ),
                     if (filters.hasPriceRange)
                       InsetChip(
@@ -310,7 +325,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       ),
       if (services != null && serviceCount > 0) SliverToBoxAdapter(child: services.section),
-      if (found.isEmpty && serviceCount == 0)
+      // Server build: one quiet line when the server's search did not answer; the matches found here stay below it.
+      if (usesServer) const SliverToBoxAdapter(child: SearchNotice()),
+      if (found.isEmpty && results.progress.mayFill)
+        // Nothing to show YET (the server is being asked, did not answer, or has another page): the line above and
+        // the rows around say so, and "Nothing matches" would not be true.
+        const SliverToBoxAdapter(child: SizedBox.shrink())
+      else if (found.isEmpty && serviceCount == 0)
         SliverToBoxAdapter(
           child: EmptyState(
             icon: AppIcons.search,
@@ -336,6 +357,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         )
       else
         ListingGrid(listings: found, source: 'results'),
+      // Server build: "Show more" while the server has another page of results, or a line saying more match than
+      // LCM has loaded.
+      if (usesServer) const SliverToBoxAdapter(child: SearchMoreRow()),
     ];
   }
 }
@@ -597,13 +621,19 @@ class _SearchStart extends StatelessWidget {
     required this.recent,
     required this.onRecent,
     required this.onClearRecent,
+    required this.categories,
     required this.onBrowse,
   });
 
   final List<String> recent;
   final ValueChanged<String> onRecent;
   final VoidCallback onClearRecent;
-  final ValueChanged<ListingCategory> onBrowse;
+
+  /// The top-level categories offered, in the catalog's order.
+  final List<CatalogCategory> categories;
+
+  /// Called with the slug of the category tapped.
+  final ValueChanged<String> onBrowse;
 
   @override
   Widget build(BuildContext context) {
@@ -650,11 +680,11 @@ class _SearchStart extends StatelessWidget {
             padding: EdgeInsets.only(bottom: AppSpace.s4),
             child: Text('BROWSE', style: AppType.kicker),
           ),
-          for (final ListingCategory category in ListingCategory.values)
+          for (final CatalogCategory category in categories)
             _StartRow(
-              key: Key('browse-${category.name}'),
-              label: category.label,
-              onTap: () => onBrowse(category),
+              key: Key('browse-${category.slug}'),
+              label: category.name,
+              onTap: () => onBrowse(category.slug),
             ),
         ],
       ),

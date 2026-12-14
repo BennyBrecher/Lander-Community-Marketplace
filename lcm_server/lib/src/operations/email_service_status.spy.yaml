@@ -1,0 +1,13 @@
+# Amazon SES for this account and region: sandbox or production, the daily quota, and the two reputation rates.
+class: EmailServiceStatus
+fields:
+  # False means the sandbox: mail reaches verified addresses only.
+  productionAccess: bool
+  sendingEnabled: bool
+  max24HourSend: double
+  sentLast24Hours: double
+  maxSendRate: double
+  # Fractions (0.02 is 2%); null when SES has no figure yet.
+  bounceRate: double?
+  complaintRate: double?
+  identities: List<EmailIdentityRow>

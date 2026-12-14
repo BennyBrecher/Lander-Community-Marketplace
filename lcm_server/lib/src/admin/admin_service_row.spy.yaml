@@ -1,0 +1,17 @@
+# One student business as the developer dashboard's Services page lists it.
+class: AdminServiceRow
+fields:
+  id: int
+  name: String
+  collegeId: int
+  collegeName: String
+  ownerId: int
+  ownerUsername: String
+  categoryName: String
+  status: ServiceStatus
+  # How many chats were started about it.
+  conversations: int
+  # Why it was turned down, when it was.
+  reviewNote: String?
+  unlistedAt: DateTime?
+  createdAt: DateTime

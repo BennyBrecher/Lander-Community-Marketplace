@@ -10,7 +10,8 @@
 //      and they are notified (SRS 3.5; SRS 6.1, the messaging tracer bullet);
 //   4. if the other student is simulated, their reply follows a few seconds later (demo_peers.dart).
 // Everything is in the phone's memory: gone when LCM closes, but signing out keeps it, so you can sign in as the
-// other student and read their copy. When the AWS backend arrives, each write becomes a call to it, and the screens
+// other student and read their copy. It starts with a few made-up conversations of the demo business owner's
+// (demo_conversations.dart); everyone else starts with none. When the AWS backend arrives, each write becomes a call to it, and the screens
 // keep reading the same Outcomes.
 //
 // This feature imports neither listings nor businesses (AGENTS.md rule 7): a conversation names what it is about
@@ -33,6 +34,7 @@ import '../../notifications/data/notifications_repository.dart';
 import '../../settings/data/notification_settings.dart';
 import 'chat_message.dart';
 import 'conversation.dart';
+import 'demo_conversations.dart';
 import 'demo_peers.dart';
 import 'server_chat.dart';
 
@@ -62,6 +64,16 @@ class SendAttempt {
   final String? messageId;
 }
 
+/// What the store holds when the app opens. The server build starts with nothing (the signed-in student's own
+/// conversations are fetched). The demo build starts with the demo business owner's made-up conversations
+/// (demo_conversations.dart), dated back from when the app was opened: the wall clock, read once, so a demo clock
+/// that jumps ahead does not move them. A test of the server's chat, which runs in the demo build, hands in none.
+final Provider<List<Conversation>> startingConversationsProvider = Provider<List<Conversation>>(
+  (Ref ref) => usesServer
+      ? const <Conversation>[]
+      : List<Conversation>.unmodifiable(demoConversations(ref.read(wallClockProvider)())),
+);
+
 /// The store: every student's copies of every conversation, in memory. Screens read it through the providers below
 /// and change it only through [MessagesWrites].
 class MessagesStore extends Notifier<List<Conversation>> {
@@ -90,7 +102,8 @@ class MessagesStore extends Notifier<List<Conversation>> {
         }));
       }
     }
-    return const <Conversation>[];
+    // Read, not watched: nothing may start the store again once it holds what people wrote.
+    return ref.read(startingConversationsProvider);
   }
 
   /// [ownerId]'s copy of the conversation [id], or null.
@@ -406,10 +419,13 @@ class DemoMessagesWrites implements MessagesWrites {
     final int sentBefore = theirs?.messages.where((ChatMessage m) => m.senderId == peerId).length ?? 0;
     // About a Looking For post someone else asked for, the simulated student is the one who claimed it.
     final bool claimer = subject.kind == ChatSubjectKind.lookingFor && subject.ownerId != peerId;
+    // About a service the conversation names someone else as the owner of, they are the customer.
+    final bool customer =
+        subject.kind == ChatSubjectKind.service && subject.ownerId != null && subject.ownerId != peerId;
     final ChatMessage reply = ChatMessage(
       id: _store._newMessageId(),
       senderId: peerId,
-      text: simulatedReply(subject.kind, sentBefore, claimer: claimer),
+      text: simulatedReply(subject.kind, sentBefore, claimer: claimer, customer: customer),
       at: _store._now,
     );
     _store._receive(

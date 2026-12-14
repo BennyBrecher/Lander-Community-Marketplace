@@ -11,6 +11,19 @@ import 'school_email.dart';
 /// The longest major the profile keeps.
 const maxMajorLength = 80;
 
+/// Which college's marketplace a student is looking at.
+extension StudentMarket on Student {
+  /// The college whose listings this student reads. It is their own college, with one exception: a
+  /// developer who chose to browse another college (the demo college) from the dashboard. A student's own
+  /// college never comes from the request (SDD 5.4); this choice is a column only a developer call can set.
+  int get marketCollegeId => role == StudentRole.developer
+      ? (viewingCollegeId ?? collegeId)
+      : collegeId;
+
+  /// True while a developer is browsing a college that is not their own.
+  bool get isViewingAnotherCollege => marketCollegeId != collegeId;
+}
+
 class AccountsService {
   const AccountsService();
 
@@ -43,6 +56,13 @@ class AccountsService {
     final student = await currentStudent(session, tx: tx);
     if (student.onboardingCompletedAt == null) {
       throw RuleFailure.forbidden(Reasons.onboardingNeeded);
+    }
+    if (student.isViewingAnotherCollege) {
+      // A developer browsing another college only looks. Nothing they do there may be written into it.
+      throw RuleFailure.forbidden(
+        'You are browsing another college. Switch back to your own college '
+        'to post or chat.',
+      );
     }
     return student;
   }
@@ -89,7 +109,12 @@ class AccountsService {
         'ending in .edu.',
       );
     }
-    final colleges = await College.db.find(session, transaction: tx);
+    // The demo college is not a place anyone signs up into, so it is neither matched nor named here.
+    final colleges = await College.db.find(
+      session,
+      where: (t) => t.isDemo.equals(false),
+      transaction: tx,
+    );
     final college = colleges
         .where((c) => c.emailDomains.any((d) => schoolDomainOf(d) == school))
         .firstOrNull;
@@ -141,6 +166,8 @@ class AccountsService {
     if (student.onboardingCompletedAt != null) return student;
     final cleanMajor = _validMajor(major);
     await _checkAvatar(session, student, avatarPhotoId);
+    // Only these three columns are written. updateRow without a column list writes every column from the
+    // copy read above, which would undo any change another request saved in between.
     return Student.db.updateRow(
       session,
       student.copyWith(
@@ -148,6 +175,7 @@ class AccountsService {
         avatarPhotoId: avatarPhotoId,
         onboardingCompletedAt: DateTime.now().toUtc(),
       ),
+      columns: (t) => [t.major, t.avatarPhotoId, t.onboardingCompletedAt],
     );
   }
 
@@ -170,6 +198,8 @@ class AccountsService {
             ? null
             : (avatarPhotoId ?? student.avatarPhotoId),
       ),
+      // Only the two columns this call may change, for the reason given in completeOnboarding.
+      columns: (t) => [t.major, t.avatarPhotoId],
     );
   }
 
@@ -209,10 +239,15 @@ class AccountsService {
   /// The profile as the app sees it.
   Future<AccountView> viewOf(Session session, Student student) async {
     final college = await College.db.findById(session, student.collegeId);
+    final viewing = student.isViewingAnotherCollege
+        ? await College.db.findById(session, student.marketCollegeId)
+        : null;
     return AccountView(
       id: student.id!,
       collegeId: student.collegeId,
       collegeName: college?.name ?? '',
+      viewingCollegeId: viewing?.id,
+      viewingCollegeName: viewing?.name,
       username: student.username,
       email: student.email,
       major: student.major,

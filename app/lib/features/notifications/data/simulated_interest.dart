@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/app_info.dart';
 import '../../../core/demo/demo_simulation.dart';
 import '../../../core/util/seed.dart';
 import '../../auth/data/account.dart';
@@ -38,7 +39,8 @@ class SimulatedInterest {
     required String title,
     required String route,
   }) {
-    if (!_ref.read(simulatedStudentsProvider) || isSimulatedPerson(ownerId)) return;
+    // appIsDemo first: a compile-time constant, so the server build drops the simulated students' names.
+    if (!appIsDemo || !_ref.read(simulatedStudentsProvider) || isSimulatedPerson(ownerId)) return;
     final List<Account> fans = <Account>[
       for (final Account a in simulatedPeople)
         if (a.tenantId == tenantId && a.id != ownerId) a,

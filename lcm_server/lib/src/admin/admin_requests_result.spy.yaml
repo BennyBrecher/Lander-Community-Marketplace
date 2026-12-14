@@ -1,0 +1,7 @@
+# The answer of findRequests: newest first, at most 50.
+class: AdminRequestsResult
+fields:
+  outcome: Outcome
+  requests: List<AdminRequestRow>
+  # How many posts match in all; more than the list holds when the list was cut at 50.
+  total: int, default=0

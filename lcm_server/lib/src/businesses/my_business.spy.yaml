@@ -1,0 +1,18 @@
+# Everything a student's own services show their owner: the services with their figures, the latest chats about
+# them, the latest notifications about them, the owner's rating and the rule that counts down an unlisted post.
+# Nothing here is ever about a service the caller does not own.
+class: MyBusiness
+fields:
+  # The caller's services, newest first, at most 50. Empty when they own none.
+  services: List<MyServiceRow>
+  # The 20 most recently active chats about any of the caller's services, newest message first. No message text.
+  inbox: List<MyServiceChat>
+  # The caller's 20 newest notifications whose subject is one of their services, newest first.
+  events: List<MyServiceEvent>
+  # The caller's average rating (1 to 5); null while nobody has rated them.
+  ratingAverage: double?
+  # How many ratings the average is made of.
+  ratingCount: int
+  # The Rules page's "Keeping an unlisted post" in days: an unlisted service is deleted this long after it was
+  # taken down (deleteAfter on each service).
+  unlistedDays: int

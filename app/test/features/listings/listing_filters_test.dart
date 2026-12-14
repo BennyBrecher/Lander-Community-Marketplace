@@ -1,7 +1,7 @@
 // Unit tests for search + filters: category, price range, condition, major, and the four sort orders.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lcm/features/listings/data/category_catalog.dart';
 import 'package:lcm/features/listings/data/listing.dart';
-import 'package:lcm/features/listings/data/listing_categories.dart';
 import 'package:lcm/features/listings/data/listing_filters.dart';
 
 const Seller seller = Seller(id: 's', name: 'Test Seller', major: 'Biology', classYear: 2027, verified: true);
@@ -11,7 +11,7 @@ final DateTime now = DateTime(2026, 9, 29, 12);
 Listing item(
   String id, {
   int price = 10,
-  ListingCategory category = ListingCategory.other,
+  String categorySlug = 'other',
   ListingCondition condition = ListingCondition.good,
   List<String> majors = const <String>[],
   int hoursAgo = 1,
@@ -22,7 +22,7 @@ Listing item(
       id: id,
       title: title,
       price: price,
-      category: category,
+      categorySlug: categorySlug,
       condition: condition,
       description: 'desc',
       seller: seller,
@@ -37,28 +37,29 @@ List<String> ids(List<Listing> listings) => listings.map((Listing l) => l.id).to
 
 void main() {
   final List<Listing> sample = <Listing>[
-    item('book', price: 40, category: ListingCategory.textbooks, majors: <String>['Biology'], hoursAgo: 5, title: 'Campbell Biology'),
-    item('fridge', price: 40, category: ListingCategory.appliances, hoursAgo: 2,
+    item('book', price: 40, categorySlug: 'textbooks', majors: <String>['Biology'], hoursAgo: 5, title: 'Campbell Biology'),
+    item('fridge', price: 40, categorySlug: 'appliances', hoursAgo: 2,
         auction: Auction(currentBid: 70, bidCount: 3, endsAt: now.add(const Duration(hours: 2)))),
-    item('fan', price: 8, category: ListingCategory.appliances, condition: ListingCondition.fair, hoursAgo: 3,
+    item('fan', price: 8, categorySlug: 'appliances', condition: ListingCondition.fair, hoursAgo: 3,
         auction: Auction(currentBid: 12, bidCount: 1, endsAt: now.add(const Duration(hours: 1)))),
     item('old-auction', price: 5, hoursAgo: 30,
         auction: Auction(currentBid: 9, bidCount: 2, endsAt: now.subtract(const Duration(hours: 1)))),
-    item('calc', price: 60, category: ListingCategory.electronics, condition: ListingCondition.likeNew,
+    item('calc', price: 60, categorySlug: 'electronics', condition: ListingCondition.likeNew,
         majors: <String>['Mathematics', 'Computer Science'], hoursAgo: 4),
     item('free', price: 0, hoursAgo: 6),
   ];
 
-  List<String> run(ListingFilters f, [String q = '']) => ids(applyFilters(sample, f, q, now: now));
+  List<String> run(ListingFilters f, [String q = '']) => ids(applyFilters(sample, f, q, now: now, catalog: CategoryCatalog.builtIn));
 
   test('no filters: everything, newest first', () {
     expect(run(ListingFilters.none), <String>['fridge', 'fan', 'calc', 'book', 'free', 'old-auction']);
   });
 
-  test('category filter keeps only the chosen categories', () {
-    expect(run(const ListingFilters(categories: <ListingCategory>{ListingCategory.appliances})), <String>['fridge', 'fan']);
+  test('category filter keeps only the chosen top-level categories, their children included', () {
+    // The fridge and the fan are filed under Appliances, a child of Home, furniture & kitchen.
+    expect(run(const ListingFilters(categories: <String>{'home-furniture-kitchen'})), <String>['fridge', 'fan']);
     expect(
-      run(const ListingFilters(categories: <ListingCategory>{ListingCategory.appliances, ListingCategory.textbooks})),
+      run(const ListingFilters(categories: <String>{'home-furniture-kitchen', textbooksCategorySlug})),
       <String>['fridge', 'fan', 'book'],
     );
   });
@@ -81,7 +82,7 @@ void main() {
 
   test('filters combine (all must match)', () {
     expect(
-      run(const ListingFilters(categories: <ListingCategory>{ListingCategory.appliances}, maxPrice: 20)),
+      run(const ListingFilters(categories: <String>{'home-furniture-kitchen'}, maxPrice: 20)),
       <String>['fan'],
     );
   });
@@ -121,7 +122,13 @@ void main() {
 
   test('the input list is never re-ordered', () {
     final List<String> before = ids(sample);
-    applyFilters(sample, const ListingFilters(sort: ListingSort.priceHighToLow), '', now: now);
+    applyFilters(
+      sample,
+      const ListingFilters(sort: ListingSort.priceHighToLow),
+      '',
+      now: now,
+      catalog: CategoryCatalog.builtIn,
+    );
     expect(ids(sample), before);
   });
 
@@ -131,7 +138,7 @@ void main() {
     expect(ListingFilters.none.activeCount, 0);
     expect(
       const ListingFilters(
-        categories: <ListingCategory>{ListingCategory.housing},
+        categories: <String>{housingCategorySlug},
         minPrice: 1,
         sort: ListingSort.priceHighToLow,
       ).activeCount,

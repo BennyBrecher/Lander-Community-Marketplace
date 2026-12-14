@@ -1,0 +1,22 @@
+# One rule on the developer dashboard's Rules page: what it is, its value now, and its default.
+class: SettingRow
+fields:
+  key: String
+  # The heading the Rules page files it under: "Interest scoring".
+  group: String
+  label: String
+  # One plain sentence on what the rule changes.
+  help: String
+  kind: SettingKind
+  # The unit shown after the value: "points", "days".
+  unit: String
+  # The value in force, as text: "30", "2.5".
+  value: String
+  defaultValue: String
+  min: double
+  max: double
+  # True when a developer changed it, so the value is not the default.
+  changed: bool
+  # Who changed it last and when. Null while it holds its default.
+  updatedByUsername: String?
+  updatedAt: DateTime?

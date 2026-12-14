@@ -1,0 +1,4 @@
+# Pinned so a rebuild next year gives the same container. Raise them together and re-run the embedding test.
+numpy==2.5.5
+onnxruntime==1.32.0
+tokenizers==0.23.3

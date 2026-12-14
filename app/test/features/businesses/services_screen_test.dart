@@ -2,7 +2,7 @@
 // All), the walk to the chosen group, the flyer with its Message button and its bookmark (the "Pin to my board"
 // button until slice 3), and that a bookmarked service stays in this feature's own storage.
 //
-// The pretend phone is 440 x 956 (see pump_app.dart). The board is built from the 24 demo businesses.
+// The pretend phone is 440 x 956 (see pump_app.dart). The board is built from the 25 approved demo businesses.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,7 +15,7 @@ import 'package:lcm/features/auth/data/people.dart';
 import 'package:lcm/features/auth/data/tenants.dart';
 import 'package:lcm/features/businesses/data/business.dart';
 import 'package:lcm/features/businesses/data/businesses_providers.dart';
-import 'package:lcm/features/businesses/data/demo_businesses.dart';
+import 'package:lcm/features/businesses/data/businesses_repository.dart';
 import 'package:lcm/features/businesses/presentation/board_layout.dart';
 import 'package:lcm/features/businesses/presentation/business_card.dart';
 import 'package:lcm/features/businesses/presentation/business_flyer.dart';
@@ -28,9 +28,11 @@ import '../../support/pump_app.dart';
 
 Finder card(String id) => find.byKey(Key('business-$id'));
 
-/// The businesses on the Lander board: the 24 approved demo businesses. (Since slice 3 the demo data also holds one
-/// service waiting for review per college and two at the made-up Sample College, which a Lander student never sees.)
-final List<Business> landerBoard = demoBusinesses
+/// The businesses on the Lander board: the 24 approved demo businesses and the demo business owner's approved one.
+/// (Since slice 3 the demo data also holds one service waiting for review per college and two at the made-up Sample
+/// College, which a Lander student never sees; nor do they see the demo owner's other three, none of them Available.)
+final List<Business> landerBoard = DemoBusinessesRepository(launchedAt: appTestNow)
+    .all()
     .where((Business b) => b.tenantId == landerCollegeId && b.status == BusinessStatus.available)
     .toList(growable: false);
 
@@ -128,7 +130,7 @@ void expectNoLooseStrings(WidgetTester tester) {
 
 void main() {
   testOnPhone('the board holds the masthead, the top-rated business as featured, a strip per category with its '
-      'count, and every one of the 24 businesses exactly once', (WidgetTester tester) async {
+      'count, and every one of the 25 businesses exactly once', (WidgetTester tester) async {
     await openServices(tester);
     expect(find.text('Run by students, for students.'), findsOneWidget);
     expect(find.text('Message them directly. Things for sale live on Home.'), findsOneWidget);

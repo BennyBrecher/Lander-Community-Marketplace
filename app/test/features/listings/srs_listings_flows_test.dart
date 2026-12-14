@@ -6,7 +6,7 @@
 // (SRS 4.1.1), a failed request that keeps the entries and offers Try again (SRS 4.4, 6.2), the owner-only edit page
 // (SRS 5.2), the camera offered only where there is one (SRS 4.2), and the demo controls in Settings.
 //
-// None of these tests names a category: they take the first one in ListingCategory.values.
+// None of these tests names a category: they take the first one the built-in category catalog offers.
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -16,7 +16,7 @@ import 'package:lcm/core/demo/demo_simulation.dart';
 import 'package:lcm/core/router/route_paths.dart';
 import 'package:lcm/features/auth/data/people.dart';
 import 'package:lcm/features/listings/data/listing.dart';
-import 'package:lcm/features/listings/data/listing_categories.dart';
+import 'package:lcm/features/listings/data/category_catalog.dart';
 import 'package:lcm/features/listings/data/listing_filters.dart';
 import 'package:lcm/features/listings/data/listing_photo.dart';
 import 'package:lcm/features/listings/data/listings_providers.dart';
@@ -31,7 +31,7 @@ import 'listing_photo_test.dart' show FakePhotoPicker, testPhotoBytes;
 import 'post_listing_test.dart' show openForm, scrollFormTo;
 
 /// The key of the first category's chip on the post form, whatever the list holds.
-Key firstCategoryChip() => Key('post-category-${ListingCategory.values.first.name}');
+Key firstCategoryChip() => Key('post-category-${CategoryCatalog.builtIn.offeredTopLevel.first.slug}');
 
 /// Taps one of the three price modes on the post form's switch.
 Future<void> chooseFormat(WidgetTester tester, SaleFormat format) async {

@@ -3,8 +3,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/features/auth/data/tenants.dart';
 import 'package:lcm/features/listings/data/demo_listings.dart';
+import 'package:lcm/features/listings/data/category_catalog.dart';
 import 'package:lcm/features/listings/data/listing.dart';
-import 'package:lcm/features/listings/data/listing_categories.dart';
 import 'package:lcm/features/listings/data/listings_repository.dart';
 
 void main() {
@@ -19,10 +19,18 @@ void main() {
     expect(all.map((Listing l) => l.id).toSet().length, all.length);
   });
 
-  test('every category in the one category list has at least one listing', () {
-    for (final ListingCategory c in ListingCategory.values) {
-      expect(all.where((Listing l) => l.category == c), isNotEmpty, reason: '${c.label} is empty');
+  test('every listing is filed under an open item category of the built-in list', () {
+    const CategoryCatalog catalog = CategoryCatalog.builtIn;
+    for (final Listing l in all) {
+      final CatalogCategory? filed = catalog.bySlug(l.categorySlug);
+      expect(filed?.board, CategoryBoard.item, reason: l.id);
+      expect(catalog.isClosed(l.categorySlug), isFalse, reason: l.id);
     }
+    // The six places the demo listings were filed in before the server's list came in, each still used.
+    expect(
+      <String>{for (final Listing l in all) l.categorySlug},
+      <String>{'textbooks', 'housing', 'clothing-shoes-accessories', 'appliances', 'electronics', 'other'},
+    );
   });
 
   test('six or seven auctions, all ending within a few hours after launch', () {

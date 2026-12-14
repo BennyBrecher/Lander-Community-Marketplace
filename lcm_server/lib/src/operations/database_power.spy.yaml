@@ -1,0 +1,15 @@
+# The RDS database server as AWS describes it (DescribeDBInstances), plus two CloudWatch readings.
+class: DatabasePower
+fields:
+  instanceId: String
+  # AWS's own word: available, stopped, starting, stopping, backing-up, modifying ...
+  status: String
+  engineVersion: String?
+  instanceClass: String?
+  allocatedGb: int?
+  freeStorageBytes: int?
+  connections: int?
+  # The newest moment the automatic backups can restore to.
+  latestRestorableTime: DateTime?
+  backupRetentionDays: int?
+  deletionProtection: bool?

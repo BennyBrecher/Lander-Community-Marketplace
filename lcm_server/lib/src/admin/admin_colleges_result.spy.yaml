@@ -1,0 +1,5 @@
+# The answer of listColleges and addCollege.
+class: AdminCollegesResult
+fields:
+  outcome: Outcome
+  colleges: List<AdminCollegeRow>

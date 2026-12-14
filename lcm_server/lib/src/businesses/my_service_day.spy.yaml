@@ -1,0 +1,10 @@
+# One UTC day of one service on its owner's dashboard.
+class: MyServiceDay
+fields:
+  # The day, at midnight UTC.
+  day: DateTime
+  views: int
+  # Bookmarks made that day that still exist.
+  bookmarks: int
+  # Chats started that day.
+  chats: int

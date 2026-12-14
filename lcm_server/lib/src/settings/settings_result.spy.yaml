@@ -1,0 +1,5 @@
+# The answer of listSettings, setSetting and resetSetting: every rule as it now stands.
+class: SettingsResult
+fields:
+  outcome: Outcome
+  settings: List<SettingRow>

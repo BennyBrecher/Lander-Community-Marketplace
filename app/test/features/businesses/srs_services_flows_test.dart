@@ -91,6 +91,9 @@ Finder adminScroll() => find.descendant(of: find.byType(AdminScreen), matching: 
 Future<void> scrollAdminTo(WidgetTester tester, Finder target) async {
   await tester.scrollUntilVisible(target, 200, scrollable: adminScroll());
   await tester.pumpAndSettle();
+  // Clear of the glass header and the bottom edge, so a tap lands on it (the queue is three rows long now).
+  await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
+  await tester.pumpAndSettle();
 }
 
 /// Opens the Account page from the shell.
@@ -186,15 +189,17 @@ void main() {
     expect(find.text("You see Lander College's services and listings only."), findsOneWidget);
     expect(find.byKey(const Key('admin-college-switcher')), findsNothing);
     await scrollAdminTo(tester, find.byKey(Key('admin-queue-$id')));
-    expect(find.byKey(const Key('admin-queue-b25')), findsOneWidget);
+    // Lander's queue: the demo's waiting service, the demo business owner's, and Yoni's new one.
+    expect(find.byKey(const Key('admin-queue-b25'), skipOffstage: false), findsOneWidget);
+    expect(find.byKey(const Key('admin-queue-p03'), skipOffstage: false), findsOneWidget);
     expect(find.byKey(const Key('admin-queue-s03')), findsNothing, reason: "Sample College's queue is not Lander's");
-    expect(find.text('SERVICES WAITING FOR REVIEW · 2'), findsOneWidget);
+    expect(find.text('SERVICES WAITING FOR REVIEW · 3', skipOffstage: false), findsOneWidget);
 
     await scrollAdminTo(tester, find.byKey(Key('admin-approve-$id')));
     await tapKey(tester, 'admin-approve-$id');
     expect(find.text('Approved. Dorm Laundry Fold is on the Lander College Service Hub.'), findsOneWidget);
     expect(find.byKey(Key('admin-queue-$id')), findsNothing);
-    expect(find.text('SERVICES WAITING FOR REVIEW · 1'), findsOneWidget);
+    expect(find.text('SERVICES WAITING FOR REVIEW · 2', skipOffstage: false), findsOneWidget);
 
     // Yoni again: his service is on the Hub, and he is a Business Owner.
     await signInAs(tester, demoStudentId);
@@ -231,7 +236,7 @@ void main() {
     await scrollAccountTo(tester, find.byKey(Key('account-service-status-$id')));
     expect(find.descendant(of: find.byKey(Key('account-service-status-$id')), matching: find.text('Not approved')),
         findsOneWidget);
-    expect(find.text('Not approved: Say which dorm.. Edit it to send it again.'), findsOneWidget);
+    expect(find.text('Not approved: Say which dorm. Edit it to send it again.'), findsOneWidget);
     // Its edit form shows the reason above the fields.
     await tapKey(tester, 'account-service-edit-$id');
     expect(find.byKey(const Key('service-review-note')), findsOneWidget);
@@ -323,13 +328,15 @@ void main() {
     await scrollAccountTo(tester, find.byKey(const Key('account-service-delete-b01')));
     // "Keep it" changes nothing.
     await tapKey(tester, 'account-service-delete-b01');
-    expect(find.text('Delist Fade Street?'), findsOneWidget);
+    expect(find.text('Delete Fade Street?'), findsOneWidget);
+    // The one confirmation says plainly what Delete does (the business dashboard asks the same one).
+    expect(find.textContaining('It goes Unlisted now: off the Service Hub and out of search.'), findsOneWidget);
     await tapKey(tester, 'service-delete-cancel');
     expect(container(tester).read(businessByIdProvider('b01'))?.status, BusinessStatus.available);
     // Confirm delists it.
     await tapKey(tester, 'account-service-delete-b01');
     await tapKey(tester, 'service-delete-confirm');
-    expect(find.text('Service delisted. Bookmarks show it as no longer available for 30 days.'), findsOneWidget);
+    expect(find.text('Fade Street is unlisted. It is deleted for good in 30 days.'), findsOneWidget);
     expect(find.byKey(const Key('account-service-b01')), findsNothing);
     expect(find.byKey(const Key('account-business-owner')), findsNothing);
     await tapKey(tester, 'page-back');
@@ -379,7 +386,7 @@ void main() {
     GoRouter.of(tester.element(find.byType(Navigator).first)).push(RoutePaths.editService(id));
     await settle(tester);
     await tapKey(tester, 'service-delete');
-    expect(find.text('Delist Dorm Laundry Fold?'), findsOneWidget);
+    expect(find.text('Delete Dorm Laundry Fold?'), findsOneWidget);
     await tapKey(tester, 'service-delete-confirm');
     expect(find.byType(ServiceFormScreen), findsNothing);
     expect(container(tester).read(businessByIdProvider(id))?.status, BusinessStatus.unlisted);

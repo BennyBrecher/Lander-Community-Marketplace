@@ -24,6 +24,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/demo/outcome.dart';
 import '../../../core/glass/glass.dart';
 import '../../../core/glass/lcm_glass.dart';
+import '../../../core/router/leave_page.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/chrome_backing.dart';
 import '../../../core/widgets/confirm_sheet.dart';
@@ -38,6 +39,7 @@ import '../../../core/widgets/toast.dart';
 import '../../auth/data/session.dart';
 import '../data/business.dart';
 import '../data/businesses_providers.dart';
+import '../data/my_business_words.dart';
 import '../data/service_draft.dart';
 import '../data/service_writes.dart';
 
@@ -175,7 +177,7 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
                   ? 'Saved and sent back for review.'
                   : 'Saved. Your service shows the change everywhere at once.',
         );
-        Navigator.of(context).pop();
+        leavePage(context);
       case Invalid(:final Map<String, String> problems):
         playHaptic(ref, Haptic.error);
         final Map<ServiceField, String> byField = <ServiceField, String>{
@@ -210,7 +212,7 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
     playHaptic(ref, Haptic.selection);
     final bool delisted = await showDelistSheet(context, ref, editing);
     if (!delisted || !mounted) return;
-    Navigator.of(context).pop();
+    leavePage(context);
   }
 
   /// The line above the button.
@@ -316,7 +318,7 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
           leading: LcmGlassTextButton(
             key: const Key('service-cancel'),
             label: 'Cancel',
-            onPressed: () => Navigator.of(context).maybePop(),
+            onPressed: () => leavePage(context),
           ),
           // The same place as the listing form's delete button (SRS 3.2's "top right corner of the form").
           trailing: _isEdit
@@ -427,23 +429,44 @@ class _ServiceFormScreenState extends ConsumerState<ServiceFormScreen> {
   }
 }
 
-/// Asks once more before delisting [b] (SRS 3.4), and delists it on Confirm. Completes with true once it is
-/// delisted. Used by the form's delete button and by Delete on the Account page's row.
+/// Asks once more before deleting the student's own service [name] (SRS 3.4), saying plainly what Delete does, and
+/// deletes it on Confirm ([onDelete] does the work and answers with an Outcome). Completes with true once it is done.
+/// On a phone it is the app's confirm sheet; opened from the business dashboard's desktop layout, the same question
+/// is a dialog.
+///
+/// The ONE delete confirmation for a service: Account's row and this form ask it through [showDelistSheet], and the
+/// business dashboard asks it with its own call.
+Future<bool> showDeleteServiceSheet(
+  BuildContext context, {
+  required String name,
+  required int days,
+  required FutureOr<Outcome> Function() onDelete,
+  bool? asDialog,
+}) =>
+    showConfirmSheet(
+      context,
+      asDialog: asDialog,
+      title: 'Delete $name?',
+      message: deleteServiceWords(days),
+      confirmLabel: 'Confirm',
+      cancelLabel: 'Keep it',
+      notDone: 'Not deleted',
+      onConfirm: onDelete,
+      confirmKey: const Key('service-delete-confirm'),
+      cancelKey: const Key('service-delete-cancel'),
+    );
+
+/// Asks once more before deleting [b], and delists it on Confirm: it turns Unlisted, and is gone for good after its
+/// 30 days. Completes with true once it is delisted. Used by the form's delete button and by Delete on the Account
+/// page's row.
 Future<bool> showDelistSheet(BuildContext context, WidgetRef ref, Business b) async {
-  final bool delisted = await showConfirmSheet(
+  final int days = serviceBookmarkWindow.inDays;
+  final bool delisted = await showDeleteServiceSheet(
     context,
-    title: 'Delist ${b.name}?',
-    message: 'It leaves the Service Hub and search at once. Anyone who bookmarked it sees "Service No Longer '
-        'Available" for 30 days; after that it is gone for good.',
-    confirmLabel: 'Confirm',
-    cancelLabel: 'Keep it',
-    notDone: 'Not delisted',
-    onConfirm: () => ref.read(serviceWritesProvider).delist(b.id),
-    confirmKey: const Key('service-delete-confirm'),
-    cancelKey: const Key('service-delete-cancel'),
+    name: b.name,
+    days: days,
+    onDelete: () => ref.read(serviceWritesProvider).delist(b.id),
   );
-  if (delisted && context.mounted) {
-    showLcmToast(context, message: 'Service delisted. Bookmarks show it as no longer available for 30 days.');
-  }
+  if (delisted && context.mounted) showLcmToast(context, message: deletedServiceWords(b.name, days));
   return delisted;
 }

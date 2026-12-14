@@ -1,0 +1,10 @@
+# One Keycloak sign-in, for finding people who signed up but never reached LCM (no verified email yet).
+class: LoginRow
+fields:
+  keycloakUserId: String
+  username: String
+  email: String?
+  emailVerified: bool
+  createdAt: DateTime?
+  # True when LCM has a profile for this sign-in.
+  hasProfile: bool

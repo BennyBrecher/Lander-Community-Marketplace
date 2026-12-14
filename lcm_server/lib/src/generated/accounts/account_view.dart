@@ -19,6 +19,8 @@ abstract class AccountView
     required this.id,
     required this.collegeId,
     required this.collegeName,
+    this.viewingCollegeId,
+    this.viewingCollegeName,
     required this.username,
     required this.email,
     this.major,
@@ -33,6 +35,8 @@ abstract class AccountView
     required int id,
     required int collegeId,
     required String collegeName,
+    int? viewingCollegeId,
+    String? viewingCollegeName,
     required String username,
     required String email,
     String? major,
@@ -48,6 +52,8 @@ abstract class AccountView
       id: jsonSerialization['id'] as int,
       collegeId: jsonSerialization['collegeId'] as int,
       collegeName: jsonSerialization['collegeName'] as String,
+      viewingCollegeId: jsonSerialization['viewingCollegeId'] as int?,
+      viewingCollegeName: jsonSerialization['viewingCollegeName'] as String?,
       username: jsonSerialization['username'] as String,
       email: jsonSerialization['email'] as String,
       major: jsonSerialization['major'] as String?,
@@ -70,6 +76,10 @@ abstract class AccountView
   int collegeId;
 
   String collegeName;
+
+  int? viewingCollegeId;
+
+  String? viewingCollegeName;
 
   String username;
 
@@ -94,6 +104,8 @@ abstract class AccountView
     int? id,
     int? collegeId,
     String? collegeName,
+    int? viewingCollegeId,
+    String? viewingCollegeName,
     String? username,
     String? email,
     String? major,
@@ -110,6 +122,8 @@ abstract class AccountView
       'id': id,
       'collegeId': collegeId,
       'collegeName': collegeName,
+      if (viewingCollegeId != null) 'viewingCollegeId': viewingCollegeId,
+      if (viewingCollegeName != null) 'viewingCollegeName': viewingCollegeName,
       'username': username,
       'email': email,
       if (major != null) 'major': major,
@@ -129,6 +143,8 @@ abstract class AccountView
       'id': id,
       'collegeId': collegeId,
       'collegeName': collegeName,
+      if (viewingCollegeId != null) 'viewingCollegeId': viewingCollegeId,
+      if (viewingCollegeName != null) 'viewingCollegeName': viewingCollegeName,
       'username': username,
       'email': email,
       if (major != null) 'major': major,
@@ -154,6 +170,8 @@ class _AccountViewImpl extends AccountView {
     required int id,
     required int collegeId,
     required String collegeName,
+    int? viewingCollegeId,
+    String? viewingCollegeName,
     required String username,
     required String email,
     String? major,
@@ -166,6 +184,8 @@ class _AccountViewImpl extends AccountView {
          id: id,
          collegeId: collegeId,
          collegeName: collegeName,
+         viewingCollegeId: viewingCollegeId,
+         viewingCollegeName: viewingCollegeName,
          username: username,
          email: email,
          major: major,
@@ -184,6 +204,8 @@ class _AccountViewImpl extends AccountView {
     int? id,
     int? collegeId,
     String? collegeName,
+    Object? viewingCollegeId = _Undefined,
+    Object? viewingCollegeName = _Undefined,
     String? username,
     String? email,
     Object? major = _Undefined,
@@ -197,6 +219,12 @@ class _AccountViewImpl extends AccountView {
       id: id ?? this.id,
       collegeId: collegeId ?? this.collegeId,
       collegeName: collegeName ?? this.collegeName,
+      viewingCollegeId: viewingCollegeId is int?
+          ? viewingCollegeId
+          : this.viewingCollegeId,
+      viewingCollegeName: viewingCollegeName is String?
+          ? viewingCollegeName
+          : this.viewingCollegeName,
       username: username ?? this.username,
       email: email ?? this.email,
       major: major is String? ? major : this.major,

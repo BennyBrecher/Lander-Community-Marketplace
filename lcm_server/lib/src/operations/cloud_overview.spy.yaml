@@ -1,0 +1,25 @@
+# Everything the developer dashboard shows about AWS. Each part is read separately; a part that could not be
+# read is null and its Error field says why in one plain sentence, so one failure never blanks the page.
+class: CloudOverview
+fields:
+  # False when the server was started without its AWS settings (a laptop): every part is then null, and both
+  # queues say they are not set up.
+  configured: bool
+  region: String?
+  # False while no start passphrase is set on the machine: the server then refuses Stop, because LCM could not
+  # start the database again. The dashboard says so before anyone types a confirmation.
+  stopAllowed: bool
+  database: DatabasePower?
+  databaseError: String?
+  email: EmailServiceStatus?
+  emailError: String?
+  machine: MachineHealth?
+  machineError: String?
+  alarms: List<CloudAlarm>?
+  alarmsError: String?
+  storage: PhotoStorage?
+  storageError: String?
+  # The two job queues, always both and always in this order: notification, image. Each says by itself whether
+  # it is set up and, when a reading failed, why; a failed queue never blanks the rest of the overview.
+  queues: List<QueueFigures>
+  fetchedAt: DateTime

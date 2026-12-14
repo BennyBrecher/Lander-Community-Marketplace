@@ -16,8 +16,46 @@ import 'package:lcm_client/src/protocol/accounts/account_result.dart'
     as _il17o14y;
 import 'package:lcm_client/src/protocol/accounts/my_posts_result.dart'
     as _i3vqvzdu;
+import 'package:lcm_client/src/protocol/accounts/student_role.dart'
+    as _ik239y9q;
+import 'package:lcm_client/src/protocol/admin/admin_access_result.dart'
+    as _ibm4na59;
+import 'package:lcm_client/src/protocol/admin/admin_categories_result.dart'
+    as _ie3pd6pr;
+import 'package:lcm_client/src/protocol/admin/admin_colleges_result.dart'
+    as _i6cm8883;
+import 'package:lcm_client/src/protocol/admin/admin_listings_result.dart'
+    as _iaw8n30d;
+import 'package:lcm_client/src/protocol/admin/admin_requests_result.dart'
+    as _i9357q2f;
+import 'package:lcm_client/src/protocol/admin/admin_services_result.dart'
+    as _iqiw705l;
+import 'package:lcm_client/src/protocol/admin/admin_students_result.dart'
+    as _ij2k7oxo;
+import 'package:lcm_client/src/protocol/admin/audit_log_result.dart'
+    as _ip73h6pk;
+import 'package:lcm_client/src/protocol/admin/college_summary_result.dart'
+    as _ih06wnb3;
+import 'package:lcm_client/src/protocol/admin/lifetime_activity_result.dart'
+    as _ib7jdhcs;
+import 'package:lcm_client/src/protocol/admin/logins_result.dart' as _id4t4mvr;
+import 'package:lcm_client/src/protocol/admin/purge_report.dart' as _ih5cdbgt;
+import 'package:lcm_client/src/protocol/admin/review_queue_result.dart'
+    as _it0x008w;
+import 'package:lcm_client/src/protocol/businesses/looking_for_status.dart'
+    as _i69w2nfk;
+import 'package:lcm_client/src/protocol/businesses/my_business_history_result.dart'
+    as _ikdt0m65;
+import 'package:lcm_client/src/protocol/businesses/my_business_result.dart'
+    as _id6lz1dc;
+import 'package:lcm_client/src/protocol/businesses/service_status.dart'
+    as _i7cdc0tf;
+import 'package:lcm_client/src/protocol/demo/demo_status_result.dart'
+    as _i29w9bvj;
 import 'package:lcm_client/src/protocol/listings/categories_result.dart'
     as _i26jkbnp;
+import 'package:lcm_client/src/protocol/listings/category_kind.dart'
+    as _i4r8njdj;
 import 'package:lcm_client/src/protocol/listings/create_listing_result.dart'
     as _ivixpn7j;
 import 'package:lcm_client/src/protocol/listings/listing_draft.dart'
@@ -28,6 +66,8 @@ import 'package:lcm_client/src/protocol/listings/listing_search_result.dart'
     as _i30ix2kr;
 import 'package:lcm_client/src/protocol/listings/listing_sort.dart'
     as _ira5y41c;
+import 'package:lcm_client/src/protocol/listings/listing_status.dart'
+    as _im8rjwac;
 import 'package:lcm_client/src/protocol/listings/sale_format.dart' as _iwc1y6gy;
 import 'package:lcm_client/src/protocol/messaging/conversation_context_kind.dart'
     as _i61uw1ng;
@@ -47,8 +87,18 @@ import 'package:lcm_client/src/protocol/notifications/notification_kind.dart'
     as _ibcqkenl;
 import 'package:lcm_client/src/protocol/notifications/notification_list_result.dart'
     as _itkgz3gi;
+import 'package:lcm_client/src/protocol/operations/cloud_overview_result.dart'
+    as _ism26p4k;
+import 'package:lcm_client/src/protocol/operations/cost_result.dart'
+    as _i2kbdo5i;
+import 'package:lcm_client/src/protocol/operations/database_action_result.dart'
+    as _iy2d8348;
+import 'package:lcm_client/src/protocol/operations/system_health_result.dart'
+    as _ir4szf0z;
 import 'package:lcm_client/src/protocol/operations/system_status.dart'
     as _ibns4jf2;
+import 'package:lcm_client/src/protocol/settings/settings_result.dart'
+    as _i3aa8zfk;
 import 'package:lcm_client/src/protocol/shared/action_result.dart' as _ifehwmhh;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 import 'protocol.dart' as _il2as5qe;
@@ -103,6 +153,553 @@ class EndpointAccount extends _isc.EndpointRef {
         'account',
         'listMyPosts',
         {},
+      );
+}
+
+/// {@category Endpoint}
+class EndpointAdmin extends _isc.EndpointRef {
+  EndpointAdmin(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'admin';
+
+  /// What the caller may open. Any signed-in student may ask; a plain student is told they are one.
+  _ida.Future<_ibm4na59.AdminAccessResult> getAccess() =>
+      caller.callServerEndpoint<_ibm4na59.AdminAccessResult>(
+        'admin',
+        'getAccess',
+        {},
+      );
+
+  /// The database server, SES, the machine, the alarms and the photo bucket, as AWS reports them.
+  _ida.Future<_ism26p4k.CloudOverviewResult> getCloudOverview({
+    required bool refresh,
+  }) => caller.callServerEndpoint<_ism26p4k.CloudOverviewResult>(
+    'admin',
+    'getCloudOverview',
+    {'refresh': refresh},
+  );
+
+  /// Stops the database server. Needs a fresh sign-in and the server's name typed as [confirm].
+  _ida.Future<_iy2d8348.DatabaseActionResult> stopDatabase(String confirm) =>
+      caller.callServerEndpoint<_iy2d8348.DatabaseActionResult>(
+        'admin',
+        'stopDatabase',
+        {'confirm': confirm},
+      );
+
+  /// Saves a copy of the whole database now.
+  _ida.Future<_iy2d8348.DatabaseActionResult> snapshotDatabase() =>
+      caller.callServerEndpoint<_iy2d8348.DatabaseActionResult>(
+        'admin',
+        'snapshotDatabase',
+        {},
+      );
+
+  /// Asks SES to email [address] a confirmation link, so that mail can reach it while SES is in its sandbox.
+  _ida.Future<_ifehwmhh.ActionResult> addTesterEmail(String address) =>
+      caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+        'admin',
+        'addTesterEmail',
+        {'address': address},
+      );
+
+  /// This month's AWS charges so far. Answers from a reading up to a day old unless [refresh]; each fresh
+  /// reading costs one cent.
+  _ida.Future<_i2kbdo5i.CostResult> getMonthCost({required bool refresh}) =>
+      caller.callServerEndpoint<_i2kbdo5i.CostResult>(
+        'admin',
+        'getMonthCost',
+        {'refresh': refresh},
+      );
+
+  /// The server, its database, Keycloak, the deployed build and the certificate.
+  _ida.Future<_ir4szf0z.SystemHealthResult> getHealth() =>
+      caller.callServerEndpoint<_ir4szf0z.SystemHealthResult>(
+        'admin',
+        'getHealth',
+        {},
+      );
+
+  _ida.Future<_i6cm8883.AdminCollegesResult> listColleges() =>
+      caller.callServerEndpoint<_i6cm8883.AdminCollegesResult>(
+        'admin',
+        'listColleges',
+        {},
+      );
+
+  /// Adds a college and the school email endings that belong to it.
+  _ida.Future<_i6cm8883.AdminCollegesResult> addCollege(
+    String name,
+    String shortName,
+    List<String> emailDomains,
+  ) => caller.callServerEndpoint<_i6cm8883.AdminCollegesResult>(
+    'admin',
+    'addCollege',
+    {
+      'name': name,
+      'shortName': shortName,
+      'emailDomains': emailDomains,
+    },
+  );
+
+  /// One college's figures: counts only. Staff get their own college; a developer may name any.
+  _ida.Future<_ih06wnb3.CollegeSummaryResult> getCollegeSummary({
+    int? collegeId,
+  }) => caller.callServerEndpoint<_ih06wnb3.CollegeSummaryResult>(
+    'admin',
+    'getCollegeSummary',
+    {'collegeId': collegeId},
+  );
+
+  /// Sign-ups, listings and messages for every day since counting started, kept even when rows are deleted
+  /// later. Staff get their own college; a developer may name one, or pass null for every real college added
+  /// together (the test data college is never in it).
+  _ida.Future<_ib7jdhcs.LifetimeActivityResult> getLifetimeActivity({
+    int? collegeId,
+  }) => caller.callServerEndpoint<_ib7jdhcs.LifetimeActivityResult>(
+    'admin',
+    'getLifetimeActivity',
+    {'collegeId': collegeId},
+  );
+
+  /// Empties the lifetime chart and starts counting again now. Needs a fresh sign-in and the words
+  /// "reset activity" typed as [confirm].
+  _ida.Future<_ifehwmhh.ActionResult> resetLifetimeActivity(String confirm) =>
+      caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+        'admin',
+        'resetLifetimeActivity',
+        {'confirm': confirm},
+      );
+
+  /// Students whose username or email holds [query], newest first, at most 50, with how many match in all.
+  _ida.Future<_ij2k7oxo.AdminStudentsResult> findStudents({
+    String? query,
+    int? collegeId,
+  }) => caller.callServerEndpoint<_ij2k7oxo.AdminStudentsResult>(
+    'admin',
+    'findStudents',
+    {
+      'query': query,
+      'collegeId': collegeId,
+    },
+  );
+
+  _ida.Future<_ifehwmhh.ActionResult> setStudentRole(
+    int studentId,
+    _ik239y9q.StudentRole role,
+  ) => caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+    'admin',
+    'setStudentRole',
+    {
+      'studentId': studentId,
+      'role': role,
+    },
+  );
+
+  /// Closes an account (the student can no longer use LCM; nothing is removed) or opens it again.
+  _ida.Future<_ifehwmhh.ActionResult> setStudentClosed(
+    int studentId,
+    bool closed,
+  ) => caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+    'admin',
+    'setStudentClosed',
+    {
+      'studentId': studentId,
+      'closed': closed,
+    },
+  );
+
+  /// What deleting this student would remove. Nothing is kept: the delete is run and rolled back.
+  _ida.Future<_ih5cdbgt.PurgeReport> previewDeleteStudent(int studentId) =>
+      caller.callServerEndpoint<_ih5cdbgt.PurgeReport>(
+        'admin',
+        'previewDeleteStudent',
+        {'studentId': studentId},
+      );
+
+  /// Deletes a student, everything of theirs, and their sign-in. Needs a fresh sign-in and the student's
+  /// username typed as [confirm].
+  _ida.Future<_ih5cdbgt.PurgeReport> deleteStudent(
+    int studentId,
+    String confirm,
+  ) => caller.callServerEndpoint<_ih5cdbgt.PurgeReport>(
+    'admin',
+    'deleteStudent',
+    {
+      'studentId': studentId,
+      'confirm': confirm,
+    },
+  );
+
+  /// Listings whose title holds [query], newest first, at most 50, with how many match in all.
+  _ida.Future<_iaw8n30d.AdminListingsResult> findListings({
+    String? query,
+    int? collegeId,
+    _im8rjwac.ListingStatus? status,
+  }) => caller.callServerEndpoint<_iaw8n30d.AdminListingsResult>(
+    'admin',
+    'findListings',
+    {
+      'query': query,
+      'collegeId': collegeId,
+      'status': status,
+    },
+  );
+
+  /// Takes a listing off the board (restorable for 30 days unless the Rules page says otherwise), or puts it back.
+  _ida.Future<_ifehwmhh.ActionResult> setListingListed(
+    int listingId,
+    bool listed,
+  ) => caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+    'admin',
+    'setListingListed',
+    {
+      'listingId': listingId,
+      'listed': listed,
+    },
+  );
+
+  _ida.Future<_ih5cdbgt.PurgeReport> previewDeleteListing(int listingId) =>
+      caller.callServerEndpoint<_ih5cdbgt.PurgeReport>(
+        'admin',
+        'previewDeleteListing',
+        {'listingId': listingId},
+      );
+
+  /// Deletes a listing for good. Needs a fresh sign-in and the listing's title typed as [confirm].
+  _ida.Future<_ih5cdbgt.PurgeReport> deleteListing(
+    int listingId,
+    String confirm,
+  ) => caller.callServerEndpoint<_ih5cdbgt.PurgeReport>(
+    'admin',
+    'deleteListing',
+    {
+      'listingId': listingId,
+      'confirm': confirm,
+    },
+  );
+
+  /// Services whose name holds [query], newest first, at most 50, with how many match in all.
+  _ida.Future<_iqiw705l.AdminServicesResult> findServices({
+    String? query,
+    int? collegeId,
+    _i7cdc0tf.ServiceStatus? status,
+  }) => caller.callServerEndpoint<_iqiw705l.AdminServicesResult>(
+    'admin',
+    'findServices',
+    {
+      'query': query,
+      'collegeId': collegeId,
+      'status': status,
+    },
+  );
+
+  /// Takes an approved service off the Service Hub (restorable for 30 days unless the Rules page says
+  /// otherwise), or puts it back.
+  _ida.Future<_ifehwmhh.ActionResult> setServiceListed(
+    int serviceId,
+    bool listed,
+  ) => caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+    'admin',
+    'setServiceListed',
+    {
+      'serviceId': serviceId,
+      'listed': listed,
+    },
+  );
+
+  /// What deleting this service would remove. Nothing is kept: the delete is run and rolled back.
+  _ida.Future<_ih5cdbgt.PurgeReport> previewDeleteService(int serviceId) =>
+      caller.callServerEndpoint<_ih5cdbgt.PurgeReport>(
+        'admin',
+        'previewDeleteService',
+        {'serviceId': serviceId},
+      );
+
+  /// Deletes a service for good. Needs a fresh sign-in and the service's name typed as [confirm].
+  _ida.Future<_ih5cdbgt.PurgeReport> deleteService(
+    int serviceId,
+    String confirm,
+  ) => caller.callServerEndpoint<_ih5cdbgt.PurgeReport>(
+    'admin',
+    'deleteService',
+    {
+      'serviceId': serviceId,
+      'confirm': confirm,
+    },
+  );
+
+  /// Looking For posts whose title holds [query], newest first, at most 50, with how many match in all.
+  _ida.Future<_i9357q2f.AdminRequestsResult> findRequests({
+    String? query,
+    int? collegeId,
+    _i69w2nfk.LookingForStatus? status,
+  }) => caller.callServerEndpoint<_i9357q2f.AdminRequestsResult>(
+    'admin',
+    'findRequests',
+    {
+      'query': query,
+      'collegeId': collegeId,
+      'status': status,
+    },
+  );
+
+  /// Takes an open Looking For post off the board: it is marked expired now.
+  _ida.Future<_ifehwmhh.ActionResult> closeRequest(int requestId) =>
+      caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+        'admin',
+        'closeRequest',
+        {'requestId': requestId},
+      );
+
+  /// What deleting this post would remove. Nothing is kept: the delete is run and rolled back.
+  _ida.Future<_ih5cdbgt.PurgeReport> previewDeleteRequest(int requestId) =>
+      caller.callServerEndpoint<_ih5cdbgt.PurgeReport>(
+        'admin',
+        'previewDeleteRequest',
+        {'requestId': requestId},
+      );
+
+  /// Deletes a Looking For post for good. Needs a fresh sign-in and the post's title typed as [confirm].
+  _ida.Future<_ih5cdbgt.PurgeReport> deleteRequest(
+    int requestId,
+    String confirm,
+  ) => caller.callServerEndpoint<_ih5cdbgt.PurgeReport>(
+    'admin',
+    'deleteRequest',
+    {
+      'requestId': requestId,
+      'confirm': confirm,
+    },
+  );
+
+  /// Services waiting for review, oldest first, at most 50, with how many wait in all.
+  _ida.Future<_it0x008w.ReviewQueueResult> listReviewQueue({int? collegeId}) =>
+      caller.callServerEndpoint<_it0x008w.ReviewQueueResult>(
+        'admin',
+        'listReviewQueue',
+        {'collegeId': collegeId},
+      );
+
+  /// Approves or turns down a waiting service. Turning it down needs a [reason] of 3 to 300 characters, which
+  /// the owner is shown and the log keeps. The owner is notified either way.
+  _ida.Future<_ifehwmhh.ActionResult> decideService(
+    int serviceId,
+    bool approve, {
+    String? reason,
+  }) => caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+    'admin',
+    'decideService',
+    {
+      'serviceId': serviceId,
+      'approve': approve,
+      'reason': reason,
+    },
+  );
+
+  /// Keycloak's sign-ins (at most 100) with Keycloak's own count of how many match.
+  _ida.Future<_id4t4mvr.LoginsResult> listLogins({String? query}) =>
+      caller.callServerEndpoint<_id4t4mvr.LoginsResult>(
+        'admin',
+        'listLogins',
+        {'query': query},
+      );
+
+  /// Removes a sign-in that has no LCM profile.
+  _ida.Future<_ifehwmhh.ActionResult> deleteLogin(String keycloakUserId) =>
+      caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+        'admin',
+        'deleteLogin',
+        {'keycloakUserId': keycloakUserId},
+      );
+
+  _ida.Future<_ifehwmhh.ActionResult> resendVerification(
+    String keycloakUserId,
+  ) => caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+    'admin',
+    'resendVerification',
+    {'keycloakUserId': keycloakUserId},
+  );
+
+  _ida.Future<_i29w9bvj.DemoStatusResult> getDemoStatus() =>
+      caller.callServerEndpoint<_i29w9bvj.DemoStatusResult>(
+        'admin',
+        'getDemoStatus',
+        {},
+      );
+
+  /// Creates the demo college if needed and loads the seed listings into it.
+  _ida.Future<_i29w9bvj.DemoStatusResult> populateDemo() =>
+      caller.callServerEndpoint<_i29w9bvj.DemoStatusResult>(
+        'admin',
+        'populateDemo',
+        {},
+      );
+
+  /// Empties the demo college. Needs the words "clear test data" typed as [confirm].
+  _ida.Future<_i29w9bvj.DemoStatusResult> clearDemo(String confirm) =>
+      caller.callServerEndpoint<_i29w9bvj.DemoStatusResult>(
+        'admin',
+        'clearDemo',
+        {'confirm': confirm},
+      );
+
+  /// Browse [collegeId] instead of your own college (read only), or pass null to go back.
+  _ida.Future<_i29w9bvj.DemoStatusResult> setViewingCollege(int? collegeId) =>
+      caller.callServerEndpoint<_i29w9bvj.DemoStatusResult>(
+        'admin',
+        'setViewingCollege',
+        {'collegeId': collegeId},
+      );
+
+  /// Every category of [kind] (of every board when null), retired ones included, with how many posts use each.
+  _ida.Future<_ie3pd6pr.AdminCategoriesResult> listCategoriesAdmin({
+    _i4r8njdj.CategoryKind? kind,
+  }) => caller.callServerEndpoint<_ie3pd6pr.AdminCategoriesResult>(
+    'admin',
+    'listCategoriesAdmin',
+    {'kind': kind},
+  );
+
+  /// Adds a category last among its siblings. [parentId] null adds a top-level one; a child cannot be given
+  /// children. The slug is made from [name] and never changes. Answers with the board's categories.
+  _ida.Future<_ie3pd6pr.AdminCategoriesResult> addCategory(
+    _i4r8njdj.CategoryKind kind,
+    int? parentId,
+    String name,
+    bool freeOnly,
+  ) => caller.callServerEndpoint<_ie3pd6pr.AdminCategoriesResult>(
+    'admin',
+    'addCategory',
+    {
+      'kind': kind,
+      'parentId': parentId,
+      'name': name,
+      'freeOnly': freeOnly,
+    },
+  );
+
+  /// Renames a category or changes its free-only flag. Answers with its board's categories.
+  _ida.Future<_ie3pd6pr.AdminCategoriesResult> updateCategory(
+    int id,
+    String name,
+    bool freeOnly,
+  ) => caller.callServerEndpoint<_ie3pd6pr.AdminCategoriesResult>(
+    'admin',
+    'updateCategory',
+    {
+      'id': id,
+      'name': name,
+      'freeOnly': freeOnly,
+    },
+  );
+
+  /// Puts one level of a board in the order of [orderedIds], which must name exactly the categories at that
+  /// level ([parentId] null is the top level).
+  _ida.Future<_ie3pd6pr.AdminCategoriesResult> reorderCategories(
+    _i4r8njdj.CategoryKind kind,
+    int? parentId,
+    List<int> orderedIds,
+  ) => caller.callServerEndpoint<_ie3pd6pr.AdminCategoriesResult>(
+    'admin',
+    'reorderCategories',
+    {
+      'kind': kind,
+      'parentId': parentId,
+      'orderedIds': orderedIds,
+    },
+  );
+
+  /// Retires a category, or offers it again. The board's catch-all "Other" and a board's last open top-level
+  /// category are refused.
+  _ida.Future<_ie3pd6pr.AdminCategoriesResult> setCategoryRetired(
+    int id,
+    bool retired,
+  ) => caller.callServerEndpoint<_ie3pd6pr.AdminCategoriesResult>(
+    'admin',
+    'setCategoryRetired',
+    {
+      'id': id,
+      'retired': retired,
+    },
+  );
+
+  /// Every rule with its value now, its default and its limits.
+  _ida.Future<_i3aa8zfk.SettingsResult> listSettings() =>
+      caller.callServerEndpoint<_i3aa8zfk.SettingsResult>(
+        'admin',
+        'listSettings',
+        {},
+      );
+
+  /// Changes one rule. [value] is text ("30", "2.5"); a value of the wrong kind or outside the rule's limits is
+  /// refused as invalid_input with the rule's key as the field.
+  _ida.Future<_i3aa8zfk.SettingsResult> setSetting(
+    String key,
+    String value,
+  ) => caller.callServerEndpoint<_i3aa8zfk.SettingsResult>(
+    'admin',
+    'setSetting',
+    {
+      'key': key,
+      'value': value,
+    },
+  );
+
+  /// Puts one rule back to its default.
+  _ida.Future<_i3aa8zfk.SettingsResult> resetSetting(String key) =>
+      caller.callServerEndpoint<_i3aa8zfk.SettingsResult>(
+        'admin',
+        'resetSetting',
+        {'key': key},
+      );
+
+  /// The newest 50 lines, or the 50 before [beforeId].
+  _ida.Future<_ip73h6pk.AuditLogResult> listAuditLog({int? beforeId}) =>
+      caller.callServerEndpoint<_ip73h6pk.AuditLogResult>(
+        'admin',
+        'listAuditLog',
+        {'beforeId': beforeId},
+      );
+}
+
+/// {@category Endpoint}
+class EndpointBusiness extends _isc.EndpointRef {
+  EndpointBusiness(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'business';
+
+  /// Everything the caller's own services show their owner: the services with their views, bookmarks and chats
+  /// (in all, in the last 14 days, and per day), the latest chats and notifications about them, the caller's
+  /// rating and the unlisted-post rule. A student with no services gets empty lists.
+  _ida.Future<_id6lz1dc.MyBusinessResult> getMyBusiness() =>
+      caller.callServerEndpoint<_id6lz1dc.MyBusinessResult>(
+        'business',
+        'getMyBusiness',
+        {},
+      );
+
+  /// The all-time views, bookmarks and chats of the caller's own service [serviceId], one entry per day since it
+  /// was created; or, when [serviceId] is null, of the services the dashboard lists added together. Its totals
+  /// equal the "in all" figures of getMyBusiness. Another student's service, or one that does not exist, is
+  /// refused in the same words.
+  _ida.Future<_ikdt0m65.MyBusinessHistoryResult> getMyBusinessHistory({
+    int? serviceId,
+  }) => caller.callServerEndpoint<_ikdt0m65.MyBusinessHistoryResult>(
+    'business',
+    'getMyBusinessHistory',
+    {'serviceId': serviceId},
+  );
+
+  /// The owner takes their own service off the Service Hub. It is deleted for good after the Rules page's
+  /// "Keeping an unlisted post" days, exactly as when a developer takes it down. There is no put-back for owners.
+  _ida.Future<_ifehwmhh.ActionResult> delistMyService(int serviceId) =>
+      caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+        'business',
+        'delistMyService',
+        {'serviceId': serviceId},
       );
 }
 
@@ -405,6 +1002,18 @@ class EndpointOperations extends _isc.EndpointRef {
         'getSystemStatus',
         {},
       );
+
+  /// Starts a stopped database server. It asks for the start passphrase instead of a sign-in, because
+  /// while the database is stopped nobody can sign in (ops_service.dart explains). Answers the database
+  /// server's status: "starting" right after, "available" a few minutes later. Calling it again while the
+  /// server is starting or running changes nothing.
+  _ida.Future<_iy2d8348.DatabaseActionResult> startDatabase(
+    String passphrase,
+  ) => caller.callServerEndpoint<_iy2d8348.DatabaseActionResult>(
+    'operations',
+    'startDatabase',
+    {'passphrase': passphrase},
+  );
 }
 
 class Client extends _isc.ServerpodClientShared {
@@ -435,6 +1044,8 @@ class Client extends _isc.ServerpodClientShared {
          httpClientOverride: httpClientOverride,
        ) {
     account = EndpointAccount(this);
+    admin = EndpointAdmin(this);
+    business = EndpointBusiness(this);
     listings = EndpointListings(this);
     chat = EndpointChat(this);
     notifications = EndpointNotifications(this);
@@ -442,6 +1053,10 @@ class Client extends _isc.ServerpodClientShared {
   }
 
   late final EndpointAccount account;
+
+  late final EndpointAdmin admin;
+
+  late final EndpointBusiness business;
 
   late final EndpointListings listings;
 
@@ -454,6 +1069,8 @@ class Client extends _isc.ServerpodClientShared {
   @override
   Map<String, _isc.EndpointRef> get endpointRefLookup => {
     'account': account,
+    'admin': admin,
+    'business': business,
     'listings': listings,
     'chat': chat,
     'notifications': notifications,

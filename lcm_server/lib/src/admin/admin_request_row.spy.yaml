@@ -1,0 +1,17 @@
+# One Looking For post as the developer dashboard's Requests page lists it.
+class: AdminRequestRow
+fields:
+  id: int
+  title: String
+  collegeId: int
+  collegeName: String
+  requesterId: int
+  requesterUsername: String
+  categoryName: String
+  status: LookingForStatus
+  budgetCents: int?
+  # How many students answered it, and how many chats it started.
+  claims: int
+  conversations: int
+  expiresAt: DateTime
+  createdAt: DateTime

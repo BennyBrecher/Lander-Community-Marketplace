@@ -129,6 +129,9 @@ Future<ProviderContainer> _container(_FakeChat fake) async {
       sharedPreferencesProvider.overrideWithValue(prefs),
       wallClockProvider.overrideWithValue(() => _noon),
       chatApiProvider.overrideWithValue(fake),
+      // The server build's store starts empty; these tests run in the demo build, whose store starts with the demo
+      // business owner's made-up conversations.
+      startingConversationsProvider.overrideWithValue(const <Conversation>[]),
     ],
   );
   addTearDown(container.dispose);

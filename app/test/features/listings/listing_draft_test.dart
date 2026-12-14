@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/features/auth/data/tenants.dart';
 import 'package:lcm/features/listings/data/demo_listings.dart';
 import 'package:lcm/features/listings/data/listing.dart';
-import 'package:lcm/features/listings/data/listing_categories.dart';
 import 'package:lcm/features/listings/data/listing_draft.dart';
 import 'package:lcm/features/listings/data/listing_photo.dart';
 import 'package:lcm/features/listings/data/listings_providers.dart';
@@ -18,7 +17,7 @@ void main() {
   test('a chosen photo goes onto the listing, is kept by an edit, and Remove takes it off', () {
     final ListingPhoto photo = ListingPhoto(Uint8List.fromList(<int>[1, 2, 3]), name: 'a.jpg');
     final ListingDraft draft =
-        const ListingDraft(title: 'Guitar', category: ListingCategory.other, priceText: '240').copyWith(photo: photo);
+        const ListingDraft(title: 'Guitar', categorySlug: 'other', priceText: '240').copyWith(photo: photo);
     final Listing listing = draft.toListing(
       id: 'new-1',
       seller: currentStudent,
@@ -46,7 +45,7 @@ void main() {
   test('each thing filled in leaves the sentence shorter, until nothing is missing', () {
     ListingDraft draft = const ListingDraft(title: 'Desk lamp');
     expect(draft.missingSentenceAt(testNow), 'Still needed: a category and a price, or Free.');
-    draft = draft.copyWith(category: ListingCategory.appliances);
+    draft = draft.copyWith(categorySlug: 'appliances');
     expect(draft.missingSentenceAt(testNow), 'Still needed: a price, or Free.');
     draft = draft.copyWith(priceText: '12');
     expect(draft.problems(now: testNow), isEmpty);
@@ -58,7 +57,7 @@ void main() {
   });
 
   test('Free stands in for a price, but an auction cannot be free', () {
-    const ListingDraft free = ListingDraft(title: 'Chairs', category: ListingCategory.other, format: SaleFormat.free);
+    const ListingDraft free = ListingDraft(title: 'Chairs', categorySlug: 'other', format: SaleFormat.free);
     expect(free.problems(now: testNow), isEmpty);
     final ListingDraft auction = free.copyWith(format: SaleFormat.auction);
     expect(auction.isFree, isFalse);
@@ -80,7 +79,7 @@ void main() {
   test('a finished draft becomes a listing by the signed-in student, posted now', () {
     const ListingDraft draft = ListingDraft(
       title: '  Organic Chemistry, 3rd ed  ',
-      category: ListingCategory.textbooks,
+      categorySlug: 'textbooks',
       condition: ListingCondition.likeNew,
       priceText: '40',
       course: 'chm 201',
@@ -109,7 +108,7 @@ void main() {
   test('an auction draft opens at its starting bid with no bids, and closes when its length runs out', () {
     const ListingDraft draft = ListingDraft(
       title: 'Mini fridge',
-      category: ListingCategory.appliances,
+      categorySlug: 'appliances',
       format: SaleFormat.auction,
       priceText: '30',
       auctionLength: AuctionLength.threeDays,
@@ -138,7 +137,7 @@ void main() {
       expect(posted.nextId(), 'new-1');
       final Listing listing = const ListingDraft(
         title: 'Desk lamp',
-        category: ListingCategory.appliances,
+        categorySlug: 'appliances',
         priceText: '12',
       ).toListing(
         id: posted.nextId(),
@@ -163,7 +162,7 @@ void main() {
       c.read(postedListingsProvider.notifier).add(
             const ListingDraft(
               title: 'Java notes',
-              category: ListingCategory.textbooks,
+              categorySlug: 'textbooks',
               priceText: '5',
               majors: <String>{'Computer Science'},
             ).toListing(

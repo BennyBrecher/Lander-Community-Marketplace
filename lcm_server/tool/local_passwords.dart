@@ -1,5 +1,5 @@
 // Writes config/passwords.yaml for a NEW checkout, if it is missing. Serverpod will not start, and `dart test`
-// will not run, without a database password in that file, even for the PostgreSQL it runs itself on a laptop.
+// will not run, without a database password in that file, even for a laptop's own PostgreSQL that checks none.
 // The file is git-ignored on purpose, so a fresh clone does not have it.
 // Run from lcm_server:  dart run tool/local_passwords.dart
 //

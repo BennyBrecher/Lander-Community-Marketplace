@@ -16,6 +16,10 @@ dependencies:
   dart_jsonwebtoken: 3.4.1
   # Fetches Keycloak's public signing keys.
   http: 1.6.0
+  # AWS's management APIs for the developer dashboard: RDS (status, start, stop, snapshot), CloudWatch, SES,
+  # S3 and Cost Explorer (SDD 6.5 and 9.4). AWS publishes no Dart SDK; this one is generated from AWS's own
+  # API definitions by Agilord, whose postgres driver Serverpod itself runs on.
+  aws_client: 0.10.0
 
 dev_dependencies:
   lints: 6.0.0

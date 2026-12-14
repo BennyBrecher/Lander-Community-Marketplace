@@ -59,6 +59,15 @@ final class Failed extends Outcome {
 
   final FailureReason reason;
 
+  /// The sentence for a request that only FETCHES something, or that a dashboard made: nothing was typed, so there
+  /// are no entries to speak of. Both builds use it, so the demo's pretend connection reads like the real thing.
+  String get plainSentence => switch (reason) {
+        FailureReason.noConnection => 'No connection. Check the network, then try again.',
+        FailureReason.filtered => "LCM looks blocked by this network's filter. Try mobile data, then try again.",
+        FailureReason.serviceDown => 'LCM did not answer. Try again in a moment.',
+        FailureReason.tooManyRequests => 'Too many requests. Try again in a minute.',
+      };
+
   /// The sentence to show. [notDone] says what did not happen, at the start of a sentence: "Not posted",
   /// "Not saved", "Bid not placed".
   String sentence(String notDone) => switch (reason) {

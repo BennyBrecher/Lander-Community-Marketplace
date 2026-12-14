@@ -1,0 +1,16 @@
+# One student as the developer dashboard lists them.
+class: AdminStudentRow
+fields:
+  id: int
+  username: String
+  email: String
+  collegeId: int
+  collegeName: String
+  role: StudentRole
+  onboarded: bool
+  # True once the account was closed (student.deleted_at is set): it can no longer sign in to LCM.
+  closed: bool
+  # True for a made-up seller of the demo college: no person and no sign-in behind it.
+  seed: bool
+  listings: int
+  createdAt: DateTime

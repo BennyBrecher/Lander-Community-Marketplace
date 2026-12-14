@@ -1,0 +1,12 @@
+# What a delete would remove (a preview) or did remove. A preview runs the real delete inside a transaction,
+# counts, and rolls it back, so the two can never disagree.
+class: PurgeReport
+fields:
+  outcome: Outcome
+  counts: List<PurgeCount>
+  # True when nothing was kept: this was a preview.
+  preview: bool
+  # For a deleted student: whether their Keycloak sign-in was removed too. Null when it does not apply.
+  loginRemoved: bool?
+  # One plain sentence when something needs a follow-up.
+  note: String?

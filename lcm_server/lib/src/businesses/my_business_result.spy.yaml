@@ -1,0 +1,5 @@
+# The answer of getMyBusiness: the caller's own business dashboard, or null when the call was refused.
+class: MyBusinessResult
+fields:
+  outcome: Outcome
+  business: MyBusiness?

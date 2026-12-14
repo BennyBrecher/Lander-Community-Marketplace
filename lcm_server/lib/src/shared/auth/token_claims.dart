@@ -8,6 +8,8 @@ class TokenClaims {
     required this.emailVerified,
     required this.preferredUsername,
     required this.sessionId,
+    this.realmRoles = const {},
+    this.authenticatedAt,
   });
 
   /// Keycloak's stable user ID (the sub claim); student.keycloak_user_id holds the same value.
@@ -24,4 +26,11 @@ class TokenClaims {
 
   /// Keycloak's ID for this sign-in session, when the token carries one.
   final String? sessionId;
+
+  /// The realm roles Keycloak gave this person (the token's realm_access.roles). LCM reads one of them:
+  /// lcm-developer, the second of the two keys the developer dashboard needs.
+  final Set<String> realmRoles;
+
+  /// When the person last typed their password (the token's auth_time), not when this token was renewed.
+  final DateTime? authenticatedAt;
 }

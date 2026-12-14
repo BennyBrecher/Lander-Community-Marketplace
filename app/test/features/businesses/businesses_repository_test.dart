@@ -1,32 +1,59 @@
-// Unit tests for the businesses repository and its 24 invented demo businesses.
+// Unit tests for the businesses repository and its invented demo businesses: the 28 of the board and the colleges'
+// review queues, and the demo business owner's four.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lcm/features/auth/data/people.dart';
 import 'package:lcm/features/businesses/data/business.dart';
 import 'package:lcm/features/auth/data/tenants.dart';
 import 'package:lcm/features/businesses/data/businesses_repository.dart';
 
 void main() {
-  const DemoBusinessesRepository repo = DemoBusinessesRepository();
+  final DateTime launchedAt = DateTime(2026, 9, 29, 12);
+  final DemoBusinessesRepository repo = DemoBusinessesRepository(launchedAt: launchedAt);
   final List<Business> all = repo.all();
+  final List<Business> owners = all.where((Business b) => b.ownerId == demoOwnerId).toList();
+  final List<Business> others = all.where((Business b) => b.ownerId != demoOwnerId).toList();
 
-  test('holds 24 approved Lander businesses, one waiting per college and two at Sample College, ids and names unique',
-      () {
+  test('holds 24 approved Lander businesses, one waiting per college and two at Sample College, and the demo '
+      "owner's four; ids and names unique", () {
     final List<Business> landerUp =
-        all.where((Business b) => b.tenantId == landerCollegeId && b.isAvailable).toList();
+        others.where((Business b) => b.tenantId == landerCollegeId && b.isAvailable).toList();
     expect(landerUp.length, 24);
-    expect(all.length, 28);
+    expect(others.length, 28);
+    expect(all.length, 32);
     expect(all.map((Business b) => b.id).toSet().length, all.length);
     expect(all.map((Business b) => b.name).toSet().length, all.length);
     // One service per college waits for review, so the admin demo has something to approve at each.
     for (final String college in <String>[landerCollegeId, sampleCollegeId]) {
       expect(
-        all.where((Business b) => b.tenantId == college && b.status == BusinessStatus.waiting),
+        others.where((Business b) => b.tenantId == college && b.status == BusinessStatus.waiting),
         hasLength(1),
         reason: college,
       );
     }
     expect(all.where((Business b) => b.tenantId == sampleCollegeId && b.isAvailable), hasLength(2));
-    // Every business has an owner account id of its own.
-    expect(all.map((Business b) => b.ownerId).toSet().length, all.length);
+    // Every business of the board has an owner account id of its own.
+    expect(others.map((Business b) => b.ownerId).toSet().length, others.length);
+  });
+
+  test("the demo business owner's four services show every state a service can be in, dated back from the launch",
+      () {
+    expect(owners, hasLength(4));
+    expect(owners.map((Business b) => b.status).toSet(), BusinessStatus.values.toSet());
+    for (final Business b in owners) {
+      expect(b.tenantId, demoOwner.tenantId, reason: b.id);
+      expect(b.ownerName, demoOwner.displayName, reason: b.id);
+      expect(b.createdAt, isNotNull, reason: b.id);
+      expect(b.createdAt!.isBefore(launchedAt), isTrue, reason: b.id);
+    }
+    final Business up = owners.singleWhere((Business b) => b.isAvailable);
+    expect(up.name, 'Dorm Room Haircuts');
+    final Business turnedDown = owners.singleWhere((Business b) => b.status == BusinessStatus.notApproved);
+    expect(turnedDown.reviewNote, 'You already have a service like this one.');
+    final Business unlisted = owners.singleWhere((Business b) => b.status == BusinessStatus.unlisted);
+    expect(unlisted.daysLeftInBookmarks(launchedAt), 18);
+    expect(unlisted.isPurgedAt(launchedAt.add(const Duration(days: 31))), isTrue, reason: 'the jump ahead ends it');
+    // Only the approved one adds to the Service Hub.
+    expect(all.where((Business b) => b.tenantId == landerCollegeId && b.isAvailable), hasLength(25));
   });
 
   test('covers every category the proposal names, plus at most three more', () {

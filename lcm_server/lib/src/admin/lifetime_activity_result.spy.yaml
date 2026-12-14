@@ -1,0 +1,5 @@
+# The answer of getLifetimeActivity.
+class: LifetimeActivityResult
+fields:
+  outcome: Outcome
+  activity: LifetimeActivity?

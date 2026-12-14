@@ -129,7 +129,7 @@ class MessagingService {
               tx,
               studentId: sender.id!,
               categoryId: categoryId,
-              points: conversationPoints,
+              points: await _recommendations.conversationPointsNow(session),
             );
           }
         }

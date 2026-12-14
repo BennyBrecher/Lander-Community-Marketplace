@@ -1,0 +1,7 @@
+# One day's new sign-ups, listings and messages.
+class: DailyCount
+fields:
+  day: DateTime
+  signUps: int
+  listings: int
+  messages: int

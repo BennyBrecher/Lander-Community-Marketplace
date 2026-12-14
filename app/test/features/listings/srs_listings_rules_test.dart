@@ -4,8 +4,8 @@
 // (SRS 5.2), refusing a bid someone else already beat (SRS 6.2), and keeping a deleted listing in bookmarks for 30
 // days (SRS 3.2). Every college sees only its own listings (SRS 1.2).
 //
-// These tests never name a category: they take them from ListingCategory.values, so they keep passing whatever list
-// listing_categories.dart holds.
+// These tests never name a category: they take them from the built-in category catalog's top-level categories, so
+// they keep passing whatever list category_catalog.dart holds.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/core/demo/demo_clock.dart';
@@ -15,9 +15,9 @@ import 'package:lcm/features/auth/data/accounts_repository.dart';
 import 'package:lcm/features/auth/data/people.dart';
 import 'package:lcm/features/auth/data/session.dart';
 import 'package:lcm/features/auth/data/tenants.dart';
+import 'package:lcm/features/listings/data/category_catalog.dart';
 import 'package:lcm/features/listings/data/demo_listings.dart';
 import 'package:lcm/features/listings/data/listing.dart';
-import 'package:lcm/features/listings/data/listing_categories.dart';
 import 'package:lcm/features/listings/data/listing_draft.dart';
 import 'package:lcm/features/listings/data/listing_filters.dart';
 import 'package:lcm/features/listings/data/listing_words.dart';
@@ -31,6 +31,11 @@ import '../../support/test_container.dart';
 
 const Seller _someone = Seller(id: 'x', name: 'Test Seller', major: 'Biology', verified: true);
 
+const CategoryCatalog _catalog = CategoryCatalog.builtIn;
+
+/// The slugs of the top-level categories the catalog offers, in its order.
+final List<String> _tops = <String>[for (final CatalogCategory c in _catalog.offeredTopLevel) c.slug];
+
 /// A listing with only what a test cares about set. The category defaults to the first in the list.
 Listing _item(
   String id, {
@@ -38,7 +43,7 @@ Listing _item(
   String description = 'desc',
   String? course,
   int price = 10,
-  ListingCategory? category,
+  String? category,
   int hoursAgo = 1,
   Auction? auction,
   Seller seller = _someone,
@@ -47,7 +52,7 @@ Listing _item(
       id: id,
       title: title,
       price: price,
-      category: category ?? ListingCategory.values.first,
+      categorySlug: category ?? _tops.first,
       condition: ListingCondition.good,
       description: description,
       seller: seller,
@@ -63,7 +68,7 @@ List<String> _ids(Iterable<Listing> listings) => <String>[for (final Listing l i
 /// A draft every rule accepts, in [format].
 ListingDraft _goodDraft(SaleFormat format) => ListingDraft(
       title: 'Desk lamp',
-      category: ListingCategory.values.first,
+      categorySlug: _tops.first,
       format: format,
       priceText: format == SaleFormat.free ? '' : '20',
     );
@@ -151,7 +156,7 @@ void main() {
   });
 
   group('filters and ranking (SRS 3.3)', () {
-    final List<ListingCategory> cats = ListingCategory.values;
+    final List<String> cats = _tops;
     final DateTime end = testNow.add(const Duration(hours: 2));
     final List<Listing> sample = <Listing>[
       _item('cheap', price: 5, category: cats.first, hoursAgo: 1),
@@ -160,7 +165,7 @@ void main() {
       _item('free', price: 0, category: cats.last, hoursAgo: 4),
       _item('bid', price: 15, category: cats.first, hoursAgo: 5, auction: Auction(currentBid: 40, bidCount: 2, endsAt: end)),
     ];
-    List<String> run(ListingFilters f, [String q = '']) => _ids(applyFilters(sample, f, q, now: testNow));
+    List<String> run(ListingFilters f, [String q = '']) => _ids(applyFilters(sample, f, q, now: testNow, catalog: _catalog));
 
     test('a price range with only a lowest, only a highest, or both (both ends count; an auction at its top bid)', () {
       expect(run(const ListingFilters(minPrice: 30)), <String>['mid', 'dear', 'bid']);
@@ -176,9 +181,9 @@ void main() {
     });
 
     test('one category, or many, for whatever categories the list holds', () {
-      for (final ListingCategory category in cats) {
-        final List<String> found = run(ListingFilters(categories: <ListingCategory>{category}));
-        expect(found, <String>[for (final Listing l in sample) if (l.category == category) l.id]);
+      for (final String category in cats) {
+        final List<String> found = run(ListingFilters(categories: <String>{category}));
+        expect(found, <String>[for (final Listing l in sample) if (l.categorySlug == category) l.id]);
       }
       expect(run(ListingFilters(categories: cats.toSet())), _ids(sample));
     });
@@ -192,7 +197,7 @@ void main() {
     });
 
     test('best match ranks a word in the title above the course, the category, the description and the seller', () {
-      final String category = cats.first.label.split(' ').first.toLowerCase();
+      final String category = _catalog.nameOf(cats.first).split(' ').first.toLowerCase();
       // The newest listing has the word only in its seller's name, the oldest in its title: newest first would be
       // the reverse of best match.
       final List<Listing> ranked = <Listing>[
@@ -202,7 +207,7 @@ void main() {
         _item('in-title', hoursAgo: 5, title: 'Big zebra poster'),
       ];
       expect(
-        _ids(applyFilters(ranked, ListingFilters.none, 'Zebra', now: testNow)),
+        _ids(applyFilters(ranked, ListingFilters.none, 'Zebra', now: testNow, catalog: _catalog)),
         <String>['in-title', 'in-course', 'in-description', 'in-seller'],
       );
       // A category name counts more than a description.
@@ -210,7 +215,7 @@ void main() {
         _item('word-in-description', hoursAgo: 1, description: 'not a $category at all', category: cats.last),
         _item('in-category', hoursAgo: 9, category: cats.first),
       ];
-      expect(_ids(applyFilters(byCategory, ListingFilters.none, category, now: testNow)).first, 'in-category');
+      expect(_ids(applyFilters(byCategory, ListingFilters.none, category, now: testNow, catalog: _catalog)).first, 'in-category');
       // Every word must be found somewhere; a whole phrase in the title ranks first.
       final List<Listing> phrase = <Listing>[
         _item('apart', hoursAgo: 1, title: 'Zebra print with a quokka'),
@@ -218,7 +223,7 @@ void main() {
         _item('one-word', hoursAgo: 1, title: 'Quokka only'),
       ];
       expect(
-        _ids(applyFilters(phrase, ListingFilters.none, 'quokka zebra', now: testNow)),
+        _ids(applyFilters(phrase, ListingFilters.none, 'quokka zebra', now: testNow, catalog: _catalog)),
         <String>['together', 'apart'],
       );
     });
@@ -237,9 +242,9 @@ void main() {
       ];
       // One search first, as the app does at its first keystroke: it lower-cases each listing's words once (and the
       // test machine compiles the search code). The search timed is the next one.
-      applyFilters(many, ListingFilters.none, 'calculus', now: testNow);
+      applyFilters(many, ListingFilters.none, 'calculus', now: testNow, catalog: _catalog);
       final Stopwatch watch = Stopwatch()..start();
-      final List<Listing> found = applyFilters(many, const ListingFilters(maxPrice: 150), 'desk lamp', now: testNow);
+      final List<Listing> found = applyFilters(many, const ListingFilters(maxPrice: 150), 'desk lamp', now: testNow, catalog: _catalog);
       watch.stop();
       expect(found, isNotEmpty);
       expect(watch.elapsedMilliseconds, lessThan(1000), reason: 'took ${watch.elapsedMilliseconds} ms');

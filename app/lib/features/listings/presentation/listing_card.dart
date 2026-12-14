@@ -21,6 +21,8 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/badge.dart';
 import '../../../core/widgets/price_tag.dart';
 import '../../../core/widgets/whole_word_text.dart';
+import '../data/category_catalog.dart';
+import '../data/category_providers.dart';
 import '../data/listing.dart';
 import '../data/listing_words.dart';
 import '../data/listings_providers.dart';
@@ -113,6 +115,7 @@ class ListingCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final TextScaler scaler = MediaQuery.textScalerOf(context);
     final DateTime now = ref.watch(listingsNowProvider);
+    final CategoryCatalog catalog = ref.watch(categoryCatalogProvider);
     final Auction? auction = listing.auction;
     final bool live = auction?.isLiveAt(now) ?? false;
     final Duration left = auction == null ? Duration.zero : auction.endsAt.difference(now);
@@ -130,6 +133,7 @@ class ListingCard extends ConsumerWidget {
         left: left,
         priceWords: priceWords,
         now: now,
+        catalog: catalog,
       ),
     };
 
@@ -140,7 +144,7 @@ class ListingCard extends ConsumerWidget {
       child: Stack(
         children: <Widget>[
           Positioned.fill(
-            child: _Pressable(label: spokenSummary(listing, now), onTap: () => _open(context), child: body),
+            child: _Pressable(label: spokenSummary(listing, now, catalog), onTap: () => _open(context), child: body),
           ),
           // The save disc is a separate layer over the card, so pressing it never presses the card.
           if (showSave) _saveDisc(),
@@ -168,10 +172,14 @@ class ListingCard extends ConsumerWidget {
     };
   }
 
-  /// The whole card as one sentence, for VoiceOver: a card is ONE stop, read as a sentence (spec 7).
-  static String spokenSummary(Listing listing, DateTime now) {
+  /// The whole card as one sentence, for VoiceOver: a card is ONE stop, read as a sentence (spec 7). [catalog] names
+  /// the listing's top-level category.
+  static String spokenSummary(Listing listing, DateTime now, CategoryCatalog catalog) {
     final Auction? auction = listing.auction;
-    final String price = PriceTag.format(listing.currentPrice.toDouble(), perMonth: pricedPerMonth(listing.category));
+    final String price = PriceTag.format(
+      listing.currentPrice.toDouble(),
+      perMonth: pricedPerMonth(catalog, listing.categorySlug),
+    );
     final List<String> parts = <String>[
       listing.title,
       if (!listing.isAvailable)
@@ -180,7 +188,7 @@ class ListingCard extends ConsumerWidget {
         'Auction, top bid $price, ${countdownSpoken(auction.endsAt.difference(now))}'
       else
         price,
-      '${listing.category.label}, ${listing.condition.label}',
+      '${catalog.shownNameOf(listing.categorySlug)}, ${listing.condition.label}',
     ];
     return '${parts.join('. ')}.';
   }
@@ -230,11 +238,13 @@ class _PressableState extends State<_Pressable> {
 }
 
 /// The small line of capitals on a card: "ELECTRONICS · LIKE NEW". When that is too long for the card it is
-/// NOT cut: the card shows the next shorter choice in [choices] that fits whole.
+/// NOT cut: the card shows the next shorter choice in [choices] that fits whole. Only when not even the shortest
+/// fits (a long category name on a narrow card: "TEXTBOOKS & COURSE MATERIALS") does it end in "…", so it never
+/// stops in the middle of a letter at the card's edge.
 class _FittedKicker extends StatelessWidget {
   const _FittedKicker({required this.choices});
 
-  /// Longest first. The last one is used when nothing fits.
+  /// Longest first. The last one is used, ending in "…", when nothing fits.
   final List<String> choices;
 
   @override
@@ -244,6 +254,7 @@ class _FittedKicker extends StatelessWidget {
         final TextScaler scaler = MediaQuery.textScalerOf(context);
         final TextStyle style = DefaultTextStyle.of(context).style.merge(AppType.kicker);
         String shown = choices.last;
+        bool whole = false;
         for (final String choice in choices) {
           final TextPainter painter = TextPainter(
             text: TextSpan(text: choice, style: style),
@@ -255,21 +266,29 @@ class _FittedKicker extends StatelessWidget {
           painter.dispose();
           if (fits) {
             shown = choice;
+            whole = true;
             break;
           }
         }
-        return Text(shown, maxLines: 1, softWrap: false, overflow: TextOverflow.clip, style: AppType.kicker);
+        return Text(
+          shown,
+          maxLines: 1,
+          softWrap: false,
+          overflow: whole ? TextOverflow.clip : TextOverflow.ellipsis,
+          style: AppType.kicker,
+        );
       },
     );
   }
 }
 
-/// The choices for a card's small line, longest first, in capitals.
-List<String> kickerChoices(Listing listing, {required bool showCategory}) {
-  final String category = listing.category.label.toUpperCase();
+/// The choices for a card's small line, longest first, in capitals. The category is the listing's top-level one, by
+/// the name [catalog] gives it.
+List<String> kickerChoices(Listing listing, CategoryCatalog catalog, {required bool showCategory}) {
+  final String category = catalog.shownNameOf(listing.categorySlug).toUpperCase();
   final String condition = listing.condition.label.toUpperCase();
   // A room has no "condition" worth printing.
-  if (pricedPerMonth(listing.category)) return <String>[category];
+  if (pricedPerMonth(catalog, listing.categorySlug)) return <String>[category];
   if (!showCategory) return <String>[condition];
   return <String>['$category · $condition', category];
 }
@@ -293,6 +312,7 @@ class _Stacked extends StatelessWidget {
     required this.live,
     required this.left,
     required this.now,
+    required this.catalog,
     this.priceWords,
   });
 
@@ -304,6 +324,7 @@ class _Stacked extends StatelessWidget {
   final bool live;
   final Duration left;
   final DateTime now;
+  final CategoryCatalog catalog;
   final String? priceWords;
 
   @override
@@ -353,7 +374,7 @@ class _Stacked extends StatelessWidget {
         const SizedBox(height: AppCards.tileToText),
         SizedBox(
           height: scaler.scale(14),
-          child: _FittedKicker(choices: kickerChoices(listing, showCategory: showCategory)),
+          child: _FittedKicker(choices: kickerChoices(listing, catalog, showCategory: showCategory)),
         ),
         SizedBox(height: feature ? 4 : 2),
         // The title takes one line or two; the price follows straight after it. (The card keeps room for two
@@ -370,7 +391,7 @@ class _Stacked extends StatelessWidget {
           PriceTag(
             amount: listing.currentPrice.toDouble(),
             size: feature ? PriceSize.regular : PriceSize.small,
-            perMonth: pricedPerMonth(listing.category),
+            perMonth: pricedPerMonth(catalog, listing.categorySlug),
           ),
       ],
     );

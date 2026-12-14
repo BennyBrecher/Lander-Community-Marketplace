@@ -19,6 +19,7 @@ import '../../../core/widgets/main_button.dart';
 import '../../../core/widgets/price_tag.dart';
 import '../../../core/widgets/whole_word_text.dart';
 import '../data/bookmarked_listings.dart';
+import '../data/category_providers.dart';
 import '../data/listing.dart';
 import '../data/listing_words.dart';
 import '../data/listings_providers.dart';
@@ -156,7 +157,7 @@ class _StatPanel extends StatelessWidget {
 }
 
 /// One of the student's own listings: its small picture, title, price, a status word, and Edit.
-class _MyListingRow extends StatelessWidget {
+class _MyListingRow extends ConsumerWidget {
   const _MyListingRow({required this.listing, required this.now, required this.onOpen, required this.onEdit});
 
   final Listing listing;
@@ -165,7 +166,7 @@ class _MyListingRow extends StatelessWidget {
   final VoidCallback onEdit;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final Auction? auction = listing.auction;
     // The status is a WORD (spec 7): a listing that is up is Active; an auction that closed has Ended.
     final (String status, BadgeTone tone) = auction != null && !auction.isLiveAt(now)
@@ -214,7 +215,7 @@ class _MyListingRow extends StatelessWidget {
                           PriceTag(
                             amount: listing.currentPrice.toDouble(),
                             size: PriceSize.small,
-                            perMonth: pricedPerMonth(listing.category),
+                            perMonth: pricedPerMonth(ref.watch(categoryCatalogProvider), listing.categorySlug),
                           ),
                           LcmBadge(label: status, tone: tone),
                         ],

@@ -61,6 +61,22 @@ abstract final class RoutePaths {
   /// Settings and a service's flyer; a student who asks for it is sent Home.
   static const String admin = '/admin';
 
+  /// The developer dashboard (SDD, table of routes: "database status, start and stop, record tools, all colleges").
+  /// Any signed-in student may ask for the page; the page itself asks the server what they may open, and the server
+  /// checks again on every call.
+  static const String dev = '/dev';
+
+  /// The staff dashboard (SDD, table of routes: "review queue, read-only college figures").
+  static const String staff = '/staff';
+
+  /// The public status page: "Is LCM up?". Open to everyone in every sign-in state, signed out included, because
+  /// it is where a stopped database is started again and nobody can sign in while the database is stopped.
+  static const String status = '/status';
+
+  /// A student's business dashboard: everything about the services they run (SRS 2.3 B, the "Entrepreneurial
+  /// Student"). Any signed-in student may open it; one with no service is told how to make one.
+  static const String business = '/business';
+
   /// The service form, empty: "Create Service" on the Account page (SRS 3.4).
   static const String newService = '/service/new';
 

@@ -1,0 +1,14 @@
+# The demo college: a separate tenant filled with a cleaned copy of three years of real marketplace posts,
+# so search can be shown at full size without touching any real college's data.
+class: DemoStatus
+fields:
+  # Null until the demo college has been created.
+  collegeId: int?
+  collegeName: String?
+  sellers: int
+  listings: int
+  # How many listings the seed file built into this server holds, and which seed it is.
+  seedListings: int
+  seedVersion: String
+  # True when the developer asking is browsing the demo college right now.
+  viewing: bool

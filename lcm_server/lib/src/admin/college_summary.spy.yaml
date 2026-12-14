@@ -1,0 +1,18 @@
+# One college's figures. Counts only: no names, no email addresses and no message text.
+class: CollegeSummary
+fields:
+  collegeId: int
+  collegeName: String
+  students: int
+  onboarded: int
+  closedAccounts: int
+  listingsAvailable: int
+  listingsUnlisted: int
+  auctionsOpen: int
+  conversations: int
+  messages: int
+  servicesPending: int
+  servicesAvailable: int
+  requestsOpen: int
+  # The last 14 days, oldest first.
+  daily: List<DailyCount>

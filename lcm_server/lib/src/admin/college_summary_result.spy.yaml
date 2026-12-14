@@ -1,0 +1,5 @@
+# The answer of getCollegeSummary.
+class: CollegeSummaryResult
+fields:
+  outcome: Outcome
+  summary: CollegeSummary?

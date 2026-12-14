@@ -19,6 +19,11 @@ const Duration toastMinimum = Duration(seconds: 4);
 
 /// Shows [message]. [actionLabel] and [onAction] add one text button, such as "Undo". Returns a function that
 /// takes the toast away early.
+///
+/// On a phone the toast is as wide as the screen less a margin, and floats above the tab bar. A page laid out for a
+/// desktop window (the dashboards' desktop layout) passes [maxWidth], which keeps the toast that narrow in the
+/// middle of the window, and [bottomGap], how far above the window's bottom edge it floats where there is no tab
+/// bar to clear.
 VoidCallback showLcmToast(
   BuildContext context, {
   required String message,
@@ -26,6 +31,8 @@ VoidCallback showLcmToast(
   VoidCallback? onAction,
   Duration duration = toastMinimum,
   GlassScheme? scheme,
+  double? maxWidth,
+  double? bottomGap,
 }) {
   assert(duration >= toastMinimum, 'A toast stays at least ${toastMinimum.inSeconds} seconds.');
   final GlassScheme room = scheme ?? GlassSchemeScope.of(context);
@@ -49,6 +56,8 @@ VoidCallback showLcmToast(
       onAction: onAction,
       duration: duration,
       scheme: room,
+      maxWidth: maxWidth,
+      bottomGap: bottomGap,
       onGone: remove,
     ),
   );
@@ -72,6 +81,8 @@ class _Toast extends StatefulWidget {
     required this.onGone,
     this.actionLabel,
     this.onAction,
+    this.maxWidth,
+    this.bottomGap,
     super.key,
   });
 
@@ -80,6 +91,8 @@ class _Toast extends StatefulWidget {
   final VoidCallback? onAction;
   final Duration duration;
   final GlassScheme scheme;
+  final double? maxWidth;
+  final double? bottomGap;
   final VoidCallback onGone;
 
   @override
@@ -118,11 +131,15 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
     final Animation<double> eased = CurvedAnimation(parent: _controller, curve: AppMotion.moveCurve);
     final bool hasAction = widget.actionLabel != null && widget.onAction != null;
 
+    // A width limit turns into a wider margin each side, which keeps the toast in the middle of the window.
+    final double? widest = widget.maxWidth;
+    final double spare = widest == null ? 0 : (MediaQuery.sizeOf(context).width - widest) / 2;
+    final double side = spare > AppSpace.chromeInset ? spare : AppSpace.chromeInset;
     return Positioned(
-      left: AppSpace.chromeInset,
-      right: AppSpace.chromeInset,
+      left: side,
+      right: side,
       // Above the tab bar, never over it.
-      bottom: MediaQuery.paddingOf(context).bottom + AppMetrics.contentBottomAllowance,
+      bottom: MediaQuery.paddingOf(context).bottom + (widget.bottomGap ?? AppMetrics.contentBottomAllowance),
       child: AnimatedBuilder(
         animation: eased,
         builder: (BuildContext context, Widget? toast) => Opacity(

@@ -152,8 +152,11 @@ class LcmGlassTextButton extends ConsumerWidget {
               scheme: room,
               radius: lcmPillRadius,
               height: height,
-              alignment: Alignment.center,
-              child: text,
+              // No `alignment` here: the solid surface answers one by filling every point of width it is
+              // offered, which stretched "Cancel" across the whole header and squeezed the title to a line
+              // (every browser, and every phone with glass drawn solid). This Center is as wide as the label
+              // and only centres it up and down.
+              child: Center(widthFactor: 1, child: text),
             ),
           ),
         ),

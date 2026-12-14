@@ -1,0 +1,9 @@
+# The answer of listLogins.
+class: LoginsResult
+fields:
+  outcome: Outcome
+  # False when the server has no Keycloak admin login configured: the list is then empty.
+  configured: bool
+  logins: List<LoginRow>
+  # How many sign-ins Keycloak holds that match, by its own count. Null when it could not be asked.
+  total: int?

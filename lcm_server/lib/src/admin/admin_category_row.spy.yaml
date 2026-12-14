@@ -1,0 +1,18 @@
+# One category as the developer dashboard's Categories page lists it.
+class: AdminCategoryRow
+fields:
+  id: int
+  parentId: int?
+  kind: CategoryKind
+  # Made from the name when the category was added, and never changed afterwards.
+  slug: String
+  name: String
+  sortOrder: int
+  freeOnly: bool
+  # True when this row itself was retired. A child of a retired parent is closed too, but keeps its own flag.
+  retired: bool
+  retiredAt: DateTime?
+  # How many listings, services and Looking For posts are filed under it.
+  uses: int
+  # True for the catch-all "Other" category of a board, which cannot be retired.
+  protected: bool

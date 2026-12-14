@@ -1,0 +1,305 @@
+// The frame of a dashboard's DESKTOP layout: the rail down the left and the page beside it.
+//
+//   ┌────────────┬───────────────────────────────────────────────────────────┐
+//   │ LCM        │  one page at a time, with its own header                  │
+//   │ the        │                                                           │
+//   │ dashboard's│                                                           │
+//   │ name       │                                                           │
+//   │ who is     │                                                           │
+//   │ looking    │                                                           │
+//   │ its pages  │                                                           │
+//   │ ...        │                                                           │
+//   │ Back       │                                                           │
+//   └────────────┴───────────────────────────────────────────────────────────┘
+//
+// - THE RAIL, fixed down the left: the product and the dashboard's name, who is looking, and the pages (in groups,
+//   when a dashboard has many). At its foot, the links that leave the dashboard. From [AppDesk.railWideFrom] wide it
+//   shows its words; in a narrower window it is icons only (each with its name in a tooltip), so tables keep the room.
+// - THE PAGE, beside it: one at a time (a [DeskPage] from dashboard_desktop_parts.dart).
+//
+// Nothing here knows which dashboard it frames: the staff and developer dashboards (features/admin) and a student's
+// business dashboard (features/businesses) each hand in their own name, pages and links.
+import 'package:flutter/widgets.dart';
+
+import '../../theme/app_tokens.dart';
+import 'dashboard_desktop_parts.dart';
+import 'dashboard_layout.dart';
+import 'dashboard_parts.dart';
+
+/// One line of the rail, described by the dashboard it belongs to: a page, or a link at the rail's foot.
+@immutable
+class DeskRailEntry {
+  const DeskRailEntry({
+    required this.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.selected = false,
+    this.group,
+    this.count,
+    this.countKey,
+  });
+
+  final Key key;
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  /// True for the page that is showing.
+  final bool selected;
+
+  /// The small heading this page sits under, or null for one that stands alone.
+  final String? group;
+
+  /// A number shown beside the words (services waiting for review, chats waiting for a reply). Null or 0 shows
+  /// nothing. [countKey] is the key of that number's tag, for tests.
+  final int? count;
+  final Key? countKey;
+}
+
+/// The rail. [pages] are the dashboard's pages, top to bottom; [links] sit at its foot and leave the dashboard.
+/// [who] says who is looking, under the name, while the rail shows its words.
+class DeskRail extends StatelessWidget {
+  const DeskRail({
+    required this.title,
+    required this.wide,
+    required this.pages,
+    required this.links,
+    this.who,
+    super.key = const Key('dash-rail'),
+  });
+
+  /// The dashboard's name: "Developer dashboard".
+  final String title;
+
+  /// True shows the words; false is icons only.
+  final bool wide;
+  final List<DeskRailEntry> pages;
+  final List<DeskRailEntry> links;
+  final Widget? who;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget? who = this.who;
+    final double side = wide ? AppSpace.s12 : (AppDesk.railNarrow - DeskRailItem.narrowWidth) / 2;
+    return Container(
+      width: wide ? AppDesk.railWide : AppDesk.railNarrow,
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(right: BorderSide(color: AppColors.separator)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Padding(
+            padding: EdgeInsets.fromLTRB(wide ? AppSpace.s24 : 0, AppSpace.s16, wide ? AppSpace.s16 : 0, AppSpace.s8),
+            child: Column(
+              crossAxisAlignment: wide ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+              children: <Widget>[
+                // The product's name in Lander blue, as on the sign-in screen's wordmark.
+                Text(
+                  'LCM',
+                  style: AppType.title2.copyWith(color: AppColors.brandBlue, fontWeight: FontWeight.w800),
+                ),
+                if (wide)
+                  Semantics(
+                    header: true,
+                    child: Text(title, key: const Key('dash-title'), style: AppType.subheadStrong),
+                  ),
+              ],
+            ),
+          ),
+          if (who != null && wide)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpace.s24, 0, AppSpace.s16, AppSpace.s8),
+              child: who,
+            ),
+          Expanded(
+            child: DeskScroll(
+              // Little room under the last page: with fourteen of them the list has to end close to the foot.
+              padding: EdgeInsets.fromLTRB(side, AppSpace.s4, side, AppSpace.s4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  for (int i = 0; i < pages.length; i++) ...<Widget>[
+                    // A group's heading before its first page (a short line, when the rail is icons only).
+                    if (pages[i].group != null && (i == 0 || pages[i - 1].group != pages[i].group))
+                      wide
+                          ? Padding(
+                              padding: const EdgeInsets.fromLTRB(AppSpace.s12, AppSpace.s8, AppSpace.s12, AppSpace.s4),
+                              child: Text(pages[i].group!.toUpperCase(), style: AppType.kicker),
+                            )
+                          : const Padding(
+                              padding: EdgeInsets.symmetric(
+                                vertical: AppSpace.s4 + AppSpace.s2,
+                                horizontal: AppSpace.s12,
+                              ),
+                              child: SizedBox(height: 1, child: ColoredBox(color: AppColors.separator)),
+                            ),
+                    DeskRailItem(entry: pages[i], order: i, wide: wide),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 1, child: ColoredBox(color: AppColors.separator)),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: side, vertical: AppSpace.s8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (int i = 0; i < links.length; i++)
+                  DeskRailItem(entry: links[i], order: pages.length + i, wide: wide, link: true),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One line of the rail: an icon and its words (the icon alone, with the words in a tooltip, when the rail is
+/// narrow). The page showing is a solid Lander-blue pill, as the selected tab is in the app (spec 1: solid blue marks
+/// where you are).
+class DeskRailItem extends StatelessWidget {
+  DeskRailItem({required this.entry, required this.order, required this.wide, this.link = false})
+    : super(key: entry.key);
+
+  final DeskRailEntry entry;
+
+  /// Where this item comes when Tab goes down the rail: 0 first.
+  final int order;
+  final bool wide;
+
+  /// True for the ones at the rail's foot, which leave the dashboard: drawn as links, in the bright blue.
+  final bool link;
+
+  static const double narrowWidth = 48;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool selected = entry.selected && !link;
+    final String label = entry.label;
+    final int waiting = entry.count ?? 0;
+    final String said = waiting > 0 ? '$label, $waiting waiting' : label;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      child: FocusTraversalOrder(
+        order: NumericFocusOrder(order.toDouble()),
+        child: DeskPressable(
+          onTap: entry.onTap,
+          semantics: said,
+          selected: link ? null : selected,
+          tooltip: wide ? null : said,
+          ringRadius: AppRadius.thumb,
+          builder: (BuildContext context, DeskStates s) {
+            final Color words = selected ? AppColors.white : (link ? AppColors.brandBlueBright : AppColors.ink);
+            final Color drawn = selected
+                ? AppColors.white
+                : (link ? AppColors.brandBlueBright : AppColors.inkSecondary);
+            final Widget picture = Icon(entry.icon, size: AppMetrics.discIcon, color: drawn);
+            final Widget? badge = waiting > 0
+                ? DashChip('$waiting', key: entry.countKey, tone: DashTone.waiting)
+                : null;
+            return Container(
+              constraints: const BoxConstraints(minHeight: AppDesk.navItem),
+              padding: EdgeInsets.symmetric(horizontal: wide ? AppSpace.s12 : 0, vertical: AppSpace.s4),
+              decoration: ShapeDecoration(
+                color: selected
+                    ? AppColors.brandBlue
+                    : (s.pressed ? AppColors.surfaceSunken : (s.hovered ? AppColors.quietFill : AppColors.transparent)),
+                shape: const RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(AppRadius.thumb)),
+                ),
+              ),
+              child: wide
+                  ? Row(
+                      children: <Widget>[
+                        picture,
+                        const SizedBox(width: AppSpace.s12),
+                        Expanded(
+                          child: Text(
+                            label,
+                            // The links at the foot are set smaller, so the longer one keeps to one line.
+                            style:
+                                (link ? AppType.footnoteStrong : (selected ? AppType.subheadStrong : AppType.subhead))
+                                    .copyWith(color: words),
+                          ),
+                        ),
+                        ?badge,
+                      ],
+                    )
+                  // Narrow: the icon in the middle, and the count as a small tag at its corner.
+                  : Stack(
+                      clipBehavior: Clip.none,
+                      alignment: Alignment.center,
+                      children: <Widget>[
+                        picture,
+                        if (badge != null) Positioned(top: -AppSpace.s8, right: -AppSpace.s4, child: badge),
+                      ],
+                    ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// The desktop layout's frame: [rail] at the left and [page] beside it, on the page colour, with everything inside
+/// drawing itself for a mouse ([DashDesktop]). [top] goes across the top of the page (who is looking, when the rail
+/// is down to icons).
+class DeskShell extends StatelessWidget {
+  const DeskShell({required this.rail, required this.page, this.top, super.key});
+
+  final Widget rail;
+  final Widget page;
+  final Widget? top;
+
+  /// What stands in for the page while there is none to show ("Checking…", "could not load", "not for you"): in the
+  /// middle of the page, at a width its words read well at.
+  static Widget instead(Widget? child) => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpace.s32),
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 600), child: child),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget? top = this.top;
+    return DashDesktop(
+      child: ColoredBox(
+        color: AppColors.canvas,
+        child: SafeArea(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              // Tab goes through the rail first, then through the page: each is a group of its own. Inside the rail it
+              // goes top to bottom in the order the items are listed, whatever is scrolled where.
+              FocusTraversalGroup(policy: OrderedTraversalPolicy(), child: rail),
+              Expanded(
+                child: FocusTraversalGroup(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      if (top != null)
+                        Builder(
+                          builder: (BuildContext context) => Padding(
+                            padding: EdgeInsets.fromLTRB(deskGutter(context), AppSpace.s12, deskGutter(context), 0),
+                            child: top,
+                          ),
+                        ),
+                      Expanded(child: page),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

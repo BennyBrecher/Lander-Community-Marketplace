@@ -1,0 +1,24 @@
+# One of LCM's two job queues as the developer dashboard shows it: the notification queue or the image queue,
+# with its dead-letter queue (SDD 6.5: five failures move a job to the dead-letter queue, which stays empty
+# when all is well). A queue whose address is not set on the server is "not set up" and is never asked.
+class: QueueFigures
+fields:
+  # Which queue: "notification" or "image". The overview always lists both, in that order.
+  key: String
+  # False while the server has no address for this queue: every figure below is then 0 or null.
+  configured: bool
+  # Jobs waiting to be picked up (ApproximateNumberOfMessages). 0 when not configured or not read.
+  waiting: int
+  # Jobs picked up and being worked on (ApproximateNumberOfMessagesNotVisible). 0 when not configured or not read.
+  inFlight: int
+  # Jobs held back on purpose before they may be picked up (ApproximateNumberOfMessagesDelayed).
+  delayed: int
+  # How long the oldest waiting job has waited, in seconds, from CloudWatch. Null when CloudWatch has no
+  # recent reading (an idle queue reports nothing), when not configured, or when the reading failed.
+  oldestAgeSeconds: int?
+  # False while the server has no address for this queue's dead-letter queue.
+  deadLetterConfigured: bool
+  # Jobs that failed five times and wait in the dead-letter queue. Null when not configured or not read.
+  deadLetterWaiting: int?
+  # Why a reading failed, in one plain sentence; null when everything that is configured was read.
+  problem: String?

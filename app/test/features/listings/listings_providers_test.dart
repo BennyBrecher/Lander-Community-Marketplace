@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/features/auth/data/people.dart';
 import 'package:lcm/features/listings/data/listing.dart';
-import 'package:lcm/features/listings/data/listing_categories.dart';
+import 'package:lcm/features/listings/data/category_catalog.dart';
 import 'package:lcm/features/listings/data/listing_filters.dart';
 import 'package:lcm/features/listings/data/listings_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,8 +16,8 @@ void main() {
     // Every listing of the student's own college (since SRS slice 2 the store also holds another college's).
     expect(c.read(visibleListingsProvider).length, c.read(browsableListingsProvider).length);
 
-    c.read(listingFiltersProvider.notifier).toggleCategory(ListingCategory.housing);
-    expect(c.read(visibleListingsProvider).every((Listing l) => l.category == ListingCategory.housing), isTrue);
+    c.read(listingFiltersProvider.notifier).toggleCategory(housingCategorySlug);
+    expect(c.read(visibleListingsProvider).every((Listing l) => l.categorySlug == housingCategorySlug), isTrue);
     expect(c.read(visibleListingsProvider), isNotEmpty);
 
     c.read(listingSearchQueryProvider.notifier).set('basement');
@@ -68,7 +68,7 @@ void main() {
 
   test('listingByIdProvider finds one listing', () async {
     final ProviderContainer c = await makeContainer();
-    expect(c.read(listingByIdProvider('h1'))?.category, ListingCategory.housing);
+    expect(c.read(listingByIdProvider('h1'))?.categorySlug, housingCategorySlug);
     expect(c.read(listingByIdProvider('missing')), isNull);
   });
 

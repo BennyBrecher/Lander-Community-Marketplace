@@ -66,13 +66,29 @@ class KeycloakTokenVerifier {
     final email = payload['email'];
     final username = payload['preferred_username'];
     final sessionId = payload['sid'] ?? payload['jti'];
+    final authTime = payload['auth_time'];
     return TokenClaims(
       subject: subject,
       email: email is String ? email.trim().toLowerCase() : null,
       emailVerified: payload['email_verified'] == true,
       preferredUsername: username is String ? username.trim() : null,
       sessionId: sessionId is String ? sessionId : null,
+      realmRoles: _realmRoles(payload['realm_access']),
+      authenticatedAt: authTime is num
+          ? DateTime.fromMillisecondsSinceEpoch(
+              (authTime * 1000).round(),
+              isUtc: true,
+            )
+          : null,
     );
+  }
+
+  /// The names under realm_access.roles, or none when the token carries no such claim.
+  Set<String> _realmRoles(Object? claim) {
+    if (claim is! Map) return const {};
+    final roles = claim['roles'];
+    if (roles is! List) return const {};
+    return roles.whereType<String>().toSet();
   }
 
   /// Reads the key ID out of the token's header, and refuses any token not signed with RS256. Insisting on

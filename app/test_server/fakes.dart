@@ -7,10 +7,11 @@ import 'package:lcm/core/demo/outcome.dart';
 import 'package:lcm/features/auth/data/account.dart';
 import 'package:lcm/features/auth/data/server_session.dart';
 import 'package:lcm/features/auth/data/tenants.dart';
+import 'package:lcm/features/listings/data/category_catalog.dart';
 import 'package:lcm/features/listings/data/listing.dart';
-import 'package:lcm/features/listings/data/listing_categories.dart';
 import 'package:lcm/features/listings/data/listing_draft.dart';
 import 'package:lcm/features/listings/data/server_listings.dart';
+import 'package:lcm/features/listings/data/server_search.dart';
 import 'package:lcm/features/messages/data/chat_message.dart';
 import 'package:lcm/features/messages/data/conversation.dart';
 import 'package:lcm/features/messages/data/server_chat.dart';
@@ -43,7 +44,7 @@ Listing lamp({String id = '40', String title = 'Desk lamp', String sellerName = 
       id: id,
       title: title,
       price: 15,
-      category: ListingCategory.other,
+      categorySlug: otherCategorySlug,
       condition: ListingCondition.good,
       description: 'Works well.',
       seller: Seller(id: '31', name: sellerName, major: '', verified: true),
@@ -112,18 +113,52 @@ class FakeListings implements ListingsApi {
 
   /// What is up on the "server".
   final List<Listing> up;
+
+  /// Up on the "server" too, but older than the newest listings Home is given: only a search, or the listing's own
+  /// page, finds one of these.
+  final List<Listing> older = <Listing>[];
   final List<String> requestIds = <String>[];
+
+  /// Every search that arrived, in order: the question, and the page marker it carried (null = the first page).
+  final List<({ListingSearchRequest request, String? cursor})> searches =
+      <({ListingSearchRequest request, String? cursor})>[];
+
+  /// What a search answers. A test sets it; left alone, a search finds nothing.
+  FutureOr<ListingSearchAnswer> Function(ListingSearchRequest request, String? cursor) onSearch =
+      (ListingSearchRequest request, String? cursor) => const ListingSearchAnswer.page(<Listing>[]);
 
   /// Set to make the next create answer this instead of posting.
   Outcome? nextCreate;
   int _nextId = 50;
 
+  /// What listCategories answers: the "server's" category list, or null for a call that did not get through.
+  List<CatalogCategory>? categoryList;
+
+  /// How many times the category list was asked for.
+  int categoryFetches = 0;
+
+  @override
+  Future<List<CatalogCategory>?> categories() async {
+    categoryFetches += 1;
+    return categoryList;
+  }
+
   @override
   Future<List<Listing>?> newest({required String tenantId}) async => List<Listing>.of(up);
 
   @override
+  Future<ListingSearchAnswer> search(
+    ListingSearchRequest request, {
+    String? cursor,
+    required String tenantId,
+  }) async {
+    searches.add((request: request, cursor: cursor));
+    return onSearch(request, cursor);
+  }
+
+  @override
   Future<ListingAnswer> detail(String id, {required String tenantId}) async {
-    for (final Listing l in up) {
+    for (final Listing l in <Listing>[...up, ...older]) {
       if (l.id == id) return ListingAnswer.found(l);
     }
     return const ListingAnswer.gone();
@@ -144,7 +179,7 @@ class FakeListings implements ListingsApi {
         id: id,
         title: draft.title.trim(),
         price: draft.isFree ? 0 : draft.price!,
-        category: draft.category!,
+        categorySlug: draft.categorySlug!,
         condition: draft.condition,
         description: draft.description,
         seller: const Seller(id: '12', name: 'sara_k', major: '', verified: true),

@@ -23,7 +23,8 @@ abstract class CategoryView
     required this.name,
     required this.sortOrder,
     required this.freeOnly,
-  });
+    bool? retired,
+  }) : retired = retired ?? false;
 
   factory CategoryView({
     required int id,
@@ -33,6 +34,7 @@ abstract class CategoryView
     required String name,
     required int sortOrder,
     required bool freeOnly,
+    bool? retired,
   }) = _CategoryViewImpl;
 
   factory CategoryView.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -46,6 +48,9 @@ abstract class CategoryView
       name: jsonSerialization['name'] as String,
       sortOrder: jsonSerialization['sortOrder'] as int,
       freeOnly: _isc.BoolJsonExtension.fromJson(jsonSerialization['freeOnly']),
+      retired: jsonSerialization['retired'] == null
+          ? null
+          : _isc.BoolJsonExtension.fromJson(jsonSerialization['retired']),
     );
   }
 
@@ -63,6 +68,8 @@ abstract class CategoryView
 
   bool freeOnly;
 
+  bool retired;
+
   /// Returns a shallow copy of this [CategoryView]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
@@ -74,6 +81,7 @@ abstract class CategoryView
     String? name,
     int? sortOrder,
     bool? freeOnly,
+    bool? retired,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -86,6 +94,7 @@ abstract class CategoryView
       'name': name,
       'sortOrder': sortOrder,
       'freeOnly': freeOnly,
+      'retired': retired,
     };
   }
 
@@ -100,6 +109,7 @@ abstract class CategoryView
       'name': name,
       'sortOrder': sortOrder,
       'freeOnly': freeOnly,
+      'retired': retired,
     };
   }
 
@@ -120,6 +130,7 @@ class _CategoryViewImpl extends CategoryView {
     required String name,
     required int sortOrder,
     required bool freeOnly,
+    bool? retired,
   }) : super._(
          id: id,
          parentId: parentId,
@@ -128,6 +139,7 @@ class _CategoryViewImpl extends CategoryView {
          name: name,
          sortOrder: sortOrder,
          freeOnly: freeOnly,
+         retired: retired,
        );
 
   /// Returns a shallow copy of this [CategoryView]
@@ -142,6 +154,7 @@ class _CategoryViewImpl extends CategoryView {
     String? name,
     int? sortOrder,
     bool? freeOnly,
+    bool? retired,
   }) {
     return CategoryView(
       id: id ?? this.id,
@@ -151,6 +164,7 @@ class _CategoryViewImpl extends CategoryView {
       name: name ?? this.name,
       sortOrder: sortOrder ?? this.sortOrder,
       freeOnly: freeOnly ?? this.freeOnly,
+      retired: retired ?? this.retired,
     );
   }
 }

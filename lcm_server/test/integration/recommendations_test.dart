@@ -77,6 +77,174 @@ void main() {
           expect(await score(student.id), closeTo(6, 0.01));
         },
       );
+
+      test('when a bookmark, an accepted bid and a posted request are recorded '
+          'then each adds its own points', () async {
+        final student = await makeStudent(sessionBuilder);
+        await session.db.transaction((tx) async {
+          await recommendations.recordBookmark(
+            session,
+            tx,
+            studentId: student.id,
+            categoryId: categoryId,
+          );
+          await recommendations.recordBid(
+            session,
+            tx,
+            studentId: student.id,
+            categoryId: categoryId,
+          );
+          await recommendations.recordRequestPost(
+            session,
+            tx,
+            studentId: student.id,
+            categoryId: categoryId,
+          );
+        });
+        expect(
+          await score(student.id),
+          closeTo(bookmarkPoints + bidPoints + requestPostPoints, 0.01),
+        );
+      });
+
+      test('when a chat starts about a service or a Looking For post '
+          'then its category gets the chat points', () async {
+        final owner = await makeStudent(sessionBuilder);
+        final college = await lander(session);
+        final service = await Service.db.insertRow(
+          session,
+          Service(
+            collegeId: college.id!,
+            ownerId: owner.id,
+            categoryId: categoryId,
+            name: 'Book binding',
+            description: 'Spiral and hard cover.',
+            status: ServiceStatus.available,
+          ),
+        );
+        final post = await LookingForPost.db.insertRow(
+          session,
+          LookingForPost(
+            collegeId: college.id!,
+            requesterId: owner.id,
+            categoryId: categoryId,
+            title: 'Calculus textbook',
+            details: 'Stewart, any edition.',
+            expiresAt: DateTime.now().toUtc().add(const Duration(days: 7)),
+          ),
+        );
+
+        final customer = await makeStudent(sessionBuilder);
+        final aboutService = await endpoints.chat.startConversation(
+          customer.calls,
+          ConversationContextKind.service,
+          service.id!,
+          'Do you bind by Thursday?',
+          requestId(),
+        );
+        expect(aboutService.outcome.code, OutcomeCode.success);
+        expect(await score(customer.id), closeTo(conversationPoints, 0.01));
+
+        final helper = await makeStudent(sessionBuilder);
+        final aboutPost = await endpoints.chat.startConversation(
+          helper.calls,
+          ConversationContextKind.looking_for,
+          post.id!,
+          'I have one you can have.',
+          requestId(),
+        );
+        expect(aboutPost.outcome.code, OutcomeCode.success);
+        expect(await score(helper.id), closeTo(conversationPoints, 0.01));
+      });
+
+      test('when a student opens a service twice in a day then one view row '
+          'is saved and the view point is added once', () async {
+        final owner = await makeStudent(sessionBuilder);
+        final service = await Service.db.insertRow(
+          session,
+          Service(
+            collegeId: owner.row.collegeId,
+            ownerId: owner.id,
+            categoryId: categoryId,
+            name: 'Essay proofreading',
+            description: 'Two pages a night.',
+            status: ServiceStatus.available,
+          ),
+        );
+        final visitor = await makeStudent(sessionBuilder);
+        Future<bool> open() => recommendations.recordServiceView(
+          session,
+          studentId: visitor.id,
+          serviceId: service.id!,
+          categoryId: categoryId,
+        );
+        expect(await open(), isTrue);
+        expect(await open(), isFalse);
+        final rows = await ServiceView.db.find(
+          session,
+          where: (t) => t.serviceId.equals(service.id!),
+        );
+        expect(rows, hasLength(1));
+        expect(rows.single.studentId, visitor.id);
+        final now = DateTime.now().toUtc();
+        expect(
+          rows.single.viewedOn,
+          DateTime.utc(now.year, now.month, now.day),
+        );
+        expect(await score(visitor.id), closeTo(viewPoints, 0.01));
+      });
+
+      test('when interests are read then each score is faded to today first, '
+          'so a recent interest outranks an older, larger one', () async {
+        final student = await makeStudent(sessionBuilder);
+        final other = (await Category.db.findFirstRow(
+          session,
+          where: (t) => t.slug.notEquals('textbooks'),
+          orderBy: (t) => t.id,
+        ))!.id!;
+        final now = DateTime.now().toUtc();
+        await UserCategoryInterest.db.insert(session, [
+          // Stored as 10, but untouched for two half-lives: worth 2.5 today.
+          UserCategoryInterest(
+            studentId: student.id,
+            categoryId: categoryId,
+            score: 10,
+            updatedAt: now.subtract(const Duration(days: 60)),
+          ),
+          UserCategoryInterest(
+            studentId: student.id,
+            categoryId: other,
+            score: 4,
+            updatedAt: now,
+          ),
+        ]);
+
+        final top = await recommendations.topCategories(
+          session,
+          studentId: student.id,
+        );
+        expect(top.map((i) => i.categoryId), [other, categoryId]);
+        expect(top[0].score, closeTo(4, 0.01));
+        expect(top[1].score, closeTo(2.5, 0.01));
+
+        final one = await recommendations.topCategories(
+          session,
+          studentId: student.id,
+          limit: 1,
+        );
+        expect(one.single.categoryId, other);
+      });
+
+      test(
+        'when a student has done nothing then they have no interests',
+        () async {
+          final student = await makeStudent(sessionBuilder);
+          expect(
+            await recommendations.topCategories(session, studentId: student.id),
+            isEmpty,
+          );
+        },
+      );
     },
     rollbackDatabase: RollbackDatabase.disabled,
     configOverride: testDatabase,

@@ -8,20 +8,27 @@ import 'package:serverpod/serverpod.dart';
 
 import 'test_tools/serverpod_test_tools.dart';
 
-/// Which PostgreSQL the integration tests run on.
+/// The PostgreSQL major version production (RDS) runs. Every test run has to be on this one, and
+/// postgres_version_test.dart fails the run when it is not. When RDS moves up, change it here, in
+/// tool/postgres18.sh and in .github/workflows/tests.yml together.
+const productionPostgresMajor = 18;
+
+/// Which PostgreSQL the integration tests run on: always one that is ALREADY RUNNING, never one Serverpod starts
+/// by itself (Serverpod 4.1 can only start version 16).
 ///
-/// With nothing set, Serverpod starts its own PostgreSQL for the tests. That one is version 16, the only version
-/// Serverpod 4.1 ships. RDS runs version 18, so the same tests can be pointed at any PostgreSQL that is already
-/// running by setting these environment variables before `dart test`:
+/// On a laptop that is the PostgreSQL 18 of `bash tool/postgres18.sh test`, on the port config/test.yaml names;
+/// nothing has to be set. Anywhere else (GitHub's workflow tests.yml, a PostgreSQL 18 in Docker) name the database
+/// with these environment variables before `dart test`:
 ///   LCM_TEST_PG_PORT      its port (setting this is what switches the tests over)
 ///   LCM_TEST_PG_HOST      its address; localhost if left out
 ///   LCM_TEST_PG_USER      a login that may create databases; postgres if left out
 ///   LCM_TEST_PG_PASSWORD  that login's password
-/// GitHub runs the tests this way against the official postgres:18 image on every push
-/// (.github/workflows/tests.yml), so a green run there means the tests passed on the version RDS runs.
 ServerpodConfig Function(ServerpodConfig)? get testDatabase {
   final port = int.tryParse(Platform.environment['LCM_TEST_PG_PORT'] ?? '');
-  if (port == null) return null;
+  if (port == null) {
+    _requireLocalPostgres();
+    return null;
+  }
   return (config) => config.copyWith(
     database: PostgresDatabaseConfig(
       host: Platform.environment['LCM_TEST_PG_HOST'] ?? 'localhost',
@@ -31,6 +38,41 @@ ServerpodConfig Function(ServerpodConfig)? get testDatabase {
       name: config.database?.name ?? 'lcm_test',
     ),
   );
+}
+
+var _localPostgresAnswered = false;
+
+/// Stops a test file before it starts when nothing listens on the port config/test.yaml names, with a sentence
+/// that says what to run. Without this the run ends in a bare "connection refused" for every test.
+void _requireLocalPostgres() {
+  if (_localPostgresAnswered) return;
+  final port = _portInTestConfig();
+  try {
+    RawSynchronousSocket.connectSync('localhost', port).closeSync();
+  } on SocketException {
+    throw StateError(
+      'PostgreSQL $productionPostgresMajor is not running on port $port. Run the tests with '
+      '"bash tool/postgres18.sh test": it starts PostgreSQL $productionPostgresMajor, runs dart test and stops it.',
+    );
+  }
+  _localPostgresAnswered = true;
+}
+
+/// The "port:" under "database:" in config/test.yaml, the file Serverpod reads for a test run.
+int _portInTestConfig() {
+  var inDatabase = false;
+  for (final line in File('config/test.yaml').readAsLinesSync()) {
+    if (line.startsWith('database:')) {
+      inDatabase = true;
+    } else if (line.isNotEmpty &&
+        !line.startsWith(' ') &&
+        !line.startsWith('#')) {
+      inDatabase = false;
+    } else if (inDatabase && line.trim().startsWith('port:')) {
+      return int.parse(line.trim().substring('port:'.length).trim());
+    }
+  }
+  throw StateError('config/test.yaml names no database port.');
 }
 
 /// A student row plus a session builder whose calls arrive signed in as that student.
@@ -49,10 +91,16 @@ var _counter = 0;
 String newUserId() => const Uuid().v4();
 
 /// Calls made with this builder arrive as the Keycloak user [userId], as if their token had been verified.
-TestSessionBuilder signedInAs(TestSessionBuilder builder, String userId) =>
-    builder.copyWith(
-      authentication: AuthenticationOverride.authenticationInfo(userId, {}),
-    );
+/// [roles] are the Keycloak realm roles the token would carry (lcm-developer is the one LCM reads).
+TestSessionBuilder signedInAs(
+  TestSessionBuilder builder,
+  String userId, {
+  Set<String> roles = const {},
+}) => builder.copyWith(
+  authentication: AuthenticationOverride.authenticationInfo(userId, {
+    for (final role in roles) Scope(role),
+  }),
+);
 
 /// The college every test student joins unless a test makes another.
 Future<College> lander(Session session) async {
@@ -85,6 +133,31 @@ Future<TestStudent> makeStudent(
     ),
   );
   return TestStudent(row, signedInAs(builder, userId));
+}
+
+/// Gives [student] a role in LCM's own table (key one) and, when [withToken], calls that carry Keycloak's
+/// lcm-developer role (key two). Returns the student as they now are.
+Future<TestStudent> promote(
+  TestSessionBuilder builder,
+  TestStudent student,
+  StudentRole role, {
+  bool withToken = true,
+}) async {
+  final row = (await Student.db.updateById(
+    builder.build(),
+    student.id,
+    columnValues: (t) => [t.role(role)],
+  ))!;
+  return TestStudent(
+    row,
+    signedInAs(
+      builder,
+      row.keycloakUserId.uuid,
+      roles: role == StudentRole.developer && withToken
+          ? const {'lcm-developer'}
+          : const {},
+    ),
+  );
 }
 
 /// A second college, for the tests that check one college cannot see another's things.

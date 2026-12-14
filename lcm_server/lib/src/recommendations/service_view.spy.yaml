@@ -1,0 +1,18 @@
+# One student's view of one service on one day, so a view scores at most once a day and the owner's dashboard can
+# count views per day. The same shape as listing_view: at most one row per student per service per day.
+# Server only: the app never receives this row; the owner's dashboard gets counts instead.
+class: ServiceView
+table: service_view
+serverOnly: true
+fields:
+  studentId: int, relation(parent=student, onDelete=NoAction), column=student_id
+  serviceId: int, relation(parent=service, onDelete=NoAction), column=service_id
+  # The UTC day of the view, at midnight.
+  viewedOn: DateTime, column=viewed_on
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  service_view_day_idx:
+    fields: studentId, serviceId, viewedOn
+    unique: true
+  service_view_service_id_idx:
+    fields: serviceId

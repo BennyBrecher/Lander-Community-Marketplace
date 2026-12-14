@@ -11,13 +11,17 @@ import '../photos/photos_service.dart';
 import '../recommendations/recommendations_service.dart';
 import '../requests/requests_service.dart';
 import '../shared/rule_failure.dart';
+import '../settings/settings_registry.dart';
+import '../settings/settings_service.dart';
 import '../shared/schema_extras.dart';
+import 'categories_service.dart';
 import 'listing_rows.dart';
 
 const maxTitleLength = 80;
 const maxDescriptionLength = 2000;
 
-/// An unlisted listing is deleted this long after it was unlisted (SDD 5.5).
+/// By default an unlisted listing is deleted this long after it was unlisted (SDD 5.5). The value in force is
+/// the Rules page's "Keeping an unlisted post" (settings/settings_registry.dart).
 const unlistedRetention = Duration(days: 30);
 
 class ListingsService implements ConversationContextSource {
@@ -28,15 +32,19 @@ class ListingsService implements ConversationContextSource {
   static const _photos = PhotosService();
   static const _notifications = NotificationsService();
   static const _recommendations = RecommendationsService();
+  static const _settings = SettingsService();
+  static const _categories = CategoriesService();
   static const _createOperation = 'createListing';
 
-  /// The whole shared taxonomy, in home-page order.
+  /// The whole shared taxonomy, in home-page order. Retired categories are included and flagged: the app
+  /// still needs their names for the posts filed under them, and offers them for nothing new.
   Future<List<CategoryView>> categories(Session session) async {
     await SchemaExtras.ensure(session);
     final rows = await Category.db.find(
       session,
       orderByList: (t) => [t.sortOrder.asc(), t.id.asc()],
     );
+    final closed = CategoriesService.closedIds(rows);
     return [
       for (final row in rows)
         CategoryView(
@@ -47,6 +55,7 @@ class ListingsService implements ConversationContextSource {
           name: row.name,
           sortOrder: row.sortOrder,
           freeOnly: row.freeOnly,
+          retired: closed.contains(row.id),
         ),
     ];
   }
@@ -65,6 +74,11 @@ class ListingsService implements ConversationContextSource {
   ) async {
     _requests.checkRequestId(requestId);
     final checked = await _check(session, draft);
+    await _categories.checkOffered(
+      session,
+      checked.category,
+      field: 'categorySlug',
+    );
 
     try {
       return await session.db.transaction((tx) async {
@@ -235,14 +249,15 @@ class ListingsService implements ConversationContextSource {
     int listingId,
   ) async {
     final listing = await Listing.db.findById(session, listingId);
-    if (listing == null || listing.collegeId != viewer.collegeId) {
+    if (listing == null || listing.collegeId != viewer.marketCollegeId) {
       throw RuleFailure.forbidden();
     }
     final isMine = listing.sellerId == viewer.id;
     if (listing.status == ListingStatus.unbrowsable && !isMine) {
       return ListingResult(outcome: successOutcome(), unavailable: true);
     }
-    if (!isMine) {
+    // A developer browsing another college leaves no trace in it: no view row, no interest points.
+    if (!isMine && !viewer.isViewingAnotherCollege) {
       await _recommendations.recordView(
         session,
         studentId: viewer.id!,
@@ -340,6 +355,14 @@ class ListingsService implements ConversationContextSource {
       if (listing.status != ListingStatus.available) {
         throw RuleFailure.forbidden('This listing was unlisted.');
       }
+      // A listing may stay in a category that was retired after it was posted; it may not move into one.
+      if (checked.category.id != listing.categoryId) {
+        await _categories.checkOffered(
+          session,
+          checked.category,
+          field: 'categorySlug',
+        );
+      }
       final auction = await Auction.db.findFirstRow(
         session,
         where: (t) => t.listingId.equals(listingId),
@@ -410,13 +433,98 @@ class ListingsService implements ConversationContextSource {
     return _detailOf(session, seller, updated);
   }
 
-  /// The Delete control: the listing becomes unbrowsable at once and is deleted 30 days later (SDD 4.4, TB3).
+  /// The Delete control: the listing becomes unbrowsable at once and is deleted 30 days later by default (SDD 4.4,
+  /// TB3; the Rules page can change the number).
   /// An auction with an accepted bid cannot be unlisted; one without bids is canceled and its followers told.
   /// Unlisting twice is harmless. Returns the notifications that were saved, for pushing after the commit.
-  Future<void> delist(Session session, Student seller, int listingId) async {
+  Future<void> delist(Session session, Student seller, int listingId) =>
+      _delist(session, listingId, seller: seller);
+
+  /// The dashboard's take-down: the same unlisting, by a developer instead of the seller. The auction rule
+  /// is unchanged. [inSameTransaction] runs after the listing is unlisted and before the commit, so the
+  /// dashboard's audit line is saved with the change or not at all. Returns the listing as it was found.
+  Future<Listing> delistAsStaff(
+    Session session,
+    int listingId, {
+    required Future<void> Function(Transaction tx, Listing listing)
+    inSameTransaction,
+  }) async {
+    late Listing found;
+    await _delist(
+      session,
+      listingId,
+      inSameTransaction: (tx, listing) {
+        found = listing;
+        return inSameTransaction(tx, listing);
+      },
+    );
+    return found;
+  }
+
+  /// Puts an unlisted listing back on the board (dashboard only). An auction listing is not restored: its
+  /// auction was canceled when it was unlisted, and a canceled auction does not reopen.
+  Future<Listing> restoreAsStaff(
+    Session session,
+    int listingId, {
+    required Future<void> Function(Transaction tx, Listing listing)
+    inSameTransaction,
+  }) => session.db.transaction((tx) async {
+    final listing = await Listing.db.findById(
+      session,
+      listingId,
+      transaction: tx,
+      lockMode: LockMode.forUpdate,
+    );
+    if (listing == null) throw RuleFailure.forbidden();
+    if (listing.status == ListingStatus.available) return listing;
+    if (listing.saleFormat == SaleFormat.auction) {
+      throw RuleFailure.forbidden(
+        'An unlisted auction cannot be restored: its auction was canceled. '
+        'The seller can post it again.',
+      );
+    }
+    final restored = await Listing.db.updateRow(
+      session,
+      listing.copyWith(
+        status: ListingStatus.available,
+        unlistedAt: null,
+        deleteAfter: null,
+        updatedAt: DateTime.now().toUtc(),
+      ),
+      columns: (t) => [t.status, t.unlistedAt, t.deleteAfter, t.updatedAt],
+      transaction: tx,
+    );
+    await inSameTransaction(tx, restored);
+    return restored;
+  });
+
+  /// Unlists one listing. With [seller], only their own (the student's Delete); without, any (the dashboard).
+  Future<void> _delist(
+    Session session,
+    int listingId, {
+    Student? seller,
+    Future<void> Function(Transaction tx, Listing listing)? inSameTransaction,
+  }) async {
+    final retention = await _settings.days(
+      session,
+      SettingKeys.unlistedRetentionDays,
+    );
     final saved = await session.db.transaction((tx) async {
-      final listing = await _lockOwn(session, tx, seller, listingId);
+      final Listing listing;
+      if (seller != null) {
+        listing = await _lockOwn(session, tx, seller, listingId);
+      } else {
+        final found = await Listing.db.findById(
+          session,
+          listingId,
+          transaction: tx,
+          lockMode: LockMode.forUpdate,
+        );
+        if (found == null) throw RuleFailure.forbidden();
+        listing = found;
+      }
       if (listing.status == ListingStatus.unbrowsable) {
+        await inSameTransaction?.call(tx, listing);
         return const <Notification>[];
       }
 
@@ -443,19 +551,20 @@ class ListingsService implements ConversationContextSource {
           session,
           tx,
           auctionId: auction.id!,
-          sellerId: seller.id!,
+          sellerId: listing.sellerId,
         );
       }
-      await Listing.db.updateRow(
+      final unlisted = await Listing.db.updateRow(
         session,
         listing.copyWith(
           status: ListingStatus.unbrowsable,
           unlistedAt: now,
-          deleteAfter: now.add(unlistedRetention),
+          deleteAfter: now.add(retention),
           updatedAt: now,
         ),
         transaction: tx,
       );
+      await inSameTransaction?.call(tx, unlisted);
       return notifications;
     });
     for (final notification in saved) {
