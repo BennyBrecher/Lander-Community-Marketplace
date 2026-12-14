@@ -121,6 +121,9 @@ jobs:
           file: lcm_server/Dockerfile
           platforms: linux/arm64
           push: true
+          # Written into the image so the developer dashboard can say which build is running.
+          build-args: |
+            LCM_COMMIT=${{ github.sha }}
           tags: |
             ${{ env.IMAGE_PREFIX }}/lcm-server:latest
             ${{ env.IMAGE_PREFIX }}/lcm-server:${{ github.sha }}
