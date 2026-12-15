@@ -1,0 +1,5 @@
+# One student a seller may name as the buyer of their listing.
+class: SaleCandidate
+fields:
+  studentId: int
+  username: String

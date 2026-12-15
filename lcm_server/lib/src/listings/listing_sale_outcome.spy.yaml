@@ -1,0 +1,10 @@
+# What became of a listing, as its seller said when taking it down or afterwards (listing.sale_outcome).
+enum: ListingSaleOutcome
+serialized: byName
+values:
+  # Sold to a student who chatted with the seller about it; listing.sold_to_id names them. For an auction: handed
+  # over to its winner.
+  - sold_to_student
+  # Sold, but not to anyone on that list.
+  - sold_to_someone_else
+  - did_not_sell

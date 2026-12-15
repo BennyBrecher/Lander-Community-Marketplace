@@ -12,6 +12,7 @@ import '../demo/demo_service.dart';
 import '../generated/protocol.dart';
 import '../listings/categories_service.dart';
 import '../operations/ops_service.dart';
+import '../ratings/ratings_service.dart';
 import '../settings/settings_service.dart';
 import '../shared/guard.dart';
 import '../shared/rule_failure.dart';
@@ -27,6 +28,7 @@ class AdminEndpoint extends Endpoint {
   static const _settings = SettingsService();
   static const _categories = CategoriesService();
   static const _activity = ActivityService();
+  static const _ratings = RatingsService();
 
   /// The demo college's service; a test replaces it with one that holds a few rows.
   static DemoService demo = const DemoService();
@@ -566,6 +568,81 @@ class AdminEndpoint extends Endpoint {
       reason: reason,
     );
   });
+
+  // -------------------------------------------------------------------------------------------------------
+  // Ratings (staff and developers)
+  // -------------------------------------------------------------------------------------------------------
+
+  /// Ratings with who wrote them, one page of at most 50 from [offset] (none or 0 for the first page, 50 for the next):
+  /// open reports first, then the newest, with how many match in all. Staff see their own college; a developer
+  /// sees every college, or [collegeId]. [filter] is all (null), reported (an open report) or removed.
+  Future<AdminRatingsResult> findRatings(
+    Session session, {
+    int? collegeId,
+    RatingFilter? filter,
+    int? offset,
+  }) => guard(
+    session,
+    'findRatings',
+    onFailure: (outcome) => AdminRatingsResult(outcome: outcome, ratings: []),
+    body: () async {
+      final viewer = await _gate.staff(session);
+      final found = await _ratings.staffList(
+        session,
+        viewer: viewer,
+        developer: viewer.role == StudentRole.developer,
+        collegeId: collegeId,
+        filter: filter,
+        offset: offset ?? 0,
+      );
+      return AdminRatingsResult(
+        outcome: successOutcome(),
+        ratings: found.rows,
+        total: found.total,
+      );
+    },
+  );
+
+  /// Removes a rating: it is no longer shown or counted, its writer is told, and they cannot rate that service
+  /// or student again. Needs a [reason] of 3 to 300 characters, which the log keeps.
+  Future<ActionResult> removeRating(
+    Session session,
+    int ratingId,
+    String reason,
+  ) => _write(session, 'removeRating', () async {
+    final actor = await _gate.staff(session);
+    await _ratings.remove(
+      session,
+      actor: actor,
+      developer: actor.role == StudentRole.developer,
+      ratingId: ratingId,
+      reason: reason,
+    );
+  });
+
+  /// Puts a removed rating back as it was.
+  Future<ActionResult> restoreRating(Session session, int ratingId) =>
+      _write(session, 'restoreRating', () async {
+        final actor = await _gate.staff(session);
+        await _ratings.restore(
+          session,
+          actor: actor,
+          developer: actor.role == StudentRole.developer,
+          ratingId: ratingId,
+        );
+      });
+
+  /// Keeps a reported rating as it is and clears its report.
+  Future<ActionResult> keepRating(Session session, int ratingId) =>
+      _write(session, 'keepRating', () async {
+        final actor = await _gate.staff(session);
+        await _ratings.keep(
+          session,
+          actor: actor,
+          developer: actor.role == StudentRole.developer,
+          ratingId: ratingId,
+        );
+      });
 
   // -------------------------------------------------------------------------------------------------------
   // Sign-ins in Keycloak (developer)

@@ -6,6 +6,7 @@ import '../../../core/backend/server_outcome.dart';
 import '../../../core/backend/sign_in_gateway.dart';
 import '../../../core/demo/outcome.dart';
 import 'account.dart';
+import 'ratings.dart';
 import 'server_session.dart';
 import 'tenants.dart';
 
@@ -33,6 +34,7 @@ class ServerpodProfileService implements ProfileService {
           onboarded: view.onboardingCompletedAt != null,
           collegeName: view.collegeName,
           viewingCollegeName: view.viewingCollegeName,
+          rating: RatingSummary.fromTotals(view.ratingSum, view.ratingCount),
         );
       case NotAllowed(:final String reason):
         return ProfileRefused(reason);

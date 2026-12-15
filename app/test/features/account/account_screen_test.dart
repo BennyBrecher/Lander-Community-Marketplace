@@ -101,7 +101,8 @@ void main() {
     await openAccount(tester, stored: <String, Object>{savedListingIdsKeyFor(demoStudentId): <String>['t3', 'e1']});
     final ProviderContainer c = containerOf(tester);
     final String me = c.read(currentStudentProvider).id;
-    final int mine = c.read(allListingsProvider).where((Listing l) => l.seller.id == me).length;
+    // The listings that are up: a taken-down one (the practice sale) is listed under them but not counted.
+    final int mine = c.read(allListingsProvider).where((Listing l) => l.seller.id == me && l.isAvailable).length;
     expect(mine, greaterThan(0), reason: 'the demo student owns listings');
     expect(find.descendant(of: find.byKey(const Key('account-stat-listings')), matching: find.text('$mine')),
         findsOneWidget);
@@ -115,7 +116,9 @@ void main() {
     await openAccount(tester);
     final ProviderContainer c = containerOf(tester);
     final String me = c.read(currentStudentProvider).id;
-    final List<Listing> mine = c.read(allListingsProvider).where((Listing l) => l.seller.id == me).toList();
+    // The ones that are up (a taken-down one has its own row, with its sale: sale_ratings_test.dart).
+    final List<Listing> mine =
+        c.read(allListingsProvider).where((Listing l) => l.seller.id == me && l.isAvailable).toList();
     for (final Listing l in mine) {
       await scrollAccountTo(tester, find.byKey(Key('account-listing-${l.id}')));
       expect(find.byKey(Key('account-listing-${l.id}')), findsOneWidget);

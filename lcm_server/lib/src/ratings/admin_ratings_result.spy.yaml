@@ -1,0 +1,7 @@
+# The answer of findRatings: one page of at most 50 rows from the asked offset, open reports first, then newest,
+# with how many match in all.
+class: AdminRatingsResult
+fields:
+  outcome: Outcome
+  ratings: List<AdminRatingRow>
+  total: int, default=0

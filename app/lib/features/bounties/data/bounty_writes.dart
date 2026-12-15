@@ -23,6 +23,7 @@ import '../../auth/data/account.dart';
 import '../../auth/data/ratings.dart';
 import '../../auth/data/session.dart';
 import '../../notifications/data/notifications_repository.dart';
+import '../../notifications/data/rating_notifications.dart';
 import '../../settings/data/notification_settings.dart';
 import 'bounties_providers.dart';
 import 'bounty.dart';
@@ -32,6 +33,15 @@ import 'simulated_claims.dart';
 /// The field names the settle outcome files its sentences under.
 const String settleClaimantField = 'claimant';
 const String settleStarsField = 'stars';
+const String settleTextField = 'body';
+
+/// What the settle page says when staff removed the requester's earlier rating of the chosen student: the settle goes
+/// through, but no rating is added (the server answers the same and throws nothing). [reason] is staff's.
+String settleRatingRemovedWords(String name, String? reason) {
+  final String why = (reason ?? '').trim();
+  final String said = why.isEmpty ? '' : ' Their reason: ${RegExp(r'[.!?]$').hasMatch(why) ? why : '$why.'}';
+  return 'Staff removed your earlier rating of $name, so settling adds no rating.$said';
+}
 
 class BountyWrites {
   BountyWrites(this._ref);
@@ -169,9 +179,13 @@ class BountyWrites {
   }
 
   /// Settles the post [id] with [claimantId], one of the students who claimed it, and gives them [stars] (1 to 5)
-  /// (SRS 3.7, Settle A Bounty: "The LFL post is immediately changed to 'Unbrowsable' and the User's ratings are
-  /// updated as well"). The post leaves the board at once, and the student who helped is told.
-  Outcome settle(String id, {required String? claimantId, required int? stars}) {
+  /// and, if the requester wrote any, [body] (at most 300 characters) (SRS 3.7, Settle A Bounty: "The LFL post is
+  /// immediately changed to 'Unbrowsable' and the User's ratings are updated as well"). One voice (rules approved
+  /// 2026-12-14): a requester who rated that student before replaces their earlier rating; one whose earlier rating
+  /// staff removed cannot rate them again, so the settle goes through with no rating added (no stars are needed
+  /// then, and the removed rating stays removed). The post leaves the board at once, and the student who helped is
+  /// told that it was settled with them, and how they were rated.
+  Outcome settle(String id, {required String? claimantId, required int? stars, String? body}) {
     final Failed? down = _networkFailure;
     if (down != null) return down;
     final Account? me = _me;
@@ -182,10 +196,14 @@ class BountyWrites {
     if (b.status == BountyStatus.takenDown) {
       return const NotAllowed('This request was taken down, so it cannot be settled.');
     }
+    // No rating can be added for a student whose earlier rating from this requester staff removed.
+    final RatingsStore ratings = _ref.read(ratingsStoreProvider.notifier);
+    final bool removed = claimantId != null && ratings.isRemoved(me.id, claimantId);
     final Map<String, String> problems = <String, String>{
       if (claimantId == null || !b.claimedBy(claimantId)) settleClaimantField: 'Choose the student who helped you.',
-      if (stars == null || stars < lowestStars || stars > highestStars)
+      if (!removed && (stars == null || stars < lowestStars || stars > highestStars))
         settleStarsField: 'Choose how many stars to give, from 1 to 5.',
+      if (ratingTextLength(body ?? '') > ratingTextMax) settleTextField: 'Keep the text to $ratingTextMax characters.',
     };
     if (problems.isNotEmpty) return Invalid(problems);
     final BountyClaim helper = b.claims.firstWhere((BountyClaim c) => c.claimantId == claimantId);
@@ -195,23 +213,34 @@ class BountyWrites {
         status: BountyStatus.settled,
         settledWithId: helper.claimantId,
         settledWithName: helper.claimantName,
-        stars: stars,
+        stars: removed ? null : stars,
         closedAt: now,
       ),
     );
-    _ref
-        .read(ratingsStoreProvider.notifier)
-        .add(Rating(raterId: me.id, ratedId: helper.claimantId, stars: stars!, bountyId: id, at: now));
-    _ref
-        .read(notificationsStoreProvider.notifier)
-        .raise(
-          recipientId: helper.claimantId,
-          kind: NotificationKind.lookingFor,
-          title: '${me.displayName} settled their Looking For post with you',
-          body: '${b.title} · They rated you $stars out of 5 (${starWords[stars]}).',
-          route: RoutePaths.bounty(id),
-          actorId: me.id,
-        );
+    if (!removed) {
+      ratings.add(
+        Rating(
+          raterId: me.id,
+          ratedId: helper.claimantId,
+          stars: stars!,
+          bountyId: id,
+          at: now,
+          body: tidyRatingText(body),
+          basedOnTitle: b.title,
+        ),
+      );
+    }
+    final NotificationsStore notes = _ref.read(notificationsStoreProvider.notifier);
+    // That it was settled with them names the requester; the rating itself never says who wrote it (rule 6).
+    notes.raise(
+      recipientId: helper.claimantId,
+      kind: NotificationKind.lookingFor,
+      title: '${me.displayName} settled their Looking For post with you',
+      body: b.title,
+      route: RoutePaths.bounty(id),
+      actorId: me.id,
+    );
+    if (!removed) notes.studentRated(studentId: helper.claimantId, stars: stars!, postTitle: b.title);
     return Succeeded(id: id);
   }
 

@@ -11,6 +11,11 @@
 // calm line at the very top of the chat says so (not a label on every bubble). Since slice 5 the very top also gives
 // the other student's rating, when anyone has rated them (SRS 3.7: "the user's ratings will display their new
 // rating"; plan 2.5).
+//
+// In a chat about an item, a quiet banner under the subject chip tells the student who bought it that they may rate
+// its seller ("You bought this. Rate <seller>."), and shows their rating after (features/auth/presentation/
+// seller_rating_banner.dart). It shows nothing to anyone else. The ask to rate a seller opens the chat with the
+// rating sheet ([ConversationScreen.rateSellerOf]).
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
@@ -34,6 +39,7 @@ import '../../../core/widgets/rating_line.dart';
 import '../../../core/widgets/toast.dart';
 import '../../auth/data/people.dart';
 import '../../auth/data/ratings.dart';
+import '../../auth/presentation/seller_rating_banner.dart';
 import '../data/chat_message.dart';
 import '../data/conversation.dart';
 import '../data/messages_repository.dart';
@@ -41,9 +47,13 @@ import '../data/server_chat.dart';
 import 'message_someone.dart';
 
 class ConversationScreen extends ConsumerStatefulWidget {
-  const ConversationScreen({required this.conversationId, super.key});
+  const ConversationScreen({required this.conversationId, this.rateSellerOf, super.key});
 
   final String conversationId;
+
+  /// The listing whose seller's rating sheet opens by itself, when the chat is about it and the student may rate
+  /// them (the ask to rate a seller leads here). Null opens nothing.
+  final String? rateSellerOf;
 
   @override
   ConsumerState<ConversationScreen> createState() => _ConversationScreenState();
@@ -55,6 +65,30 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
 
   /// Kept so the page can say "I am no longer on screen" when it closes (a widget may not read providers then).
   late final MessagesStore _store = ref.read(messagesStoreProvider.notifier);
+
+  /// The buyer's banner under the subject chip, and its height as last drawn (0 while it shows nothing), so the
+  /// messages can be scrolled clear of it.
+  final GlobalKey _bannerBox = GlobalKey();
+  double _bannerHeight = 0;
+
+  /// The message box and Send at the bottom, and their height as last drawn with the room under them, so the
+  /// banner's toast ("Rating saved.") floats clear of them.
+  final GlobalKey _composerBox = GlobalKey();
+  double _composerHeight = 0;
+
+  /// Reads the banner's and the message box's drawn heights once this frame is laid out, and makes room for them if
+  /// they changed.
+  void _measureBanner() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final double height = _bannerBox.currentContext?.size?.height ?? 0;
+        final double composer = _composerBox.currentContext?.size?.height ?? 0;
+        if ((height - _bannerHeight).abs() > 0.5 || (composer - _composerHeight).abs() > 0.5) {
+          setState(() {
+            _bannerHeight = height;
+            _composerHeight = composer;
+          });
+        }
+      });
 
   @override
   void initState() {
@@ -150,6 +184,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     final bool simulated = isSimulatedPerson(chat.peerId);
     final bool repliesOn = ref.watch(simulatedStudentsProvider);
     final RatingSummary? peerRating = ref.watch(ratingSummaryProvider(chat.peerId));
+    final bool aboutItem = chat.subject.kind == ChatSubjectKind.item;
+    if (aboutItem) _measureBanner();
 
     // The list is built bottom first (a "reversed" list), so it opens at the newest message and stays there as
     // new ones arrive. Item 0 is the newest message; the last item is the line at the top of the chat.
@@ -186,6 +222,24 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
               ),
             ),
           ),
+          // The buyer's banner, under the chip: nothing at all for anyone who did not buy the item.
+          if (aboutItem)
+            Positioned(
+              top: subjectRowBottom,
+              left: 0,
+              right: 0,
+              child: KeyedSubtree(
+                key: _bannerBox,
+                child: SellerRatingBanner(
+                  listingId: chat.subject.id,
+                  keyPrefix: 'chat-seller-rating',
+                  openRating: widget.rateSellerOf == chat.subject.id,
+                  padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s4, AppSpace.gutter, 0),
+                  // Its toast floats a little above the message box and Send (and the keyboard, when it is up).
+                  toastGap: _composerHeight + keyboard + AppSpace.s8 - safe.bottom,
+                ),
+              ),
+            ),
         ],
         appBar: LcmGlassHeader(
           title: chat.peerName,
@@ -242,11 +296,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                         ),
                       ),
                     ),
-                  SliverPadding(padding: EdgeInsets.only(top: subjectRowBottom + AppSpace.s8)),
+                  SliverPadding(padding: EdgeInsets.only(top: subjectRowBottom + _bannerHeight + AppSpace.s8)),
                 ],
               ),
             ),
             _Composer(
+              key: _composerBox,
               controller: _text,
               focus: _focus,
               bottomGap: (keyboard > 0 ? 0 : safe.bottom) + AppSpace.s8,
@@ -497,6 +552,7 @@ class _Composer extends StatelessWidget {
     required this.bottomGap,
     required this.onChanged,
     required this.onSend,
+    super.key,
   });
 
   final TextEditingController controller;

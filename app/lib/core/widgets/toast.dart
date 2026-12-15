@@ -8,6 +8,7 @@
 // stock icon in front of the words, and greys its button. This one floats above the tab bar, carries words only,
 // and colours its one button the way every text button on glass is coloured.
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
@@ -17,13 +18,33 @@ import '../theme/app_tokens.dart';
 /// The shortest time a toast may stay.
 const Duration toastMinimum = Duration(seconds: 4);
 
+/// The [showLcmToast] `bottomGap` for a page with no tab bar under it (a pushed page, a service's page, a
+/// dashboard): the toast sits low, just above the home bar's strip, and not up where a tab bar would be, over what
+/// was just done.
+const double toastGapWithoutTabBar = AppSpace.s16;
+
+/// The widest a toast grows in a laptop-width window (from [AppDesk.from] points wide): a short pill in the middle
+/// of the window's foot, never a bar as wide as the window.
+const double toastDeskWidth = 520;
+
+/// How far above the window's bottom edge a toast floats in a laptop-width window, on a page with no tab bar.
+const double toastDeskGap = AppSpace.s32;
+
+/// About how much of the bottom of a page a low toast takes (a one-line toast and a little room above it): a page
+/// keeps what was just done that far above its bottom edge, so the toast saying so does not sit on it.
+const double toastRoom = AppMetrics.minTapTarget + AppSpace.s16;
+
 /// Shows [message]. [actionLabel] and [onAction] add one text button, such as "Undo". Returns a function that
 /// takes the toast away early.
 ///
-/// On a phone the toast is as wide as the screen less a margin, and floats above the tab bar. A page laid out for a
-/// desktop window (the dashboards' desktop layout) passes [maxWidth], which keeps the toast that narrow in the
-/// middle of the window, and [bottomGap], how far above the window's bottom edge it floats where there is no tab
-/// bar to clear.
+/// On a phone the toast is as wide as the screen less a margin, and floats above the tab bar. A page with no tab bar
+/// passes [bottomGap], how far above the bottom edge (and the home bar's strip) it floats instead:
+/// [toastGapWithoutTabBar] on a phone. [maxWidth] keeps the toast that narrow in the middle of the window.
+///
+/// In a laptop-width window every toast is drawn as the dashboards' are: at most [toastDeskWidth] wide, in the middle
+/// of the window, and low ([toastDeskGap] up, or the [bottomGap] asked for when that is more) on a page that passes
+/// [bottomGap]. A page that passes none (one with a tab bar, or with a bar of its own at the bottom) still keeps it
+/// just above the bar. The phone is as it was.
 VoidCallback showLcmToast(
   BuildContext context, {
   required String message,
@@ -37,7 +58,10 @@ VoidCallback showLcmToast(
   assert(duration >= toastMinimum, 'A toast stays at least ${toastMinimum.inSeconds} seconds.');
   final GlassScheme room = scheme ?? GlassSchemeScope.of(context);
   // An "overlay" is the layer above every page; an OverlayEntry is one thing placed on it.
-  final OverlayState overlay = Overlay.of(context, rootOverlay: true);
+  // A page that has just been left hands in its navigator's own place, which has no overlay above it: the
+  // navigator's is the same layer.
+  final OverlayState overlay =
+      Overlay.maybeOf(context, rootOverlay: true) ?? Navigator.of(context, rootNavigator: true).overlay!;
   final GlobalKey<_ToastState> key = GlobalKey<_ToastState>();
   late final OverlayEntry entry;
   bool gone = false;
@@ -131,15 +155,21 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
     final Animation<double> eased = CurvedAnimation(parent: _controller, curve: AppMotion.moveCurve);
     final bool hasAction = widget.actionLabel != null && widget.onAction != null;
 
+    // A laptop-width window: the dashboards' toast, narrow and low, wherever it was asked for.
+    final bool desk = MediaQuery.sizeOf(context).width >= AppDesk.from;
+    final double? gap = widget.bottomGap;
     // A width limit turns into a wider margin each side, which keeps the toast in the middle of the window.
-    final double? widest = widget.maxWidth;
+    final double? widest = widget.maxWidth ?? (desk ? toastDeskWidth : null);
     final double spare = widest == null ? 0 : (MediaQuery.sizeOf(context).width - widest) / 2;
     final double side = spare > AppSpace.chromeInset ? spare : AppSpace.chromeInset;
     return Positioned(
       left: side,
       right: side,
       // Above the tab bar, never over it.
-      bottom: MediaQuery.paddingOf(context).bottom + (widget.bottomGap ?? AppMetrics.contentBottomAllowance),
+      // In a laptop's window a toast that may sit low sits as low as the dashboards' do, but never lower than its
+      // page asked (a chat keeps it above the message box).
+      bottom: MediaQuery.paddingOf(context).bottom +
+          (gap == null ? AppMetrics.contentBottomAllowance : (desk ? math.max(gap, toastDeskGap) : gap)),
       child: AnimatedBuilder(
         animation: eased,
         builder: (BuildContext context, Widget? toast) => Opacity(
@@ -147,57 +177,62 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
           // It rises 12 points as it arrives; with Reduce Motion on it only fades.
           child: Transform.translate(offset: Offset(0, still ? 0 : 12 * (1 - eased.value)), child: toast),
         ),
-        child: GlassSchemeScope(
-          scheme: widget.scheme,
-          child: Semantics(
-            liveRegion: true, // VoiceOver reads it out when it appears
-            child: LcmGlassSurface(
-              key: const Key('toast'),
-              tier: GlassTier.field,
-              radius: lcmPillRadius,
-              padding: EdgeInsets.only(
-                left: AppSpace.s20,
-                right: hasAction ? AppSpace.s8 : AppSpace.s20,
-                top: AppSpace.s4,
-                bottom: AppSpace.s4,
-              ),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: AppSpace.s12),
-                      child: Text(
-                        widget.message,
-                        style: AppType.subheadStrong.copyWith(color: lcmOnGlass(widget.scheme)),
+        // A toast with no button has nothing to press, so presses go through it to what is under it: a toast shown low
+        // on a page with no tab bar may still be up when the next page, with its tab bar, slides in under it.
+        child: IgnorePointer(
+          ignoring: !hasAction,
+          child: GlassSchemeScope(
+            scheme: widget.scheme,
+            child: Semantics(
+              liveRegion: true, // VoiceOver reads it out when it appears
+              child: LcmGlassSurface(
+                key: const Key('toast'),
+                tier: GlassTier.field,
+                radius: lcmPillRadius,
+                padding: EdgeInsets.only(
+                  left: AppSpace.s20,
+                  right: hasAction ? AppSpace.s8 : AppSpace.s20,
+                  top: AppSpace.s4,
+                  bottom: AppSpace.s4,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: AppSpace.s12),
+                        child: Text(
+                          widget.message,
+                          style: AppType.subheadStrong.copyWith(color: lcmOnGlass(widget.scheme)),
+                        ),
                       ),
                     ),
-                  ),
-                  if (hasAction)
-                    Semantics(
-                      button: true,
-                      child: GestureDetector(
-                        key: const Key('toast-action'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          widget.onAction!();
-                          leave();
-                        },
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minHeight: AppMetrics.minTapTarget,
-                            minWidth: AppMetrics.minTapTarget + AppSpace.s16,
-                          ),
-                          child: Center(
-                            widthFactor: 1,
-                            child: Text(
-                              widget.actionLabel!,
-                              style: AppType.subheadStrong.copyWith(color: lcmToastAction(widget.scheme)),
+                    if (hasAction)
+                      Semantics(
+                        button: true,
+                        child: GestureDetector(
+                          key: const Key('toast-action'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () {
+                            widget.onAction!();
+                            leave();
+                          },
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minHeight: AppMetrics.minTapTarget,
+                              minWidth: AppMetrics.minTapTarget + AppSpace.s16,
+                            ),
+                            child: Center(
+                              widthFactor: 1,
+                              child: Text(
+                                widget.actionLabel!,
+                                style: AppType.subheadStrong.copyWith(color: lcmToastAction(widget.scheme)),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

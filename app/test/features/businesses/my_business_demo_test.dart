@@ -3,12 +3,14 @@
 // keeping every screen in step. No screen is built here: these are the answers the two layouts draw.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lcm/features/notifications/data/rating_notifications.dart';
 import 'package:lcm/core/demo/demo_clock.dart';
 import 'package:lcm/core/demo/demo_network.dart';
 import 'package:lcm/core/demo/outcome.dart';
 import 'package:lcm/core/router/route_paths.dart';
 import 'package:lcm/core/widgets/dashboard/dashboard_all_time.dart';
 import 'package:lcm/features/auth/data/demo_accounts.dart';
+import 'package:lcm/features/auth/data/demo_sales.dart';
 import 'package:lcm/features/auth/data/people.dart';
 import 'package:lcm/features/auth/data/session.dart';
 import 'package:lcm/features/businesses/data/business.dart';
@@ -106,25 +108,42 @@ void main() {
       );
     });
 
-    test('nobody else starts with a chat or a notification', () async {
+    test('the demo student starts with only his practice sale chats and no new notification; he was told his rating '
+        'was removed', () async {
       final ProviderContainer c = await _as(demoStudentId);
-      expect(c.read(chatArchiveProvider).isEmpty, isTrue);
-      expect(c.read(myNotificationsProvider), isEmpty);
+      // His chats about the listings of the practice sales (features/auth/data/demo_sales.dart), and nothing else.
+      expect(
+        c.read(chatArchiveProvider).all.map((Conversation k) => k.id).toSet(),
+        <String>{demoBoughtChatId, demoRatedSaleChatId, ...demoShelfChatIds},
+      );
+      expect(c.read(chatsTabCountProvider), 0);
+      // His notifications: staff removed his rating of Late Night Deli Run, and why; and the ask to rate the seller
+      // who named him as a buyer. Both read already.
+      expect(c.read(myNotificationsProvider).map((n) => n.title).toSet(), <String>{
+        ratingRemovedTitle,
+        saleAskTitle('Chaim Weinberg', demoBoughtListingTitle),
+      });
       expect(c.read(unreadNotificationCountProvider), 0);
     });
 
-    test('his Chat Archives hold the five chats, two of them unread, and his bell one new bookmark', () async {
+    test('his Chat Archives hold the five chats about his services and the one he wrote as a customer, two of them '
+        'unread; his bell one new bookmark and the ask to rate Fade Street', () async {
       final ProviderContainer c = await _as(demoOwnerId);
       expect(c.read(chatArchiveProvider).all.map((Conversation k) => k.id), <String>[
         'chat-demo-4',
         'chat-demo-3',
+        'chat-demo-6',
         'chat-demo-2',
         'chat-demo-1',
         'chat-demo-5',
       ]);
       expect(c.read(chatsTabCountProvider), 2);
-      expect(c.read(unreadNotificationCountProvider), 1);
+      expect(c.read(unreadNotificationCountProvider), 2);
       expect(c.read(myNotificationsProvider).first.title, 'Eitan Roth bookmarked your service');
+      expect(c.read(myNotificationsProvider).where((n) => !n.read).map((n) => n.title), <String>[
+        'Eitan Roth bookmarked your service',
+        'How was Fade Street?',
+      ]);
     });
   });
 
@@ -431,12 +450,13 @@ void main() {
         MyNeedKind.unlisted,
         MyNeedKind.waiting,
       ]);
+      // Each sentence keeps its last two words together (a non-breaking space), so its last word never stands alone.
       expect(<String>[for (final MyNeed n in needs) n.words], <String>[
-        'Eitan Roth is waiting for your reply about Dorm Room Haircuts.',
-        'Chaim Weinberg is waiting for your reply about Dorm Room Haircuts.',
-        'Haircuts at Your Door was not approved: You already have a service like this one.',
-        'Finals Week Coffee Runs is unlisted: 18 days left, then it is deleted for good.',
-        'Suit Pressing Before Shabbos: college staff are reviewing it. Nothing to do.',
+        'Eitan Roth is waiting for your reply about Dorm Room\u00A0Haircuts.',
+        'Chaim Weinberg is waiting for your reply about Dorm Room\u00A0Haircuts.',
+        'Haircuts at Your Door was not approved: You already have a service like this\u00A0one.',
+        'Finals Week Coffee Runs is unlisted: 18 days left, then it is deleted for\u00A0good.',
+        'Suit Pressing Before Shabbos: college staff are reviewing it. Nothing to\u00A0do.',
       ]);
       expect(<bool>[for (final MyNeed n in needs) n.hasAction], <bool>[true, true, true, false, false]);
       expect(needs.first.chat!.conversationId, 'chat-demo-4');

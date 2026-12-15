@@ -20,6 +20,8 @@ import 'package:lcm_server/src/generated/listings/category_kind.dart'
     as _izly8xon;
 import 'package:lcm_server/src/generated/listings/listing_draft.dart'
     as _i950qowi;
+import 'package:lcm_server/src/generated/listings/listing_sale_outcome.dart'
+    as _ig8cjt8p;
 import 'package:lcm_server/src/generated/listings/listing_sort.dart'
     as _ilml4fg6;
 import 'package:lcm_server/src/generated/listings/listing_status.dart'
@@ -30,6 +32,8 @@ import 'package:lcm_server/src/generated/messaging/conversation_context_kind.dar
     as _itgp06ic;
 import 'package:lcm_server/src/generated/notifications/notification_kind.dart'
     as _iayfgna3;
+import 'package:lcm_server/src/generated/ratings/rating_filter.dart'
+    as _i5icaimb;
 import 'package:serverpod/serverpod.dart' as _is;
 import '../accounts/account_endpoint.dart' as _izzfgwyn;
 import '../admin/admin_endpoint.dart' as _ido5l6pj;
@@ -38,6 +42,7 @@ import '../listings/listings_endpoint.dart' as _irrnqcdl;
 import '../messaging/chat_endpoint.dart' as _i3s1ogsq;
 import '../notifications/notifications_endpoint.dart' as _iv7z3d3n;
 import '../operations/operations_endpoint.dart' as _i76b48cj;
+import '../ratings/ratings_endpoint.dart' as _iqlvx3y7;
 
 class Endpoints extends _is.EndpointDispatch {
   @override
@@ -88,6 +93,12 @@ class Endpoints extends _is.EndpointDispatch {
         ..initialize(
           server,
           'operations',
+          null,
+        ),
+      'ratings': _iqlvx3y7.RatingsEndpoint()
+        ..initialize(
+          server,
+          'ratings',
           null,
         ),
     };
@@ -844,6 +855,100 @@ class Endpoints extends _is.EndpointDispatch {
                     reason: params['reason'],
                   ),
         ),
+        'findRatings': _is.MethodConnector(
+          name: 'findRatings',
+          params: {
+            'collegeId': _is.ParameterDescription(
+              name: 'collegeId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+            'filter': _is.ParameterDescription(
+              name: 'filter',
+              type: _is.getType<_i5icaimb.RatingFilter?>(),
+              nullable: true,
+            ),
+            'offset': _is.ParameterDescription(
+              name: 'offset',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).findRatings(
+                    session,
+                    collegeId: params['collegeId'],
+                    filter: params['filter'],
+                    offset: params['offset'],
+                  ),
+        ),
+        'removeRating': _is.MethodConnector(
+          name: 'removeRating',
+          params: {
+            'ratingId': _is.ParameterDescription(
+              name: 'ratingId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'reason': _is.ParameterDescription(
+              name: 'reason',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).removeRating(
+                    session,
+                    params['ratingId'],
+                    params['reason'],
+                  ),
+        ),
+        'restoreRating': _is.MethodConnector(
+          name: 'restoreRating',
+          params: {
+            'ratingId': _is.ParameterDescription(
+              name: 'ratingId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).restoreRating(
+                    session,
+                    params['ratingId'],
+                  ),
+        ),
+        'keepRating': _is.MethodConnector(
+          name: 'keepRating',
+          params: {
+            'ratingId': _is.ParameterDescription(
+              name: 'ratingId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).keepRating(
+                    session,
+                    params['ratingId'],
+                  ),
+        ),
         'listLogins': _is.MethodConnector(
           name: 'listLogins',
           params: {
@@ -1383,6 +1488,16 @@ class Endpoints extends _is.EndpointDispatch {
               type: _is.getType<int>(),
               nullable: false,
             ),
+            'saleOutcome': _is.ParameterDescription(
+              name: 'saleOutcome',
+              type: _is.getType<_ig8cjt8p.ListingSaleOutcome?>(),
+              nullable: true,
+            ),
+            'buyerId': _is.ParameterDescription(
+              name: 'buyerId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
           },
           call:
               (
@@ -1392,6 +1507,87 @@ class Endpoints extends _is.EndpointDispatch {
                   .delistMyListing(
                     session,
                     params['listingId'],
+                    saleOutcome: params['saleOutcome'],
+                    buyerId: params['buyerId'],
+                  ),
+        ),
+        'getMySaleCandidates': _is.MethodConnector(
+          name: 'getMySaleCandidates',
+          params: {
+            'listingId': _is.ParameterDescription(
+              name: 'listingId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['listings'] as _irrnqcdl.ListingsEndpoint)
+                  .getMySaleCandidates(
+                    session,
+                    params['listingId'],
+                  ),
+        ),
+        'getMyListingSale': _is.MethodConnector(
+          name: 'getMyListingSale',
+          params: {
+            'listingId': _is.ParameterDescription(
+              name: 'listingId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['listings'] as _irrnqcdl.ListingsEndpoint)
+                  .getMyListingSale(
+                    session,
+                    params['listingId'],
+                  ),
+        ),
+        'listMyTakenDownListings': _is.MethodConnector(
+          name: 'listMyTakenDownListings',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['listings'] as _irrnqcdl.ListingsEndpoint)
+                  .listMyTakenDownListings(session),
+        ),
+        'setMyListingSale': _is.MethodConnector(
+          name: 'setMyListingSale',
+          params: {
+            'listingId': _is.ParameterDescription(
+              name: 'listingId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'outcome': _is.ParameterDescription(
+              name: 'outcome',
+              type: _is.getType<_ig8cjt8p.ListingSaleOutcome>(),
+              nullable: false,
+            ),
+            'buyerId': _is.ParameterDescription(
+              name: 'buyerId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['listings'] as _irrnqcdl.ListingsEndpoint)
+                  .setMyListingSale(
+                    session,
+                    params['listingId'],
+                    params['outcome'],
+                    buyerId: params['buyerId'],
                   ),
         ),
       },
@@ -1784,6 +1980,168 @@ class Endpoints extends _is.EndpointDispatch {
                         session,
                         params['passphrase'],
                       ),
+        ),
+      },
+    );
+    connectors['ratings'] = _is.EndpointConnector(
+      name: 'ratings',
+      endpoint: endpoints['ratings']!,
+      methodConnectors: {
+        'getServiceRatings': _is.MethodConnector(
+          name: 'getServiceRatings',
+          params: {
+            'serviceId': _is.ParameterDescription(
+              name: 'serviceId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'cursor': _is.ParameterDescription(
+              name: 'cursor',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'pageSize': _is.ParameterDescription(
+              name: 'pageSize',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['ratings'] as _iqlvx3y7.RatingsEndpoint)
+                  .getServiceRatings(
+                    session,
+                    params['serviceId'],
+                    cursor: params['cursor'],
+                    pageSize: params['pageSize'],
+                  ),
+        ),
+        'rateService': _is.MethodConnector(
+          name: 'rateService',
+          params: {
+            'serviceId': _is.ParameterDescription(
+              name: 'serviceId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'stars': _is.ParameterDescription(
+              name: 'stars',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'body': _is.ParameterDescription(
+              name: 'body',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['ratings'] as _iqlvx3y7.RatingsEndpoint)
+                  .rateService(
+                    session,
+                    params['serviceId'],
+                    params['stars'],
+                    body: params['body'],
+                  ),
+        ),
+        'rateListingSeller': _is.MethodConnector(
+          name: 'rateListingSeller',
+          params: {
+            'listingId': _is.ParameterDescription(
+              name: 'listingId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'stars': _is.ParameterDescription(
+              name: 'stars',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'body': _is.ParameterDescription(
+              name: 'body',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['ratings'] as _iqlvx3y7.RatingsEndpoint)
+                  .rateListingSeller(
+                    session,
+                    params['listingId'],
+                    params['stars'],
+                    body: params['body'],
+                  ),
+        ),
+        'getListingSellerRating': _is.MethodConnector(
+          name: 'getListingSellerRating',
+          params: {
+            'listingId': _is.ParameterDescription(
+              name: 'listingId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['ratings'] as _iqlvx3y7.RatingsEndpoint)
+                  .getListingSellerRating(
+                    session,
+                    params['listingId'],
+                  ),
+        ),
+        'getRatingsAboutMe': _is.MethodConnector(
+          name: 'getRatingsAboutMe',
+          params: {
+            'cursor': _is.ParameterDescription(
+              name: 'cursor',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'pageSize': _is.ParameterDescription(
+              name: 'pageSize',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['ratings'] as _iqlvx3y7.RatingsEndpoint)
+                  .getRatingsAboutMe(
+                    session,
+                    cursor: params['cursor'],
+                    pageSize: params['pageSize'],
+                  ),
+        ),
+        'reportRating': _is.MethodConnector(
+          name: 'reportRating',
+          params: {
+            'ratingId': _is.ParameterDescription(
+              name: 'ratingId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['ratings'] as _iqlvx3y7.RatingsEndpoint)
+                  .reportRating(
+                    session,
+                    params['ratingId'],
+                  ),
         ),
       },
     );

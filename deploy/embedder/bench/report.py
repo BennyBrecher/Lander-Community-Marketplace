@@ -1,10 +1,9 @@
-"""Writes one option's results as a table, with the pass rule Benny was given on 2026-12-13.
+"""Writes the embedder's results as a table with a verdict.
 
     report.py result.json <memory now, as Docker prints it> <peak bytes or ""> <image bytes or ""> <seconds to start> <yes|no> <cap in MB>
 
-The rule: an option passes with at least 40 of the 45 reworded requests found, under 300 MB of memory in use,
-under 50 ms for one text, and surviving a start inside the 300 MB cap. If both options pass, option 2 (the
-ready-made container) is the pick, because it is less of our own code to keep up.
+The bar: at least 40 of the 45 reworded requests found, under 300 MB of memory in use, under 50 ms for one text,
+and surviving a start inside the 300 MB cap. The table goes onto the workflow run's Summary page.
 """
 import json
 import sys

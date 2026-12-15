@@ -1,10 +1,10 @@
 // The staff dashboard (/staff) and the developer dashboard (/dev): ONE screen, with the cards shown according to
 // what the server says the signed-in person may open.
 //
-// - College staff: the service review queue and their own college's figures.
-// - A developer: everything, in this order: Health; AWS (database, email, machine, alarms, photo storage, queues, cost);
-//   Colleges and their figures; Students; Listings; Services; Looking For posts; the service review queue; Sign-ins; Categories; Rules; the
-//   demo college; the activity log.
+// - College staff: the service review queue, the ratings (since 2026-12-14) and their own college's figures.
+// - A developer: everything, in this order: Health; AWS (database, email, machine, alarms, photo storage, queues,
+//   cost); Colleges and their figures; Students; Listings; Services; Looking For posts; the service review queue;
+//   Ratings; Sign-ins; Categories; Rules; the demo college; the activity log.
 //
 // THE SERVER IS THE LOCK. Any signed-in student can type this page's address, so the page first asks the server
 // what they may open (data/admin_providers.dart, adminAccessProvider) and shows one plain sentence and a way Home
@@ -44,6 +44,7 @@ import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/dashboard/dashboard_notice.dart';
 import '../../../core/widgets/dashboard/dashboard_parts.dart';
 import '../../../core/widgets/dashboard/dashboard_practice.dart';
+import 'dashboard_ratings.dart';
 import 'dashboard_records.dart';
 import 'dashboard_rules.dart';
 import 'dashboard_services_requests.dart';
@@ -68,7 +69,7 @@ String dashContextWords(DashboardKind kind, AdminAccess access) => kind == Dashb
 /// The sentence under it: what this dashboard covers.
 String dashScopeWords(DashboardKind kind, AdminAccess access) => kind == DashboardKind.developer
     ? 'Everything here is checked again by the server. The dangerous actions ask twice.'
-    : "You see ${access.collegeName}'s services and figures only.";
+    : "You see ${access.collegeName}'s services, ratings and figures only.";
 
 /// The sentence for a developer who is browsing another college.
 String dashBrowsingWords(String collegeName) => 'You are browsing $collegeName (read only).';
@@ -84,6 +85,7 @@ enum DashSection {
   services('Services'),
   requests('Looking For'),
   review('Review queue'),
+  ratings('Ratings'),
   logins('Sign-ins'),
   categories('Categories'),
   rules('Rules'),
@@ -116,6 +118,7 @@ enum DashSection {
     DashSection.services => const <Widget>[ServicesCard()],
     DashSection.requests => const <Widget>[RequestsCard()],
     DashSection.review => const <Widget>[ReviewQueueCard()],
+    DashSection.ratings => const <Widget>[RatingsCard()],
     DashSection.logins => const <Widget>[LoginsCard()],
     DashSection.categories => const <Widget>[CategoriesCard()],
     DashSection.rules => const <Widget>[RulesCard()],
@@ -275,7 +278,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   List<Widget> _cards(AdminAccess access, bool awsOff) {
     final List<Widget> cards = _forDevelopers
         ? _section.cards(awsOff: awsOff)
-        : const <Widget>[ReviewQueueCard(), FiguresCard(canChoose: false)];
+        : const <Widget>[ReviewQueueCard(), RatingsCard(), FiguresCard(canChoose: false)];
     return <Widget>[
       SliverToBoxAdapter(
         child: _Intro(access: access, kind: widget.kind),

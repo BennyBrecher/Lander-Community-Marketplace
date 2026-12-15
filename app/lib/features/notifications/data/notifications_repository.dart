@@ -20,10 +20,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/demo/demo_clock.dart';
 import '../../auth/data/account.dart';
+import '../../auth/data/ratings.dart';
 import '../../auth/data/session.dart';
 import '../../settings/data/notification_settings.dart';
 import 'app_notification.dart';
 import 'demo_notifications.dart';
+import 'demo_rating_notifications.dart';
+import 'rating_notifications.dart';
 
 class NotificationsStore extends Notifier<List<AppNotification>> {
   /// Counts up to give each notification its own id.
@@ -33,13 +36,22 @@ class NotificationsStore extends Notifier<List<AppNotification>> {
   /// (demo_notifications.dart), dated back from when the app was opened: the wall clock, read once, so a demo clock
   /// that jumps ahead neither starts the store again nor moves them.
   @override
-  List<AppNotification> build() => usesServer
-      ? const <AppNotification>[]
-      : List<AppNotification>.unmodifiable(demoNotifications(ref.read(wallClockProvider)()));
+  List<AppNotification> build() {
+    if (usesServer) return const <AppNotification>[];
+    // A buyer's rating of a seller tells the seller, and ends the buyer's ask (rating_notifications.dart).
+    ref.listen<List<Rating>>(ratingsStoreProvider, noticeSaleRatings);
+    final DateTime launchedAt = ref.read(wallClockProvider)();
+    // The demo owner's, then the made-up ratings' (demo_rating_notifications.dart), oldest first.
+    return List<AppNotification>.unmodifiable(
+      <AppNotification>[...demoNotifications(launchedAt), ...demoRatingNotifications(launchedAt)]
+        ..sort((AppNotification a, AppNotification b) => a.at.compareTo(b.at)),
+    );
+  }
 
   /// Adds a notification for [recipientId] and, when that student is the one signed in now and has that kind
   /// switched on, shows it as the banner. [alreadyRead] is for a message that arrives in the conversation the student
-  /// has open: it is delivered, but there is nothing new to point at.
+  /// has open: it is delivered, but there is nothing new to point at. [banner] false delivers it to the bell only
+  /// (the ask to rate a service, which arrives by itself rather than because someone just did something).
   AppNotification raise({
     required String recipientId,
     required NotificationKind kind,
@@ -49,6 +61,7 @@ class NotificationsStore extends Notifier<List<AppNotification>> {
     String? actorId,
     String? conversationId,
     bool alreadyRead = false,
+    bool banner = true,
   }) {
     _made += 1;
     final AppNotification note = AppNotification(
@@ -65,7 +78,7 @@ class NotificationsStore extends Notifier<List<AppNotification>> {
     );
     state = List<AppNotification>.unmodifiable(<AppNotification>[...state, note]);
     final Account? me = ref.read(currentAccountProvider);
-    if (!alreadyRead && me != null && me.id == recipientId && ref.read(notificationSwitchProvider(kind))) {
+    if (banner && !alreadyRead && me != null && me.id == recipientId && ref.read(notificationSwitchProvider(kind))) {
       ref.read(notificationBannerProvider.notifier).show(note);
     }
     return note;
@@ -96,6 +109,18 @@ class NotificationsStore extends Notifier<List<AppNotification>> {
       route: route,
       actorId: actorId,
     );
+  }
+
+  /// Takes away every notification [which] picks, read or not: one that no longer asks anything of its student
+  /// (the ask to rate a service, once it is rated). The banner goes too if it shows one of them.
+  void drop(bool Function(AppNotification n) which) {
+    if (!state.any(which)) return;
+    state = List<AppNotification>.unmodifiable(<AppNotification>[
+      for (final AppNotification n in state)
+        if (!which(n)) n,
+    ]);
+    final AppNotification? showing = ref.read(notificationBannerProvider);
+    if (showing != null && which(showing)) ref.read(notificationBannerProvider.notifier).hide();
   }
 
   /// Marks one notification read (the student opened it).

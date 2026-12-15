@@ -82,6 +82,14 @@ Future<void> scrollBoardTo(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
+/// Scrolls the board up a little, so the card [id] is clear of the tab bar (since a card says its service's rating,
+/// Fade Street's starts low on the first screen).
+Future<void> bringCardUp(WidgetTester tester, String id) async {
+  final Finder page = find.descendant(of: find.byType(ServicesScreen), matching: find.byType(Scrollable)).first;
+  await tester.drag(page, const Offset(0, -300));
+  await tester.pumpAndSettle();
+}
+
 /// The y where a tab page's content starts on the reference phone: under the clock, the header and the strip.
 double contentTop(WidgetTester tester) =>
     TabPage.contentTop(tester.element(find.byType(ServicesScreen)), hasSecondRow: true);
@@ -295,6 +303,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await openServices(tester);
+    await bringCardUp(tester, 'b01');
     await tester.tap(card('b01'));
     await tester.pumpAndSettle();
     final Business b = landerBoard.singleWhere((Business x) => x.id == 'b01');
@@ -309,18 +318,21 @@ void main() {
     expect(keyedText('flyer-owner', b.ownerName), findsOneWidget);
     expect(find.text('Class of ${b.classYear}'), findsOneWidget);
     // Never on a flyer: "Book now", or anything that leads to a listing. Since slice 3 it carries the SRS bookmark
-    // (SRS 3.3), and the "Pin to my board" button is gone. Since slice 5 RUN BY gives the owner's rating, in words
-    // (SRS 3.7; until then the flyer had no rating at all, and this test said so).
+    // (SRS 3.3), and the "Pin to my board" button is gone. Slice 5 put the owner's rating as a person under RUN BY;
+    // since ratings were approved (2026-12-14) the page shows the service's own rating only, so it is gone again.
     final Finder flyer = find.byType(BusinessFlyer);
     expect(find.descendant(of: flyer, matching: find.textContaining('Book now')), findsNothing);
     expect(find.descendant(of: flyer, matching: find.textContaining('listing', findRichText: true)), findsNothing);
-    expect(find.descendant(of: flyer, matching: find.byKey(const Key('flyer-owner-rating'))), findsOneWidget);
-    expect(find.descendant(of: flyer, matching: find.text('4.8 from 5 students')), findsOneWidget);
+    expect(find.descendant(of: flyer, matching: find.byKey(const Key('flyer-owner-rating'))), findsNothing);
+    expect(find.descendant(of: flyer, matching: find.text('4.8 from 5 students')), findsNothing);
     expect(find.descendant(of: flyer, matching: find.byKey(const Key('flyer-bookmark'))), findsOneWidget);
     expect(find.descendant(of: flyer, matching: find.textContaining('Pin to my board')), findsNothing);
 
     // The tear-off strip is one button that opens the message sheet with the owner's and the business's names.
     expect(find.bySemanticsLabel('Message ${b.ownerName} about ${b.name}'), findsOneWidget);
+    // It is the paper's foot, under the ratings (since 2026-12-14), so the paper scrolls to it first.
+    await tester.ensureVisible(find.byKey(const Key('flyer-message')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('flyer-message')));
     await tester.pumpAndSettle();
     expect(find.text('Message ${b.ownerName}'), findsOneWidget);
@@ -355,8 +367,9 @@ void main() {
     await tester.tap(find.byKey(const Key('business-featured')));
     await tester.pumpAndSettle();
     expect(keyedText('flyer-name', 'Calc Clinic'), findsOneWidget);
-    // The dimmed board is one "Close" stop for a screen reader; a tap on it closes the flyer.
-    await tester.tapAt(const Offset(220, 900));
+    // The dimmed board is one "Close" stop for a screen reader; a tap on it closes the flyer. (Beside the paper: a
+    // flyer with its ratings fills the room under the header.)
+    await tester.tapAt(const Offset(6, 500));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('flyer-name')), findsNothing);
   });
@@ -525,6 +538,7 @@ void main() {
   testOnPhone('the flyer: a full-width Message button under the facts, the paper centred and clear of the close '
       'button', (WidgetTester tester) async {
     await openServices(tester);
+    await bringCardUp(tester, 'b01');
     await tester.tap(card('b01'));
     await tester.pumpAndSettle();
     final Business b = landerBoard.singleWhere((Business x) => x.id == 'b01');

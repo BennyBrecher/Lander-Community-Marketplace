@@ -1,8 +1,9 @@
 // The Services tab, the SRS's "Service Hub": the corkboard of student-run businesses, and nothing else. No item
 // listings, no "Book now" (AGENTS.md rule 7; design spec 4.8). Since slice 5 the card at the top is the TOP RATED
-// service, with its owner's rating (SRS 1.2: "shine a spotlight on the highest rated services"). Its only data is
-// lib/features/businesses/data, and it shows only the Available services of the student's own college: one waiting
-// for review, turned down or delisted is never on it (SRS 3.4, 4.1.3).
+// service, with its own rating (SRS 1.2: "shine a spotlight on the highest rated services"; rule 8, approved
+// 2026-12-14), and none when no service has enough ratings. Its only data is lib/features/businesses/data, and it
+// shows only the Available services of the student's own college: one waiting for review, turned down or delisted is
+// never on it (SRS 3.4, 4.1.3).
 //
 // Top to bottom: the shell's header (drawn by app_shell.dart), a glass strip of filter chips (All, Bookmarked, one
 // per category), then the board: a framed cork wall with the masthead, the featured business, and every
@@ -17,9 +18,11 @@ import '../../../core/widgets/corkboard/cork_painters.dart';
 import '../../../core/widgets/fade_mask.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/tab_page.dart';
+import '../../auth/data/ratings.dart';
 import '../data/business.dart';
 import '../data/business_category_icons.dart';
 import '../data/businesses_providers.dart';
+import '../data/service_ratings_providers.dart';
 import 'board_layout.dart';
 import 'business_card.dart';
 import 'business_flyer.dart';
@@ -64,8 +67,12 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
           featured: ref.read(featuredBusinessProvider),
           width: MediaQuery.sizeOf(context).width - 2 * boardSideInset,
           textScale: MediaQuery.textScalerOf(context).scale(1),
-          cardHeight: (Business b, double cardWidth) =>
-              BusinessPaperCard.heightFor(b, cardWidth: cardWidth, context: context),
+          cardHeight: (Business b, double cardWidth) => BusinessPaperCard.heightFor(
+            b,
+            cardWidth: cardWidth,
+            context: context,
+            rating: ref.read(serviceRatingSummaryProvider(b.id)),
+          ),
         );
         // Scroll offset 0 puts the page's top at the top of the screen; the board starts boardTopGap (12) into
         // the page, so an offset equal to a strip's y on the board leaves 12 of air above the strip.
@@ -320,6 +327,10 @@ class Corkboard extends ConsumerWidget {
     final Business? featured = ref.watch(featuredBusinessProvider);
     // A bookmarked business keeps the flame pushpin the pinned ones had (plan 2.6).
     final Set<String> pinnedIds = ref.watch(bookmarkedBusinessIdsProvider);
+    // Each service's own rating, shown on its card (and so measured into the card's height).
+    final Map<String, RatingSummary?> ratings = <String, RatingSummary?>{
+      for (final Business b in businesses) b.id: ref.watch(serviceRatingSummaryProvider(b.id)),
+    };
     final bool bookmarkedOnly = ref.watch(bookmarkedOnlyProvider);
     final double textScale = MediaQuery.textScalerOf(context).scale(1);
 
@@ -334,7 +345,7 @@ class Corkboard extends ConsumerWidget {
             textScale: textScale,
             // Each card is as tall as its words (measured here, where the font is known).
             cardHeight: (Business b, double cardWidth) =>
-                BusinessPaperCard.heightFor(b, cardWidth: cardWidth, context: context),
+                BusinessPaperCard.heightFor(b, cardWidth: cardWidth, context: context, rating: ratings[b.id]),
             // A pinned business shows it with its own pin, in flame.
             pinnedIds: pinnedIds,
           );
@@ -362,6 +373,7 @@ class Corkboard extends ConsumerWidget {
                 for (final BoardCard card in layout.cards)
                   BusinessPaperCard(
                     card: card,
+                    rating: ratings[card.business.id],
                     pinned: pinnedIds.contains(card.business.id),
                     onTap: () => open(card.business),
                   ),

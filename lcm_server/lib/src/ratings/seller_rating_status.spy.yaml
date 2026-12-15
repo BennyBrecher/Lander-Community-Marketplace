@@ -1,0 +1,17 @@
+# Whether the caller may rate the seller of one listing, and why not, with their own rating of that seller.
+class: SellerRatingStatus
+fields:
+  listingId: int
+  sellerId: int
+  sellerUsername: String
+  # True when rateListingSeller would be accepted now (rating again replaces [mine]).
+  mayRate: bool
+  # Why not, when mayRate is false: not_onboarded, self (their own listing), not_found (not its named buyer or
+  # its auction's winner), not_closed (the auction is still open), canceled (the auction was canceled), removed
+  # (staff removed the caller's rating of this seller) or chat_first (no chat about this listing where both
+  # wrote yet).
+  refusal: RatingRefusal?
+  # The caller's rating of this seller, whatever it was based on; null when they have none or staff removed it.
+  mine: RatingView?
+  # Staff's reason, when staff removed the caller's rating of this seller; null otherwise.
+  mineRemovedReason: String?

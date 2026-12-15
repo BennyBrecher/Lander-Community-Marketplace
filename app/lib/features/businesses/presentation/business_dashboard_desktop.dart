@@ -14,8 +14,9 @@
 //   │ Back       │  └──────────────────────────────────────────────────────┘  │
 //   └────────────┴───────────────────────────────────────────────────────────┘
 //
-// - OVERVIEW: the five figures as tiles (each opens the page it is about), "Needs you" beside a table of the
-//   services, and three charts (the last 14 days, or all time: a switch) with a menu that picks one service.
+// - OVERVIEW: the five figures as tiles (each but the Rating opens the page it is about), "Needs you" beside a table
+//   of the services, three charts (the last 14 days, or all time: a switch) with a menu that picks one service and
+//   that service's rating beside it, and the ratings of the service that menu picks (or of every service).
 // - SERVICES: one panel per service, side by side, each with everything about it and its buttons.
 // - MESSAGES and ACTIVITY: tables.
 //
@@ -31,9 +32,12 @@ import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/dashboard/dashboard_desktop_shell.dart';
 import '../../../core/widgets/dashboard/dashboard_notice.dart';
 import '../../../core/widgets/dashboard/dashboard_parts.dart';
+import '../../../core/widgets/rating_line.dart';
+import '../../auth/data/ratings.dart';
 import '../data/my_business.dart';
 import '../data/my_business_words.dart';
 import 'business_dashboard_cards.dart';
+import 'business_dashboard_ratings.dart';
 
 /// The desktop layout. [board] is the dashboard once it loaded and has a service to show; until then (still asking,
 /// could not load, or no service yet) it is null and [instead] is what the page shows.
@@ -122,6 +126,19 @@ Widget _plain(String words) => DeskClip(words, style: DeskClip.plain);
 /// edge. The table's toolbar says which is which ([servicesTableNoteWords]), so the cell stays narrow.
 Widget _inAllAndRecent(int total, int recent) => DeskEndTwoLines(first: countWords(total), second: countWords(recent));
 
+/// The services table's line under a service's rating: its ratings of the last 14 days, "3 new".
+String servicesTableNewRatingsWords(int recent) => '${countWords(recent)} new';
+
+/// From this content width up the Overview's five figure tiles share one row.
+const double _tilesInOneRowFrom = 1000;
+
+/// The Rating tile's words under the average: "From 4 students, 3 new in the last 14 days".
+String ratingTileWords(RatingSummary rated, int recent) =>
+    'From ${plural(rated.count, 'student')}, ${countWords(recent)} new in the last 14 days';
+
+/// The Rating tile's words while nobody rated a service yet.
+const String ratingTileUnratedWords = 'Students rate a service after a chat with you about\u00A0it.';
+
 /// What the services table's numbers are, beside its title.
 const String servicesTableNoteWords = 'All time, with the last 14 days under each number';
 
@@ -174,19 +191,38 @@ class _OverviewPage extends StatelessWidget {
         onOpen: () => board.onGo(BizSection.messages),
       ),
     ];
-    // The rating opens nothing: it is the student's own, and there is no page of ratings.
-    final Widget rating = DeskTile(
-      key: const Key('biz-tile-rating'),
-      label: 'Rating',
-      icon: AppIcons.ratingOff,
-      value: 'No ratings yet',
-      detail: b.rating == null ? noRatingsYetMeansWords : null,
-      child: b.rating == null
-          ? null
-          : KeyedSubtree(
-              key: const Key('biz-figure-rating'),
-              child: ratingWords(b, style: AppType.title3),
-            ),
+    // The services' rating together, as a fifth figure in the row (rules approved 2026-12-14): the average with
+    // the app's star, and under it how many students it is from and how many are new. It opens nothing: the ratings
+    // are listed under the charts. The one service the charts pick has its own beside the charts' menu.
+    final RatingSummary? rated = b.ratingOf(null);
+    tiles.add(
+      DeskTile(
+        key: const Key('biz-tile-rating'),
+        label: 'Rating',
+        icon: AppIcons.ratingOff,
+        value: noRatingsYetShortWords,
+        detail: rated == null ? ratingTileUnratedWords : null,
+        child: rated == null
+            ? null
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  KeyedSubtree(
+                    key: const Key('biz-figure-rating'),
+                    child: RatingLine(words: rated.averageWords, spoken: rated.spoken, style: AppType.title3),
+                  ),
+                  const SizedBox(height: AppSpace.s2),
+                  Text(
+                    ratingTileWords(rated, b.ratings14Of(null)),
+                    key: const Key('biz-figure-rating-recent'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.footnote,
+                  ),
+                ],
+              ),
+      ),
     );
     return DeskPage(
       title: BizSection.overview.label,
@@ -195,46 +231,51 @@ class _OverviewPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          // Four in a row while each has room for its words ("Waiting for your reply" is the longest); two to a
-          // row in a narrower window.
+          // The five in one row while each has room for its figure and words, a label taking two lines where it
+          // needs them ("Waiting for your reply"); three to a row in a narrower window, where each label fits on one.
           LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints box) => KeyedSubtree(
-              key: const Key('biz-tiles'),
-              child: DeskGrid(columns: box.maxWidth >= 1040 ? 4 : 2, children: tiles),
-            ),
+            builder: (BuildContext context, BoxConstraints box) {
+              final bool oneRow = box.maxWidth >= _tilesInOneRowFrom;
+              return KeyedSubtree(
+                key: const Key('biz-tiles'),
+                child: DeskGrid(
+                  columns: oneRow ? tiles.length : 3,
+                  children: <Widget>[
+                    for (final Widget tile in tiles)
+                      DeskTileLabelLines(lines: oneRow ? 2 : 1, child: tile),
+                  ],
+                ),
+              );
+            },
           ),
           const SizedBox(height: AppSpace.s16),
-          // "Needs you" beside the services while the table has room for a service's whole name; in a narrower
-          // window the table goes under it, at the page's full width.
+          // "Needs you" beside the services while the table has room for a service's name on two lines; in a
+          // narrower window the table goes under it, at the page's full width. Side by side, each is as tall as what
+          // it holds: neither is stretched to the other's height.
           LayoutBuilder(
             builder: (BuildContext context, BoxConstraints box) {
               final Widget needs = BizNeedsCard(board: board);
-              final Widget services = Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  _ServicesTable(board: board),
-                  const SizedBox(height: AppSpace.s16),
-                  rating,
-                ],
-              );
+              final Widget table = _ServicesTable(board: board);
               if (box.maxWidth < 1040) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[needs, const SizedBox(height: AppSpace.s16), services],
+                  children: <Widget>[needs, const SizedBox(height: AppSpace.s16), table],
                 );
               }
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Expanded(flex: 5, child: needs),
+                  Expanded(flex: 4, child: needs),
                   const SizedBox(width: AppSpace.s16),
-                  Expanded(flex: 7, child: services),
+                  Expanded(flex: 8, child: table),
                 ],
               );
             },
           ),
           const SizedBox(height: AppSpace.s16),
           _ChartsPanel(board: board),
+          const SizedBox(height: AppSpace.s16),
+          BizRatingsCard(board: board),
         ],
       ),
     );
@@ -272,12 +313,26 @@ class _ServicesTable extends StatelessWidget {
             DeskColumn<MyService>(
               label: 'Service',
               flex: 5,
-              cell: (_, MyService s) => DeskTwoLines(first: s.name, second: s.categoryName),
+              // A long name takes a second line rather than being cut, at every width the table is beside "Needs you".
+              cell: (_, MyService s) => DeskTwoLines(first: s.name, second: s.categoryName, firstLines: 2),
             ),
             DeskColumn<MyService>(
               label: 'Status',
-              width: 148,
+              width: 132,
               cell: (_, MyService s) => statusChip(s, keyPrefix: 'biz-services-list-status'),
+            ),
+            // Its own rating in all, with the new ones of the last 14 days under it ("3 new"), like the numbers beside
+            // it (rules approved 2026-12-14). A service nobody rated says so, with no second line.
+            DeskColumn<MyService>(
+              label: 'Rating',
+              width: 136,
+              cell: (_, MyService s) => KeyedSubtree(
+                key: Key('biz-services-list-rating-${s.id}'),
+                child: DeskTwoLines(
+                  first: s.rating?.words ?? noRatingsYetShortWords,
+                  second: s.rating == null ? null : servicesTableNewRatingsWords(s.ratings14),
+                ),
+              ),
             ),
             DeskColumn<MyService>(
               label: 'Views',
@@ -329,6 +384,10 @@ class _ChartsPanel extends StatelessWidget {
                         style: AppType.kicker,
                       ),
                       Text(chartChoiceWords(board), key: const Key('biz-chart-showing'), style: AppType.title3),
+                      if (board.charted != null) ...<Widget>[
+                        const SizedBox(height: AppSpace.s2),
+                        BizPickedRating(board: board),
+                      ],
                     ],
                   ),
                 ),

@@ -13,6 +13,7 @@
 import 'package:lcm_server/src/generated/protocol.dart' as _iayh4srm;
 import 'package:serverpod/serverpod.dart' as _is;
 import '../listings/listing_detail.dart' as _idi8na97;
+import '../ratings/seller_rating_status.dart' as _i0w3zruo;
 import '../shared/outcome.dart' as _iwtswu9h;
 
 abstract class ListingResult
@@ -21,12 +22,14 @@ abstract class ListingResult
     required this.outcome,
     this.listing,
     bool? unavailable,
+    this.sellerRating,
   }) : unavailable = unavailable ?? false;
 
   factory ListingResult({
     required _iwtswu9h.Outcome outcome,
     _idi8na97.ListingDetail? listing,
     bool? unavailable,
+    _i0w3zruo.SellerRatingStatus? sellerRating,
   }) = _ListingResultImpl;
 
   factory ListingResult.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -42,6 +45,11 @@ abstract class ListingResult
       unavailable: jsonSerialization['unavailable'] == null
           ? null
           : _is.BoolJsonExtension.fromJson(jsonSerialization['unavailable']),
+      sellerRating: jsonSerialization['sellerRating'] == null
+          ? null
+          : _iayh4srm.Protocol().deserialize<_i0w3zruo.SellerRatingStatus>(
+              jsonSerialization['sellerRating'],
+            ),
     );
   }
 
@@ -51,6 +59,8 @@ abstract class ListingResult
 
   bool unavailable;
 
+  _i0w3zruo.SellerRatingStatus? sellerRating;
+
   /// Returns a shallow copy of this [ListingResult]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
@@ -58,6 +68,8 @@ abstract class ListingResult
     _iwtswu9h.Outcome? outcome,
     _idi8na97.ListingDetail? listing = const _UndefinedListingResult$listing(),
     bool? unavailable,
+    _i0w3zruo.SellerRatingStatus? sellerRating =
+        const _UndefinedListingResult$sellerRating(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -66,6 +78,7 @@ abstract class ListingResult
       'outcome': outcome.toJson(),
       if (listing != null) 'listing': listing?.toJson(),
       'unavailable': unavailable,
+      if (sellerRating != null) 'sellerRating': sellerRating?.toJson(),
     };
   }
 
@@ -76,6 +89,8 @@ abstract class ListingResult
       'outcome': outcome.toJsonForProtocol(),
       if (listing != null) 'listing': listing?.toJsonForProtocol(),
       'unavailable': unavailable,
+      if (sellerRating != null)
+        'sellerRating': sellerRating?.toJsonForProtocol(),
     };
   }
 
@@ -90,15 +105,22 @@ class _UndefinedListingResult$listing extends _is.UndefinedSentinel
   const _UndefinedListingResult$listing();
 }
 
+class _UndefinedListingResult$sellerRating extends _is.UndefinedSentinel
+    implements _i0w3zruo.SellerRatingStatus {
+  const _UndefinedListingResult$sellerRating();
+}
+
 class _ListingResultImpl extends ListingResult {
   _ListingResultImpl({
     required _iwtswu9h.Outcome outcome,
     _idi8na97.ListingDetail? listing,
     bool? unavailable,
+    _i0w3zruo.SellerRatingStatus? sellerRating,
   }) : super._(
          outcome: outcome,
          listing: listing,
          unavailable: unavailable,
+         sellerRating: sellerRating,
        );
 
   /// Returns a shallow copy of this [ListingResult]
@@ -109,6 +131,8 @@ class _ListingResultImpl extends ListingResult {
     _iwtswu9h.Outcome? outcome,
     _idi8na97.ListingDetail? listing = const _UndefinedListingResult$listing(),
     bool? unavailable,
+    _i0w3zruo.SellerRatingStatus? sellerRating =
+        const _UndefinedListingResult$sellerRating(),
   }) {
     return ListingResult(
       outcome: outcome ?? this.outcome.copyWith(),
@@ -116,6 +140,9 @@ class _ListingResultImpl extends ListingResult {
           ? this.listing?.copyWith()
           : listing,
       unavailable: unavailable ?? this.unavailable,
+      sellerRating: sellerRating is _is.UndefinedSentinel
+          ? this.sellerRating?.copyWith()
+          : sellerRating,
     );
   }
 }

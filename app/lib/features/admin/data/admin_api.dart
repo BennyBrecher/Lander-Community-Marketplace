@@ -154,6 +154,31 @@ abstract interface class AdminApi {
   /// again. A refused reason names the entry [reasonField].
   Future<AdminProblem?> decideService(String serviceId, {required bool approve, String? reason});
 
+  // ─── Ratings (staff and developers) ─────────────────────────────────────────────────────────────────────────────
+  //
+  // Rules approved 2026-12-14: staff see every rating, who wrote it included, and may remove one (with a reason of
+  // [reviewReasonMin] to [reviewReasonMax] characters, which its writer is told), restore it, or keep a reported one
+  // (the report is cleared). A student whose rating was removed cannot rate that service or student again.
+
+  /// Ratings, open reports first, then the newest: one page of [adminListCap] at most, starting [offset] rows in
+  /// (0 for the first page, 50 for the next), and how many match in all. Staff get their own college whatever they
+  /// ask for; a developer may name a college, or pass null for every college.
+  Future<AdminAnswer<AdminList<RatingRow>>> findRatings({
+    String? collegeId,
+    RatingFilter filter = RatingFilter.all,
+    int offset = 0,
+  });
+
+  /// Removes a rating: it is no longer shown or counted, and its writer is told [reason]. A refused reason names the
+  /// entry [reasonField].
+  Future<AdminProblem?> removeRating(String ratingId, String reason);
+
+  /// Puts a removed rating back as it was.
+  Future<AdminProblem?> restoreRating(String ratingId);
+
+  /// Keeps a reported rating as it is and clears its report.
+  Future<AdminProblem?> keepRating(String ratingId);
+
   // ─── Sign-ins at Keycloak (developers) ──────────────────────────────────────────────────────────────────────────
 
   Future<AdminAnswer<LoginsList>> logins({String? query});

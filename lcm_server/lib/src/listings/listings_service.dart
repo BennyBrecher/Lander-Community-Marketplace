@@ -1,5 +1,5 @@
-// The Listings module's rules: posting, reading, editing and unlisting items, and what a chat needs to know
-// about a listing (SDD table T-server, Listings and auctions). It owns listing, auction, bid and category.
+// The Listings module's rules: posting, reading, editing and unlisting items, the seller's word on who bought one,
+// and what a chat needs to know about a listing (SDD table T-server, Listings and auctions). It owns listing, auction, bid and category.
 // Search lives beside it in listing_search.dart. Bidding (placeBid) is not built yet.
 import 'package:serverpod/serverpod.dart';
 
@@ -8,6 +8,7 @@ import '../generated/protocol.dart';
 import '../messaging/conversation_context.dart';
 import '../notifications/notifications_service.dart';
 import '../photos/photos_service.dart';
+import '../ratings/ratings_service.dart';
 import '../recommendations/recommendations_service.dart';
 import '../requests/requests_service.dart';
 import '../shared/rule_failure.dart';
@@ -34,6 +35,7 @@ class ListingsService implements ConversationContextSource {
   static const _recommendations = RecommendationsService();
   static const _settings = SettingsService();
   static const _categories = CategoriesService();
+  static const _ratings = RatingsService();
   static const _createOperation = 'createListing';
 
   /// The whole shared taxonomy, in home-page order. Retired categories are included and flagged: the app
@@ -253,8 +255,18 @@ class ListingsService implements ConversationContextSource {
       throw RuleFailure.forbidden();
     }
     final isMine = listing.sellerId == viewer.id;
+    // Veiled or not: a buyer rates the seller of a listing that was taken down.
+    final sellerRating = await _ratings.sellerRatingStatus(
+      session,
+      viewer: viewer,
+      listing: listing,
+    );
     if (listing.status == ListingStatus.unbrowsable && !isMine) {
-      return ListingResult(outcome: successOutcome(), unavailable: true);
+      return ListingResult(
+        outcome: successOutcome(),
+        unavailable: true,
+        sellerRating: sellerRating,
+      );
     }
     // A developer browsing another college leaves no trace in it: no view row, no interest points.
     if (!isMine && !viewer.isViewingAnotherCollege) {
@@ -269,6 +281,7 @@ class ListingsService implements ConversationContextSource {
       outcome: successOutcome(),
       listing: await _detailOf(session, viewer, listing),
       unavailable: listing.status == ListingStatus.unbrowsable,
+      sellerRating: sellerRating,
     );
   }
 
@@ -436,9 +449,40 @@ class ListingsService implements ConversationContextSource {
   /// The Delete control: the listing becomes unbrowsable at once and is deleted 30 days later by default (SDD 4.4,
   /// TB3; the Rules page can change the number).
   /// An auction with an accepted bid cannot be unlisted; one without bids is canceled and its followers told.
-  /// Unlisting twice is harmless. Returns the notifications that were saved, for pushing after the commit.
-  Future<void> delist(Session session, Student seller, int listingId) =>
-      _delist(session, listingId, seller: seller);
+  /// Unlisting twice is harmless. With [saleOutcome], the seller also says who bought it, in the same
+  /// transaction, as [setSale] does; a refused sale leaves the listing as it was.
+  Future<void> delist(
+    Session session,
+    Student seller,
+    int listingId, {
+    ListingSaleOutcome? saleOutcome,
+    int? buyerId,
+  }) async {
+    if (saleOutcome == null && buyerId != null) {
+      throw RuleFailure.invalid('saleOutcome', 'Say what became of it.');
+    }
+    final asks = <Notification>[];
+    await _delist(
+      session,
+      listingId,
+      seller: seller,
+      inSameTransaction: saleOutcome == null
+          ? null
+          : (tx, listing) async {
+              final (_, ask) = await _applySale(
+                session,
+                tx,
+                listing,
+                saleOutcome,
+                buyerId,
+              );
+              if (ask != null) asks.add(ask);
+            },
+    );
+    for (final ask in asks) {
+      await _notifications.queuePushIfWanted(session, ask);
+    }
+  }
 
   /// The dashboard's take-down: the same unlisting, by a developer instead of the seller. The auction rule
   /// is unchanged. [inSameTransaction] runs after the listing is unlisted and before the commit, so the
@@ -570,6 +614,231 @@ class ListingsService implements ConversationContextSource {
     for (final notification in saved) {
       await _notifications.queuePushIfWanted(session, notification);
     }
+  }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // Who bought it (the seller's word, which gives a buyer the right to rate the seller; ratings_service.dart)
+  // ---------------------------------------------------------------------------------------------------------
+
+  /// Who the seller may name as the buyer of their listing: for a plain listing, every student who chatted
+  /// with them about it where both wrote; for an auction, its winner once it closed with one.
+  Future<List<SaleCandidate>> saleCandidates(
+    Session session,
+    Student seller,
+    int listingId,
+  ) async {
+    final listing = await _findOwn(session, seller, listingId);
+    return _ratings.saleCandidates(
+      session,
+      listing,
+      await _auctionOf(session, listing.id!),
+    );
+  }
+
+  /// The seller's own listing's sale as they see it.
+  Future<ListingSale> sale(
+    Session session,
+    Student seller,
+    int listingId,
+  ) async {
+    final listing = await _findOwn(session, seller, listingId);
+    return _saleView(session, null, listing);
+  }
+
+  /// The seller's own taken-down listings that still exist (their delete_after is still ahead), the latest taken
+  /// down first, each with when it was taken down and its sale as [sale] gives it.
+  Future<List<MyTakenDownListing>> takenDownOfSeller(
+    Session session,
+    Student seller,
+  ) async {
+    await SchemaExtras.ensure(session);
+    final rows = await session.db.unsafeQuery(
+      "$listingCardSelect WHERE l.seller_id = @seller AND l.status = 'unbrowsable' "
+      'AND (l.delete_after IS NULL OR l.delete_after > @now) '
+      'ORDER BY l.unlisted_at DESC NULLS LAST, l.id DESC',
+      parameters: QueryParameters.named({
+        'seller': seller.id,
+        'now': DateTime.now().toUtc(),
+      }),
+    );
+    final cards = rows.map(listingCardFromRow).toList();
+    if (cards.isEmpty) return const [];
+    final listings = {
+      for (final l in await Listing.db.find(
+        session,
+        where: (t) => t.id.inSet(<int>{for (final c in cards) c.id}),
+      ))
+        l.id!: l,
+    };
+    return [
+      for (final card in cards)
+        if (listings[card.id] case final listing?)
+          MyTakenDownListing(
+            listing: card,
+            // A taken-down listing always has unlisted_at; its last change stands in should one ever lack it.
+            takenDownAt: listing.unlistedAt ?? listing.updatedAt,
+            sale: await _saleView(session, null, listing),
+          ),
+    ];
+  }
+
+  /// The seller says, or corrects, who bought a listing they already took down: a student from
+  /// [saleCandidates] ([buyerId], with sold_to_student), someone else, or nobody. Taking a listing down can say
+  /// it at the same time ([delist]). Once the named buyer has rated the seller for this sale it is locked.
+  Future<ListingSale> setSale(
+    Session session,
+    Student seller,
+    int listingId,
+    ListingSaleOutcome outcome,
+    int? buyerId,
+  ) async {
+    final (saved, ask) = await session.db.transaction((tx) async {
+      final listing = await _lockOwn(session, tx, seller, listingId);
+      if (listing.status == ListingStatus.available) {
+        throw RuleFailure.forbidden(
+          'Take the listing down first; then say who bought it.',
+        );
+      }
+      final (updated, ask) = await _applySale(
+        session,
+        tx,
+        listing,
+        outcome,
+        buyerId,
+      );
+      return (await _saleView(session, tx, updated), ask);
+    });
+    if (ask != null) await _notifications.queuePushIfWanted(session, ask);
+    return saved;
+  }
+
+  /// Records [outcome] (and [buyerId]) on [listing], which the caller has locked FOR UPDATE inside [tx] and
+  /// checked is the seller's. Asks the newly named buyer to rate the seller, and takes the ask away from a
+  /// student who is no longer the buyer. Saying the same thing again changes nothing. Returns the listing as it
+  /// now is and the ask, if one was made, for pushing after the commit.
+  Future<(Listing, Notification?)> _applySale(
+    Session session,
+    Transaction tx,
+    Listing listing,
+    ListingSaleOutcome outcome,
+    int? buyerId,
+  ) async {
+    final toStudent = outcome == ListingSaleOutcome.sold_to_student;
+    if (toStudent && buyerId == null) {
+      throw RuleFailure.invalid('buyerId', 'Pick who bought it.');
+    }
+    if (!toStudent && buyerId != null) {
+      throw RuleFailure.invalid(
+        'buyerId',
+        'Name a buyer only when it sold to a student here.',
+      );
+    }
+    final auction = await _auctionOf(session, listing.id!, tx: tx);
+    if (auction != null && !toStudent) {
+      throw RuleFailure.forbidden(
+        'An auction is sold to its winner: the only thing to say is that you '
+        'handed it over to them.',
+      );
+    }
+    if (toStudent) {
+      final candidates = await _ratings.saleCandidates(
+        session,
+        listing,
+        auction,
+        tx: tx,
+      );
+      if (!candidates.any((c) => c.studentId == buyerId)) {
+        if (auction != null) {
+          throw RuleFailure.forbidden(
+            'Only the winner of a closed auction can be named as its buyer.',
+          );
+        }
+        throw RuleFailure.invalid(
+          'buyerId',
+          'Pick a student who wrote with you about this listing.',
+        );
+      }
+    }
+    if (listing.saleOutcome == outcome && listing.soldToId == buyerId) {
+      return (listing, null);
+    }
+    if (await _ratings.saleRated(session, tx, listing, auction)) {
+      throw RuleFailure.forbidden(
+        'Your buyer has rated you for this sale, so it can no longer be '
+        'changed.',
+      );
+    }
+    final earlierBuyer = listing.soldToId;
+    if (earlierBuyer != null && earlierBuyer != buyerId) {
+      await _ratings.withdrawSaleAsk(session, tx, earlierBuyer, listing.id!);
+    }
+    final updated = await Listing.db.updateRow(
+      session,
+      listing.copyWith(
+        soldToId: buyerId,
+        saleOutcome: outcome,
+        saleMarkedAt: DateTime.now().toUtc(),
+      ),
+      columns: (t) => [t.soldToId, t.saleOutcome, t.saleMarkedAt],
+      transaction: tx,
+    );
+    final ask = buyerId == null || buyerId == earlierBuyer
+        ? null
+        : await _ratings.askSaleBuyer(
+            session,
+            tx,
+            listing: updated,
+            auction: auction,
+            buyerId: buyerId,
+          );
+    return (updated, ask);
+  }
+
+  Future<ListingSale> _saleView(
+    Session session,
+    Transaction? tx,
+    Listing listing,
+  ) async {
+    final buyerId = listing.soldToId;
+    final buyer = buyerId == null
+        ? null
+        : await Student.db.findById(session, buyerId, transaction: tx);
+    return ListingSale(
+      listingId: listing.id!,
+      outcome: listing.saleOutcome,
+      buyerId: buyerId,
+      buyerUsername: buyer?.username,
+      markedAt: listing.saleMarkedAt,
+      locked: await _ratings.saleRated(
+        session,
+        tx,
+        listing,
+        await _auctionOf(session, listing.id!, tx: tx),
+      ),
+    );
+  }
+
+  Future<Auction?> _auctionOf(
+    Session session,
+    int listingId, {
+    Transaction? tx,
+  }) => Auction.db.findFirstRow(
+    session,
+    where: (t) => t.listingId.equals(listingId),
+    transaction: tx,
+  );
+
+  /// Reads one listing and checks that the caller sells it. A listing that does not exist reads the same.
+  Future<Listing> _findOwn(
+    Session session,
+    Student seller,
+    int listingId,
+  ) async {
+    final listing = await Listing.db.findById(session, listingId);
+    if (listing == null || listing.sellerId != seller.id) {
+      throw RuleFailure.forbidden();
+    }
+    return listing;
   }
 
   /// Locks one listing for the rest of the transaction and checks that the caller sells it.

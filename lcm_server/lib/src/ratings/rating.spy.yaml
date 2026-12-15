@@ -1,0 +1,50 @@
+# One student's stars about one service or one student (never both). Rating the same target again replaces the
+# stars and text in this same row, so a student holds at most one rating per service and one per student.
+# Staff removal is soft: the row stays with removed_at, and a removed rating is neither shown nor counted.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: Rating
+table: rating
+serverOnly: true
+fields:
+  # The college of what was rated: the service's, or the rated student's.
+  collegeId: int, relation(parent=college, onDelete=NoAction), column=college_id
+  # Who wrote it. Emptied, not deleted, when that student is deleted: their stars still count.
+  raterId: int?, relation(parent=student, onDelete=NoAction), column=rater_id
+  # Exactly one of these two is set (a check in shared/schema_extras.dart).
+  ratedStudentId: int?, relation(parent=student, onDelete=NoAction), column=rated_student_id
+  serviceId: int?, relation(parent=service, onDelete=NoAction), column=service_id
+  # 1 to 5.
+  stars: int
+  # Up to 300 characters, trimmed; null when the rater wrote nothing.
+  body: String?
+  # What gave the rater the right to rate: a settled Looking For post, a chat about the service, or a won
+  # auction, named by kind and id. No foreign key: deleting the post, chat or auction leaves the rating alone.
+  basedOnKind: RatingBasisKind, column=based_on_kind
+  basedOnId: int, column=based_on_id
+  createdAt: DateTime, default=now, column=created_at
+  # When the stars or text last changed.
+  updatedAt: DateTime, default=now, column=updated_at
+  removedAt: DateTime?, column=removed_at
+  removedBy: int?, relation(parent=student, onDelete=NoAction), column=removed_by
+  # Staff's reason, 3 to 300 characters.
+  removedReason: String?, column=removed_reason
+  # Set when the rated service's owner or the rated student reports it to staff; cleared when staff keep it.
+  reportedAt: DateTime?, column=reported_at
+  reportedBy: int?, relation(parent=student, onDelete=NoAction), column=reported_by
+indexes:
+  rating_rater_service_idx:
+    fields: raterId, serviceId
+    unique: true
+  rating_rater_student_idx:
+    fields: raterId, ratedStudentId
+    unique: true
+  rating_service_idx:
+    fields: serviceId, id
+  rating_rated_student_idx:
+    fields: ratedStudentId, id
+  rating_staff_idx:
+    fields: collegeId, reportedAt
+  rating_removed_by_idx:
+    fields: removedBy
+  rating_reported_by_idx:
+    fields: reportedBy

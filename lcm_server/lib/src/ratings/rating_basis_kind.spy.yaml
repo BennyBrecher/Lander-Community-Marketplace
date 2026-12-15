@@ -1,0 +1,10 @@
+# What a rating was based on: a settled Looking For post (the post's id), a chat about the service (the
+# conversation's id), a won auction (the auction's id), or a plain listing whose seller named the rater as its
+# buyer (the listing's id).
+enum: RatingBasisKind
+serialized: byName
+values:
+  - looking_for
+  - service_chat
+  - auction
+  - sale

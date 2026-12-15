@@ -411,11 +411,20 @@ class DashChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // On a table row the mouse tints, a pale fill would all but vanish: each tone has a deeper fill for that.
+    final bool onTintedRow = DeskRowHover.of(context);
     final (Color text, Color fill) = switch (tone) {
-      DashTone.good => (AppColors.statusActiveText, AppColors.statusActiveFill),
-      DashTone.waiting => (AppColors.statusPendingText, AppColors.statusPendingFill),
+      DashTone.good => (
+          AppColors.statusActiveText,
+          onTintedRow ? AppColors.statusActiveFillOnTint : AppColors.statusActiveFill,
+        ),
+      DashTone.waiting => (
+          AppColors.statusPendingText,
+          onTintedRow ? AppColors.statusPendingFillOnTint : AppColors.statusPendingFill,
+        ),
       DashTone.bad => (AppColors.white, AppColors.danger),
-      DashTone.quiet => (AppColors.statusSoldText, AppColors.statusSoldFill),
+      // The grey one darkens to the separator's grey.
+      DashTone.quiet => (AppColors.statusSoldText, onTintedRow ? AppColors.separator : AppColors.statusSoldFill),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8, vertical: AppSpace.s2),
@@ -448,6 +457,7 @@ class DashTextBox extends StatelessWidget {
     this.deskAutofocus = false,
     this.deskLeading,
     this.lines = 1,
+    this.deskFullHeight = false,
     super.key,
   });
 
@@ -472,6 +482,11 @@ class DashTextBox extends StatelessWidget {
   /// On the desktop layout only: a small icon inside the box's left end.
   final IconData? deskLeading;
 
+  /// On the desktop layout only, for a box of more than 1 line: true makes it as tall from the start as it would
+  /// grow to (3 lines more than [lines]), so a dialog it is in keeps its size, and nothing in it moves, while it is
+  /// typed in.
+  final bool deskFullHeight;
+
   /// What must stay in view under the box while it is typed in, above the keyboard: its button, say. The keyboard's
   /// own height is added here, because the keyboard covers the bottom of the page (or the glass sheet) the box is on.
   final double clearBelow;
@@ -490,48 +505,55 @@ class DashTextBox extends StatelessWidget {
     action: action,
     autofocus: deskAutofocus,
     leading: deskLeading,
-    lines: lines,
+    lines: deskFullHeight && lines > 1 ? lines + 3 : lines,
+    grows: !(deskFullHeight && lines > 1),
   );
 
-  Widget _forPhone(BuildContext context) => Container(
+  // DecoratedBox and a fixed 1-point inset, not a Container: a Container moves its content in by the outline's width,
+  // so the typed words would re-wrap when the outline thickens at the 301st character.
+  Widget _forPhone(BuildContext context) => ConstrainedBox(
     constraints: const BoxConstraints(minHeight: AppCards.formRow),
-    decoration: ShapeDecoration(
-      color: AppColors.surface,
-      shape: RoundedSuperellipseBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.field)),
-        side: BorderSide(
-          color: error ? AppColors.danger : AppColors.fieldBorder,
-          width: error ? AppGate.errorOutline : 1,
+    child: DecoratedBox(
+      decoration: ShapeDecoration(
+        color: AppColors.surface,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: const BorderRadius.all(Radius.circular(AppRadius.field)),
+          side: BorderSide(
+            color: error ? AppColors.danger : AppColors.fieldBorder,
+            width: error ? AppGate.errorOutline : 1,
+          ),
         ),
       ),
+      child: Padding(padding: const EdgeInsets.all(1), child: _field(context)),
     ),
-    child: CupertinoTextField(
-      controller: controller,
-      onChanged: onChanged,
-      onSubmitted: onSubmitted,
-      placeholder: placeholder,
-      placeholderStyle: AppType.body.copyWith(color: AppColors.inkTertiary),
-      style: AppType.body,
-      cursorColor: AppColors.brandBlue,
-      keyboardType: lines > 1 ? TextInputType.multiline : keyboard,
-      textInputAction: lines > 1 ? TextInputAction.newline : action,
-      obscureText: obscure,
-      minLines: lines > 1 ? lines : null,
-      maxLines: lines > 1 ? lines + 3 : 1,
-      // Nothing typed into a one-line dashboard box is prose: no spell-check, no suggestions, no capitals added.
-      autocorrect: lines > 1,
-      enableSuggestions: lines > 1,
-      textCapitalization: lines > 1 ? TextCapitalization.sentences : TextCapitalization.none,
-      padding: const EdgeInsets.all(AppSpace.s16),
-      scrollPadding: EdgeInsets.fromLTRB(
-        AppSpace.s20,
-        AppSpace.s20,
-        AppSpace.s20,
-        MediaQuery.viewInsetsOf(context).bottom + clearBelow,
-      ),
-      // No box of its own: the white box around it is the box.
-      decoration: null,
+  );
+
+  Widget _field(BuildContext context) => CupertinoTextField(
+    controller: controller,
+    onChanged: onChanged,
+    onSubmitted: onSubmitted,
+    placeholder: placeholder,
+    placeholderStyle: AppType.body.copyWith(color: AppColors.inkTertiary),
+    style: AppType.body,
+    cursorColor: AppColors.brandBlue,
+    keyboardType: lines > 1 ? TextInputType.multiline : keyboard,
+    textInputAction: lines > 1 ? TextInputAction.newline : action,
+    obscureText: obscure,
+    minLines: lines > 1 ? lines : null,
+    maxLines: lines > 1 ? lines + 3 : 1,
+    // Nothing typed into a one-line dashboard box is prose: no spell-check, no suggestions, no capitals added.
+    autocorrect: lines > 1,
+    enableSuggestions: lines > 1,
+    textCapitalization: lines > 1 ? TextCapitalization.sentences : TextCapitalization.none,
+    padding: const EdgeInsets.all(AppSpace.s16),
+    scrollPadding: EdgeInsets.fromLTRB(
+      AppSpace.s20,
+      AppSpace.s20,
+      AppSpace.s20,
+      MediaQuery.viewInsetsOf(context).bottom + clearBelow,
     ),
+    // No box of its own: the white box around it is the box.
+    decoration: null,
   );
 }
 
@@ -598,13 +620,15 @@ class DashFilters extends StatelessWidget {
 class DashShowMore extends StatelessWidget {
   const DashShowMore({required this.hidden, required this.onTap, super.key});
 
-  final int hidden;
+  /// How many rows the press shows, or null to say only "Show more" (where a count beside it names a larger number,
+  /// and "Show 42 more" next to "Showing 8 of 89" would read as a mistake).
+  final int? hidden;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => DashActions(
     alignEnd: true,
-    children: <Widget>[DashAction(label: 'Show $hidden more', onTap: onTap)],
+    children: <Widget>[DashAction(label: hidden == null ? 'Show more' : 'Show $hidden more', onTap: onTap)],
   );
 }
 
@@ -723,9 +747,10 @@ void showDashToast(
     actionLabel: actionLabel,
     onAction: onAction,
     maxWidth: desktop ? dashToastDeskWidth : null,
-    bottomGap: desktop ? AppSpace.s32 : null,
+    // No dashboard has a tab bar under it: on a phone the toast sits low, not over the rows just acted on.
+    bottomGap: desktop ? toastDeskGap : toastGapWithoutTabBar,
   );
 }
 
-/// The widest a toast grows on the desktop layout.
-const double dashToastDeskWidth = 520;
+/// The widest a toast grows on the desktop layout: every toast's in a laptop-width window ([toastDeskWidth]).
+const double dashToastDeskWidth = toastDeskWidth;

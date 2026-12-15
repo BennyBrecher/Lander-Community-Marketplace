@@ -137,14 +137,36 @@ WHERE NOT EXISTS (SELECT 1 FROM listing_search s WHERE s.listing_id = l.id);
       'budget_positive',
       'budget_cents IS NULL OR budget_cents > 0',
     ),
-    (
-      'looking_for_post',
-      'rating_1_to_5',
-      'settled_rating IS NULL OR settled_rating BETWEEN 1 AND 5',
-    ),
     ('bid_request', 'amount_positive', 'amount_cents > 0'),
     ('auction_bid_grant', 'max_amount_positive', 'max_amount_cents > 0'),
     ('photo', 'bytes_within_limit', 'bytes > 0 AND bytes <= $maxPhotoBytes'),
+    // Only a listing sold to a student here names a buyer, and never its own seller. The buyer may be emptied
+    // (their account deleted) while the outcome stays.
+    (
+      'listing',
+      'sold_to_only_when_student',
+      "sold_to_id IS NULL OR (sale_outcome IS NOT NULL "
+          "AND sale_outcome = 'sold_to_student')",
+    ),
+    (
+      'listing',
+      'sold_to_not_seller',
+      'sold_to_id IS NULL OR sold_to_id <> seller_id',
+    ),
+    ('rating', 'stars_1_to_5', 'stars BETWEEN 1 AND 5'),
+    // A rating is about a student or about a service, never both and never neither.
+    (
+      'rating',
+      'one_target',
+      '(rated_student_id IS NULL) <> (service_id IS NULL)',
+    ),
+    ('rating', 'body_within_300', 'body IS NULL OR char_length(body) <= 300'),
+    (
+      'rating',
+      'not_self',
+      'rater_id IS NULL OR rated_student_id IS NULL '
+          'OR rater_id <> rated_student_id',
+    ),
   ];
 
   /// Every column that holds one of a fixed set of words. The SDD draws these as PostgreSQL enum types;
@@ -165,6 +187,7 @@ WHERE NOT EXISTS (SELECT 1 FROM listing_search s WHERE s.listing_id = l.id);
       words('listing', 'condition', ListingCondition.values),
       words('listing', 'sale_format', SaleFormat.values),
       words('listing', 'status', ListingStatus.values),
+      words('listing', 'sale_outcome', ListingSaleOutcome.values),
       words('auction', 'status', AuctionStatus.values),
       words('photo', 'purpose', PhotoPurpose.values),
       words('photo', 'status', PhotoStatus.values),
@@ -177,6 +200,7 @@ WHERE NOT EXISTS (SELECT 1 FROM listing_search s WHERE s.listing_id = l.id);
       words('notification_setting', 'kind', NotificationKind.values),
       words('auction_follow', 'source', AuctionFollowSource.values),
       words('bid_request', 'status', BidRequestStatus.values),
+      words('rating', 'based_on_kind', RatingBasisKind.values),
     ];
   }
 

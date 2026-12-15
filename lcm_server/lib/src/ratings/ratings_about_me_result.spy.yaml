@@ -1,0 +1,10 @@
+# The answer of getRatingsAboutMe: the caller's average and count, and one page of the shown ratings about them,
+# newest first.
+class: RatingsAboutMeResult
+fields:
+  outcome: Outcome
+  # Null while nobody has rated the caller.
+  average: double?
+  count: int
+  items: List<RatingAboutMe>
+  nextCursor: String?

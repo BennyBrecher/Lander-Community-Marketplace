@@ -539,7 +539,7 @@ void main() {
       find.descendant(of: find.byKey(const Key('dash-context')), matching: find.text('College staff · Lander College')),
       findsOneWidget,
     );
-    expect(find.text("You see Lander College's services and figures only."), findsOneWidget);
+    expect(find.text("You see Lander College's services, ratings and figures only."), findsOneWidget);
 
     expect(find.byKey(const Key('dash-review')), findsOneWidget);
     expect(find.byKey(const Key('dash-figures'), skipOffstage: false), findsOneWidget);

@@ -39,3 +39,6 @@ docs/course/sdd4/src/__pycache__/
 
 # Dart workspace tooling at the repo root (lcm_server + lcm_client share one workspace; each package also ignores its own)
 .dart_tool/
+
+# Python's cache folders, wherever a script was run.
+__pycache__/

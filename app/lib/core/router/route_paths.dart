@@ -5,6 +5,9 @@
 /// The addresses go_router matches. `abstract final` means nobody can create or extend this class; it is only a
 /// named box for the constants.
 abstract final class RoutePaths {
+  /// The bare address: no page of its own; it sends the student on to [home] (or the sign-in rules send them on).
+  static const String root = '/';
+
   /// The login screen: shown to anyone who is not signed in (SRS 3.1, Login).
   static const String login = '/login';
 
@@ -86,6 +89,16 @@ abstract final class RoutePaths {
   /// The address of the flyer of the service [id].
   static String service(String id) => '/service/$id';
 
+  /// The flyer of the service [id] with its rating sheet open: where the ask to rate a service leads.
+  static String rateService(String id) => '/service/$id?rate=1';
+
+  /// The flyer of the service [id] with its ratings open: where the other notifications about its ratings lead (a
+  /// student rated your service; staff removed your rating).
+  static String serviceRatings(String id) => '/service/$id?ratings=1';
+
+  /// The list of the ratings about the signed-in student, opened from their rating on the Account page.
+  static const String myRatings = '/account/ratings';
+
   /// The service form, filled in, to edit the service `:id` (SRS 3.4, Editing A Service).
   static const String editServicePattern = '/service/:id/edit';
 
@@ -97,6 +110,15 @@ abstract final class RoutePaths {
 
   /// The address of the conversation [id] ("/chats/chat-1").
   static String chat(String id) => '/chats/$id';
+
+  /// The name of the part of a chat's address that opens it with the rating sheet for the seller of the listing it
+  /// names: where the ask to rate a seller leads.
+  static const String rateSellerParam = 'rateSeller';
+
+  /// The conversation [id] with the rating sheet open for the seller of the listing [listingId] it is about
+  /// ("/chats/chat-3?rateSeller=u1").
+  static String chatRateSeller(String id, String listingId) =>
+      Uri(path: '/chats/$id', queryParameters: <String, String>{rateSellerParam: listingId}).toString();
 
   /// The bell's list of notifications (SRS slice 4).
   static const String notifications = '/notifications';

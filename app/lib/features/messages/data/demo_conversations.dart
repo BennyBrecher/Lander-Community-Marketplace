@@ -9,6 +9,7 @@
 // service with plain values: the service's id, its name and its page's address, typed here to match
 // features/businesses/data/demo_owner_businesses.dart. A test checks the two files agree.
 import '../../../core/router/route_paths.dart';
+import '../../auth/data/demo_sales.dart';
 import '../../auth/data/people.dart';
 import 'chat_message.dart';
 import 'conversation.dart';
@@ -77,6 +78,48 @@ const List<_Seed> _seeds = <_Seed>[
   ),
 ];
 
+/// One made-up conversation in which the demo owner is the CUSTOMER: he wrote to another student about their service,
+/// and they answered, two days before the app was opened. So he may rate that service, and he was asked to a day
+/// after the chat began (features/businesses/data/demo_service_ratings.dart; rules approved 2026-12-14).
+const String demoCustomerChatId = 'chat-demo-6';
+const String demoCustomerServiceId = 'b01';
+const String demoCustomerServiceName = 'Fade Street';
+const String demoCustomerServiceOwnerId = 'owner-b01';
+
+const List<_Line> _customerLines = <_Line>[
+  (fromThem: false, ago: Duration(days: 2, hours: 6), text: 'Hi, any room for a fade tomorrow night?'),
+  (fromThem: true, ago: Duration(days: 2, hours: 5), text: 'Yes, 9 pm in the dorm basement.'),
+  (fromThem: false, ago: Duration(days: 2, hours: 5, minutes: -10), text: 'Great, see you then.'),
+];
+
+/// The demo owner's copy of the conversation in which he is the customer, dated back from [launchedAt]. Its newest
+/// message is his own, so nothing in it is unread.
+List<Conversation> demoCustomerConversations(DateTime launchedAt) => <Conversation>[
+      Conversation(
+        id: demoCustomerChatId,
+        ownerId: demoOwnerId,
+        peerId: demoCustomerServiceOwnerId,
+        peerName: demoPersonById(demoCustomerServiceOwnerId)!.displayName,
+        subject: ChatSubject(
+          kind: ChatSubjectKind.service,
+          id: demoCustomerServiceId,
+          title: demoCustomerServiceName,
+          route: RoutePaths.service(demoCustomerServiceId),
+          ownerId: demoCustomerServiceOwnerId,
+        ),
+        startedAt: launchedAt.subtract(_customerLines.first.ago),
+        messages: <ChatMessage>[
+          for (int i = 0; i < _customerLines.length; i++)
+            ChatMessage(
+              id: '$demoCustomerChatId-m${i + 1}',
+              senderId: _customerLines[i].fromThem ? demoCustomerServiceOwnerId : demoOwnerId,
+              text: _customerLines[i].text,
+              at: launchedAt.subtract(_customerLines[i].ago),
+            ),
+        ],
+      ),
+    ];
+
 /// The demo owner's copies of the made-up conversations, dated back from [launchedAt] (when the app was opened). A
 /// conversation whose newest message is the other student's counts that message as unread.
 List<Conversation> demoConversations(DateTime launchedAt) => <Conversation>[
@@ -105,5 +148,89 @@ List<Conversation> demoConversations(DateTime launchedAt) => <Conversation>[
               ),
           ],
           unread: seed.lines.last.fromThem ? 1 : 0,
+        ),
+    ];
+
+/// One made-up chat of the demo student's about a listing, for the practice sales (features/auth/data/demo_sales.dart):
+/// its id, the other student, the listing's id and title, and its lines ("them" is the other student).
+typedef _SaleSeed = ({String id, String peerId, String listingId, String title, List<_Line> lines});
+
+final List<_SaleSeed> _saleSeeds = <_SaleSeed>[
+  // He asked Chaim about the fridge and bought it; Chaim then took it down and named him as the buyer.
+  (
+    id: demoBoughtChatId,
+    peerId: demoBoughtSellerId,
+    listingId: demoBoughtListingId,
+    title: demoBoughtListingTitle,
+    lines: <_Line>[
+      (
+        fromThem: false,
+        ago: Duration(days: 3, hours: 4),
+        text: 'Is the fridge still available? I can pick it up today.',
+      ),
+      (fromThem: true, ago: Duration(days: 3, hours: 3), text: 'Yes. Come by the dorm lobby at 6.'),
+      (fromThem: false, ago: Duration(days: 3, hours: 2), text: 'Great, see you there.'),
+    ],
+  ),
+  // Shmuel asked about his jacket and bought it; he took it down and named Shmuel, who rated him.
+  (
+    id: demoRatedSaleChatId,
+    peerId: demoRatedSaleBuyerId,
+    listingId: demoRatedSaleListingId,
+    title: demoRatedSaleListingTitle,
+    lines: <_Line>[
+      (fromThem: true, ago: Duration(days: 21, hours: 5), text: 'Would the rain jacket fit someone six foot?'),
+      (fromThem: false, ago: Duration(days: 21, hours: 4), text: 'It runs a little long, so probably yes.'),
+      (fromThem: true, ago: Duration(days: 21, hours: 3), text: 'I will take it. Lobby after Maariv?'),
+    ],
+  ),
+  // Two students asked about his bookshelf, and he answered both.
+  (
+    id: demoShelfChatIds[0],
+    peerId: demoShelfAskerIds[0],
+    listingId: demoShelfListingId,
+    title: demoShelfListingTitle,
+    lines: <_Line>[
+      (fromThem: true, ago: Duration(days: 4, hours: 6), text: 'How wide is the bookshelf?'),
+      (fromThem: false, ago: Duration(days: 4, hours: 5), text: 'About 24 inches.'),
+    ],
+  ),
+  (
+    id: demoShelfChatIds[1],
+    peerId: demoShelfAskerIds[1],
+    listingId: demoShelfListingId,
+    title: demoShelfListingTitle,
+    lines: <_Line>[
+      (fromThem: true, ago: Duration(days: 1, hours: 8), text: 'Could you hold the bookshelf until Sunday?'),
+      (fromThem: false, ago: Duration(days: 1, hours: 7), text: 'Sure, until Sunday evening.'),
+    ],
+  ),
+];
+
+/// The demo student's copies of his practice chats about listings, dated back from [launchedAt]. Each subject names
+/// its listing with plain values (the messages feature imports no listing), and its newest line is read.
+List<Conversation> demoSaleConversations(DateTime launchedAt) => <Conversation>[
+      for (final _SaleSeed seed in _saleSeeds)
+        Conversation(
+          id: seed.id,
+          ownerId: demoStudentId,
+          peerId: seed.peerId,
+          peerName: demoPersonById(seed.peerId)!.displayName,
+          subject: ChatSubject(
+            kind: ChatSubjectKind.item,
+            id: seed.listingId,
+            title: seed.title,
+            route: RoutePaths.listing(seed.listingId),
+          ),
+          startedAt: launchedAt.subtract(seed.lines.first.ago),
+          messages: <ChatMessage>[
+            for (int i = 0; i < seed.lines.length; i++)
+              ChatMessage(
+                id: '${seed.id}-m${i + 1}',
+                senderId: seed.lines[i].fromThem ? seed.peerId : demoStudentId,
+                text: seed.lines[i].text,
+                at: launchedAt.subtract(seed.lines[i].ago),
+              ),
+          ],
         ),
     ];

@@ -65,6 +65,13 @@ void main() {
     expect(shortDay(DateTime(2026, 11, 19)), '19 Nov');
   });
 
+  test('a sentence keeps its last two words together, so its last word never stands alone on a line', () {
+    expect(keepLastTwo('waiting for your reply about Dorm Room Haircuts.'),
+        'waiting for your reply about Dorm Room\u00A0Haircuts.');
+    expect(keepLastTwo('Haircuts.'), 'Haircuts.');
+    expect(keepLastTwo(''), '');
+  });
+
   test('what a delete removes, as one line, with each kind in the right number', () {
     expect(purgeCountWords(const PurgeCount('listings', 3)), '3 listings');
     expect(purgeCountWords(const PurgeCount('students', 1)), '1 student');

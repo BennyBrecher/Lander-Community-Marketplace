@@ -29,5 +29,10 @@ fields:
   chats14: int
   # Chats about it whose newest message was written by the other student, not the owner.
   awaitingReply: int
+  # The service's own average stars (1 to 5), null while nobody has rated it, and how many shown ratings it has.
+  ratingAverage: double?
+  ratingCount: int, default=0
+  # Its shown ratings first given in the last 14 days (today included).
+  ratings14: int, default=0
   # The last 14 days, oldest first, today last: always 14 entries, zeros included.
   days: List<MyServiceDay>

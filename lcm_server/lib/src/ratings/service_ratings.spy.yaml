@@ -1,0 +1,21 @@
+# A service's ratings as the caller may see them, and whether the caller may rate it.
+class: ServiceRatings
+fields:
+  serviceId: int
+  # The average stars (1 to 5) of the shown ratings; null while there are none.
+  average: double?
+  count: int
+  # One page of the shown ratings, newest first.
+  ratings: List<RatingView>
+  # The marker for the next page; null on the last page.
+  nextCursor: String?
+  # The caller's own rating of this service; null when they have none or staff removed it.
+  mine: RatingView?
+  # Staff's reason, when staff removed the caller's own rating of this service; null otherwise.
+  mineRemovedReason: String?
+  # True when a rate call would be accepted now (rating again replaces [mine]).
+  mayRate: bool
+  # Why not, when mayRate is false: own_service, chat_first, removed or not_onboarded.
+  refusal: RatingRefusal?
+  # True for the service's owner: they may report a rating to staff.
+  mayReport: bool

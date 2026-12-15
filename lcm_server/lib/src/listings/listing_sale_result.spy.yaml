@@ -1,0 +1,5 @@
+# The answer of getMyListingSale and setMyListingSale, or a null sale when the call was refused.
+class: ListingSaleResult
+fields:
+  outcome: Outcome
+  sale: ListingSale?

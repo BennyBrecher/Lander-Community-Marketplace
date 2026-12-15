@@ -25,6 +25,7 @@ import '../../notifications/data/notifications_repository.dart';
 import 'business.dart';
 import 'businesses_providers.dart';
 import 'demo_my_business.dart';
+import 'demo_service_ratings.dart';
 import 'my_business.dart';
 import 'serverpod_my_business.dart';
 
@@ -51,6 +52,7 @@ class MyBusinessNotifier extends Notifier<MyBusinessAnswer?> {
       ref.listen<List<Conversation>>(messagesStoreProvider, (_, _) => again());
       ref.listen<List<AppNotification>>(notificationsStoreProvider, (_, _) => again());
       ref.listen<List<Rating>>(ratingsStoreProvider, (_, _) => again());
+      ref.listen<List<DemoServiceRating>>(demoServiceRatingsProvider, (_, _) => again());
       ref.listen<Duration>(demoClockOffsetProvider, (_, _) => again());
     }
     // Asking talks to the server, which a provider may not wait for while it is being built: so just after.

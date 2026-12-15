@@ -1,0 +1,7 @@
+# Which ratings the staff list shows: every one, those with an open report, or those staff removed.
+enum: RatingFilter
+serialized: byName
+values:
+  - all
+  - reported
+  - removed

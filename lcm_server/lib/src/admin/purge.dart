@@ -20,6 +20,10 @@
 //   which is not built yet. No photo row can exist until it is, so nothing is left behind today. A service's
 //   poster photo goes with the service.
 // - Bookmarks can point at listings and services only; a Looking For post has none to remove.
+// - Ratings: a deleted student's ratings of others stay, with the rater emptied, because the stars still count;
+//   ratings about them go, and so do a deleted service's ratings. A rating names its post, chat, auction or
+//   listing by id only, so deleting one of those leaves the rating alone.
+// - A listing a deleted student bought stays, with "sold to" emptied; what the seller said became of it stays.
 import 'package:serverpod/serverpod.dart' hide Message;
 
 import '../generated/protocol.dart';
@@ -143,6 +147,14 @@ class Purge {
       ),
     );
     counts.add(
+      'ratings',
+      await Rating.db.deleteWhere(
+        session,
+        where: (t) => t.ratedStudentId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
       'agent bid requests',
       await BidRequest.db.deleteWhere(
         session,
@@ -239,8 +251,8 @@ class Purge {
       ),
     );
 
-    // 4. Marks they left on rows that stay: who reviewed a service, who helped with a request, who last changed
-    //    a rule on the Rules page.
+    // 4. Marks they left on rows that stay: who reviewed a service, who helped with a request, who bought a
+    //    listing, who last changed a rule on the Rules page, and who wrote, reported or removed a rating.
     await Service.db.updateWhere(
       session,
       columnValues: (t) => [t.reviewedBy(null)],
@@ -255,10 +267,38 @@ class Purge {
       transaction: tx,
       noReturn: true,
     );
+    await Listing.db.updateWhere(
+      session,
+      columnValues: (t) => [t.soldToId(null)],
+      where: (t) => t.soldToId.inSet(studentIds),
+      transaction: tx,
+      noReturn: true,
+    );
     await Setting.db.updateWhere(
       session,
       columnValues: (t) => [t.updatedBy(null)],
       where: (t) => t.updatedBy.inSet(studentIds),
+      transaction: tx,
+      noReturn: true,
+    );
+    await Rating.db.updateWhere(
+      session,
+      columnValues: (t) => [t.raterId(null)],
+      where: (t) => t.raterId.inSet(studentIds),
+      transaction: tx,
+      noReturn: true,
+    );
+    await Rating.db.updateWhere(
+      session,
+      columnValues: (t) => [t.reportedBy(null)],
+      where: (t) => t.reportedBy.inSet(studentIds),
+      transaction: tx,
+      noReturn: true,
+    );
+    await Rating.db.updateWhere(
+      session,
+      columnValues: (t) => [t.removedBy(null)],
+      where: (t) => t.removedBy.inSet(studentIds),
       transaction: tx,
       noReturn: true,
     );
@@ -494,6 +534,14 @@ class Purge {
         where: (t) =>
             t.subjectKind.equals(NotificationSubjectKind.service) &
             t.subjectId.inSet(serviceIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'ratings',
+      await Rating.db.deleteWhere(
+        session,
+        where: (t) => t.serviceId.inSet(serviceIds),
         transaction: tx,
       ),
     );

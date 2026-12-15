@@ -25,6 +25,7 @@ import '../../auth/data/tenants.dart';
 import '../../notifications/data/notifications_repository.dart';
 import 'business.dart';
 import 'businesses_repository.dart';
+import 'service_ratings_providers.dart';
 
 // ─── The catalogue ────────────────────────────────────────────────────────────
 
@@ -191,40 +192,46 @@ final Provider<List<Business>> boardBusinessesProvider = Provider<List<Business>
   return visible.where((Business b) => bookmarked.contains(b.id)).toList();
 });
 
-/// True when [a] (its owner rated [ra]) belongs higher in the spotlight than [b] (rated [rb]): a rated owner beats an
-/// unrated one; then the higher average; then more ratings; then, as before slice 5, more vouches.
-bool ranksAboveForSpotlight(Business a, RatingSummary? ra, Business b, RatingSummary? rb) {
-  if ((ra == null) != (rb == null)) return ra != null;
-  if (ra != null && rb != null) {
-    if (ra.average != rb.average) return ra.average > rb.average;
-    if (ra.count != rb.count) return ra.count > rb.count;
-  }
-  return a.vouchCount > b.vouchCount;
+/// True when the service [a] (rated [ra]) belongs higher in the spotlight than [b] (rated [rb]), both of which have
+/// enough ratings: the higher average; then more ratings (rule 8, approved 2026-12-14); then the older service, as
+/// the server decides (lcm_server/lib/src/ratings/ratings_service.dart, spotlight). A demo service has no date (it was
+/// "always" there), so it counts as older than one sent from this phone; between two with the same date (or none)
+/// neither ranks above, and the one found first keeps its place.
+bool ranksAboveForSpotlight(Business a, RatingSummary ra, Business b, RatingSummary rb) {
+  if (ra.average != rb.average) return ra.average > rb.average;
+  if (ra.count != rb.count) return ra.count > rb.count;
+  final DateTime? since = a.createdAt;
+  final DateTime? otherSince = b.createdAt;
+  if (since == otherSince) return false;
+  if (since == null) return true;
+  if (otherSince == null) return false;
+  return since.isBefore(otherSince);
 }
 
 /// The one business the board features at the top, or null when there is none to show.
 ///
-/// THE TOP-RATED SERVICE (SRS 1.2: "we'll also shine a spotlight on the highest rated services"; the plan's default
-/// for open question 8: the service whose owner has the highest rating). Ratings come from settled Looking For posts
-/// (features/auth/data/ratings.dart), so settling a post with a service owner can change the spotlight at once. Ties
-/// go to more ratings, then to the old placeholder rule, the most vouches (which the board never shows, design spec
-/// section 10, question 2).
+/// THE SPOTLIGHT (SRS 1.2: "we'll also shine a spotlight on the highest rated services"; rule 8, approved
+/// 2026-12-14): the service with the highest average of ITS OWN ratings among the services with at least the Rules
+/// page's "Ratings for the spotlight" ratings (3 unless changed). Ties go to more ratings, then to the older service
+/// ([ranksAboveForSpotlight]). When no service has enough ratings, there is no spotlight. Its owner's own rating plays
+/// no part: a person's rating and a service's never mix.
 ///
 /// A filter applies to the featured card too: with "Barbers" chosen, a sandwich business must not sit at the
 /// top of the board. So while a category (or Bookmarked) is on, the featured business shows only if the filter
 /// lets it through.
 final Provider<Business?> featuredBusinessProvider = Provider<Business?>((Ref ref) {
-  final List<Business> all = ref.watch(browsableBusinessesProvider);
-  if (all.isEmpty) return null;
-  Business best = all.first;
-  RatingSummary? bestRating = ref.watch(ratingSummaryProvider(best.ownerId));
-  for (final Business b in all) {
-    final RatingSummary? rating = ref.watch(ratingSummaryProvider(b.ownerId));
-    if (ranksAboveForSpotlight(b, rating, best, bestRating)) {
+  final int least = ref.watch(spotlightMinRatingsProvider);
+  Business? best;
+  RatingSummary? bestRating;
+  for (final Business b in ref.watch(browsableBusinessesProvider)) {
+    final RatingSummary? rating = ref.watch(serviceRatingSummaryProvider(b.id));
+    if (rating == null || rating.count < least) continue;
+    if (best == null || bestRating == null || ranksAboveForSpotlight(b, rating, best, bestRating)) {
       best = b;
       bestRating = rating;
     }
   }
+  if (best == null) return null;
   final bool filtered = ref.watch(businessCategoryFilterProvider) != null || ref.watch(bookmarkedOnlyProvider);
   if (filtered && !ref.watch(boardBusinessesProvider).contains(best)) return null;
   return best;

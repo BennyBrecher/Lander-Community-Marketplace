@@ -448,6 +448,8 @@ void main() {
         late int bcConversation;
         late Service cService;
         late LookingForPost cPost;
+        late int aRatedCService;
+        late int bRatedC;
 
         /// How many rows of each table still name [id].
         Future<Map<String, int>> rowsNaming(int id) async {
@@ -548,6 +550,14 @@ void main() {
             'push_subscription': await PushSubscription.db.count(
               session,
               where: (t) => t.studentId.equals(id),
+            ),
+            'rating': await Rating.db.count(
+              session,
+              where: (t) =>
+                  t.raterId.equals(id) |
+                  t.ratedStudentId.equals(id) |
+                  t.reportedBy.equals(id) |
+                  t.removedBy.equals(id),
             ),
           };
         }
@@ -788,10 +798,58 @@ void main() {
               status: LookingForStatus.settled,
               expiresAt: tomorrow,
               settledClaimantId: a.id,
-              settledRating: 5,
               settledAt: DateTime.now().toUtc(),
             ),
           );
+
+          // Ratings: A rated C's service; B rated A and A's service; B rated C, and that rating carries A's
+          // marks as its reporter and its remover.
+          final ratingNow = DateTime.now().toUtc();
+          aRatedCService = (await Rating.db.insertRow(
+            session,
+            Rating(
+              collegeId: college.id!,
+              raterId: a.id,
+              serviceId: cService.id,
+              stars: 4,
+              basedOnKind: RatingBasisKind.service_chat,
+              basedOnId: 1,
+            ),
+          )).id!;
+          await Rating.db.insert(session, [
+            Rating(
+              collegeId: college.id!,
+              raterId: b.id,
+              ratedStudentId: a.id,
+              stars: 2,
+              basedOnKind: RatingBasisKind.auction,
+              basedOnId: 1,
+            ),
+            Rating(
+              collegeId: college.id!,
+              raterId: b.id,
+              serviceId: aService.id,
+              stars: 5,
+              basedOnKind: RatingBasisKind.service_chat,
+              basedOnId: 1,
+            ),
+          ]);
+          bRatedC = (await Rating.db.insertRow(
+            session,
+            Rating(
+              collegeId: college.id!,
+              raterId: b.id,
+              ratedStudentId: c.id,
+              stars: 3,
+              basedOnKind: RatingBasisKind.looking_for,
+              basedOnId: cPost.id!,
+              reportedAt: ratingNow,
+              reportedBy: a.id,
+              removedAt: ratingNow,
+              removedBy: a.id,
+              removedReason: 'Off topic',
+            ),
+          )).id!;
 
           // A's photos: a profile picture the student row points at, and one on the lamp.
           final avatar = await Photo.db.insertRow(
@@ -882,6 +940,8 @@ void main() {
           expect(counted['photos'], 2);
           // A's own view of C's service, and B's view of A's service.
           expect(counted['service views'], 2);
+          // B's rating of A and B's rating of A's service. A's own rating of C's service stays.
+          expect(counted['ratings'], 2);
           expect(await rowsNaming(a.id), before);
           expect(
             await lastLine('student.delete'),
@@ -978,7 +1038,15 @@ void main() {
           );
           final post = await LookingForPost.db.findById(session, cPost.id!);
           expect(post!.settledClaimantId, isNull);
-          expect(post.settledRating, 5);
+
+          // The ratings A gave stay, unsigned; A's marks on B's rating of C are emptied, the rating kept.
+          final given = (await Rating.db.findById(session, aRatedCService))!;
+          expect(given.raterId, isNull);
+          expect(given.stars, 4);
+          final marked = (await Rating.db.findById(session, bRatedC))!;
+          expect(marked.reportedBy, isNull);
+          expect(marked.removedBy, isNull);
+          expect(marked.removedReason, 'Off topic');
           expect(await Listing.db.findById(session, cListing), isNotNull);
 
           final line = (await lastLine('student.delete'))!;

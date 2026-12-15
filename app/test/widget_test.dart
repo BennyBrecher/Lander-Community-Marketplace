@@ -7,6 +7,8 @@ import 'package:lcm/features/auth/data/session.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/pump_app.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'support/practice_sales.dart';
 
 /// Finds the login screen by the "Sign in" title on its glass card.
 Finder loginTitle() => find.byKey(const Key('sign-in-title'));
@@ -21,7 +23,7 @@ void main() {
   testOnPhone('signed in: five tabs in the order Services, Bounties, Home, Chats, Bookmarks, with Home selected', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     final LcmGlassTabBar bar = tester.widget<LcmGlassTabBar>(find.byType(LcmGlassTabBar));
     expect(
       <String>[for (final LcmTab t in bar.tabs) t.label],
@@ -32,7 +34,7 @@ void main() {
   });
 
   testOnPhone('each tab shows its own page under its own title, wired to its own data', (WidgetTester tester) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     // Home is built from the listings: the first card of its first row is the newest listing in the demo data.
     expect(find.byKey(const Key('card-history-e7')), findsOneWidget);
     // Services is the Service Hub corkboard, built from the businesses: the featured card and the first business.
@@ -68,7 +70,7 @@ void main() {
   testOnPhone('Account and Settings open over the tabs, and Sign out returns to the login screen', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     await tester.tap(find.byKey(const Key('shell-account')));
     await tester.pumpAndSettle();
     expect(titlePill('Account'), findsOneWidget);

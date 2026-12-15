@@ -21,6 +21,7 @@ import '../../../core/widgets/grouped_panel.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../core/widgets/whole_word_text.dart';
+import '../../auth/data/ratings.dart';
 import '../data/bounties_providers.dart';
 import '../data/bounty.dart';
 import '../data/bounty_writes.dart';
@@ -84,7 +85,9 @@ Future<bool> showTakeDownSheet(BuildContext context, WidgetRef ref, Bounty b) as
     confirmKey: const Key('bounty-take-down-confirm'),
     cancelKey: const Key('bounty-take-down-cancel'),
   );
-  if (down && context.mounted) showLcmToast(context, message: 'Taken down. It is off the Bounty Board.');
+  if (down && context.mounted) {
+    showLcmToast(context, message: 'Taken down. It is off the Bounty Board.', bottomGap: toastGapWithoutTabBar);
+  }
   return down;
 }
 
@@ -150,7 +153,9 @@ class _MyBountyRow extends StatelessWidget {
         BountyStatus.open when b.claims.isEmpty => 'On the Bounty Board. No claims yet.',
         BountyStatus.open =>
           'On the Bounty Board. Claimed by ${b.claims.map((BountyClaim c) => c.claimantName).join(', ')}.',
-        BountyStatus.settled => 'Settled with ${b.settledWithName}. You gave ${b.stars} out of 5.',
+        BountyStatus.settled => b.stars == null
+            ? 'Settled with ${b.settledWithName}. No rating was added.'
+            : 'Settled with ${b.settledWithName}. You gave ${starsInWords(b.stars!)}.',
         BountyStatus.takenDown => 'Taken down. It is off the Bounty Board.',
       };
 

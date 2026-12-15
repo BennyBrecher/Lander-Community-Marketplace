@@ -1,0 +1,28 @@
+# One rating on the staff list: everything, including who wrote it.
+class: AdminRatingRow
+fields:
+  id: int
+  collegeId: int
+  collegeName: String
+  # Null once the rater's account was deleted.
+  raterId: int?
+  raterUsername: String?
+  # Exactly one of the rated student and the service is set.
+  ratedStudentId: int?
+  ratedUsername: String?
+  serviceId: int?
+  serviceName: String?
+  stars: int
+  body: String?
+  basedOnKind: RatingBasisKind
+  basedOnId: int
+  # The Looking For post's title, or the title of the listing sold or auctioned; null for a service's rating
+  # and once the post or listing was deleted.
+  basedOnTitle: String?
+  createdAt: DateTime
+  updatedAt: DateTime
+  reportedAt: DateTime?
+  reportedByUsername: String?
+  removedAt: DateTime?
+  removedByUsername: String?
+  removedReason: String?

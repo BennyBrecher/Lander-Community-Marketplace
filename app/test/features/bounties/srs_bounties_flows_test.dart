@@ -23,6 +23,8 @@ import 'package:lcm/features/messages/presentation/conversation_screen.dart';
 import 'package:lcm/features/settings/data/notification_settings.dart';
 
 import '../../support/pump_app.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import '../../support/practice_sales.dart';
 
 ProviderContainer _c(WidgetTester tester) => containerOf(tester);
 
@@ -67,7 +69,7 @@ Future<void> _openBoard(WidgetTester tester) async {
 void main() {
   testOnPhone('the board: a masthead, the post card, one sticky note per open request of the college, each with its '
       'summary and status; the chips narrow it to items or services', (WidgetTester tester) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     await _openBoard(tester);
     expect(find.text('THE BOUNTY BOARD'), findsOneWidget);
     expect(find.byKey(const Key('bounty-post')), findsOneWidget);
@@ -92,7 +94,7 @@ void main() {
       'already listed, items and services; Post anyway puts the note on the board, newest first', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     _c(tester).read(simulatedStudentsProvider.notifier).set(on: false);
     await _openBoard(tester);
     await _tapKey(tester, 'bounty-post');
@@ -128,7 +130,7 @@ void main() {
   testOnPhone('a request nothing matches is posted at once; a suggestion opens its page and the form keeps the words', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     _c(tester).read(simulatedStudentsProvider.notifier).set(on: false);
     await _openBoard(tester);
     await _tapKey(tester, 'bounty-post');
@@ -152,7 +154,7 @@ void main() {
 
   testOnPhone('claiming: Claim Bounty opens the message sheet; the message is tagged Bounty in the chat, about the '
       'request; the note then counts the claim', (WidgetTester tester) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     _c(tester).read(simulatedStudentsProvider.notifier).set(on: false);
     await _open(tester, RoutePaths.bounty('lf-3'));
     expect(find.byType(BountyDetail), findsOneWidget);
@@ -182,7 +184,7 @@ void main() {
       'them and rates them; the note leaves the board, Account says Settled, and their new rating shows in the chat', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     await _openBoard(tester);
     await _tapKey(tester, 'bounty-post');
     await _fill(tester, title: 'Shofar for Elul', details: "A ram's horn that is kosher.");
@@ -212,7 +214,10 @@ void main() {
     await _tapKey(tester, 'settle-claimant-$helperId');
     expect(find.text('How did $helperName do?'.toUpperCase()), findsOneWidget);
     await _tapKey(tester, 'settle-star-4');
-    expect(find.text('4 out of 5 · Very good'), findsOneWidget);
+    expect(find.text('4 stars, Very good'), findsOneWidget);
+    // The page says the chosen student sees the rating and knows it is from the requester.
+    expect(find.text('$helperName will see this rating and know it is from you. Be fair: other students go by ratings '
+        'when they\u00A0choose.'), findsOneWidget);
     await _tapKey(tester, 'settle-submit');
 
     final RatingSummary after = _c(tester).read(ratingSummaryProvider(helperId))!;
@@ -234,7 +239,7 @@ void main() {
     );
     expect(find.descendant(of: find.byKey(Key('account-request-${mine.id}')), matching: find.text('Settled')),
         findsOneWidget);
-    expect(find.text('Settled with $helperName. You gave 4 out of 5.'), findsOneWidget);
+    expect(find.text('Settled with $helperName. You gave 4 stars, Very good.'), findsOneWidget);
     await _tapKey(tester, 'page-back');
 
     // The chat with them shows their new rating at the top.
@@ -247,7 +252,7 @@ void main() {
   testOnPhone('Account lists your requests; Take down asks again, then the note leaves the board', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     _c(tester).read(simulatedStudentsProvider.notifier).set(on: false);
     await _openBoard(tester);
     await _tapKey(tester, 'bounty-post');
@@ -269,7 +274,7 @@ void main() {
   });
 
   testOnPhone('ratings show where people are: the seller panel and the Account page', (WidgetTester tester) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     // Moshe Kaplowitz (s1) sells the desk lamp p2; his demo ratings are 5, 5, 4.
     await _open(tester, RoutePaths.listing('p2'));
     expect(find.byType(ListingDetailScreen), findsWidgets);
@@ -286,8 +291,8 @@ void main() {
   });
 
   testOnPhone('Settings has a switch for replies to Looking For posts', (WidgetTester tester) async {
-    await pumpApp(tester, signedIn: true);
-    expect(NotificationKind.values.last, NotificationKind.lookingFor);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
+    expect(NotificationKind.values, contains(NotificationKind.lookingFor));
     await tester.tap(find.byKey(const Key('shell-settings')));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.byKey(const Key('settings-notify-lookingFor')), 200,

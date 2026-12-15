@@ -85,9 +85,16 @@ import 'listings/listing_condition.dart' as _ifdcsenh;
 import 'listings/listing_detail.dart' as _itqpf1ob;
 import 'listings/listing_draft.dart' as _isn2cauo;
 import 'listings/listing_result.dart' as _i7s6pip6;
+import 'listings/listing_sale.dart' as _i6vqk0sp;
+import 'listings/listing_sale_outcome.dart' as _ibu45440;
+import 'listings/listing_sale_result.dart' as _if4tv81r;
 import 'listings/listing_search_result.dart' as _i4yqqw9m;
 import 'listings/listing_sort.dart' as _ita16vni;
 import 'listings/listing_status.dart' as _ija20qpq;
+import 'listings/my_taken_down_listing.dart' as _io8q3w39;
+import 'listings/my_taken_down_listings_result.dart' as _i83a8p76;
+import 'listings/sale_candidate.dart' as _ip7pd4jc;
+import 'listings/sale_candidates_result.dart' as _i42h0t82;
 import 'listings/sale_format.dart' as _i3mfd3q0;
 import 'messaging/conversation.dart' as _iv449end;
 import 'messaging/conversation_context_kind.dart' as _ieb9jydl;
@@ -126,6 +133,20 @@ import 'operations/system_status.dart' as _ijy4q1g0;
 import 'photos/photo.dart' as _iigyfod7;
 import 'photos/photo_purpose.dart' as _ip6eua7a;
 import 'photos/photo_status.dart' as _inyq1lch;
+import 'ratings/admin_rating_row.dart' as _iapl6s3f;
+import 'ratings/admin_ratings_result.dart' as _iotdm0by;
+import 'ratings/rate_result.dart' as _ir2bma66;
+import 'ratings/rating.dart' as _iwzardvb;
+import 'ratings/rating_about_me.dart' as _iaimgji7;
+import 'ratings/rating_basis_kind.dart' as _ib0yy6oh;
+import 'ratings/rating_filter.dart' as _i94ot426;
+import 'ratings/rating_refusal.dart' as _ijg6gjp5;
+import 'ratings/rating_view.dart' as _if5zv7kj;
+import 'ratings/ratings_about_me_result.dart' as _iagsx27f;
+import 'ratings/seller_rating_status.dart' as _iot0z26f;
+import 'ratings/seller_rating_status_result.dart' as _ido7zqey;
+import 'ratings/service_ratings.dart' as _izoq6r0n;
+import 'ratings/service_ratings_result.dart' as _ixa1s228;
 import 'recommendations/listing_view.dart' as _izcnvh7u;
 import 'recommendations/service_view.dart' as _i4ywbjbk;
 import 'recommendations/user_category_interest.dart' as _iwx3biam;
@@ -210,9 +231,16 @@ export 'listings/listing_condition.dart';
 export 'listings/listing_detail.dart';
 export 'listings/listing_draft.dart';
 export 'listings/listing_result.dart';
+export 'listings/listing_sale.dart';
+export 'listings/listing_sale_outcome.dart';
+export 'listings/listing_sale_result.dart';
 export 'listings/listing_search_result.dart';
 export 'listings/listing_sort.dart';
 export 'listings/listing_status.dart';
+export 'listings/my_taken_down_listing.dart';
+export 'listings/my_taken_down_listings_result.dart';
+export 'listings/sale_candidate.dart';
+export 'listings/sale_candidates_result.dart';
 export 'listings/sale_format.dart';
 export 'messaging/conversation.dart';
 export 'messaging/conversation_context_kind.dart';
@@ -251,6 +279,20 @@ export 'operations/system_status.dart';
 export 'photos/photo.dart';
 export 'photos/photo_purpose.dart';
 export 'photos/photo_status.dart';
+export 'ratings/admin_rating_row.dart';
+export 'ratings/admin_ratings_result.dart';
+export 'ratings/rate_result.dart';
+export 'ratings/rating.dart';
+export 'ratings/rating_about_me.dart';
+export 'ratings/rating_basis_kind.dart';
+export 'ratings/rating_filter.dart';
+export 'ratings/rating_refusal.dart';
+export 'ratings/rating_view.dart';
+export 'ratings/ratings_about_me_result.dart';
+export 'ratings/seller_rating_status.dart';
+export 'ratings/seller_rating_status_result.dart';
+export 'ratings/service_ratings.dart';
+export 'ratings/service_ratings_result.dart';
 export 'recommendations/listing_view.dart';
 export 'recommendations/service_view.dart';
 export 'recommendations/user_category_interest.dart';
@@ -349,9 +391,16 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_itqpf1ob.ListingDetail>,
           _is.getType<_isn2cauo.ListingDraft>,
           _is.getType<_i7s6pip6.ListingResult>,
+          _is.getType<_i6vqk0sp.ListingSale>,
+          _is.getType<_ibu45440.ListingSaleOutcome>,
+          _is.getType<_if4tv81r.ListingSaleResult>,
           _is.getType<_i4yqqw9m.ListingSearchResult>,
           _is.getType<_ita16vni.ListingSort>,
           _is.getType<_ija20qpq.ListingStatus>,
+          _is.getType<_io8q3w39.MyTakenDownListing>,
+          _is.getType<_i83a8p76.MyTakenDownListingsResult>,
+          _is.getType<_ip7pd4jc.SaleCandidate>,
+          _is.getType<_i42h0t82.SaleCandidatesResult>,
           _is.getType<_i3mfd3q0.SaleFormat>,
           _is.getType<_iv449end.Conversation>,
           _is.getType<_ieb9jydl.ConversationContextKind>,
@@ -390,6 +439,20 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_iigyfod7.Photo>,
           _is.getType<_ip6eua7a.PhotoPurpose>,
           _is.getType<_inyq1lch.PhotoStatus>,
+          _is.getType<_iapl6s3f.AdminRatingRow>,
+          _is.getType<_iotdm0by.AdminRatingsResult>,
+          _is.getType<_ir2bma66.RateResult>,
+          _is.getType<_iwzardvb.Rating>,
+          _is.getType<_iaimgji7.RatingAboutMe>,
+          _is.getType<_ib0yy6oh.RatingBasisKind>,
+          _is.getType<_i94ot426.RatingFilter>,
+          _is.getType<_ijg6gjp5.RatingRefusal>,
+          _is.getType<_if5zv7kj.RatingView>,
+          _is.getType<_iagsx27f.RatingsAboutMeResult>,
+          _is.getType<_iot0z26f.SellerRatingStatus>,
+          _is.getType<_ido7zqey.SellerRatingStatusResult>,
+          _is.getType<_izoq6r0n.ServiceRatings>,
+          _is.getType<_ixa1s228.ServiceRatingsResult>,
           _is.getType<_izcnvh7u.ListingView>,
           _is.getType<_i4ywbjbk.ServiceView>,
           _is.getType<_iwx3biam.UserCategoryInterest>,
@@ -474,9 +537,16 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_itqpf1ob.ListingDetail?>,
           _is.getType<_isn2cauo.ListingDraft?>,
           _is.getType<_i7s6pip6.ListingResult?>,
+          _is.getType<_i6vqk0sp.ListingSale?>,
+          _is.getType<_ibu45440.ListingSaleOutcome?>,
+          _is.getType<_if4tv81r.ListingSaleResult?>,
           _is.getType<_i4yqqw9m.ListingSearchResult?>,
           _is.getType<_ita16vni.ListingSort?>,
           _is.getType<_ija20qpq.ListingStatus?>,
+          _is.getType<_io8q3w39.MyTakenDownListing?>,
+          _is.getType<_i83a8p76.MyTakenDownListingsResult?>,
+          _is.getType<_ip7pd4jc.SaleCandidate?>,
+          _is.getType<_i42h0t82.SaleCandidatesResult?>,
           _is.getType<_i3mfd3q0.SaleFormat?>,
           _is.getType<_iv449end.Conversation?>,
           _is.getType<_ieb9jydl.ConversationContextKind?>,
@@ -515,6 +585,20 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_iigyfod7.Photo?>,
           _is.getType<_ip6eua7a.PhotoPurpose?>,
           _is.getType<_inyq1lch.PhotoStatus?>,
+          _is.getType<_iapl6s3f.AdminRatingRow?>,
+          _is.getType<_iotdm0by.AdminRatingsResult?>,
+          _is.getType<_ir2bma66.RateResult?>,
+          _is.getType<_iwzardvb.Rating?>,
+          _is.getType<_iaimgji7.RatingAboutMe?>,
+          _is.getType<_ib0yy6oh.RatingBasisKind?>,
+          _is.getType<_i94ot426.RatingFilter?>,
+          _is.getType<_ijg6gjp5.RatingRefusal?>,
+          _is.getType<_if5zv7kj.RatingView?>,
+          _is.getType<_iagsx27f.RatingsAboutMeResult?>,
+          _is.getType<_iot0z26f.SellerRatingStatus?>,
+          _is.getType<_ido7zqey.SellerRatingStatusResult?>,
+          _is.getType<_izoq6r0n.ServiceRatings?>,
+          _is.getType<_ixa1s228.ServiceRatingsResult?>,
           _is.getType<_izcnvh7u.ListingView?>,
           _is.getType<_i4ywbjbk.ServiceView?>,
           _is.getType<_iwx3biam.UserCategoryInterest?>,
@@ -546,6 +630,8 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<List<_iyc928bj.MyServiceDay>>,
           _is.getType<List<_itj1uida.CategoryView>>,
           _is.getType<List<int>>,
+          _is.getType<List<_io8q3w39.MyTakenDownListing>>,
+          _is.getType<List<_ip7pd4jc.SaleCandidate>>,
           _is.getType<List<_ii3y65f1.ConversationView>>,
           _is.getType<List<_ihqd1ayt.MessageView>>,
           _is.getType<List<_ic8owd4q.NotificationView>>,
@@ -553,6 +639,9 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<List<_isf66gd5.CloudAlarm>?>,
           _is.getType<List<_il3yxiqb.QueueFigures>>,
           _is.getType<List<_icge4g56.EmailIdentityRow>>,
+          _is.getType<List<_iapl6s3f.AdminRatingRow>>,
+          _is.getType<List<_iaimgji7.RatingAboutMe>>,
+          _is.getType<List<_if5zv7kj.RatingView>>,
           _is.getType<List<_iccmge69.SettingRow>>,
           _is.getType<List<String>>,
           _is.getType<List<int>>,
@@ -632,9 +721,16 @@ class Protocol extends _is.DatabaseSerializationManager
           'ListingDetail',
           'ListingDraft',
           'ListingResult',
+          'ListingSale',
+          'ListingSaleOutcome',
+          'ListingSaleResult',
           'ListingSearchResult',
           'ListingSort',
           'ListingStatus',
+          'MyTakenDownListing',
+          'MyTakenDownListingsResult',
+          'SaleCandidate',
+          'SaleCandidatesResult',
           'SaleFormat',
           'Conversation',
           'ConversationContextKind',
@@ -673,6 +769,20 @@ class Protocol extends _is.DatabaseSerializationManager
           'Photo',
           'PhotoPurpose',
           'PhotoStatus',
+          'AdminRatingRow',
+          'AdminRatingsResult',
+          'RateResult',
+          'Rating',
+          'RatingAboutMe',
+          'RatingBasisKind',
+          'RatingFilter',
+          'RatingRefusal',
+          'RatingView',
+          'RatingsAboutMeResult',
+          'SellerRatingStatus',
+          'SellerRatingStatusResult',
+          'ServiceRatings',
+          'ServiceRatingsResult',
           'ListingView',
           'ServiceView',
           'UserCategoryInterest',
@@ -2548,6 +2658,24 @@ class Protocol extends _is.DatabaseSerializationManager
           dartType: 'DateTime',
           columnDefault: 'now',
         ),
+        _isp.ColumnDefinition(
+          name: 'sold_to_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'sale_outcome',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'protocol:ListingSaleOutcome?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'sale_marked_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
       ],
       foreignKeys: [
         _isp.ForeignKeyDefinition(
@@ -2574,6 +2702,16 @@ class Protocol extends _is.DatabaseSerializationManager
           constraintName: 'listing_fk_2',
           columns: ['category_id'],
           referenceTable: 'category',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'listing_fk_3',
+          columns: ['sold_to_id'],
+          referenceTable: 'student',
           referenceTableSchema: 'public',
           referenceColumns: ['id'],
           onUpdate: _isp.ForeignKeyAction.noAction,
@@ -2640,6 +2778,19 @@ class Protocol extends _is.DatabaseSerializationManager
             _isp.IndexElementDefinition(
               type: _isp.IndexElementDefinitionType.column,
               definition: 'delete_after',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'listing_sold_to_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'sold_to_id',
             ),
           ],
           type: 'btree',
@@ -2812,12 +2963,6 @@ class Protocol extends _is.DatabaseSerializationManager
         ),
         _isp.ColumnDefinition(
           name: 'settled_claimant_id',
-          columnType: _isp.ColumnType.bigint,
-          isNullable: true,
-          dartType: 'int?',
-        ),
-        _isp.ColumnDefinition(
-          name: 'settled_rating',
           columnType: _isp.ColumnType.bigint,
           isNullable: true,
           dartType: 'int?',
@@ -3524,6 +3669,289 @@ class Protocol extends _is.DatabaseSerializationManager
       managed: true,
     ),
     _isp.TableDefinition(
+      name: 'rating',
+      dartName: 'Rating',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'college_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'rater_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'rated_student_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'service_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'stars',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'body',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'based_on_kind',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:RatingBasisKind',
+        ),
+        _isp.ColumnDefinition(
+          name: 'based_on_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+        _isp.ColumnDefinition(
+          name: 'updated_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+        _isp.ColumnDefinition(
+          name: 'removed_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'removed_by',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'removed_reason',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'reported_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'reported_by',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'rating_fk_0',
+          columns: ['college_id'],
+          referenceTable: 'college',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'rating_fk_1',
+          columns: ['rater_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'rating_fk_2',
+          columns: ['rated_student_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'rating_fk_3',
+          columns: ['service_id'],
+          referenceTable: 'service',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'rating_fk_4',
+          columns: ['removed_by'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'rating_fk_5',
+          columns: ['reported_by'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'rating_rater_service_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'rater_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'service_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'rating_rater_student_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'rater_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'rated_student_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'rating_service_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'service_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'rating_rated_student_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'rated_student_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'rating_staff_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'college_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'reported_at',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'rating_removed_by_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'removed_by',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'rating_reported_by_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'reported_by',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
       name: 'service',
       dartName: 'Service',
       schema: 'public',
@@ -3632,6 +4060,20 @@ class Protocol extends _is.DatabaseSerializationManager
           columnType: _isp.ColumnType.timestampWithoutTimeZone,
           isNullable: true,
           dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'rating_sum',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
+        _isp.ColumnDefinition(
+          name: 'rating_count',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
         ),
         _isp.ColumnDefinition(
           name: 'created_at',
@@ -4509,6 +4951,15 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _i7s6pip6.ListingResult) {
       return _i7s6pip6.ListingResult.fromJson(data) as T;
     }
+    if (t == _i6vqk0sp.ListingSale) {
+      return _i6vqk0sp.ListingSale.fromJson(data) as T;
+    }
+    if (t == _ibu45440.ListingSaleOutcome) {
+      return _ibu45440.ListingSaleOutcome.fromJson(data) as T;
+    }
+    if (t == _if4tv81r.ListingSaleResult) {
+      return _if4tv81r.ListingSaleResult.fromJson(data) as T;
+    }
     if (t == _i4yqqw9m.ListingSearchResult) {
       return _i4yqqw9m.ListingSearchResult.fromJson(data) as T;
     }
@@ -4517,6 +4968,18 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _ija20qpq.ListingStatus) {
       return _ija20qpq.ListingStatus.fromJson(data) as T;
+    }
+    if (t == _io8q3w39.MyTakenDownListing) {
+      return _io8q3w39.MyTakenDownListing.fromJson(data) as T;
+    }
+    if (t == _i83a8p76.MyTakenDownListingsResult) {
+      return _i83a8p76.MyTakenDownListingsResult.fromJson(data) as T;
+    }
+    if (t == _ip7pd4jc.SaleCandidate) {
+      return _ip7pd4jc.SaleCandidate.fromJson(data) as T;
+    }
+    if (t == _i42h0t82.SaleCandidatesResult) {
+      return _i42h0t82.SaleCandidatesResult.fromJson(data) as T;
     }
     if (t == _i3mfd3q0.SaleFormat) {
       return _i3mfd3q0.SaleFormat.fromJson(data) as T;
@@ -4631,6 +5094,48 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _inyq1lch.PhotoStatus) {
       return _inyq1lch.PhotoStatus.fromJson(data) as T;
+    }
+    if (t == _iapl6s3f.AdminRatingRow) {
+      return _iapl6s3f.AdminRatingRow.fromJson(data) as T;
+    }
+    if (t == _iotdm0by.AdminRatingsResult) {
+      return _iotdm0by.AdminRatingsResult.fromJson(data) as T;
+    }
+    if (t == _ir2bma66.RateResult) {
+      return _ir2bma66.RateResult.fromJson(data) as T;
+    }
+    if (t == _iwzardvb.Rating) {
+      return _iwzardvb.Rating.fromJson(data) as T;
+    }
+    if (t == _iaimgji7.RatingAboutMe) {
+      return _iaimgji7.RatingAboutMe.fromJson(data) as T;
+    }
+    if (t == _ib0yy6oh.RatingBasisKind) {
+      return _ib0yy6oh.RatingBasisKind.fromJson(data) as T;
+    }
+    if (t == _i94ot426.RatingFilter) {
+      return _i94ot426.RatingFilter.fromJson(data) as T;
+    }
+    if (t == _ijg6gjp5.RatingRefusal) {
+      return _ijg6gjp5.RatingRefusal.fromJson(data) as T;
+    }
+    if (t == _if5zv7kj.RatingView) {
+      return _if5zv7kj.RatingView.fromJson(data) as T;
+    }
+    if (t == _iagsx27f.RatingsAboutMeResult) {
+      return _iagsx27f.RatingsAboutMeResult.fromJson(data) as T;
+    }
+    if (t == _iot0z26f.SellerRatingStatus) {
+      return _iot0z26f.SellerRatingStatus.fromJson(data) as T;
+    }
+    if (t == _ido7zqey.SellerRatingStatusResult) {
+      return _ido7zqey.SellerRatingStatusResult.fromJson(data) as T;
+    }
+    if (t == _izoq6r0n.ServiceRatings) {
+      return _izoq6r0n.ServiceRatings.fromJson(data) as T;
+    }
+    if (t == _ixa1s228.ServiceRatingsResult) {
+      return _ixa1s228.ServiceRatingsResult.fromJson(data) as T;
     }
     if (t == _izcnvh7u.ListingView) {
       return _izcnvh7u.ListingView.fromJson(data) as T;
@@ -4945,6 +5450,17 @@ class Protocol extends _is.DatabaseSerializationManager
       return (data != null ? _i7s6pip6.ListingResult.fromJson(data) : null)
           as T;
     }
+    if (t == _is.getType<_i6vqk0sp.ListingSale?>()) {
+      return (data != null ? _i6vqk0sp.ListingSale.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ibu45440.ListingSaleOutcome?>()) {
+      return (data != null ? _ibu45440.ListingSaleOutcome.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_if4tv81r.ListingSaleResult?>()) {
+      return (data != null ? _if4tv81r.ListingSaleResult.fromJson(data) : null)
+          as T;
+    }
     if (t == _is.getType<_i4yqqw9m.ListingSearchResult?>()) {
       return (data != null
               ? _i4yqqw9m.ListingSearchResult.fromJson(data)
@@ -4956,6 +5472,26 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _is.getType<_ija20qpq.ListingStatus?>()) {
       return (data != null ? _ija20qpq.ListingStatus.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_io8q3w39.MyTakenDownListing?>()) {
+      return (data != null ? _io8q3w39.MyTakenDownListing.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i83a8p76.MyTakenDownListingsResult?>()) {
+      return (data != null
+              ? _i83a8p76.MyTakenDownListingsResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_ip7pd4jc.SaleCandidate?>()) {
+      return (data != null ? _ip7pd4jc.SaleCandidate.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i42h0t82.SaleCandidatesResult?>()) {
+      return (data != null
+              ? _i42h0t82.SaleCandidatesResult.fromJson(data)
+              : null)
           as T;
     }
     if (t == _is.getType<_i3mfd3q0.SaleFormat?>()) {
@@ -5116,6 +5652,64 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _is.getType<_inyq1lch.PhotoStatus?>()) {
       return (data != null ? _inyq1lch.PhotoStatus.fromJson(data) : null) as T;
     }
+    if (t == _is.getType<_iapl6s3f.AdminRatingRow?>()) {
+      return (data != null ? _iapl6s3f.AdminRatingRow.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_iotdm0by.AdminRatingsResult?>()) {
+      return (data != null ? _iotdm0by.AdminRatingsResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ir2bma66.RateResult?>()) {
+      return (data != null ? _ir2bma66.RateResult.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_iwzardvb.Rating?>()) {
+      return (data != null ? _iwzardvb.Rating.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_iaimgji7.RatingAboutMe?>()) {
+      return (data != null ? _iaimgji7.RatingAboutMe.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ib0yy6oh.RatingBasisKind?>()) {
+      return (data != null ? _ib0yy6oh.RatingBasisKind.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i94ot426.RatingFilter?>()) {
+      return (data != null ? _i94ot426.RatingFilter.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ijg6gjp5.RatingRefusal?>()) {
+      return (data != null ? _ijg6gjp5.RatingRefusal.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_if5zv7kj.RatingView?>()) {
+      return (data != null ? _if5zv7kj.RatingView.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_iagsx27f.RatingsAboutMeResult?>()) {
+      return (data != null
+              ? _iagsx27f.RatingsAboutMeResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_iot0z26f.SellerRatingStatus?>()) {
+      return (data != null ? _iot0z26f.SellerRatingStatus.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ido7zqey.SellerRatingStatusResult?>()) {
+      return (data != null
+              ? _ido7zqey.SellerRatingStatusResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_izoq6r0n.ServiceRatings?>()) {
+      return (data != null ? _izoq6r0n.ServiceRatings.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ixa1s228.ServiceRatingsResult?>()) {
+      return (data != null
+              ? _ixa1s228.ServiceRatingsResult.fromJson(data)
+              : null)
+          as T;
+    }
     if (t == _is.getType<_izcnvh7u.ListingView?>()) {
       return (data != null ? _izcnvh7u.ListingView.fromJson(data) : null) as T;
     }
@@ -5265,6 +5859,18 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == List<int>) {
       return (data as List).map((e) => deserialize<int>(e)).toList() as T;
     }
+    if (t == List<_io8q3w39.MyTakenDownListing>) {
+      return (data as List)
+              .map((e) => deserialize<_io8q3w39.MyTakenDownListing>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_ip7pd4jc.SaleCandidate>) {
+      return (data as List)
+              .map((e) => deserialize<_ip7pd4jc.SaleCandidate>(e))
+              .toList()
+          as T;
+    }
     if (t == List<_ii3y65f1.ConversationView>) {
       return (data as List)
               .map((e) => deserialize<_ii3y65f1.ConversationView>(e))
@@ -5306,6 +5912,24 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == List<_icge4g56.EmailIdentityRow>) {
       return (data as List)
               .map((e) => deserialize<_icge4g56.EmailIdentityRow>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_iapl6s3f.AdminRatingRow>) {
+      return (data as List)
+              .map((e) => deserialize<_iapl6s3f.AdminRatingRow>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_iaimgji7.RatingAboutMe>) {
+      return (data as List)
+              .map((e) => deserialize<_iaimgji7.RatingAboutMe>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_if5zv7kj.RatingView>) {
+      return (data as List)
+              .map((e) => deserialize<_if5zv7kj.RatingView>(e))
               .toList()
           as T;
     }
@@ -5414,9 +6038,16 @@ class Protocol extends _is.DatabaseSerializationManager
       _itqpf1ob.ListingDetail => 'ListingDetail',
       _isn2cauo.ListingDraft => 'ListingDraft',
       _i7s6pip6.ListingResult => 'ListingResult',
+      _i6vqk0sp.ListingSale => 'ListingSale',
+      _ibu45440.ListingSaleOutcome => 'ListingSaleOutcome',
+      _if4tv81r.ListingSaleResult => 'ListingSaleResult',
       _i4yqqw9m.ListingSearchResult => 'ListingSearchResult',
       _ita16vni.ListingSort => 'ListingSort',
       _ija20qpq.ListingStatus => 'ListingStatus',
+      _io8q3w39.MyTakenDownListing => 'MyTakenDownListing',
+      _i83a8p76.MyTakenDownListingsResult => 'MyTakenDownListingsResult',
+      _ip7pd4jc.SaleCandidate => 'SaleCandidate',
+      _i42h0t82.SaleCandidatesResult => 'SaleCandidatesResult',
       _i3mfd3q0.SaleFormat => 'SaleFormat',
       _iv449end.Conversation => 'Conversation',
       _ieb9jydl.ConversationContextKind => 'ConversationContextKind',
@@ -5455,6 +6086,20 @@ class Protocol extends _is.DatabaseSerializationManager
       _iigyfod7.Photo => 'Photo',
       _ip6eua7a.PhotoPurpose => 'PhotoPurpose',
       _inyq1lch.PhotoStatus => 'PhotoStatus',
+      _iapl6s3f.AdminRatingRow => 'AdminRatingRow',
+      _iotdm0by.AdminRatingsResult => 'AdminRatingsResult',
+      _ir2bma66.RateResult => 'RateResult',
+      _iwzardvb.Rating => 'Rating',
+      _iaimgji7.RatingAboutMe => 'RatingAboutMe',
+      _ib0yy6oh.RatingBasisKind => 'RatingBasisKind',
+      _i94ot426.RatingFilter => 'RatingFilter',
+      _ijg6gjp5.RatingRefusal => 'RatingRefusal',
+      _if5zv7kj.RatingView => 'RatingView',
+      _iagsx27f.RatingsAboutMeResult => 'RatingsAboutMeResult',
+      _iot0z26f.SellerRatingStatus => 'SellerRatingStatus',
+      _ido7zqey.SellerRatingStatusResult => 'SellerRatingStatusResult',
+      _izoq6r0n.ServiceRatings => 'ServiceRatings',
+      _ixa1s228.ServiceRatingsResult => 'ServiceRatingsResult',
       _izcnvh7u.ListingView => 'ListingView',
       _i4ywbjbk.ServiceView => 'ServiceView',
       _iwx3biam.UserCategoryInterest => 'UserCategoryInterest',
@@ -5625,12 +6270,26 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'ListingDraft';
       case _i7s6pip6.ListingResult():
         return 'ListingResult';
+      case _i6vqk0sp.ListingSale():
+        return 'ListingSale';
+      case _ibu45440.ListingSaleOutcome():
+        return 'ListingSaleOutcome';
+      case _if4tv81r.ListingSaleResult():
+        return 'ListingSaleResult';
       case _i4yqqw9m.ListingSearchResult():
         return 'ListingSearchResult';
       case _ita16vni.ListingSort():
         return 'ListingSort';
       case _ija20qpq.ListingStatus():
         return 'ListingStatus';
+      case _io8q3w39.MyTakenDownListing():
+        return 'MyTakenDownListing';
+      case _i83a8p76.MyTakenDownListingsResult():
+        return 'MyTakenDownListingsResult';
+      case _ip7pd4jc.SaleCandidate():
+        return 'SaleCandidate';
+      case _i42h0t82.SaleCandidatesResult():
+        return 'SaleCandidatesResult';
       case _i3mfd3q0.SaleFormat():
         return 'SaleFormat';
       case _iv449end.Conversation():
@@ -5707,6 +6366,34 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'PhotoPurpose';
       case _inyq1lch.PhotoStatus():
         return 'PhotoStatus';
+      case _iapl6s3f.AdminRatingRow():
+        return 'AdminRatingRow';
+      case _iotdm0by.AdminRatingsResult():
+        return 'AdminRatingsResult';
+      case _ir2bma66.RateResult():
+        return 'RateResult';
+      case _iwzardvb.Rating():
+        return 'Rating';
+      case _iaimgji7.RatingAboutMe():
+        return 'RatingAboutMe';
+      case _ib0yy6oh.RatingBasisKind():
+        return 'RatingBasisKind';
+      case _i94ot426.RatingFilter():
+        return 'RatingFilter';
+      case _ijg6gjp5.RatingRefusal():
+        return 'RatingRefusal';
+      case _if5zv7kj.RatingView():
+        return 'RatingView';
+      case _iagsx27f.RatingsAboutMeResult():
+        return 'RatingsAboutMeResult';
+      case _iot0z26f.SellerRatingStatus():
+        return 'SellerRatingStatus';
+      case _ido7zqey.SellerRatingStatusResult():
+        return 'SellerRatingStatusResult';
+      case _izoq6r0n.ServiceRatings():
+        return 'ServiceRatings';
+      case _ixa1s228.ServiceRatingsResult():
+        return 'ServiceRatingsResult';
       case _izcnvh7u.ListingView():
         return 'ListingView';
       case _i4ywbjbk.ServiceView():
@@ -5961,6 +6648,15 @@ class Protocol extends _is.DatabaseSerializationManager
     if (dataClassName == 'ListingResult') {
       return deserialize<_i7s6pip6.ListingResult>(data['data']);
     }
+    if (dataClassName == 'ListingSale') {
+      return deserialize<_i6vqk0sp.ListingSale>(data['data']);
+    }
+    if (dataClassName == 'ListingSaleOutcome') {
+      return deserialize<_ibu45440.ListingSaleOutcome>(data['data']);
+    }
+    if (dataClassName == 'ListingSaleResult') {
+      return deserialize<_if4tv81r.ListingSaleResult>(data['data']);
+    }
     if (dataClassName == 'ListingSearchResult') {
       return deserialize<_i4yqqw9m.ListingSearchResult>(data['data']);
     }
@@ -5969,6 +6665,18 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'ListingStatus') {
       return deserialize<_ija20qpq.ListingStatus>(data['data']);
+    }
+    if (dataClassName == 'MyTakenDownListing') {
+      return deserialize<_io8q3w39.MyTakenDownListing>(data['data']);
+    }
+    if (dataClassName == 'MyTakenDownListingsResult') {
+      return deserialize<_i83a8p76.MyTakenDownListingsResult>(data['data']);
+    }
+    if (dataClassName == 'SaleCandidate') {
+      return deserialize<_ip7pd4jc.SaleCandidate>(data['data']);
+    }
+    if (dataClassName == 'SaleCandidatesResult') {
+      return deserialize<_i42h0t82.SaleCandidatesResult>(data['data']);
     }
     if (dataClassName == 'SaleFormat') {
       return deserialize<_i3mfd3q0.SaleFormat>(data['data']);
@@ -6084,6 +6792,48 @@ class Protocol extends _is.DatabaseSerializationManager
     if (dataClassName == 'PhotoStatus') {
       return deserialize<_inyq1lch.PhotoStatus>(data['data']);
     }
+    if (dataClassName == 'AdminRatingRow') {
+      return deserialize<_iapl6s3f.AdminRatingRow>(data['data']);
+    }
+    if (dataClassName == 'AdminRatingsResult') {
+      return deserialize<_iotdm0by.AdminRatingsResult>(data['data']);
+    }
+    if (dataClassName == 'RateResult') {
+      return deserialize<_ir2bma66.RateResult>(data['data']);
+    }
+    if (dataClassName == 'Rating') {
+      return deserialize<_iwzardvb.Rating>(data['data']);
+    }
+    if (dataClassName == 'RatingAboutMe') {
+      return deserialize<_iaimgji7.RatingAboutMe>(data['data']);
+    }
+    if (dataClassName == 'RatingBasisKind') {
+      return deserialize<_ib0yy6oh.RatingBasisKind>(data['data']);
+    }
+    if (dataClassName == 'RatingFilter') {
+      return deserialize<_i94ot426.RatingFilter>(data['data']);
+    }
+    if (dataClassName == 'RatingRefusal') {
+      return deserialize<_ijg6gjp5.RatingRefusal>(data['data']);
+    }
+    if (dataClassName == 'RatingView') {
+      return deserialize<_if5zv7kj.RatingView>(data['data']);
+    }
+    if (dataClassName == 'RatingsAboutMeResult') {
+      return deserialize<_iagsx27f.RatingsAboutMeResult>(data['data']);
+    }
+    if (dataClassName == 'SellerRatingStatus') {
+      return deserialize<_iot0z26f.SellerRatingStatus>(data['data']);
+    }
+    if (dataClassName == 'SellerRatingStatusResult') {
+      return deserialize<_ido7zqey.SellerRatingStatusResult>(data['data']);
+    }
+    if (dataClassName == 'ServiceRatings') {
+      return deserialize<_izoq6r0n.ServiceRatings>(data['data']);
+    }
+    if (dataClassName == 'ServiceRatingsResult') {
+      return deserialize<_ixa1s228.ServiceRatingsResult>(data['data']);
+    }
     if (dataClassName == 'ListingView') {
       return deserialize<_izcnvh7u.ListingView>(data['data']);
     }
@@ -6186,6 +6936,8 @@ class Protocol extends _is.DatabaseSerializationManager
         return _i7zwuthc.PushSubscription.t;
       case _iigyfod7.Photo:
         return _iigyfod7.Photo.t;
+      case _iwzardvb.Rating:
+        return _iwzardvb.Rating.t;
       case _izcnvh7u.ListingView:
         return _izcnvh7u.ListingView.t;
       case _i4ywbjbk.ServiceView:

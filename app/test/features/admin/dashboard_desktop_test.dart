@@ -285,6 +285,7 @@ void main() {
         DashSection.services: <String>['dash-services', 'dash-services-search', 'dash-services-kind-menu'],
         DashSection.requests: <String>['dash-requests', 'dash-requests-search', 'dash-requests-any'],
         DashSection.review: <String>['dash-review', 'dash-review-svc-1', 'dash-review-svc-3'],
+        DashSection.ratings: <String>['dash-ratings', 'dash-ratings-all', 'dash-ratings-college-menu'],
         DashSection.logins: <String>['dash-logins', 'dash-logins-search'],
         DashSection.categories: <String>['dash-categories', 'dash-categories-add', 'dash-categories-board-item'],
         DashSection.rules: <String>[
@@ -353,7 +354,7 @@ void main() {
       );
     });
 
-    testOnDesktop('college staff get the same shell with their two pages, and see only their own college', (
+    testOnDesktop('college staff get the same shell with their three pages, and see only their own college', (
       WidgetTester tester,
     ) async {
       await pumpApp(tester, sessionId: demoStaffId, clock: () => now);
@@ -371,11 +372,12 @@ void main() {
       );
       expect(
         tester.widget<Text>(find.byKey(const Key('dash-scope'))).data,
-        "You see Lander College's services and figures only.",
+        "You see Lander College's services, ratings and figures only.",
       );
-      // Two pages, and none of a developer's.
+      // Three pages (the ratings since 2026-12-14), and none of a developer's.
       expect(keysStarting(tester, 'dash-nav-', without: <String>['count']), <String>{
         'dash-nav-review',
+        'dash-nav-ratings',
         'dash-nav-figures',
       });
       expect(find.byKey(const Key('dash-status-link')), findsNothing);
@@ -423,8 +425,12 @@ void main() {
         expect(
           find.descendant(
             of: find.byKey(Key('dash-nav-${section.name}')),
-            // The review queue's tooltip carries its count too.
-            matching: find.byTooltip(section == DashSection.review ? 'Review queue, 3 waiting' : section.label),
+            // The review queue's tooltip carries its count too, and so does Ratings' (its open reports).
+            matching: find.byTooltip(switch (section) {
+              DashSection.review => 'Review queue, 3 waiting',
+              DashSection.ratings => 'Ratings, 1 waiting',
+              _ => section.label,
+            }),
           ),
           findsOneWidget,
           reason: section.label,

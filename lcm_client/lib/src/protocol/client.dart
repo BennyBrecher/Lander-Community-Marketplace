@@ -62,12 +62,20 @@ import 'package:lcm_client/src/protocol/listings/listing_draft.dart'
     as _i8vfbggz;
 import 'package:lcm_client/src/protocol/listings/listing_result.dart'
     as _ig7wp2i5;
+import 'package:lcm_client/src/protocol/listings/listing_sale_outcome.dart'
+    as _ik39k5bi;
+import 'package:lcm_client/src/protocol/listings/listing_sale_result.dart'
+    as _iodq24ue;
 import 'package:lcm_client/src/protocol/listings/listing_search_result.dart'
     as _i30ix2kr;
 import 'package:lcm_client/src/protocol/listings/listing_sort.dart'
     as _ira5y41c;
 import 'package:lcm_client/src/protocol/listings/listing_status.dart'
     as _im8rjwac;
+import 'package:lcm_client/src/protocol/listings/my_taken_down_listings_result.dart'
+    as _i0z341or;
+import 'package:lcm_client/src/protocol/listings/sale_candidates_result.dart'
+    as _igyc0rcj;
 import 'package:lcm_client/src/protocol/listings/sale_format.dart' as _iwc1y6gy;
 import 'package:lcm_client/src/protocol/messaging/conversation_context_kind.dart'
     as _i61uw1ng;
@@ -97,6 +105,17 @@ import 'package:lcm_client/src/protocol/operations/system_health_result.dart'
     as _ir4szf0z;
 import 'package:lcm_client/src/protocol/operations/system_status.dart'
     as _ibns4jf2;
+import 'package:lcm_client/src/protocol/ratings/admin_ratings_result.dart'
+    as _ik52xar0;
+import 'package:lcm_client/src/protocol/ratings/rate_result.dart' as _if9etpnd;
+import 'package:lcm_client/src/protocol/ratings/rating_filter.dart'
+    as _i2g5f4ks;
+import 'package:lcm_client/src/protocol/ratings/ratings_about_me_result.dart'
+    as _iym4jytl;
+import 'package:lcm_client/src/protocol/ratings/seller_rating_status_result.dart'
+    as _i3cljsfv;
+import 'package:lcm_client/src/protocol/ratings/service_ratings_result.dart'
+    as _ihosma4p;
 import 'package:lcm_client/src/protocol/settings/settings_result.dart'
     as _i3aa8zfk;
 import 'package:lcm_client/src/protocol/shared/action_result.dart' as _ifehwmhh;
@@ -498,6 +517,53 @@ class EndpointAdmin extends _isc.EndpointRef {
     },
   );
 
+  /// Ratings with who wrote them, one page of at most 50 from [offset] (none or 0 for the first page, 50 for the next):
+  /// open reports first, then the newest, with how many match in all. Staff see their own college; a developer
+  /// sees every college, or [collegeId]. [filter] is all (null), reported (an open report) or removed.
+  _ida.Future<_ik52xar0.AdminRatingsResult> findRatings({
+    int? collegeId,
+    _i2g5f4ks.RatingFilter? filter,
+    int? offset,
+  }) => caller.callServerEndpoint<_ik52xar0.AdminRatingsResult>(
+    'admin',
+    'findRatings',
+    {
+      'collegeId': collegeId,
+      'filter': filter,
+      'offset': offset,
+    },
+  );
+
+  /// Removes a rating: it is no longer shown or counted, its writer is told, and they cannot rate that service
+  /// or student again. Needs a [reason] of 3 to 300 characters, which the log keeps.
+  _ida.Future<_ifehwmhh.ActionResult> removeRating(
+    int ratingId,
+    String reason,
+  ) => caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+    'admin',
+    'removeRating',
+    {
+      'ratingId': ratingId,
+      'reason': reason,
+    },
+  );
+
+  /// Puts a removed rating back as it was.
+  _ida.Future<_ifehwmhh.ActionResult> restoreRating(int ratingId) =>
+      caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+        'admin',
+        'restoreRating',
+        {'ratingId': ratingId},
+      );
+
+  /// Keeps a reported rating as it is and clears its report.
+  _ida.Future<_ifehwmhh.ActionResult> keepRating(int ratingId) =>
+      caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+        'admin',
+        'keepRating',
+        {'ratingId': ratingId},
+      );
+
   /// Keycloak's sign-ins (at most 100) with Keycloak's own count of how many match.
   _ida.Future<_id4t4mvr.LoginsResult> listLogins({String? query}) =>
       caller.callServerEndpoint<_id4t4mvr.LoginsResult>(
@@ -783,13 +849,72 @@ class EndpointListings extends _isc.EndpointRef {
   );
 
   /// The Delete control: the listing turns unbrowsable now and is deleted 30 days later. Forbidden once an
-  /// auction has an accepted bid.
-  _ida.Future<_ifehwmhh.ActionResult> delistMyListing(int listingId) =>
-      caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+  /// auction has an accepted bid. With [saleOutcome] (and [buyerId] for sold_to_student) the seller also says who
+  /// bought it, as [setMyListingSale] does, in the same transaction: a refused sale leaves the listing up.
+  _ida.Future<_ifehwmhh.ActionResult> delistMyListing(
+    int listingId, {
+    _ik39k5bi.ListingSaleOutcome? saleOutcome,
+    int? buyerId,
+  }) => caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+    'listings',
+    'delistMyListing',
+    {
+      'listingId': listingId,
+      'saleOutcome': saleOutcome,
+      'buyerId': buyerId,
+    },
+  );
+
+  /// Who the caller may name as the buyer of their listing: for a plain listing, each student who chatted with
+  /// them about it where both wrote, the most recent chat first; for an auction, its winner only, once it closed
+  /// with one. A listing that does not exist and one that is not the caller's are refused in the same words.
+  _ida.Future<_igyc0rcj.SaleCandidatesResult> getMySaleCandidates(
+    int listingId,
+  ) => caller.callServerEndpoint<_igyc0rcj.SaleCandidatesResult>(
+    'listings',
+    'getMySaleCandidates',
+    {'listingId': listingId},
+  );
+
+  /// The caller's own listing's sale: what they said became of it, the buyer, and whether it is locked. A
+  /// listing that does not exist and one that is not the caller's are refused in the same words.
+  _ida.Future<_iodq24ue.ListingSaleResult> getMyListingSale(int listingId) =>
+      caller.callServerEndpoint<_iodq24ue.ListingSaleResult>(
         'listings',
-        'delistMyListing',
+        'getMyListingSale',
         {'listingId': listingId},
       );
+
+  /// The caller's own taken-down listings that still exist (a listing is deleted 30 days after it is taken
+  /// down), the latest taken down first, each with when it was taken down and its sale as getMyListingSale
+  /// gives it: what the caller said became of it, the buyer, and whether it is locked. My listings shows these
+  /// rows so a seller can say, or correct, who bought one later.
+  _ida.Future<_i0z341or.MyTakenDownListingsResult> listMyTakenDownListings() =>
+      caller.callServerEndpoint<_i0z341or.MyTakenDownListingsResult>(
+        'listings',
+        'listMyTakenDownListings',
+        {},
+      );
+
+  /// Says, or corrects, who bought the caller's listing after it was taken down: sold_to_student with [buyerId]
+  /// (one of getMySaleCandidates), sold_to_someone_else, or did_not_sell. An auction takes only its winner. The
+  /// named student is asked to rate the seller; a student who is no longer the buyer loses the right and their
+  /// ask. Refused (forbidden) for a listing that does not exist or is not the caller's (the same words), one still
+  /// up, an auction's non-winner, and a sale its buyer has rated (locked); invalid_input names buyerId for a
+  /// buyer who is not on the list or missing, or given with another outcome.
+  _ida.Future<_iodq24ue.ListingSaleResult> setMyListingSale(
+    int listingId,
+    _ik39k5bi.ListingSaleOutcome outcome, {
+    int? buyerId,
+  }) => caller.callServerEndpoint<_iodq24ue.ListingSaleResult>(
+    'listings',
+    'setMyListingSale',
+    {
+      'listingId': listingId,
+      'outcome': outcome,
+      'buyerId': buyerId,
+    },
+  );
 }
 
 /// {@category Endpoint}
@@ -1016,6 +1141,103 @@ class EndpointOperations extends _isc.EndpointRef {
   );
 }
 
+/// {@category Endpoint}
+class EndpointRatings extends _isc.EndpointRef {
+  EndpointRatings(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'ratings';
+
+  /// A service's average, count and one page of its shown ratings (newest first; [cursor] is the nextCursor of
+  /// the page before), the caller's own rating, and whether the caller may rate it and why not. Any student of
+  /// the service's college may read an available or unlisted service; its owner may read it in any state, and
+  /// may report a rating. A service that does not exist and one the caller may not read are refused alike.
+  _ida.Future<_ihosma4p.ServiceRatingsResult> getServiceRatings(
+    int serviceId, {
+    String? cursor,
+    required int pageSize,
+  }) => caller.callServerEndpoint<_ihosma4p.ServiceRatingsResult>(
+    'ratings',
+    'getServiceRatings',
+    {
+      'serviceId': serviceId,
+      'cursor': cursor,
+      'pageSize': pageSize,
+    },
+  );
+
+  /// Rates a service with [stars] (1 to 5) and an optional [body] of up to 300 characters. Rating it again
+  /// replaces the earlier stars and text. Refused, with the rule in refusal: not_onboarded, not_found,
+  /// own_service, removed (staff removed the caller's rating of it), chat_first.
+  _ida.Future<_if9etpnd.RateResult> rateService(
+    int serviceId,
+    int stars, {
+    String? body,
+  }) => caller.callServerEndpoint<_if9etpnd.RateResult>(
+    'ratings',
+    'rateService',
+    {
+      'serviceId': serviceId,
+      'stars': stars,
+      'body': body,
+    },
+  );
+
+  /// The buyer of a listing rates its seller, as [rateService] does: the student the seller named as its buyer,
+  /// or the winner of its closed auction, once the two have both written in a chat about the listing. Rating the
+  /// seller again replaces the earlier rating, whatever it was based on. Refused, with the rule in refusal:
+  /// not_onboarded, not_found (no such listing, or the caller is not its named buyer or its auction's winner;
+  /// the two read the same), self (the caller's own listing), canceled (its auction was canceled), not_closed
+  /// (its auction is still open), removed (staff removed the caller's rating of this seller), chat_first.
+  _ida.Future<_if9etpnd.RateResult> rateListingSeller(
+    int listingId,
+    int stars, {
+    String? body,
+  }) => caller.callServerEndpoint<_if9etpnd.RateResult>(
+    'ratings',
+    'rateListingSeller',
+    {
+      'listingId': listingId,
+      'stars': stars,
+      'body': body,
+    },
+  );
+
+  /// Whether the caller may rate the seller of [listingId] now and why not, with their own rating of that
+  /// seller: the chat page's read, which works for an unlisted listing too. A listing that does not exist and
+  /// one of another college are refused alike.
+  _ida.Future<_i3cljsfv.SellerRatingStatusResult> getListingSellerRating(
+    int listingId,
+  ) => caller.callServerEndpoint<_i3cljsfv.SellerRatingStatusResult>(
+    'ratings',
+    'getListingSellerRating',
+    {'listingId': listingId},
+  );
+
+  /// The caller's own average and count, and one page of the shown ratings about them, newest first, with what
+  /// each was based on.
+  _ida.Future<_iym4jytl.RatingsAboutMeResult> getRatingsAboutMe({
+    String? cursor,
+    required int pageSize,
+  }) => caller.callServerEndpoint<_iym4jytl.RatingsAboutMeResult>(
+    'ratings',
+    'getRatingsAboutMe',
+    {
+      'cursor': cursor,
+      'pageSize': pageSize,
+    },
+  );
+
+  /// Reports a rating of the caller's own service, or about the caller, to staff. Reporting it again changes
+  /// nothing. Any other rating is refused in the same words as one that does not exist.
+  _ida.Future<_ifehwmhh.ActionResult> reportRating(int ratingId) =>
+      caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+        'ratings',
+        'reportRating',
+        {'ratingId': ratingId},
+      );
+}
+
 class Client extends _isc.ServerpodClientShared {
   Client(
     String host, {
@@ -1050,6 +1272,7 @@ class Client extends _isc.ServerpodClientShared {
     chat = EndpointChat(this);
     notifications = EndpointNotifications(this);
     operations = EndpointOperations(this);
+    ratings = EndpointRatings(this);
   }
 
   late final EndpointAccount account;
@@ -1066,6 +1289,8 @@ class Client extends _isc.ServerpodClientShared {
 
   late final EndpointOperations operations;
 
+  late final EndpointRatings ratings;
+
   @override
   Map<String, _isc.EndpointRef> get endpointRefLookup => {
     'account': account,
@@ -1075,6 +1300,7 @@ class Client extends _isc.ServerpodClientShared {
     'chat': chat,
     'notifications': notifications,
     'operations': operations,
+    'ratings': ratings,
   };
 
   @override

@@ -79,6 +79,11 @@ abstract final class AppColors {
   static const Color statusSoldText = Color(0xFF3F4A63);
   static const Color statusSoldFill = Color(0xFFE9EDF4);
 
+  /// The green and amber fills one step deeper, for a chip on a table row the mouse has tinted: the pale fill
+  /// would fade into the tint. Each is its fill with 16 % of its own text colour laid over it.
+  static const Color statusActiveFillOnTint = Color(0xFFC0DECE);
+  static const Color statusPendingFillOnTint = Color(0xFFE7D9AB);
+
   // --- See-through helpers ---
   /// The dimming behind a sheet: ink at 20 %.
   static const Color scrim = Color(0x330B1220);
@@ -862,6 +867,10 @@ abstract final class AppDesk {
 
   /// The status page's two columns together.
   static const double statusWidth = 960;
+
+  /// The widest a column of reading runs on a page that is not a dashboard (a service's ratings, a text box to write
+  /// a rating in), so a line stays short enough to read in a laptop's window.
+  static const double readingWidth = 640;
 }
 
 /// Spec 4.1: the sign-in gate. Deep blue at the top shading to Lander blue, with three drawn pictures drifting

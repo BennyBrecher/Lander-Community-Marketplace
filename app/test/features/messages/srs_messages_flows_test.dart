@@ -28,6 +28,8 @@ import 'package:lcm/features/notifications/presentation/notification_banner.dart
 import 'package:lcm/features/settings/data/notification_settings.dart';
 
 import '../../support/pump_app.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import '../../support/practice_sales.dart';
 
 ProviderContainer _c(WidgetTester tester) => containerOf(tester);
 
@@ -91,7 +93,7 @@ void main() {
   testOnPhone('the tracer bullet on screen: Message seller -> "Sending…" -> "Message sent" -> the simulated reply 3 s '
       'later as a banner, a count on Chats and on the bell -> tap the banner -> the conversation, newest at the '
       'bottom, and the counts go', (WidgetTester tester) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     await _open(tester, RoutePaths.listing('p2'));
     await _tapKey(tester, 'detail-message');
     await _sendInSheet(tester, 'Is the lamp still available?');
@@ -146,7 +148,7 @@ void main() {
   });
 
   testOnPhone('the banner leaves by itself after five seconds', (WidgetTester tester) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     _c(tester).read(notificationsStoreProvider.notifier).bookmarked(
           ownerId: demoStudentId,
           actorId: 's2',
@@ -169,7 +171,7 @@ void main() {
   testOnPhone('Open chat goes from the sheet to the conversation; its chip opens the item it is about', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     _c(tester).read(simulatedStudentsProvider.notifier).set(on: false);
     await _open(tester, RoutePaths.listing('p2'));
     await _tapKey(tester, 'detail-message');
@@ -188,7 +190,7 @@ void main() {
   testOnPhone('Message on a service\'s flyer starts a conversation about that service; its chip opens the flyer', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     _c(tester).read(simulatedStudentsProvider.notifier).set(on: false);
     await _open(tester, RoutePaths.service('b01'));
     await _tapKey(tester, 'flyer-message-button');
@@ -206,7 +208,7 @@ void main() {
   testOnPhone('Chat Archives: newest first; swipe left to Pin moves a chat into the PINNED group on top; Unpin puts it '
       'back in its date slot; holding a row offers the same choice', (WidgetTester tester) async {
     DateTime now = appTestNow;
-    await pumpApp(tester, signedIn: true, clock: () => now);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats], clock: () => now);
     _c(tester).read(simulatedStudentsProvider.notifier).set(on: false);
     final String older =
         await _sendDirect(tester, peerId: 's1', peerName: 'Moshe Kaplowitz', subject: _lamp, text: 'Older');
@@ -249,7 +251,7 @@ void main() {
   testOnPhone('Delete asks twice, then the chat leaves YOUR archive only: the seller keeps their copy', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     _c(tester).read(simulatedStudentsProvider.notifier).set(on: false);
     final String id =
         await _sendDirect(tester, peerId: 's1', peerName: 'Moshe Kaplowitz', subject: _lamp, text: 'Still there?');
@@ -282,7 +284,7 @@ void main() {
   testOnPhone('with no connection a message in a conversation fails, keeps its words and says why; Try again sends it', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     _c(tester).read(simulatedStudentsProvider.notifier).set(on: false);
     final String id =
         await _sendDirect(tester, peerId: 's1', peerName: 'Moshe Kaplowitz', subject: _lamp, text: 'First');
@@ -315,7 +317,7 @@ void main() {
   testOnPhone('behind a network filter the message sheet says so, keeps the words, and Try again sends it once', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     _c(tester).read(simulatedStudentsProvider.notifier).set(on: false);
     _c(tester).read(demoConnectionProvider.notifier).choose(DemoConnection.filtered);
     await _open(tester, RoutePaths.listing('p2'));
@@ -335,7 +337,7 @@ void main() {
 
   testOnPhone('Messages switched off in Settings: the reply comes with no banner and no count, but the bell\'s list '
       'keeps it', (WidgetTester tester) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     _c(tester).read(notificationSwitchProvider(NotificationKind.messages).notifier).set(on: false);
     await _sendDirect(tester, peerId: 's1', peerName: 'Moshe Kaplowitz', subject: _lamp, text: 'Hi');
     await tester.pump(simulatedReplyDelay);
@@ -351,7 +353,7 @@ void main() {
 
   testOnPhone('the bell\'s list: a bookmark on your listing shows as new; tapping it opens the listing and reads it; '
       'Mark all as read clears the rest', (WidgetTester tester) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     final NotificationsStore store = _c(tester).read(notificationsStoreProvider.notifier);
     // Two simulated students bookmark Yoni's listings (e8 and e9 are his).
     store.bookmarked(
@@ -386,8 +388,11 @@ void main() {
     await tester.pumpAndSettle();
     await _tapKey(tester, 'shell-notifications');
     expect(find.textContaining('New · '), findsNWidgets(2));
-    // Yoni's first (the store starts with the demo business owner's made-up notifications, which are not his).
-    final String first = store.state.firstWhere((AppNotification n) => n.recipientId == demoStudentId).id;
+    // Yoni's first new one (the store starts with the made-up notifications: the demo business owner's, and Yoni's
+    // read one that staff removed his rating).
+    final String first = store.state
+        .firstWhere((AppNotification n) => n.recipientId == demoStudentId && !n.id.startsWith('note-demo-'))
+        .id;
     await _tapKey(tester, 'notification-$first');
     expect(find.byType(ListingDetailScreen), findsOneWidget);
     await _tapKey(tester, 'page-back');

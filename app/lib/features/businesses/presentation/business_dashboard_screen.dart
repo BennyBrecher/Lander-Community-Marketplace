@@ -45,6 +45,7 @@ import '../data/my_business_providers.dart';
 import '../data/my_business_words.dart';
 import 'business_dashboard_cards.dart';
 import 'business_dashboard_desktop.dart';
+import 'business_dashboard_ratings.dart';
 import 'service_form_screen.dart';
 
 class BusinessDashboardScreen extends ConsumerStatefulWidget {
@@ -331,6 +332,7 @@ class _BusinessDashboardScreenState extends ConsumerState<BusinessDashboardScree
                   BizFiguresCard(board: board),
                   BizNeedsCard(board: board),
                   BizChartsCard(board: board),
+                  BizRatingsCard(board: board),
                   BizServicesListCard(board: board),
                 ],
               BizSection.services => <Widget>[

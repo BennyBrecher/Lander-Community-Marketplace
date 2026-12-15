@@ -34,8 +34,12 @@ abstract class Service
     this.reviewNote,
     this.unlistedAt,
     this.deleteAfter,
+    int? ratingSum,
+    int? ratingCount,
     DateTime? createdAt,
   }) : status = status ?? _ivw3jc13.ServiceStatus.pending_review,
+       ratingSum = ratingSum ?? 0,
+       ratingCount = ratingCount ?? 0,
        createdAt = createdAt ?? DateTime.now();
 
   factory Service({
@@ -56,6 +60,8 @@ abstract class Service
     String? reviewNote,
     DateTime? unlistedAt,
     DateTime? deleteAfter,
+    int? ratingSum,
+    int? ratingCount,
     DateTime? createdAt,
   }) = _ServiceImpl;
 
@@ -90,6 +96,8 @@ abstract class Service
           : _is.DateTimeJsonExtension.fromJson(
               jsonSerialization['deleteAfter'],
             ),
+      ratingSum: jsonSerialization['ratingSum'] as int?,
+      ratingCount: jsonSerialization['ratingCount'] as int?,
       createdAt: jsonSerialization['createdAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['createdAt']),
@@ -135,6 +143,10 @@ abstract class Service
 
   DateTime? deleteAfter;
 
+  int ratingSum;
+
+  int ratingCount;
+
   DateTime createdAt;
 
   @override
@@ -161,6 +173,8 @@ abstract class Service
     String? reviewNote,
     DateTime? unlistedAt = const _is.$UndefinedDateTime(),
     DateTime? deleteAfter = const _is.$UndefinedDateTime(),
+    int? ratingSum,
+    int? ratingCount,
     DateTime? createdAt,
   });
   @override
@@ -184,6 +198,8 @@ abstract class Service
       if (reviewNote != null) 'reviewNote': reviewNote,
       if (unlistedAt != null) 'unlistedAt': unlistedAt?.toJson(),
       if (deleteAfter != null) 'deleteAfter': deleteAfter?.toJson(),
+      'ratingSum': ratingSum,
+      'ratingCount': ratingCount,
       'createdAt': createdAt.toJson(),
     };
   }
@@ -242,6 +258,8 @@ class _ServiceImpl extends Service {
     String? reviewNote,
     DateTime? unlistedAt,
     DateTime? deleteAfter,
+    int? ratingSum,
+    int? ratingCount,
     DateTime? createdAt,
   }) : super._(
          id: id,
@@ -261,6 +279,8 @@ class _ServiceImpl extends Service {
          reviewNote: reviewNote,
          unlistedAt: unlistedAt,
          deleteAfter: deleteAfter,
+         ratingSum: ratingSum,
+         ratingCount: ratingCount,
          createdAt: createdAt,
        );
 
@@ -286,6 +306,8 @@ class _ServiceImpl extends Service {
     Object? reviewNote = _Undefined,
     DateTime? unlistedAt = const _is.$UndefinedDateTime(),
     DateTime? deleteAfter = const _is.$UndefinedDateTime(),
+    int? ratingSum,
+    int? ratingCount,
     DateTime? createdAt,
   }) {
     return Service(
@@ -312,6 +334,8 @@ class _ServiceImpl extends Service {
       deleteAfter: deleteAfter is _is.UndefinedSentinel
           ? this.deleteAfter
           : deleteAfter,
+      ratingSum: ratingSum ?? this.ratingSum,
+      ratingCount: ratingCount ?? this.ratingCount,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -405,6 +429,16 @@ class ServiceUpdateTable extends _is.UpdateTable<ServiceTable> {
         value,
       );
 
+  _is.ColumnValue<int, int> ratingSum(int value) => _is.ColumnValue(
+    table.ratingSum,
+    value,
+  );
+
+  _is.ColumnValue<int, int> ratingCount(int value) => _is.ColumnValue(
+    table.ratingCount,
+    value,
+  );
+
   _is.ColumnValue<DateTime, DateTime> createdAt(DateTime value) =>
       _is.ColumnValue(
         table.createdAt,
@@ -492,6 +526,18 @@ class ServiceTable extends _is.Table<int?> {
       this,
       fieldName: 'deleteAfter',
     );
+    ratingSum = _is.ColumnInt(
+      'rating_sum',
+      this,
+      hasDefault: true,
+      fieldName: 'ratingSum',
+    );
+    ratingCount = _is.ColumnInt(
+      'rating_count',
+      this,
+      hasDefault: true,
+      fieldName: 'ratingCount',
+    );
     createdAt = _is.ColumnDateTime(
       'created_at',
       this,
@@ -534,6 +580,10 @@ class ServiceTable extends _is.Table<int?> {
 
   late final _is.ColumnDateTime deleteAfter;
 
+  late final _is.ColumnInt ratingSum;
+
+  late final _is.ColumnInt ratingCount;
+
   late final _is.ColumnDateTime createdAt;
 
   @override
@@ -555,6 +605,8 @@ class ServiceTable extends _is.Table<int?> {
     reviewNote,
     unlistedAt,
     deleteAfter,
+    ratingSum,
+    ratingCount,
     createdAt,
   ];
 }

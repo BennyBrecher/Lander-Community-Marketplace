@@ -11,7 +11,8 @@
 //   4. if the other student is simulated, their reply follows a few seconds later (demo_peers.dart).
 // Everything is in the phone's memory: gone when LCM closes, but signing out keeps it, so you can sign in as the
 // other student and read their copy. It starts with a few made-up conversations of the demo business owner's
-// (demo_conversations.dart); everyone else starts with none. When the AWS backend arrives, each write becomes a call to it, and the screens
+// (demo_conversations.dart) and the demo student's practice chats about listings he bought or sold; everyone else
+// starts with none. When the AWS backend arrives, each write becomes a call to it, and the screens
 // keep reading the same Outcomes.
 //
 // This feature imports neither listings nor businesses (AGENTS.md rule 7): a conversation names what it is about
@@ -71,7 +72,11 @@ class SendAttempt {
 final Provider<List<Conversation>> startingConversationsProvider = Provider<List<Conversation>>(
   (Ref ref) => usesServer
       ? const <Conversation>[]
-      : List<Conversation>.unmodifiable(demoConversations(ref.read(wallClockProvider)())),
+      : List<Conversation>.unmodifiable(<Conversation>[
+          ...demoConversations(ref.read(wallClockProvider)()),
+          ...demoCustomerConversations(ref.read(wallClockProvider)()),
+          ...demoSaleConversations(ref.read(wallClockProvider)()),
+        ]),
 );
 
 /// The store: every student's copies of every conversation, in memory. Screens read it through the providers below

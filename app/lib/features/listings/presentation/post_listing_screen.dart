@@ -26,7 +26,7 @@
 // THE SAME FORM EDITS A LISTING. Opened with [PostListingScreen.editingId], it starts filled in from that listing,
 // its title reads "Edit listing", and "Save changes" writes the listing back under its original id. Only the
 // student who posted it may (SRS 5.2). A delete button sits top right (SRS 3.2, Removing an Item Listing): it asks
-// once more, then the listing turns Unbrowsable.
+// once more, then the listing turns Unbrowsable, and then asks "Did it sell?" (did_it_sell_sheet.dart).
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
@@ -44,6 +44,7 @@ import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/chrome_backing.dart';
 import '../../../core/widgets/confirm_sheet.dart';
+import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_line.dart';
 import '../../../core/widgets/form_parts.dart';
@@ -64,6 +65,7 @@ import '../data/listings_providers.dart';
 import '../data/server_listings.dart';
 import '../data/photo_picker.dart';
 import '../data/pickup_spots.dart';
+import 'did_it_sell_sheet.dart';
 import 'listing_card.dart';
 import 'tiles/listing_tile.dart';
 
@@ -313,23 +315,40 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
     final Listing? editing = _editing;
     if (editing == null) return;
     playHaptic(ref, Haptic.selection);
+    // After a delete the form is left first: there is nothing more to save on it, and its "Ready to save" line must
+    // not stay behind the question. What follows is asked from the navigator's place, which stays when the form has
+    // gone.
+    final BuildContext stays = Navigator.of(context).context;
     final bool deleted = await showConfirmSheet(
       context,
       title: 'Delete this listing?',
-      message: 'It leaves Home, search and your listings at once. Anyone who bookmarked it sees "Item No Longer '
-          'Available" for 30 days; after that it is gone for good.',
+      message: 'It leaves Home and search at once. Anyone who bookmarked it sees "Item No Longer Available" for 30 '
+          'days; after that it is gone for good.',
       confirmLabel: 'Confirm',
       cancelLabel: 'Keep it',
       notDone: 'Not deleted',
       onConfirm: () => ref.read(listingWritesProvider).remove(editing.id),
       confirmKey: const Key('delete-confirm'),
       cancelKey: const Key('delete-cancel'),
+      // In a laptop-width window a dialog in the middle of it, as "Did it sell?" after it is.
+      asDialog: isDesktopWidth(context),
     );
-    if (!deleted || !mounted) return;
-    // The toast lives above every page, so it stays while the form goes back to where it was opened from
-    // (Account), where the listing is no longer in the list.
-    showLcmToast(context, message: 'Listing deleted. Bookmarks show it as no longer available for 30 days.');
+    if (!deleted || !mounted || !stays.mounted) return;
     leavePage(context);
+    // Then "Did it sell?" (rules approved by Benny): the seller may name the buyer, say someone else or that it did
+    // not sell, or say nothing. It is asked after the take-down, so the take-down never waits on it.
+    String? notAsked;
+    await askDidItSell(stays, listing: editing, problem: (String why) => notAsked = why);
+    if (!stays.mounted) return;
+    // The toast lives above every page, where the form went back to (Account), and the listing now shows there as
+    // taken down. That page has no tab bar, so in a laptop-width window the toast sits low.
+    showLcmToast(
+      stays,
+      message: notAsked == null
+          ? 'Listing deleted. Bookmarks show it as no longer available for 30 days.'
+          : 'Listing deleted. $notAsked You can say who bought it under My listings.',
+      bottomGap: isDesktopWidth(stays) ? toastGapWithoutTabBar : null,
+    );
   }
 
   /// What the preview card shows while the form is still half empty.

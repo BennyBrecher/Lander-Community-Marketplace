@@ -5,7 +5,8 @@
 // approving or turning down your service. The old "Bids on my listings" and "Price drops" switches are gone: LCM never
 // sent either, and a control that does nothing is not shown (spec 8, rule 24). Slice 5 adds replies to Looking For
 // posts: a student claiming your request (SRS 3.7, Claiming A Bounty: "The original LFL Requester receives a
-// notification"), and a requester settling theirs with you and rating you.
+// notification"), and a requester settling theirs with you. Ratings (approved 2026-12-14) add one more: a student
+// rating you or your service, staff removing your rating, and the ask to rate a service you used.
 //
 // Notifications are IN-APP for now (a banner under the header, a count on the Chats tab and on the bell); phone (push)
 // notifications need Apple's push service and LCM's server (SRS 4.3, optional). A switch turned off stops that kind's
@@ -26,7 +27,9 @@ enum NotificationKind {
   approvals('Service approvals', 'When college staff approve or turn down your service', AppIcons.approve,
       'lcm.notify.approvals'),
   lookingFor('Replies to my Looking For posts', 'When someone claims your request, or settles theirs with you',
-      AppIcons.bountiesOn, 'lcm.notify.looking_for');
+      AppIcons.bountiesOn, 'lcm.notify.looking_for'),
+  ratings('Ratings', 'When a student rates you or your service, when staff remove your rating, and when you can rate '
+      'a service you used', AppIcons.rating, 'lcm.notify.ratings');
 
   const NotificationKind(this.label, this.detail, this.icon, this.storageKey);
 

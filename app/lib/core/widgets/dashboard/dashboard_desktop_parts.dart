@@ -91,11 +91,16 @@ class DeskPressable extends StatefulWidget {
     this.ringRadius = _pill,
     this.autofocus = false,
     this.focusNode,
+    this.focusOnPress = true,
     super.key,
   });
 
   final VoidCallback? onTap;
   final Widget Function(BuildContext context, DeskStates states) builder;
+
+  /// True (the default): a click puts the keyboard here too. False leaves it where it was, for a pressable that sits
+  /// beside a box being typed in on a phone, where taking the keyboard away would close the on-screen one.
+  final bool focusOnPress;
 
   /// The keyboard's place on this, when whoever builds it needs to hold it too (a menu's button: the menu follows
   /// its button's place to know when to close). Left out, the pressable keeps one of its own.
@@ -149,7 +154,7 @@ class _DeskPressableState extends State<DeskPressable> {
 
   void _press(bool down) {
     // A click takes the keyboard too, so Tab carries on from here and Escape closes a menu this opened.
-    if (down) _focus.requestFocus();
+    if (down && widget.focusOnPress) _focus.requestFocus();
     if (_pressed != down && mounted) setState(() => _pressed = down);
   }
 
@@ -410,6 +415,7 @@ class DeskTextBox extends StatefulWidget {
     this.autofocus = false,
     this.leading,
     this.lines = 1,
+    this.grows = true,
     super.key,
   });
 
@@ -426,6 +432,10 @@ class DeskTextBox extends StatefulWidget {
 
   /// More than 1 makes it a box for a sentence or two: that many lines tall, Enter starts a new line.
   final int lines;
+
+  /// True (the default): a box of more than 1 line grows by up to 3 more as more is typed. False keeps it [lines]
+  /// tall, scrolling inside, so nothing under it or around it moves while it is typed in.
+  final bool grows;
 
   @override
   State<DeskTextBox> createState() => _DeskTextBoxState();
@@ -512,7 +522,7 @@ class _DeskTextBoxState extends State<DeskTextBox> {
                   textInputAction: widget.lines > 1 ? TextInputAction.newline : widget.action,
                   obscureText: widget.obscure,
                   minLines: widget.lines > 1 ? widget.lines : null,
-                  maxLines: widget.lines > 1 ? widget.lines + 3 : 1,
+                  maxLines: widget.lines > 1 ? widget.lines + (widget.grows ? 3 : 0) : 1,
                   // Nothing typed into a one-line dashboard box is prose: no spell-check, no suggestions, no capitals
                   // added.
                   autocorrect: widget.lines > 1,
@@ -1212,23 +1222,39 @@ class _DeskRowState extends State<_DeskRow> {
     onExit: (_) => setState(() => _hovered = false),
     child: ColoredBox(
       color: _hovered ? AppColors.rowHover : AppColors.transparent,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppDesk.tableRow),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppDesk.tableSide, vertical: AppSpace.s8 - 1),
-          child: Row(
-            crossAxisAlignment: widget.top ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-            children: <Widget>[
-              for (int i = 0; i < widget.cells.length; i++) ...<Widget>[
-                if (i > 0) const SizedBox(width: AppDesk.tableGap),
-                widget.cells[i],
+      child: DeskRowHover(
+        hovered: _hovered,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppDesk.tableRow),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppDesk.tableSide, vertical: AppSpace.s8 - 1),
+            child: Row(
+              crossAxisAlignment: widget.top ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+              children: <Widget>[
+                for (int i = 0; i < widget.cells.length; i++) ...<Widget>[
+                  if (i > 0) const SizedBox(width: AppDesk.tableGap),
+                  widget.cells[i],
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
     ),
   );
+}
+
+/// Whether the table row around is tinted because the mouse is over it. A grey chip in the row ("Removed",
+/// "Unlisted") reads it to darken its own fill, which is otherwise all but the tint's colour.
+class DeskRowHover extends InheritedWidget {
+  const DeskRowHover({required this.hovered, required super.child, super.key});
+
+  final bool hovered;
+
+  static bool of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<DeskRowHover>()?.hovered ?? false;
+
+  @override
+  bool updateShouldNotify(DeskRowHover old) => old.hovered != hovered;
 }
 
 /// Words in a table cell, on at most [maxLines] lines. When they do not fit they end in "…", and the whole of them
@@ -1265,10 +1291,19 @@ class DeskClip extends StatelessWidget {
 
 /// A cell of two lines: the row's name, and one quieter line under it (a student's email, a listing's seller).
 class DeskTwoLines extends StatelessWidget {
-  const DeskTwoLines({required this.first, required this.second, this.after = const <Widget>[], super.key});
+  const DeskTwoLines({
+    required this.first,
+    required this.second,
+    this.after = const <Widget>[],
+    this.firstLines = 1,
+    super.key,
+  });
 
   final String first;
   final String? second;
+
+  /// How many lines the first may wrap to before it is cut (a service's name takes two in a narrow column).
+  final int firstLines;
 
   /// Chips after the first line's words ("Closed", "Demo seller").
   final List<Widget> after;
@@ -1279,7 +1314,7 @@ class DeskTwoLines extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: <Widget>[
       if (after.isEmpty)
-        DeskClip(first, style: DeskClip.strong)
+        DeskClip(first, style: DeskClip.strong, maxLines: firstLines)
       else
         // With chips: side by side while there is room; in a narrow column the chips drop to a line of their own
         // and the row grows, so neither the name nor a chip's words are cut.
@@ -1291,7 +1326,7 @@ class DeskTwoLines extends StatelessWidget {
             children: <Widget>[
               ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: box.maxWidth),
-                child: DeskClip(first, style: DeskClip.strong),
+                child: DeskClip(first, style: DeskClip.strong, maxLines: firstLines),
               ),
               ...after,
             ],
@@ -1389,6 +1424,21 @@ class DeskToolbar extends StatelessWidget {
 
 // ─── The Overview's tiles and charts ──────────────────────────────────────────────────────────────────────────────
 
+/// How many lines the labels of the [DeskTile]s under it may take (one unless a page says more). With more than one,
+/// every tile keeps room for that many, so the figures of a row of tiles stay on one line even where only one label
+/// needed the second ("WAITING FOR" over "YOUR REPLY" in a narrow tile).
+class DeskTileLabelLines extends InheritedWidget {
+  const DeskTileLabelLines({required this.lines, required super.child, super.key});
+
+  final int lines;
+
+  static int of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DeskTileLabelLines>()?.lines ?? 1;
+
+  @override
+  bool updateShouldNotify(DeskTileLabelLines old) => old.lines != lines;
+}
+
 /// One stat tile: a small label, one large value, a line of detail, and the whole tile opens the section it is
 /// about. [bad] paints the value red (the words still say what is wrong: colour is never the only signal). A tile
 /// with nothing behind it ([onOpen] null) is only read: it has no arrow and cannot be pressed.
@@ -1418,6 +1468,29 @@ class DeskTile extends StatelessWidget {
   /// The section's name, for the screen reader and the tooltip: "Open Health".
   final String? opens;
 
+  /// The label in capitals on [lines] lines at most, its last two words kept together. With more than one line, the
+  /// room for all of them is kept even when the label needs fewer.
+  Widget _label(int lines) {
+    final Widget words = Text(
+      keepLastTwo(label.toUpperCase()),
+      maxLines: lines,
+      overflow: TextOverflow.ellipsis,
+      style: AppType.kicker,
+    );
+    if (lines <= 1) return words;
+    return Stack(
+      children: <Widget>[
+        ExcludeSemantics(
+          child: Visibility.maintain(
+            visible: false,
+            child: Text(List<String>.filled(lines, ' ').join('\n'), maxLines: lines, style: AppType.kicker),
+          ),
+        ),
+        words,
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) => DeskPressable(
     onTap: onOpen,
@@ -1441,14 +1514,7 @@ class DeskTile extends StatelessWidget {
                 children: <Widget>[
                   Icon(icon, size: AppSpace.s16, color: AppColors.inkSecondary),
                   const SizedBox(width: AppSpace.s4 + AppSpace.s2),
-                  Expanded(
-                    child: Text(
-                      label.toUpperCase(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppType.kicker,
-                    ),
-                  ),
+                  Expanded(child: _label(DeskTileLabelLines.of(context))),
                   if (onOpen != null)
                     Icon(
                       AppIcons.chevron,

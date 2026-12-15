@@ -1,16 +1,18 @@
-# The embedding test: which container should turn LCM's listings and requests into vectors?
+# The embedding test: does LCM's embedder turn listings and requests into vectors well enough, and cheaply enough?
 #
-# Two candidates run the same small model (MongoDB/mdbr-leaf-ir, Apache-2.0) on the same kind of processor as
-# LCM's machine (ARM), each with two cores:
-#   Option 1  our own small container, built from deploy/embedder
-#   Option 2  Hugging Face's ready-made Text Embeddings Inference container
-# Each gets the 473 made-up listings of the test-data college and 71 Looking For requests, one text per call,
-# and is measured for: right answers, time per text, memory, and whether it runs inside a 300 MB cap.
+# LCM's embedder is Hugging Face's ready-made Text Embeddings Inference container running the small model
+# MongoDB/mdbr-leaf-ir (Apache-2.0). It runs on LCM's own machine and calls nothing outside it. This test runs
+# that container on the same kind of processor as LCM's machine (ARM), with two cores, gives it the 473 made-up
+# listings of the test-data college and 71 Looking For requests, one text per call, and measures: right
+# answers, time per text, memory, and whether it runs inside a 300 MB cap.
 #
 # What starts it: only a person. Actions tab, "Embedding container test", Run workflow. It never runs on a push.
-# Where the answer is: the run's Summary page shows one table per option, each ending in a verdict.
+# Where the answer is: the run's Summary page shows a table ending in a verdict.
 # It builds and starts nothing on LCM's own machine and costs nothing: GitHub's ARM machines are free for a
 # public repository.
+#
+# First run, 2026-12-14: 41 of 45 reworded requests found, 8.4 ms a text, 109 MB. A second candidate, a small
+# container of our own, also passed and was not kept.
 
 name: Embedding container test
 
@@ -21,31 +23,15 @@ permissions:
   contents: read
 
 jobs:
-  ours:
-    name: Option 1, our own small container
+  embedder:
+    name: Text Embeddings Inference
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 25
     steps:
       - name: Get the code
         uses: actions/checkout@v7
 
-      # The model files are downloaded here, during the build, from one fixed revision, with checksums.
-      - name: Build the container
-        run: docker build -t lcm-embedder deploy/embedder
-
-      - name: Run the test and write the table
-        run: |
-          bash deploy/embedder/bench/run.sh "Option 1: our own container" lcm-embedder
-
-  ready-made:
-    name: Option 2, Text Embeddings Inference
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 25
-    steps:
-      - name: Get the code
-        uses: actions/checkout@v7
-
-      - name: Download the model, same fixed revision
+      - name: Download the model, one fixed revision, with checksums
         run: bash deploy/embedder/bench/fetch-model-for-tei.sh "$PWD/model"
 
       - name: Get the ready-made container
@@ -54,7 +40,7 @@ jobs:
       # The model folder is handed in read-only; with a local folder the container downloads nothing.
       - name: Run the test and write the table
         run: >-
-          bash deploy/embedder/bench/run.sh "Option 2: Text Embeddings Inference"
+          bash deploy/embedder/bench/run.sh "Text Embeddings Inference"
           ghcr.io/huggingface/text-embeddings-inference:cpu-arm64-1.10
           -v "$PWD/model:/model:ro"
           -- --model-id /model --port 7070

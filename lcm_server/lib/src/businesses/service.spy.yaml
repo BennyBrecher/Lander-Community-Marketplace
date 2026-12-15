@@ -22,6 +22,10 @@ fields:
   reviewNote: String?, column=review_note
   unlistedAt: DateTime?, column=unlisted_at
   deleteAfter: DateTime?, column=delete_after
+  # The service's own rating totals (ratings/ratings_service.dart): the stars and the number of its shown
+  # ratings. Kept in step with the rating rows in the same transaction as every change to them.
+  ratingSum: int, default=0, column=rating_sum
+  ratingCount: int, default=0, column=rating_count
   createdAt: DateTime, default=now, column=created_at
 indexes:
   service_college_status_idx:

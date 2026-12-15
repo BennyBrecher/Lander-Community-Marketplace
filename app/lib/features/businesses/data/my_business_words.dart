@@ -143,31 +143,35 @@ List<MyNeed> needsOf(MyBusiness business, DateTime now) => <MyNeed>[
           MyNeed(
             kind: MyNeedKind.reply,
             chat: chat,
-            words: '${chat.otherName} is waiting for your reply about ${chat.serviceName}.',
+            words: keepLastTwo('${chat.otherName} is waiting for your reply about ${chat.serviceName}.'),
           ),
       for (final MyService s in business.services)
         if (s.status == BusinessStatus.notApproved)
           MyNeed(
             kind: MyNeedKind.notApproved,
             service: s,
-            words: s.reviewNote == null
-                ? '${s.name} was not approved. No reason was given.'
-                : '${s.name} was not approved: ${s.reviewNote}',
+            words: keepLastTwo(
+              s.reviewNote == null
+                  ? '${s.name} was not approved. No reason was given.'
+                  : '${s.name} was not approved: ${s.reviewNote}',
+            ),
           ),
       for (final MyService s in business.services)
         if (s.status == BusinessStatus.unlisted)
           MyNeed(
             kind: MyNeedKind.unlisted,
             service: s,
-            words: (s.daysLeft(now) ?? 0) <= 0
-                ? '${s.name} is unlisted and is deleted for good today.'
-                : '${s.name} is unlisted: ${daysLeftWords(s.daysLeft(now)!)}, then it is deleted for good.',
+            words: keepLastTwo(
+              (s.daysLeft(now) ?? 0) <= 0
+                  ? '${s.name} is unlisted and is deleted for good today.'
+                  : '${s.name} is unlisted: ${daysLeftWords(s.daysLeft(now)!)}, then it is deleted for good.',
+            ),
           ),
       for (final MyService s in business.services)
         if (s.status == BusinessStatus.waiting)
           MyNeed(
             kind: MyNeedKind.waiting,
             service: s,
-            words: '${s.name}: college staff are reviewing it. Nothing to do.',
+            words: keepLastTwo('${s.name}: college staff are reviewing it. Nothing to do.'),
           ),
     ];

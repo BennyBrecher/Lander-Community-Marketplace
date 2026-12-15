@@ -1,5 +1,7 @@
 // The Listings endpoints of SDD table T-api: searchListings, getListing, createListing, updateMyListing,
-// delistMyListing, plus listCategories. Authority: the seller edits; visibility rules apply.
+// delistMyListing, plus listCategories and the seller's word on who bought a listing (getMySaleCandidates,
+// getMyListingSale, setMyListingSale, and listMyTakenDownListings for My listings). Authority: the seller edits;
+// visibility rules apply.
 import 'package:serverpod/serverpod.dart';
 
 import '../accounts/accounts_service.dart';
@@ -116,15 +118,112 @@ class ListingsEndpoint extends Endpoint {
   );
 
   /// The Delete control: the listing turns unbrowsable now and is deleted 30 days later. Forbidden once an
-  /// auction has an accepted bid.
-  Future<ActionResult> delistMyListing(Session session, int listingId) => guard(
+  /// auction has an accepted bid. With [saleOutcome] (and [buyerId] for sold_to_student) the seller also says who
+  /// bought it, as [setMyListingSale] does, in the same transaction: a refused sale leaves the listing up.
+  Future<ActionResult> delistMyListing(
+    Session session,
+    int listingId, {
+    ListingSaleOutcome? saleOutcome,
+    int? buyerId,
+  }) => guard(
     session,
     'delistMyListing',
     onFailure: (outcome) => ActionResult(outcome: outcome),
     body: () async {
       final student = await _accounts.onboardedStudent(session);
-      await _listings.delist(session, student, listingId);
+      await _listings.delist(
+        session,
+        student,
+        listingId,
+        saleOutcome: saleOutcome,
+        buyerId: buyerId,
+      );
       return ActionResult(outcome: successOutcome());
+    },
+  );
+
+  /// Who the caller may name as the buyer of their listing: for a plain listing, each student who chatted with
+  /// them about it where both wrote, the most recent chat first; for an auction, its winner only, once it closed
+  /// with one. A listing that does not exist and one that is not the caller's are refused in the same words.
+  Future<SaleCandidatesResult> getMySaleCandidates(
+    Session session,
+    int listingId,
+  ) => guard(
+    session,
+    'getMySaleCandidates',
+    onFailure: (outcome) =>
+        SaleCandidatesResult(outcome: outcome, candidates: []),
+    body: () async {
+      final student = await _accounts.currentStudent(session);
+      return SaleCandidatesResult(
+        outcome: successOutcome(),
+        candidates: await _listings.saleCandidates(session, student, listingId),
+      );
+    },
+  );
+
+  /// The caller's own listing's sale: what they said became of it, the buyer, and whether it is locked. A
+  /// listing that does not exist and one that is not the caller's are refused in the same words.
+  Future<ListingSaleResult> getMyListingSale(Session session, int listingId) =>
+      guard(
+        session,
+        'getMyListingSale',
+        onFailure: (outcome) => ListingSaleResult(outcome: outcome),
+        body: () async {
+          final student = await _accounts.currentStudent(session);
+          return ListingSaleResult(
+            outcome: successOutcome(),
+            sale: await _listings.sale(session, student, listingId),
+          );
+        },
+      );
+
+  /// The caller's own taken-down listings that still exist (a listing is deleted 30 days after it is taken
+  /// down), the latest taken down first, each with when it was taken down and its sale as getMyListingSale
+  /// gives it: what the caller said became of it, the buyer, and whether it is locked. My listings shows these
+  /// rows so a seller can say, or correct, who bought one later.
+  Future<MyTakenDownListingsResult> listMyTakenDownListings(Session session) =>
+      guard(
+        session,
+        'listMyTakenDownListings',
+        onFailure: (outcome) =>
+            MyTakenDownListingsResult(outcome: outcome, listings: []),
+        body: () async {
+          final student = await _accounts.currentStudent(session);
+          return MyTakenDownListingsResult(
+            outcome: successOutcome(),
+            listings: await _listings.takenDownOfSeller(session, student),
+          );
+        },
+      );
+
+  /// Says, or corrects, who bought the caller's listing after it was taken down: sold_to_student with [buyerId]
+  /// (one of getMySaleCandidates), sold_to_someone_else, or did_not_sell. An auction takes only its winner. The
+  /// named student is asked to rate the seller; a student who is no longer the buyer loses the right and their
+  /// ask. Refused (forbidden) for a listing that does not exist or is not the caller's (the same words), one still
+  /// up, an auction's non-winner, and a sale its buyer has rated (locked); invalid_input names buyerId for a
+  /// buyer who is not on the list or missing, or given with another outcome.
+  Future<ListingSaleResult> setMyListingSale(
+    Session session,
+    int listingId,
+    ListingSaleOutcome outcome, {
+    int? buyerId,
+  }) => guard(
+    session,
+    'setMyListingSale',
+    onFailure: (refused) => ListingSaleResult(outcome: refused),
+    body: () async {
+      final student = await _accounts.onboardedStudent(session);
+      return ListingSaleResult(
+        outcome: successOutcome(),
+        sale: await _listings.setSale(
+          session,
+          student,
+          listingId,
+          outcome,
+          buyerId,
+        ),
+      );
     },
   );
 }

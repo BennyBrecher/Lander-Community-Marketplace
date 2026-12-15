@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:lcm/core/backend/sign_in_gateway.dart';
 import 'package:lcm/core/demo/outcome.dart';
 import 'package:lcm/features/auth/data/account.dart';
+import 'package:lcm/features/auth/data/ratings.dart';
 import 'package:lcm/features/auth/data/server_session.dart';
 import 'package:lcm/features/auth/data/tenants.dart';
 import 'package:lcm/features/listings/data/category_catalog.dart';
@@ -40,14 +41,20 @@ Account saraAccount({String major = ''}) => Account(
 final DateTime noon = DateTime(2026, 11, 30, 12);
 
 /// A listing another student (covy, id 31) posted.
-Listing lamp({String id = '40', String title = 'Desk lamp', String sellerName = 'covy'}) => Listing(
+Listing lamp({
+  String id = '40',
+  String title = 'Desk lamp',
+  String sellerName = 'covy',
+  RatingSummary? sellerRating,
+}) =>
+    Listing(
       id: id,
       title: title,
       price: 15,
       categorySlug: otherCategorySlug,
       condition: ListingCondition.good,
       description: 'Works well.',
-      seller: Seller(id: '31', name: sellerName, major: '', verified: true),
+      seller: Seller(id: '31', name: sellerName, major: '', verified: true, rating: sellerRating),
       pickupSpot: '',
       postedAt: noon,
       photoCount: 0,
@@ -81,10 +88,13 @@ class FakeGateway implements SignInGateway {
 }
 
 class FakeProfiles implements ProfileService {
-  FakeProfiles({this.onboarded = true, this.refusal});
+  FakeProfiles({this.onboarded = true, this.refusal, this.rating});
 
   bool onboarded;
   String? major;
+
+  /// The student's own rating the profile carries (the server's ratingSum and ratingCount), or null for none.
+  RatingSummary? rating;
 
   /// Set to make LCM refuse the person a profile, with this sentence.
   String? refusal;
@@ -97,7 +107,12 @@ class FakeProfiles implements ProfileService {
     rememberTenant(
       const Tenant(id: collegeId, name: collegeName, shortName: collegeName, emailDomains: <String>['student.touro.edu']),
     );
-    return ProfileFound(account: saraAccount(major: major ?? ''), onboarded: onboarded, collegeName: collegeName);
+    return ProfileFound(
+      account: saraAccount(major: major ?? ''),
+      onboarded: onboarded,
+      collegeName: collegeName,
+      rating: rating,
+    );
   }
 
   @override
@@ -127,6 +142,16 @@ class FakeListings implements ListingsApi {
   FutureOr<ListingSearchAnswer> Function(ListingSearchRequest request, String? cursor) onSearch =
       (ListingSearchRequest request, String? cursor) => const ListingSearchAnswer.page(<Listing>[]);
 
+  /// The student's own taken-down listings on the "server", the latest taken down first, as listMyTakenDownListings
+  /// answers them. A take-down here (delist) does not add to it; a test puts its rows in.
+  final List<TakenDownListing> takenDown = <TakenDownListing>[];
+
+  /// How many times the taken-down listings were asked for.
+  int takenDownFetches = 0;
+
+  /// Set to make listMyTakenDownListings not get through.
+  bool takenDownFails = false;
+
   /// Set to make the next create answer this instead of posting.
   Outcome? nextCreate;
   int _nextId = 50;
@@ -145,6 +170,12 @@ class FakeListings implements ListingsApi {
 
   @override
   Future<List<Listing>?> newest({required String tenantId}) async => List<Listing>.of(up);
+
+  @override
+  Future<List<TakenDownListing>?> mineTakenDown({required String tenantId}) async {
+    takenDownFetches += 1;
+    return takenDownFails ? null : List<TakenDownListing>.of(takenDown);
+  }
 
   @override
   Future<ListingSearchAnswer> search(

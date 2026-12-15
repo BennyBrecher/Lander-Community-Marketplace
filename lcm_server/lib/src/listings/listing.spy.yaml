@@ -19,6 +19,13 @@ fields:
   deleteAfter: DateTime?, column=delete_after
   updatedAt: DateTime, default=now, column=updated_at
   createdAt: DateTime, default=now, column=created_at
+  # Who bought it: the student the seller named, or an auction's winner the seller marked as handed over.
+  # Emptied when that student is deleted (admin/purge.dart).
+  soldToId: int?, relation(parent=student, onDelete=NoAction), column=sold_to_id
+  # What the seller said became of it, when taking it down or afterwards; null until they say.
+  saleOutcome: ListingSaleOutcome?, column=sale_outcome
+  # When the seller last said so.
+  saleMarkedAt: DateTime?, column=sale_marked_at
 indexes:
   listing_browse_idx:
     fields: collegeId, status, categoryId, createdAt
@@ -28,3 +35,5 @@ indexes:
     fields: categoryId
   listing_delete_after_idx:
     fields: deleteAfter
+  listing_sold_to_idx:
+    fields: soldToId

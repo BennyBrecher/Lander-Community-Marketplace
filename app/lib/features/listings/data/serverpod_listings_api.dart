@@ -13,11 +13,13 @@ import 'package:lcm_client/lcm_client.dart' as api;
 
 import '../../../core/backend/server_outcome.dart';
 import '../../../core/demo/outcome.dart';
+import '../../auth/data/ratings.dart';
 import 'category_catalog.dart';
 import 'listing.dart';
 import 'listing_draft.dart';
 import 'server_listings.dart';
 import 'server_search.dart';
+import 'serverpod_listing_sales.dart';
 
 /// How many list rows one request asks for (the most Serverpod gives), and how many requests Home's fetch makes at
 /// most: 200 listings ([homeListingsLimit]). A college with more up than that is what the search is for.
@@ -118,6 +120,28 @@ class ServerpodListingsApi implements ListingsApi {
       };
     } on Object catch (error) {
       return ListingSearchAnswer.failed(failureFromError(error));
+    }
+  }
+
+  @override
+  Future<List<TakenDownListing>?> mineTakenDown({required String tenantId}) async {
+    try {
+      final api.MyTakenDownListingsResult result = await _client.listings.listMyTakenDownListings();
+      if (result.outcome.code != api.OutcomeCode.success) {
+        outcomeFrom(result.outcome); // a temporary failure is reported to the maintenance notice
+        return null;
+      }
+      return <TakenDownListing>[
+        for (final api.MyTakenDownListing t in result.listings)
+          TakenDownListing(
+            listing: _fromCard(t.listing, tenantId)
+                .copyWith(status: ListingStatus.unbrowsable, removedAt: t.takenDownAt.toLocal()),
+            sale: listingSaleFromApi(t.sale),
+          ),
+      ];
+    } on Object catch (error) {
+      failureFromError(error); // reported to the maintenance notice
+      return null;
     }
   }
 
@@ -276,7 +300,14 @@ class ServerpodListingsApi implements ListingsApi {
       condition: _condition(detail.condition),
       description: detail.description,
       // Every LCM account has a verified school email: Keycloak does not let an unverified one sign in.
-      seller: Seller(id: '${detail.sellerId}', name: detail.sellerUsername, major: '', verified: true),
+      seller: Seller(
+        id: '${detail.sellerId}',
+        name: detail.sellerUsername,
+        major: '',
+        verified: true,
+        // The seller's own rating as a person, which the listing's answer carries.
+        rating: RatingSummary.fromTotals(detail.sellerRatingSum, detail.sellerRatingCount),
+      ),
       pickupSpot: '',
       postedAt: detail.createdAt.toLocal(),
       photoCount: 0,

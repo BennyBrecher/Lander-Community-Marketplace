@@ -3,7 +3,8 @@
 //
 // Top to bottom: the big disc (the student's picture, or their initials; the header's small disc flies here and
 // grows into it), their name (or username), their major (and class year when known), their rating (since slice 5:
-// SRS 3.7, ratings from settled Looking For posts), the "Verified ... student" chip, then the SECTIONS the router
+// SRS 3.7, ratings from settled Looking For posts; it opens the list of the ratings about them, with Report, since
+// ratings were approved on 2026-12-14), the "Verified ... student" chip, then the SECTIONS the router
 // hands in, then DETAILS and "Sign out", which asks first.
 //
 // This page is a FRAME: it imports neither listings nor businesses. Each kind of thing a student owns is a section
@@ -15,9 +16,11 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/backend/backend.dart';
 import '../../../core/glass/lcm_glass.dart';
+import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/account_avatar.dart';
 import '../../../core/widgets/grouped_panel.dart';
@@ -132,15 +135,38 @@ class AccountScreen extends ConsumerWidget {
                   style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
                 ),
                 const SizedBox(height: AppSpace.s4),
-                // Their rating, from the Looking For posts other students settled with them (SRS 3.7).
+                // Their rating, from the Looking For posts other students settled with them (SRS 3.7). It opens the
+                // list of the ratings about them, each with Report (rules approved 2026-12-14).
                 Center(
                   key: const Key('account-rating'),
-                  child: rating == null
-                      ? Text(
-                          'No ratings yet',
-                          style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
-                        )
-                      : RatingLine(words: rating.words, spoken: rating.spoken, style: AppType.subhead),
+                  child: Semantics(
+                    button: true,
+                    label: '${rating?.spoken ?? 'No ratings yet'}. Open the ratings about you.',
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      key: const Key('account-rating-open'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => unawaited(context.push<void>(RoutePaths.myRatings)),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Flexible(
+                              child: rating == null
+                                  ? Text(
+                                      'No ratings yet',
+                                      style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
+                                    )
+                                  : RatingLine(words: rating.words, spoken: rating.spoken, style: AppType.subhead),
+                            ),
+                            const SizedBox(width: AppSpace.s4),
+                            const Icon(AppIcons.chevron, size: AppSpace.s16, color: AppColors.inkTertiary),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
                 if (college != null || ownerChip != null) ...<Widget>[
                   const SizedBox(height: AppSpace.s12),

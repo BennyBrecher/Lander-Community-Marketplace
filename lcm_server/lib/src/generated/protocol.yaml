@@ -35,6 +35,10 @@ admin:
   - deleteRequest:
   - listReviewQueue:
   - decideService:
+  - findRatings:
+  - removeRating:
+  - restoreRating:
+  - keepRating:
   - listLogins:
   - deleteLogin:
   - resendVerification:
@@ -62,6 +66,10 @@ listings:
   - createListing:
   - updateMyListing:
   - delistMyListing:
+  - getMySaleCandidates:
+  - getMyListingSale:
+  - listMyTakenDownListings:
+  - setMyListingSale:
 chat:
   - listMyConversations:
   - startConversation:
@@ -80,3 +88,10 @@ notifications:
 operations:
   - getSystemStatus:
   - startDatabase:
+ratings:
+  - getServiceRatings:
+  - rateService:
+  - rateListingSeller:
+  - getListingSellerRating:
+  - getRatingsAboutMe:
+  - reportRating:

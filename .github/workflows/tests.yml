@@ -1,9 +1,9 @@
 # Runs the server's whole test suite on PostgreSQL 18.3, the exact version LCM's database on RDS runs.
 #
-# Why this exists: on a laptop the tests use the PostgreSQL that Serverpod starts by itself, and Serverpod 4.1
-# ships only version 16. A test that passes on 16 says nothing certain about 18. Here GitHub starts the official
-# postgres:18 image beside the tests and the tests are pointed at it (lcm_server/test/integration/support.dart
-# explains the switch), so a green tick on this workflow means: passed on the version production runs.
+# Why this exists: a laptop runs the tests on whichever PostgreSQL 18 it has installed (lcm_server/tool/postgres18.sh),
+# the right major version but rarely the exact one. Here GitHub starts the official postgres:18.3 image beside the
+# tests and the tests are pointed at it (lcm_server/test/integration/support.dart explains the switch), so a green
+# tick on this workflow means: passed on the exact version production runs.
 #
 # What starts it: a push to main that changes the server, or by hand (Actions tab, "Server tests on PostgreSQL 18",
 # Run workflow). It is separate from "Build images" on purpose for now, so a problem in this new file cannot stop

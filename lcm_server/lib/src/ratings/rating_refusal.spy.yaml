@@ -1,0 +1,21 @@
+# Why a student may not rate, or why a rating call was refused, next to the outcome's sentence.
+enum: RatingRefusal
+serialized: byName
+values:
+  # The student has not finished setting up their profile.
+  - not_onboarded
+  # It is the caller's own service.
+  - own_service
+  # The caller and the owner have not both written in a chat about the service yet.
+  - chat_first
+  # Staff removed the caller's rating of this target: it cannot be rated again or edited.
+  - removed
+  # No such service, auction, post or listing, or not one the caller may rate (for a listing: the caller is not
+  # its named buyer or its auction's winner). The two read the same on purpose.
+  - not_found
+  # The auction has not closed yet, or the Looking For post is not settled.
+  - not_closed
+  # Nobody rates themselves (and nobody rates the seller of their own listing).
+  - self
+  # The listing's auction was canceled: nobody rates its seller.
+  - canceled

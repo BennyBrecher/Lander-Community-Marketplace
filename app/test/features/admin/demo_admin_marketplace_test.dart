@@ -355,10 +355,10 @@ void main() {
   });
 
   group('rules', () {
-    test('the seven rules start at their defaults, in two groups', () async {
+    test('the eight rules start at their defaults, in three groups', () async {
       final List<RuleRow> rules = (await developer().rules()).valueOrNull!;
-      expect(rules, hasLength(7));
-      expect(rules.map((RuleRow r) => r.group).toSet(), <String>{'Interest scoring', 'Keeping posts'});
+      expect(rules, hasLength(8));
+      expect(rules.map((RuleRow r) => r.group).toSet(), <String>{'Interest scoring', 'Keeping posts', 'Ratings'});
       expect(rules.every((RuleRow r) => !r.changed && r.value == r.defaultValue), isTrue);
       final RuleRow fade = rules.firstWhere((RuleRow r) => r.key == 'interest.half_life_days');
       expect(fade.value, '30');

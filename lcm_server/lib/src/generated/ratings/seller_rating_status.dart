@@ -1,0 +1,171 @@
+/* AUTOMATICALLY GENERATED CODE DO NOT MODIFY */
+/*   To generate run: "serverpod generate"    */
+
+// ignore_for_file: implementation_imports
+// ignore_for_file: library_private_types_in_public_api
+// ignore_for_file: non_constant_identifier_names
+// ignore_for_file: public_member_api_docs
+// ignore_for_file: type_literal_in_constant_pattern
+// ignore_for_file: use_super_parameters
+// ignore_for_file: invalid_use_of_internal_member
+
+// ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:lcm_server/src/generated/protocol.dart' as _iayh4srm;
+import 'package:serverpod/serverpod.dart' as _is;
+import '../ratings/rating_refusal.dart' as _isiqvz7s;
+import '../ratings/rating_view.dart' as _it3kyx5p;
+
+abstract class SellerRatingStatus
+    implements _is.SerializableModel, _is.ProtocolSerialization {
+  SellerRatingStatus._({
+    required this.listingId,
+    required this.sellerId,
+    required this.sellerUsername,
+    required this.mayRate,
+    this.refusal,
+    this.mine,
+    this.mineRemovedReason,
+  });
+
+  factory SellerRatingStatus({
+    required int listingId,
+    required int sellerId,
+    required String sellerUsername,
+    required bool mayRate,
+    _isiqvz7s.RatingRefusal? refusal,
+    _it3kyx5p.RatingView? mine,
+    String? mineRemovedReason,
+  }) = _SellerRatingStatusImpl;
+
+  factory SellerRatingStatus.fromJson(Map<String, dynamic> jsonSerialization) {
+    return SellerRatingStatus(
+      listingId: jsonSerialization['listingId'] as int,
+      sellerId: jsonSerialization['sellerId'] as int,
+      sellerUsername: jsonSerialization['sellerUsername'] as String,
+      mayRate: _is.BoolJsonExtension.fromJson(jsonSerialization['mayRate']),
+      refusal: jsonSerialization['refusal'] == null
+          ? null
+          : _isiqvz7s.RatingRefusal.fromJson(
+              (jsonSerialization['refusal'] as String),
+            ),
+      mine: jsonSerialization['mine'] == null
+          ? null
+          : _iayh4srm.Protocol().deserialize<_it3kyx5p.RatingView>(
+              jsonSerialization['mine'],
+            ),
+      mineRemovedReason: jsonSerialization['mineRemovedReason'] as String?,
+    );
+  }
+
+  int listingId;
+
+  int sellerId;
+
+  String sellerUsername;
+
+  bool mayRate;
+
+  _isiqvz7s.RatingRefusal? refusal;
+
+  _it3kyx5p.RatingView? mine;
+
+  String? mineRemovedReason;
+
+  /// Returns a shallow copy of this [SellerRatingStatus]
+  /// with some or all fields replaced by the given arguments.
+  @_is.useResult
+  SellerRatingStatus copyWith({
+    int? listingId,
+    int? sellerId,
+    String? sellerUsername,
+    bool? mayRate,
+    _isiqvz7s.RatingRefusal? refusal,
+    _it3kyx5p.RatingView? mine = const _UndefinedSellerRatingStatus$mine(),
+    String? mineRemovedReason,
+  });
+  @override
+  Map<String, dynamic> toJson() {
+    return {
+      '__className__': 'SellerRatingStatus',
+      'listingId': listingId,
+      'sellerId': sellerId,
+      'sellerUsername': sellerUsername,
+      'mayRate': mayRate,
+      if (refusal != null) 'refusal': refusal?.toJson(),
+      if (mine != null) 'mine': mine?.toJson(),
+      if (mineRemovedReason != null) 'mineRemovedReason': mineRemovedReason,
+    };
+  }
+
+  @override
+  Map<String, dynamic> toJsonForProtocol() {
+    return {
+      '__className__': 'SellerRatingStatus',
+      'listingId': listingId,
+      'sellerId': sellerId,
+      'sellerUsername': sellerUsername,
+      'mayRate': mayRate,
+      if (refusal != null) 'refusal': refusal?.toJson(),
+      if (mine != null) 'mine': mine?.toJsonForProtocol(),
+      if (mineRemovedReason != null) 'mineRemovedReason': mineRemovedReason,
+    };
+  }
+
+  @override
+  String toString() {
+    return _is.SerializationManager.encode(this);
+  }
+}
+
+class _Undefined {}
+
+class _UndefinedSellerRatingStatus$mine extends _is.UndefinedSentinel
+    implements _it3kyx5p.RatingView {
+  const _UndefinedSellerRatingStatus$mine();
+}
+
+class _SellerRatingStatusImpl extends SellerRatingStatus {
+  _SellerRatingStatusImpl({
+    required int listingId,
+    required int sellerId,
+    required String sellerUsername,
+    required bool mayRate,
+    _isiqvz7s.RatingRefusal? refusal,
+    _it3kyx5p.RatingView? mine,
+    String? mineRemovedReason,
+  }) : super._(
+         listingId: listingId,
+         sellerId: sellerId,
+         sellerUsername: sellerUsername,
+         mayRate: mayRate,
+         refusal: refusal,
+         mine: mine,
+         mineRemovedReason: mineRemovedReason,
+       );
+
+  /// Returns a shallow copy of this [SellerRatingStatus]
+  /// with some or all fields replaced by the given arguments.
+  @_is.useResult
+  @override
+  SellerRatingStatus copyWith({
+    int? listingId,
+    int? sellerId,
+    String? sellerUsername,
+    bool? mayRate,
+    Object? refusal = _Undefined,
+    _it3kyx5p.RatingView? mine = const _UndefinedSellerRatingStatus$mine(),
+    Object? mineRemovedReason = _Undefined,
+  }) {
+    return SellerRatingStatus(
+      listingId: listingId ?? this.listingId,
+      sellerId: sellerId ?? this.sellerId,
+      sellerUsername: sellerUsername ?? this.sellerUsername,
+      mayRate: mayRate ?? this.mayRate,
+      refusal: refusal is _isiqvz7s.RatingRefusal? ? refusal : this.refusal,
+      mine: mine is _is.UndefinedSentinel ? this.mine?.copyWith() : mine,
+      mineRemovedReason: mineRemovedReason is String?
+          ? mineRemovedReason
+          : this.mineRemovedReason,
+    );
+  }
+}

@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/demo/demo_clock.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/util/words.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/pushed_page.dart';
@@ -19,6 +20,7 @@ import '../../auth/data/account.dart';
 import '../../auth/data/session.dart';
 import '../data/app_notification.dart';
 import '../data/notifications_repository.dart';
+import '../data/rating_notifications.dart';
 
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
@@ -175,10 +177,12 @@ class _NotificationRow extends ConsumerWidget {
                       style: note.read ? AppType.body : AppType.headline,
                     ),
                     const SizedBox(height: AppSpace.s2),
+                    // Two lines at most, but for a kind whose words must be read whole (staff's reason for removing
+                    // a rating).
                     Text(
-                      note.body,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                      showsWholeBody(note) ? keepLastTwo(note.body) : note.body,
+                      maxLines: showsWholeBody(note) ? null : 2,
+                      overflow: showsWholeBody(note) ? null : TextOverflow.ellipsis,
                       style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
                     ),
                     const SizedBox(height: AppSpace.s2),

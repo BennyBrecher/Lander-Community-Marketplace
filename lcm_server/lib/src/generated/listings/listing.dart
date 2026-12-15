@@ -13,6 +13,7 @@
 import 'dart:async' as _ida;
 import 'package:serverpod/serverpod.dart' as _is;
 import '../listings/listing_condition.dart' as _iwr4nkao;
+import '../listings/listing_sale_outcome.dart' as _i364aauf;
 import '../listings/listing_status.dart' as _im2ghcvf;
 import '../listings/sale_format.dart' as _ii4pdk42;
 
@@ -33,6 +34,9 @@ abstract class Listing
     this.deleteAfter,
     DateTime? updatedAt,
     DateTime? createdAt,
+    this.soldToId,
+    this.saleOutcome,
+    this.saleMarkedAt,
   }) : status = status ?? _im2ghcvf.ListingStatus.available,
        updatedAt = updatedAt ?? DateTime.now(),
        createdAt = createdAt ?? DateTime.now();
@@ -52,6 +56,9 @@ abstract class Listing
     DateTime? deleteAfter,
     DateTime? updatedAt,
     DateTime? createdAt,
+    int? soldToId,
+    _i364aauf.ListingSaleOutcome? saleOutcome,
+    DateTime? saleMarkedAt,
   }) = _ListingImpl;
 
   factory Listing.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -88,6 +95,17 @@ abstract class Listing
       createdAt: jsonSerialization['createdAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['createdAt']),
+      soldToId: jsonSerialization['soldToId'] as int?,
+      saleOutcome: jsonSerialization['saleOutcome'] == null
+          ? null
+          : _i364aauf.ListingSaleOutcome.fromJson(
+              (jsonSerialization['saleOutcome'] as String),
+            ),
+      saleMarkedAt: jsonSerialization['saleMarkedAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(
+              jsonSerialization['saleMarkedAt'],
+            ),
     );
   }
 
@@ -124,6 +142,12 @@ abstract class Listing
 
   DateTime createdAt;
 
+  int? soldToId;
+
+  _i364aauf.ListingSaleOutcome? saleOutcome;
+
+  DateTime? saleMarkedAt;
+
   @override
   _is.Table<int?> get table => t;
 
@@ -145,6 +169,9 @@ abstract class Listing
     DateTime? deleteAfter = const _is.$UndefinedDateTime(),
     DateTime? updatedAt,
     DateTime? createdAt,
+    int? soldToId,
+    _i364aauf.ListingSaleOutcome? saleOutcome,
+    DateTime? saleMarkedAt = const _is.$UndefinedDateTime(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -164,6 +191,9 @@ abstract class Listing
       if (deleteAfter != null) 'deleteAfter': deleteAfter?.toJson(),
       'updatedAt': updatedAt.toJson(),
       'createdAt': createdAt.toJson(),
+      if (soldToId != null) 'soldToId': soldToId,
+      if (saleOutcome != null) 'saleOutcome': saleOutcome?.toJson(),
+      if (saleMarkedAt != null) 'saleMarkedAt': saleMarkedAt?.toJson(),
     };
   }
 
@@ -218,6 +248,9 @@ class _ListingImpl extends Listing {
     DateTime? deleteAfter,
     DateTime? updatedAt,
     DateTime? createdAt,
+    int? soldToId,
+    _i364aauf.ListingSaleOutcome? saleOutcome,
+    DateTime? saleMarkedAt,
   }) : super._(
          id: id,
          collegeId: collegeId,
@@ -233,6 +266,9 @@ class _ListingImpl extends Listing {
          deleteAfter: deleteAfter,
          updatedAt: updatedAt,
          createdAt: createdAt,
+         soldToId: soldToId,
+         saleOutcome: saleOutcome,
+         saleMarkedAt: saleMarkedAt,
        );
 
   /// Returns a shallow copy of this [Listing]
@@ -254,6 +290,9 @@ class _ListingImpl extends Listing {
     DateTime? deleteAfter = const _is.$UndefinedDateTime(),
     DateTime? updatedAt,
     DateTime? createdAt,
+    Object? soldToId = _Undefined,
+    Object? saleOutcome = _Undefined,
+    DateTime? saleMarkedAt = const _is.$UndefinedDateTime(),
   }) {
     return Listing(
       id: id is int? ? id : this.id,
@@ -274,6 +313,13 @@ class _ListingImpl extends Listing {
           : deleteAfter,
       updatedAt: updatedAt ?? this.updatedAt,
       createdAt: createdAt ?? this.createdAt,
+      soldToId: soldToId is int? ? soldToId : this.soldToId,
+      saleOutcome: saleOutcome is _i364aauf.ListingSaleOutcome?
+          ? saleOutcome
+          : this.saleOutcome,
+      saleMarkedAt: saleMarkedAt is _is.UndefinedSentinel
+          ? this.saleMarkedAt
+          : saleMarkedAt,
     );
   }
 }
@@ -354,6 +400,23 @@ class ListingUpdateTable extends _is.UpdateTable<ListingTable> {
         table.createdAt,
         value,
       );
+
+  _is.ColumnValue<int, int> soldToId(int? value) => _is.ColumnValue(
+    table.soldToId,
+    value,
+  );
+
+  _is.ColumnValue<_i364aauf.ListingSaleOutcome, _i364aauf.ListingSaleOutcome>
+  saleOutcome(_i364aauf.ListingSaleOutcome? value) => _is.ColumnValue(
+    table.saleOutcome,
+    value,
+  );
+
+  _is.ColumnValue<DateTime, DateTime> saleMarkedAt(DateTime? value) =>
+      _is.ColumnValue(
+        table.saleMarkedAt,
+        value,
+      );
 }
 
 class ListingTable extends _is.Table<int?> {
@@ -426,6 +489,22 @@ class ListingTable extends _is.Table<int?> {
       hasDefault: true,
       fieldName: 'createdAt',
     );
+    soldToId = _is.ColumnInt(
+      'sold_to_id',
+      this,
+      fieldName: 'soldToId',
+    );
+    saleOutcome = _is.ColumnEnum(
+      'sale_outcome',
+      this,
+      _is.EnumSerialization.byName,
+      fieldName: 'saleOutcome',
+    );
+    saleMarkedAt = _is.ColumnDateTime(
+      'sale_marked_at',
+      this,
+      fieldName: 'saleMarkedAt',
+    );
   }
 
   late final ListingUpdateTable updateTable;
@@ -456,6 +535,12 @@ class ListingTable extends _is.Table<int?> {
 
   late final _is.ColumnDateTime createdAt;
 
+  late final _is.ColumnInt soldToId;
+
+  late final _is.ColumnEnum<_i364aauf.ListingSaleOutcome> saleOutcome;
+
+  late final _is.ColumnDateTime saleMarkedAt;
+
   @override
   List<_is.Column> get columns => [
     id,
@@ -472,6 +557,9 @@ class ListingTable extends _is.Table<int?> {
     deleteAfter,
     updatedAt,
     createdAt,
+    soldToId,
+    saleOutcome,
+    saleMarkedAt,
   ];
 }
 

@@ -2,8 +2,8 @@
 // services sees about them, and the owner's own take-down. Every read here starts from the caller's own
 // services, so nothing about another student's service can reach the answer.
 //
-// The figures are counted in a few grouped queries (one per kind of row: views, bookmarks, chats), never one
-// query per service per figure. Days are UTC days, the same days service_view stores.
+// The figures are counted in a few grouped queries (one per kind of row: views, bookmarks, chats, ratings), never
+// one query per service per figure. Days are UTC days, the same days service_view stores.
 import 'package:serverpod/serverpod.dart' hide Message;
 
 import '../generated/protocol.dart';
@@ -132,7 +132,7 @@ class BusinessService {
       for (var i = 0; i < window; i++) from.add(Duration(days: i)),
     ];
 
-    final (categories, views, bookmarks, chats, latest) = await (
+    final (categories, views, bookmarks, chats, latest, ratings14) = await (
       Category.db.find(
         session,
         where: (t) => t.id.inSet(<int>{for (final s in shown) s.categoryId}),
@@ -141,6 +141,7 @@ class BusinessService {
       _countsByDay(session, _bookmarkRows, shownIds, from),
       _countsByDay(session, _chatRows, shownIds, from),
       _latestMessages(session, allIds),
+      _ratingsSince(session, shownIds, from),
     ).wait;
 
     final categoryNames = {for (final c in categories) c.id!: c.name};
@@ -192,6 +193,11 @@ class BusinessService {
             chatsTotal: chats.total(s.id!),
             chats14: chats.recent(s.id!),
             awaitingReply: awaiting[s.id!] ?? 0,
+            ratingAverage: s.ratingCount == 0
+                ? null
+                : s.ratingSum / s.ratingCount,
+            ratingCount: s.ratingCount,
+            ratings14: ratings14[s.id!] ?? 0,
             days: [
               for (final day in days)
                 MyServiceDay(
@@ -373,6 +379,22 @@ class BusinessService {
       );
     }
     return counts;
+  }
+
+  /// How many shown (not removed) ratings each of [ids] was first given since [from]. A rating changed later
+  /// still counts on the day it was first given.
+  Future<Map<int, int>> _ratingsSince(
+    Session session,
+    List<int> ids,
+    DateTime from,
+  ) async {
+    final rows = await session.db.unsafeQuery(
+      'SELECT service_id, count(*) FROM rating '
+      'WHERE service_id = ANY(@ids) AND removed_at IS NULL '
+      'AND created_at >= @from::timestamp GROUP BY 1',
+      parameters: QueryParameters.named({'ids': ids, 'from': _sqlTime(from)}),
+    );
+    return {for (final row in rows) row[0] as int: row[1] as int};
   }
 
   /// The newest message of every chat about [serviceIds], most recent first. A chat with no message yet is left

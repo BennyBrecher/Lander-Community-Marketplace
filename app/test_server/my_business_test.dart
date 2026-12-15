@@ -318,7 +318,11 @@ void main() {
       expect(<bool>[for (final MyServiceChat c in b.inbox) c.fromOther], <bool>[true, false]);
       expect(b.inbox.first.serviceId, '7');
       expect(b.inbox.first.lastMessageAt, _utcNoon.subtract(const Duration(hours: 3)).toLocal());
-      expect(needsOf(b, _utcNoon.toLocal()).first.words, 'eitan_r is waiting for your reply about Dorm Room Haircuts.');
+      // Its last two words kept together, so the last never stands alone on a line.
+      expect(
+        needsOf(b, _utcNoon.toLocal()).first.words,
+        'eitan_r is waiting for your reply about Dorm Room\u00A0Haircuts.',
+      );
     });
 
     test('events: a review is Approved or Not approved only when the service itself says which', () async {

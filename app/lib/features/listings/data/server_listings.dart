@@ -6,7 +6,9 @@
 // - [ServerListings] holds the listings the app has fetched: the newest ones for Home (fetched when a student signs
 //   in, after each write, and every [listingsRefreshEvery] while LCM is open) and the full details of any listing
 //   whose page was opened. A list row from Serverpod is short (no description, no seller name), so opening a
-//   listing fetches the rest.
+//   listing fetches the rest. With them it holds the student's own taken-down listings that still exist, each with
+//   its sale (listMyTakenDownListings), so My listings shows them after the app starts again; they are fetched
+//   along with Home's, when My listings opens, and after a sale is saved.
 // - [FetchedListingsRepository] hands that list to the rest of the app through the same interface the demo
 //   catalogue uses (listings_repository.dart).
 // - [ServerListingWrites] sends post, edit and delete to Serverpod and answers with the same four outcomes.
@@ -38,6 +40,7 @@ import 'category_catalog.dart';
 import 'category_providers.dart';
 import 'listing.dart';
 import 'listing_draft.dart';
+import 'listing_sales.dart';
 import 'listings_providers.dart';
 import 'listings_repository.dart';
 import 'server_search.dart';
@@ -67,6 +70,22 @@ class ListingAnswer {
   final Failed? failure;
 }
 
+/// One of the student's own taken-down listings that still exists: the listing (status unbrowsable, [Listing.removedAt]
+/// when it was taken down) and its sale as LCM gives it.
+@immutable
+class TakenDownListing {
+  const TakenDownListing({required this.listing, required this.sale});
+
+  final Listing listing;
+  final ListingSale sale;
+
+  @override
+  bool operator ==(Object other) => other is TakenDownListing && other.listing == listing && other.sale == sale;
+
+  @override
+  int get hashCode => Object.hash(listing, sale);
+}
+
 /// The calls listings make to Serverpod's Listings module (SDD table T-api, "Listings").
 abstract interface class ListingsApi {
   /// listCategories: every category of the three boards, retired ones included. Null: the request did not get
@@ -80,6 +99,10 @@ abstract interface class ListingsApi {
   /// searchListings: one page of the available listings that match [request], as short rows in the server's
   /// order, and where the next page starts. [cursor] is that marker from the page before; null asks for the first.
   Future<ListingSearchAnswer> search(ListingSearchRequest request, {String? cursor, required String tenantId});
+
+  /// listMyTakenDownListings: the signed-in student's own taken-down listings that still exist, the latest taken down
+  /// first, each with its sale. Null: the request did not get through.
+  Future<List<TakenDownListing>?> mineTakenDown({required String tenantId});
 
   /// getListing: one listing in full.
   Future<ListingAnswer> detail(String id, {required String tenantId});
@@ -111,6 +134,7 @@ class ServerListingsState {
     this.loading = false,
     this.failure,
     this.reachedLimit = false,
+    this.takenDownSales = const <String, ListingSale>{},
   });
 
   /// Every listing the app holds, newest first.
@@ -126,16 +150,26 @@ class ServerListingsState {
   /// holds, so a count made from the held ones is "at least", not a total.
   final bool reachedLimit;
 
+  /// The sale of each of the student's own taken-down listings, by listing id, as the last fetch of them gave it.
+  final Map<String, ListingSale> takenDownSales;
+
   @override
   bool operator ==(Object other) =>
       other is ServerListingsState &&
       listEquals(other.listings, listings) &&
       other.loading == loading &&
       other.failure == failure &&
-      other.reachedLimit == reachedLimit;
+      other.reachedLimit == reachedLimit &&
+      mapEquals(other.takenDownSales, takenDownSales);
 
   @override
-  int get hashCode => Object.hash(Object.hashAll(listings), loading, failure, reachedLimit);
+  int get hashCode => Object.hash(
+        Object.hashAll(listings),
+        loading,
+        failure,
+        reachedLimit,
+        Object.hashAllUnordered(takenDownSales.values),
+      );
 }
 
 class ServerListings extends Notifier<ServerListingsState> {
@@ -143,6 +177,12 @@ class ServerListings extends Notifier<ServerListingsState> {
   /// a list row, so it wins when both exist.
   final Map<String, Listing> _full = <String, Listing>{};
   List<Listing> _rows = const <Listing>[];
+
+  /// The student's own taken-down listings, as the last fetch of them answered.
+  List<TakenDownListing> _takenDown = const <TakenDownListing>[];
+
+  /// Counts the fetches of [_takenDown], so an answer that arrives after a newer fetch began is dropped.
+  int _takenDownReads = 0;
   Timer? _poll;
 
   @override
@@ -150,6 +190,8 @@ class ServerListings extends Notifier<ServerListingsState> {
     ref.onDispose(() => _poll?.cancel());
     _full.clear();
     _rows = const <Listing>[];
+    _takenDown = const <TakenDownListing>[];
+    _takenDownReads += 1;
     _poll?.cancel();
     // The listings belong to whoever is signed in (their college's): a different student starts from nothing.
     final String? student = ref.watch(signedInStudentIdProvider);
@@ -170,6 +212,7 @@ class ServerListings extends Notifier<ServerListingsState> {
   Future<void> refresh() async {
     if (!ref.mounted) return;
     if (usesServer) unawaited(ref.read(serverCategoriesProvider.notifier).refresh());
+    unawaited(refreshTakenDown());
     final List<Listing>? rows = await _api.newest(tenantId: _tenant);
     if (!ref.mounted) return;
     if (rows == null) {
@@ -177,11 +220,24 @@ class ServerListings extends Notifier<ServerListingsState> {
         listings: state.listings,
         failure: const Failed(FailureReason.serviceDown),
         reachedLimit: state.reachedLimit,
+        takenDownSales: state.takenDownSales,
       );
       return;
     }
     _rows = rows;
     _publish();
+  }
+
+  /// Fetches the student's own taken-down listings again, with their sales. When the request does not get through,
+  /// the ones held stay, as Home's listings do.
+  Future<void> refreshTakenDown() async {
+    if (!ref.mounted) return;
+    final int read = ++_takenDownReads;
+    final List<TakenDownListing>? found = await _api.mineTakenDown(tenantId: _tenant);
+    if (!ref.mounted || read != _takenDownReads || found == null) return;
+    _takenDown = List<TakenDownListing>.unmodifiable(found);
+    // Home's loading and failure are its own fetch's to say, so they stay as they are.
+    _publish(keepStatus: true);
   }
 
   /// Fetches the listing [id] in full: its page was opened, or it was just posted or changed.
@@ -205,17 +261,33 @@ class ServerListings extends Notifier<ServerListingsState> {
     return answer;
   }
 
-  void _publish() {
-    final Set<String> listed = <String>{for (final Listing l in _rows) l.id};
+  /// [keepStatus]: leave Home's loading and failure as they are (only the taken-down listings were fetched).
+  void _publish({bool keepStatus = false}) {
+    final Map<String, Listing> down = <String, Listing>{
+      for (final TakenDownListing t in _takenDown)
+        // A copy opened in full since then is richer, and is just as taken down.
+        t.listing.id: switch (_full[t.listing.id]) {
+          final Listing full? when !full.isAvailable => full,
+          _ => t.listing,
+        },
+    };
+    final Set<String> listed = <String>{for (final Listing l in _rows) l.id, ...down.keys};
     final List<Listing> all = <Listing>[
-      for (final Listing row in _rows) _full[row.id] ?? row,
+      for (final Listing row in _rows)
+        if (!down.containsKey(row.id)) _full[row.id] ?? row,
+      ...down.values,
       // Opened or posted listings the list does not (or no longer) show: a deleted one still opens from its page.
       for (final Listing full in _full.values)
         if (!listed.contains(full.id)) full,
     ]..sort((Listing a, Listing b) => b.postedAt.compareTo(a.postedAt));
     state = ServerListingsState(
       listings: List<Listing>.unmodifiable(all),
+      loading: keepStatus && state.loading,
+      failure: keepStatus ? state.failure : null,
       reachedLimit: _rows.length >= homeListingsLimit,
+      takenDownSales: Map<String, ListingSale>.unmodifiable(<String, ListingSale>{
+        for (final TakenDownListing t in _takenDown) t.listing.id: t.sale,
+      }),
     );
   }
 }

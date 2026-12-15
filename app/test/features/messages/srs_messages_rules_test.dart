@@ -37,6 +37,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/accounts.dart';
 import '../../support/test_container.dart' show testNow;
+import '../../support/practice_sales.dart';
 
 /// The lamp (p2), sold by the simulated Moshe Kaplowitz (s1).
 const ChatSubject _lamp = ChatSubject(kind: ChatSubjectKind.item, id: 'p2', title: 'Desk lamp', route: '/listing/p2');
@@ -60,6 +61,8 @@ void testRules(
     DateTime now = testNow;
     final ProviderContainer c = ProviderContainer(
       overrides: [
+        // These rules start from a demo student with no chats (support/practice_sales.dart).
+        withoutPracticeSaleChats,
         sharedPreferencesProvider.overrideWithValue(prefs),
         listingsLaunchTimeProvider.overrideWithValue(testNow),
         wallClockProvider.overrideWithValue(() => now),
@@ -83,9 +86,11 @@ Future<Outcome> _sendToMoshe(WidgetTester tester, ProviderContainer c, String te
   return attempt.outcome;
 }
 
+/// The notifications [recipientId] got during the test: the made-up ones the demo starts with are left out (the demo
+/// student starts with one, that staff removed his rating of Late Night Deli Run).
 List<AppNotification> _notesFor(ProviderContainer c, String recipientId) => <AppNotification>[
       for (final AppNotification n in c.read(notificationsStoreProvider))
-        if (n.recipientId == recipientId) n,
+        if (n.recipientId == recipientId && !n.id.startsWith('note-demo-')) n,
     ];
 
 Conversation? _copy(ProviderContainer c, String ownerId, String id) =>
@@ -367,7 +372,8 @@ void main() {
       await _sendToMoshe(tester, c, 'Hi');
       await tester.pump(simulatedReplyDelay);
       expect(_notesFor(c, demoStudentId), hasLength(1));
-      expect(c.read(myNotificationsProvider), hasLength(1));
+      expect(c.read(myNotificationsProvider).where((AppNotification n) => !n.id.startsWith('note-demo-')),
+          hasLength(1));
       expect(c.read(notificationBannerProvider), isNull);
       expect(c.read(unreadNotificationCountProvider), 0);
       expect(c.read(chatsTabCountProvider), 0);

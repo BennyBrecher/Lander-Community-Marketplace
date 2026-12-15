@@ -1,0 +1,6 @@
+# The answer of listMyTakenDownListings: the caller's taken-down listings that still exist, the latest taken down
+# first, or an empty list when the call was refused.
+class: MyTakenDownListingsResult
+fields:
+  outcome: Outcome
+  listings: List<MyTakenDownListing>

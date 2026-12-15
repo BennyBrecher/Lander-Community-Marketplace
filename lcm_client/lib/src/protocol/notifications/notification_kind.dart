@@ -20,7 +20,11 @@ enum NotificationKind implements _isc.SerializableModel {
   auction_won,
   auction_closed,
   auction_canceled,
-  service_reviewed;
+  service_reviewed,
+  service_rated,
+  student_rated,
+  rating_removed,
+  rating_ask;
 
   static NotificationKind fromJson(String name) {
     switch (name) {
@@ -40,6 +44,14 @@ enum NotificationKind implements _isc.SerializableModel {
         return NotificationKind.auction_canceled;
       case 'service_reviewed':
         return NotificationKind.service_reviewed;
+      case 'service_rated':
+        return NotificationKind.service_rated;
+      case 'student_rated':
+        return NotificationKind.student_rated;
+      case 'rating_removed':
+        return NotificationKind.rating_removed;
+      case 'rating_ask':
+        return NotificationKind.rating_ask;
       default:
         throw ArgumentError(
           'Value "$name" cannot be converted to "NotificationKind"',

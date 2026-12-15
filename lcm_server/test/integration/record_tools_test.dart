@@ -61,7 +61,7 @@ void main() {
 
       String tag() => requestId().substring(0, 6);
 
-      /// An approved service with a poster photo, a chat about it, a bookmark and a notification.
+      /// An approved service with a poster photo, a chat about it, a bookmark, a rating and a notification.
       Future<Service> busyService() async {
         final poster = await Photo.db.insertRow(
           session,
@@ -108,6 +108,17 @@ void main() {
             studentId: customer.id,
             serviceId: service.id!,
             viewedOn: DateTime.utc(2026, 12, 1),
+          ),
+        );
+        await Rating.db.insertRow(
+          session,
+          Rating(
+            collegeId: service.collegeId,
+            raterId: customer.id,
+            serviceId: service.id,
+            stars: 5,
+            basedOnKind: RatingBasisKind.service_chat,
+            basedOnId: chat.conversationId!,
           ),
         );
         await Notification.db.insertRow(
@@ -332,6 +343,14 @@ void main() {
         expect(counts['messages'], 1);
         expect(counts['notifications'], greaterThanOrEqualTo(1));
         expect(counts['service views'], 1);
+        expect(counts['ratings'], 1);
+        expect(
+          await Rating.db.count(
+            session,
+            where: (t) => t.serviceId.equals(service.id!),
+          ),
+          0,
+        );
         expect(
           await ServiceView.db.count(
             session,

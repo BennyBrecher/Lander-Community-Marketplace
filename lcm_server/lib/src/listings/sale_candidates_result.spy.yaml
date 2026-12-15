@@ -1,0 +1,7 @@
+# The answer of getMySaleCandidates: who the seller may name as the buyer. A plain listing: every student who
+# chatted with the seller about it, where both wrote, the most recent chat first. An auction: its winner only, and
+# only once it closed with one.
+class: SaleCandidatesResult
+fields:
+  outcome: Outcome
+  candidates: List<SaleCandidate>

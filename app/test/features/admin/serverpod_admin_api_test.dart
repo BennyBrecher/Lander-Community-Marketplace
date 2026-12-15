@@ -6,7 +6,9 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/features/admin/data/admin_models.dart';
 import 'package:lcm/features/admin/data/serverpod_admin_api.dart';
+import 'package:lcm/features/admin/presentation/dashboard_ratings.dart';
 import 'package:lcm/features/auth/data/account.dart';
+import 'package:lcm/features/auth/data/ratings.dart';
 import 'package:lcm_client/lcm_client.dart' as api;
 
 api.Outcome _outcome(api.OutcomeCode code, {String? reason, String? field}) =>
@@ -84,6 +86,101 @@ void main() {
   });
 
   group('shapes', () {
+    test('a rating for staff: who wrote it, what it is about, its report and its removal; the three views', () {
+      final RatingRow service = ratingFromApi(
+        api.AdminRatingRow(
+          id: 9,
+          collegeId: 1,
+          collegeName: 'Lander College for Men',
+          raterId: 12,
+          raterUsername: 'sara_k',
+          serviceId: 4,
+          serviceName: 'Fade Street',
+          stars: 2,
+          body: 'Late.',
+          basedOnKind: api.RatingBasisKind.service_chat,
+          basedOnId: 30,
+          createdAt: utcNoon,
+          updatedAt: utcNoon,
+          reportedAt: utcNoon,
+          reportedByUsername: 'covy',
+        ),
+      );
+      expect(service.id, '9');
+      expect(service.collegeId, '1');
+      expect(service.aboutService, isTrue);
+      expect(service.serviceName, 'Fade Street');
+      expect(service.raterUsername, 'sara_k');
+      expect(service.state, RatingState.reported);
+      expect(service.reportedByUsername, 'covy');
+      expect(service.createdAt, utcNoon.toLocal());
+
+      final RatingRow person = ratingFromApi(
+        api.AdminRatingRow(
+          id: 10,
+          collegeId: 1,
+          collegeName: 'Lander College for Men',
+          ratedStudentId: 31,
+          ratedUsername: 'covy',
+          stars: 5,
+          basedOnKind: api.RatingBasisKind.looking_for,
+          basedOnId: 3,
+          basedOnTitle: 'Ride to JFK',
+          createdAt: utcNoon,
+          updatedAt: utcNoon,
+          removedAt: utcNoon,
+          removedByUsername: 'staff_a',
+          removedReason: 'Rude.',
+        ),
+      );
+      expect(person.aboutService, isFalse);
+      expect(person.ratedUsername, 'covy');
+      expect(person.raterUsername, isNull, reason: 'its writer\'s account is gone');
+      expect(person.state, RatingState.removed);
+      expect(person.removedReason, 'Rude.');
+      // What it was for: the post's title, and whether it was an auction.
+      expect(person.basedOnTitle, 'Ride to JFK');
+      expect(person.basis, RatingBasis.lookingFor);
+      expect(service.basedOnTitle, isNull);
+      final RatingRow sold = ratingFromApi(
+        api.AdminRatingRow(
+          id: 11,
+          collegeId: 1,
+          collegeName: 'Lander College for Men',
+          ratedStudentId: 31,
+          stars: 4,
+          basedOnKind: api.RatingBasisKind.auction,
+          basedOnId: 8,
+          basedOnTitle: 'Desk lamp',
+          createdAt: utcNoon,
+          updatedAt: utcNoon,
+        ),
+      );
+      expect(sold.basis, RatingBasis.auction);
+      expect(sold.basedOnTitle, 'Desk lamp');
+      // A plain sale is its own kind (it used to read as an auction).
+      final RatingRow sale = ratingFromApi(
+        api.AdminRatingRow(
+          id: 12,
+          collegeId: 1,
+          collegeName: 'Lander College for Men',
+          ratedStudentId: 31,
+          stars: 5,
+          basedOnKind: api.RatingBasisKind.sale,
+          basedOnId: 40,
+          basedOnTitle: 'Mini fridge',
+          createdAt: utcNoon,
+          updatedAt: utcNoon,
+        ),
+      );
+      expect(sale.basis, RatingBasis.sale);
+      expect(ratingForWords(sale), 'For the sale of “Mini fridge”');
+
+      expect(ratingFilterToApi(RatingFilter.all), api.RatingFilter.all);
+      expect(ratingFilterToApi(RatingFilter.reported), api.RatingFilter.reported);
+      expect(ratingFilterToApi(RatingFilter.removed), api.RatingFilter.removed);
+    });
+
     test('roles go both ways', () {
       for (final AccountRole role in AccountRole.values) {
         expect(roleFromApi(roleToApi(role)), role);

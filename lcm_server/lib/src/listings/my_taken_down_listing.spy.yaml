@@ -1,0 +1,7 @@
+# One of the caller's own taken-down listings that still exists, as My listings shows it: the listing, when it was
+# taken down, and its sale as getMyListingSale gives it.
+class: MyTakenDownListing
+fields:
+  listing: ListingCard
+  takenDownAt: DateTime
+  sale: ListingSale

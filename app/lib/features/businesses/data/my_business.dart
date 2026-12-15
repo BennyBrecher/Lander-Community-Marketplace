@@ -50,6 +50,8 @@ class MyService {
     required this.chats14,
     required this.awaitingReply,
     required this.days,
+    this.rating,
+    this.ratings14 = 0,
     this.reviewNote,
     this.createdAt,
     this.reviewedAt,
@@ -99,6 +101,11 @@ class MyService {
 
   /// Chats about it whose newest message is the other student's: the owner owes an answer.
   final int awaitingReply;
+
+  /// Its own rating in all (null while nobody rated it), and how many of its ratings were first given in the last
+  /// [myBusinessDays] days.
+  final RatingSummary? rating;
+  final int ratings14;
 
   /// The last [myBusinessDays] days, oldest first, today last.
   final List<MyServiceDay> days;
@@ -193,7 +200,8 @@ class MyBusiness {
   /// The newest notifications about the student's services, newest first.
   final List<MyServiceEvent> events;
 
-  /// The student's own rating, or null while nobody has rated them.
+  /// The student's own rating as a person, or null while nobody has rated them. The dashboard does not show it: its
+  /// Rating is about the services ([ratingOf]); a person's rating shows only where the person is shown.
   final RatingSummary? rating;
 
   /// How many days an unlisted service is kept before it is deleted for good.
@@ -209,6 +217,30 @@ class MyBusiness {
   int get chatsTotal => _sum((MyService s) => s.chatsTotal);
   int get chats14 => _sum((MyService s) => s.chats14);
   int get awaitingReply => _sum((MyService s) => s.awaitingReply);
+
+  /// The rating of the service [serviceId], or of every service together when it is null (or names no service):
+  /// the average of all their ratings and how many there are, or null while none was rated.
+  RatingSummary? ratingOf(String? serviceId) {
+    final MyService? one = serviceId == null ? null : service(serviceId);
+    if (one != null) return one.rating;
+    double stars = 0;
+    int count = 0;
+    for (final MyService s in services) {
+      final RatingSummary? r = s.rating;
+      if (r == null) continue;
+      stars += r.average * r.count;
+      count += r.count;
+    }
+    return count == 0 ? null : RatingSummary(average: stars / count, count: count);
+  }
+
+  /// How many ratings of the service [serviceId] (or of every service, when it is null or names none) were first
+  /// given in the last [myBusinessDays] days.
+  int ratings14Of(String? serviceId) {
+    final MyService? one = serviceId == null ? null : service(serviceId);
+    if (one != null) return one.ratings14;
+    return _sum((MyService s) => s.ratings14);
+  }
 
   /// The service with [id], or null.
   MyService? service(String id) {

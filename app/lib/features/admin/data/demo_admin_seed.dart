@@ -149,8 +149,9 @@ class SeedRule {
 
 const String _interest = 'Interest scoring';
 const String _keeping = 'Keeping posts';
+const String _ratings = 'Ratings';
 
-/// The seven rules, in the order the Rules page shows them.
+/// The eight rules, in the order the Rules page shows them.
 const List<SeedRule> seedRules = <SeedRule>[
   SeedRule(
     key: 'interest.view_points',
@@ -233,4 +234,22 @@ const List<SeedRule> seedRules = <SeedRule>[
     min: 1,
     max: 365,
   ),
+  // Rules approved 2026-12-14, rule 8. On the practice dashboard it moves the practice Service Hub's spotlight
+  // (data/ratings_port.dart).
+  SeedRule(
+    key: spotlightRuleKey,
+    group: _ratings,
+    label: 'Ratings for the spotlight',
+    help:
+        "The fewest ratings a service needs before it can be the Service Hub's spotlight, the best-rated available "
+        'service of its college.',
+    kind: RuleKind.wholeNumber,
+    unit: 'ratings',
+    defaultValue: 3,
+    min: 1,
+    max: 20,
+  ),
 ];
+
+/// The spotlight rule's key, the same as the server's.
+const String spotlightRuleKey = 'ratings.spotlight_min_ratings';

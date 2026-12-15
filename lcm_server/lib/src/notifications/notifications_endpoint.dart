@@ -1,10 +1,12 @@
 // The Notifications endpoints of SDD table T-api that are built: listMyNotifications, markNotificationRead,
-// registerPushSubscription, setNotificationSetting. followAuction waits for the Auctions endpoints.
+// registerPushSubscription, setNotificationSetting. followAuction waits for the Auctions endpoints. Reading the
+// list also creates the "rate this service" asks that are due (ratings/ratings_service.dart).
 // Authority: own notifications, settings and subscriptions only.
 import 'package:serverpod/serverpod.dart';
 
 import '../accounts/accounts_service.dart';
 import '../generated/protocol.dart';
+import '../ratings/ratings_service.dart';
 import '../shared/guard.dart';
 import '../shared/rule_failure.dart';
 import 'notifications_service.dart';
@@ -12,6 +14,7 @@ import 'notifications_service.dart';
 class NotificationsEndpoint extends Endpoint {
   static const _accounts = AccountsService();
   static const _notifications = NotificationsService();
+  static const _ratings = RatingsService();
 
   @override
   bool get requireLogin => true;
@@ -28,6 +31,8 @@ class NotificationsEndpoint extends Endpoint {
         NotificationListResult(outcome: outcome, items: [], unreadCount: 0),
     body: () async {
       final student = await _accounts.currentStudent(session);
+      // The "rate this service" asks have no scheduler: the ones now due are created as the list is read.
+      if (cursor == null) await _ratings.createDueAsks(session, student);
       final (rows, nextCursor) = await _notifications.page(
         session,
         studentId: student.id!,

@@ -12,10 +12,12 @@ void main() {
   final DemoListingsRepository repo = DemoListingsRepository(launchedAt: launch);
   final List<Listing> all = repo.all();
 
-  test('holds 45 Lander listings and 3 at Sample College, each with a unique id', () {
-    expect(all.where((Listing l) => l.tenantId == landerCollegeId).length, 45);
+  test('holds 45 Lander listings up, the 2 taken-down ones of the practice sales, and 3 at Sample College, each with a '
+      'unique id', () {
+    expect(all.where((Listing l) => l.tenantId == landerCollegeId && l.isAvailable).length, 45);
+    expect(all.where((Listing l) => l.tenantId == landerCollegeId && !l.isAvailable).length, 2);
     expect(all.where((Listing l) => l.tenantId == sampleCollege.id).length, 3);
-    expect(all.length, 48);
+    expect(all.length, 50);
     expect(all.map((Listing l) => l.id).toSet().length, all.length);
   });
 

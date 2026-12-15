@@ -267,11 +267,12 @@ void main() {
       expect(factOf(tester, 'biz-figure-bookmarks'), <String>['Bookmarks', '13\n9 in the last 14 days']);
       expect(factOf(tester, 'biz-figure-chats'), <String>['Chats', '5\n4 new in the last 14 days']);
       expect(factOf(tester, 'biz-figure-waiting'), <String>['Waiting for your reply', '2']);
-      // The rating, the way the app shows one everywhere: the star and the words.
-      final RatingLine rating = tester.widget<RatingLine>(
-        find.descendant(of: keyed('biz-figure-rating'), matching: find.byType(RatingLine, skipOffstage: false)),
-      );
-      expect(rating.words, '4.6 from 5 students');
+      // The rating, set like the rows above it. Since ratings were approved (2026-12-14) it is the services'
+      // rating, all of them together, not the owner's own as a person.
+      expect(factOf(tester, 'biz-figure-rating'), <String>[
+        'Rating',
+        '4.0 from 4 students\n3 new ratings in the last 14 days',
+      ]);
 
       // The charts: fourteen days each, for every service together.
       await scrollTo(tester, keyed('biz-chart-views'));
@@ -895,16 +896,18 @@ void main() {
         tester
             .widget<RatingLine>(find.descendant(of: keyed('biz-tile-rating'), matching: find.byType(RatingLine)))
             .words,
-        '4.6 from 5 students',
+        '4.0',
       );
-      // The four on top share one row, each the same width; the rating sits beside "Needs you", under the table.
+      // The five share one row, each the same width, the rating the fifth.
       final double top = tester.getTopLeft(keyed('biz-tile-views')).dy;
-      for (final String key in <String>['bookmarks', 'chats', 'waiting']) {
+      for (final String key in <String>['bookmarks', 'chats', 'waiting', 'rating']) {
         expect(tester.getTopLeft(keyed('biz-tile-$key')).dy, top, reason: key);
         expect(tester.getSize(keyed('biz-tile-$key')).width, tester.getSize(keyed('biz-tile-views')).width);
       }
-      expect(tester.getSize(keyed('biz-tile-waiting')).width, greaterThan(250), reason: 'room for its longest label');
-      expect(tester.getTopLeft(keyed('biz-tile-rating')).dy, greaterThan(tester.getTopLeft(keyed('biz-services-list')).dy));
+      expect(
+        tester.getTopLeft(keyed('biz-tile-rating')).dx,
+        greaterThan(tester.getTopLeft(keyed('biz-tile-waiting')).dx),
+      );
 
       await click(tester, 'biz-tile-waiting');
       expect(pageTitle(tester), 'Messages');
@@ -1217,8 +1220,14 @@ void main() {
     ) async {
       await openBusinessDesktop(tester, size: const Size(1024, 768));
       expect(tester.takeException(), isNull);
-      // A cut cell shows its whole words in a tip: none is needed here.
-      expect(find.descendant(of: keyed('biz-services-list'), matching: find.byType(DeskTip)), findsNothing);
+      // A cut cell shows its whole words in a tip: none is needed here, but for the ratings' words, which the test's
+      // stand-in font draws far wider than a browser does (a capital-width box per letter).
+      int tips(Finder of) => find.descendant(of: of, matching: find.byType(DeskTip)).evaluate().length;
+      int ratingTips = 0;
+      for (final String id in serviceIds) {
+        ratingTips += tips(keyed('biz-services-list-rating-$id'));
+      }
+      expect(tips(keyed('biz-services-list')), ratingTips);
       expect(find.descendant(of: keyed('biz-services-list'), matching: find.byType(DeskEndTwoLines)), findsNWidgets(8));
       await click(tester, 'biz-charts-period-all');
       expect(tester.takeException(), isNull);
@@ -1245,10 +1254,14 @@ void main() {
         expect(find.byKey(const Key('dash-title')), size.width >= 1200 ? findsOneWidget : findsNothing);
         expect(find.byKey(const Key('dash-context')), findsOneWidget);
       }
-      // In the narrowest window the tiles go two to a row, so the longest label still fits.
+      // In the narrowest window the tiles go three to a row, so the longest label still fits on one line.
       await useWindow(tester, const Size(1024, 768));
       await goBiz(tester, BizSection.overview);
-      expect(tester.getTopLeft(keyed('biz-tile-chats')).dy, greaterThan(tester.getTopLeft(keyed('biz-tile-views')).dy));
+      expect(tester.getTopLeft(keyed('biz-tile-chats')).dy, tester.getTopLeft(keyed('biz-tile-views')).dy);
+      expect(
+        tester.getTopLeft(keyed('biz-tile-waiting')).dy,
+        greaterThan(tester.getTopLeft(keyed('biz-tile-views')).dy),
+      );
       expect(tester.getSize(keyed('biz-tile-waiting')).width, greaterThan(250));
 
       await useWindow(tester, const Size(1000, 800));

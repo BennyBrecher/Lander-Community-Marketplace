@@ -25,13 +25,18 @@ import 'dashboard/dashboard_sheets.dart';
 import 'error_line.dart';
 import 'haptics.dart';
 import 'main_button.dart';
+import 'quote_box.dart';
+import 'sheet_measure.dart';
 
 /// Opens the sheet. Completes with true once [onConfirm] answered Succeeded (the sheet has closed by then), and with
 /// false when the student kept the thing or closed the sheet.
 ///
 /// [notDone] starts the failure sentence ("Not deleted: no connection. ..."). [confirmKey] and [cancelKey] are for
 /// tests. [asDialog] true opens it as a dashboard's desktop dialog, false as the sheet; left out, it is a dialog
-/// exactly when it is opened from inside a dashboard's desktop layout.
+/// exactly when it is opened from inside a dashboard's desktop layout. [quoteLine] and [quoteText] say which thing
+/// the question is about, between the question and [message] (a rating's "4 stars, Very good" line and its text), in a
+/// quiet tinted box; the sheet then rests at its content's height, so they show without scrolling and nothing is left
+/// empty under the buttons.
 Future<bool> showConfirmSheet(
   BuildContext context, {
   required String title,
@@ -43,10 +48,14 @@ Future<bool> showConfirmSheet(
   Key? confirmKey,
   Key? cancelKey,
   bool? asDialog,
+  String? quoteLine,
+  String? quoteText,
 }) async {
   Widget sheet(BuildContext sheetContext) => ConfirmSheet(
         title: title,
         message: message,
+        quoteLine: quoteLine,
+        quoteText: quoteText,
         confirmLabel: confirmLabel,
         cancelLabel: cancelLabel,
         notDone: notDone,
@@ -60,8 +69,17 @@ Future<bool> showConfirmSheet(
       ? await showDeskDialog<bool>(context, builder: sheet)
       : await showLcmGlassSheet<bool>(
           context: context,
-          // A fixed height in points, so the two buttons sit at the same place on every phone.
-          halfHeight: 360,
+          // Without a quote, a fixed height in points, so the two buttons sit at the same place on every phone. With
+          // one, the height of what it holds (the quote may be a line or a paragraph).
+          halfHeight: quoteLine == null && quoteText == null
+              ? 360
+              : ConfirmSheet.restingHeight(
+                  context,
+                  title: title,
+                  message: message,
+                  quoteLine: quoteLine,
+                  quoteText: quoteText,
+                ),
           builder: sheet,
         );
   return done ?? false;
@@ -77,11 +95,17 @@ class ConfirmSheet extends ConsumerStatefulWidget {
     required this.onConfirm,
     this.confirmKey,
     this.cancelKey,
+    this.quoteLine,
+    this.quoteText,
     super.key,
   });
 
   final String title;
   final String message;
+
+  /// What the question is about, shown under it: a line in bold and the words under it (either may be left out).
+  final String? quoteLine;
+  final String? quoteText;
   final String confirmLabel;
   final String cancelLabel;
   final String notDone;
@@ -89,6 +113,28 @@ class ConfirmSheet extends ConsumerStatefulWidget {
   final FutureOr<Outcome> Function() onConfirm;
   final Key? confirmKey;
   final Key? cancelKey;
+
+  /// The height the sheet rests at on a phone when it carries a quote: its content's height ([SheetMeasure]).
+  static double restingHeight(
+    BuildContext context, {
+    required String title,
+    required String message,
+    String? quoteLine,
+    String? quoteText,
+  }) {
+    final SheetMeasure m = SheetMeasure(context);
+    final double content = AppSpace.s20 +
+        AppSpace.s16 +
+        m.text(title, AppType.title3) +
+        AppSpace.s8 +
+        QuoteBox.heightIn(m, line: quoteLine, text: quoteText) +
+        AppSpace.s8 +
+        m.text(message, AppType.subhead) +
+        AppSpace.s24 +
+        m.buttons +
+        AppSpace.s24;
+    return m.restingHeight(content);
+  }
 
   @override
   ConsumerState<ConfirmSheet> createState() => _ConfirmSheetState();
@@ -135,6 +181,18 @@ class _ConfirmSheetState extends ConsumerState<ConfirmSheet> {
     }
   }
 
+  /// The quoted thing, as the staff's Remove sheet quotes a rating: its line in bold and its words under it, in a
+  /// quiet tinted box, then a gap.
+  List<Widget> _quote() {
+    final String? line = widget.quoteLine;
+    final String? text = widget.quoteText;
+    if (line == null && text == null) return const <Widget>[];
+    return <Widget>[
+      QuoteBox(key: const Key('confirm-quote'), line: line, text: text),
+      const SizedBox(height: AppSpace.s8),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final String? problem = _problem;
@@ -145,6 +203,7 @@ class _ConfirmSheetState extends ConsumerState<ConfirmSheet> {
         children: <Widget>[
           Semantics(header: true, child: Text(widget.title, style: AppType.title3)),
           const SizedBox(height: AppSpace.s8),
+          ..._quote(),
           Text(widget.message, style: AppType.subhead.copyWith(color: AppColors.inkSecondary)),
           const SizedBox(height: AppSpace.s16),
           if (problem != null) ...<Widget>[
@@ -173,6 +232,7 @@ class _ConfirmSheetState extends ConsumerState<ConfirmSheet> {
         children: <Widget>[
           Semantics(header: true, child: Text(widget.title, style: AppType.title3)),
           const SizedBox(height: AppSpace.s8),
+          ..._quote(),
           Text(widget.message, style: AppType.subhead.copyWith(color: AppColors.inkSecondary)),
           const SizedBox(height: AppSpace.s24),
           if (problem != null) ...<Widget>[

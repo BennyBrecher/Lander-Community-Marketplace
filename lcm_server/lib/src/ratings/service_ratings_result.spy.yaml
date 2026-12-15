@@ -1,0 +1,5 @@
+# The answer of getServiceRatings, or null ratings when the call was refused.
+class: ServiceRatingsResult
+fields:
+  outcome: Outcome
+  ratings: ServiceRatings?

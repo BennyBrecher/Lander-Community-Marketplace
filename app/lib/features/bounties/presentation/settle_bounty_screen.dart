@@ -8,6 +8,13 @@
 // the student who helped; their new rating shows at once wherever they appear (SRS 3.7: "the user's ratings will
 // display their new rating"). Form feedback as everywhere (SRS 4.1.1): both questions say "Required", a missing
 // answer gets a sentence under it, a failure keeps both answers and offers "Try again" (SRS 4.4).
+//
+// Since ratings were approved (2026-12-14): an optional text beside the stars (at most 300 characters, with a count),
+// and one voice: when the requester rated the chosen student before, the page says this rating replaces the earlier
+// one; when staff removed their earlier rating of that student, the settle still goes through, the page says (with
+// staff's reason) that no rating is added, and it asks for no stars. The page says the chosen student sees the
+// rating and knows it is from the requester: a person is rated by the one student whose request they answered. On a
+// laptop-width window the text box keeps to a reading width.
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -23,14 +30,19 @@ import '../../../core/widgets/error_line.dart';
 import '../../../core/widgets/form_parts.dart';
 import '../../../core/widgets/grouped_panel.dart';
 import '../../../core/widgets/haptics.dart';
+import '../../../core/widgets/keep_in_view.dart';
 import '../../../core/widgets/pushed_page.dart';
 import '../../../core/widgets/rating_line.dart';
+import '../../../core/widgets/star_picker.dart';
 import '../../../core/widgets/toast.dart';
 import '../../auth/data/ratings.dart';
 import '../../auth/data/session.dart';
 import '../data/bounties_providers.dart';
 import '../data/bounty.dart';
 import '../data/bounty_writes.dart';
+
+/// The most lines the text box grows to on the settle page before it scrolls inside.
+const int settleTextMostLines = 5;
 
 class SettleBountyScreen extends ConsumerStatefulWidget {
   const SettleBountyScreen({required this.bountyId, super.key});
@@ -44,6 +56,13 @@ class SettleBountyScreen extends ConsumerStatefulWidget {
 class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
   String? _claimantId;
   int? _stars;
+  final TextEditingController _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
 
   /// True once the button was pressed with an answer missing.
   bool _tried = false;
@@ -57,14 +76,41 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
   /// True once it was settled: the page keeps its form while it slides away.
   bool _done = false;
 
+  /// The line under the text box (what to leave empty, or what to fix, and the count), measured once it is drawn.
+  final GlobalKey _underTheBox = GlobalKey();
+
+  /// That line's height as last drawn, and the 4-point gap above it: one footnote line until it is measured.
+  double _underTheBoxHeight = AppSpace.s4 + 18;
+
+  /// Measures the line under the box after a frame, and keeps the box's own scroll in step if its height changed.
+  void _measureUnderTheBox() {
+    final Size? drawn = _underTheBox.currentContext?.size;
+    if (!mounted || drawn == null) return;
+    final double height = AppSpace.s4 + drawn.height;
+    if ((height - _underTheBoxHeight).abs() > 0.5) setState(() => _underTheBoxHeight = height);
+  }
+
   Map<String, String> get _problems => <String, String>{
         if (_tried && _claimantId == null) settleClaimantField: 'Choose the student who helped you.',
-        if (_tried && _stars == null) settleStarsField: 'Choose how many stars to give, from 1 to 5.',
+        if (_tried && _stars == null && !_removedChosen)
+          settleStarsField: 'Choose how many stars to give, from 1 to 5.',
         ..._serverProblems,
       };
 
+  /// The requester's earlier rating of the chosen student, removed or not, or null.
+  Rating? get _earlierOfChosen {
+    final String? me = ref.read(currentAccountProvider)?.id;
+    final String? chosen = _claimantId;
+    if (me == null || chosen == null) return null;
+    return ref.read(ratingsStoreProvider.notifier).between(me, chosen);
+  }
+
+  /// True when staff removed the requester's earlier rating of the chosen student: settling adds no rating then.
+  bool get _removedChosen => _earlierOfChosen?.removed ?? false;
+
   void _settle(Bounty b) {
-    if (_claimantId == null || _stars == null) {
+    final bool removed = _removedChosen;
+    if (_claimantId == null || (_stars == null && !removed)) {
       playHaptic(ref, Haptic.error);
       setState(() {
         _tried = true;
@@ -72,7 +118,8 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
       });
       return;
     }
-    final Outcome outcome = ref.read(bountyWritesProvider).settle(b.id, claimantId: _claimantId, stars: _stars);
+    final Outcome outcome =
+        ref.read(bountyWritesProvider).settle(b.id, claimantId: _claimantId, stars: _stars, body: _text.text);
     switch (outcome) {
       case Succeeded():
         playHaptic(ref, Haptic.success);
@@ -81,8 +128,10 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
         final RatingSummary? now = ref.read(ratingSummaryProvider(helper.claimantId));
         showLcmToast(
           context,
-          message: 'Settled with ${helper.claimantName}. '
-              '${now == null ? '' : 'Their rating is now ${now.words}.'}',
+          message: removed
+              ? 'Settled with ${helper.claimantName}. No rating was added.'
+              : 'Settled with ${helper.claimantName}. '
+                  '${now == null ? '' : 'Their rating is now ${now.words}.'}',
         );
         leavePage(context);
       case Invalid(:final Map<String, String> problems):
@@ -107,13 +156,37 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
     }
   }
 
+  bool get _tooLong => ratingTextLength(_text.text) > ratingTextMax;
+
+  /// What the page says about the requester's earlier rating of the student [chosen], if there is one (one voice):
+  /// that the new one replaces it, or that staff removed it (and why) so settling adds no rating.
+  List<Widget> _earlier(String? me, String chosen, String? name) {
+    if (me == null) return const <Widget>[];
+    final String id = personRatingId(me, chosen);
+    Rating? earlier;
+    for (final Rating r in ref.watch(ratingsStoreProvider)) {
+      if (r.id == id) earlier = r;
+    }
+    if (earlier == null) return const <Widget>[];
+    return <Widget>[
+      Text(
+        earlier.removed
+            ? settleRatingRemovedWords(name ?? 'this student', earlier.removedReason)
+            : 'You rated ${name ?? 'this student'} before. This rating replaces your earlier one.',
+        key: Key(earlier.removed ? 'settle-rating-removed' : 'settle-replaces'),
+        style: earlier.removed ? AppType.subheadStrong.copyWith(color: AppColors.danger) : AppType.subheadStrong,
+      ),
+      const SizedBox(height: AppSpace.s12),
+    ];
+  }
+
   String? _barLine() {
     if (_failure != null) return null;
     final List<String> missing = <String>[
       if (_claimantId == null) 'who helped you',
-      if (_stars == null) 'a rating',
+      if (_stars == null && !_removedChosen) 'a rating',
     ];
-    if (missing.isEmpty) return 'Ready. Settling takes the request off the Bounty Board for good.';
+    if (missing.isEmpty) return 'Ready. Settling takes the request off the Bounty Board for\u00A0good.';
     return 'Still needed: ${missing.join(' and ')}.';
   }
 
@@ -143,11 +216,13 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
     final EdgeInsets safe = MediaQuery.paddingOf(context);
     final Map<String, String> problems = _problems;
     final String? barLine = _barLine();
-    final double barHeight = FormSubmitBar.heightFor(context, line: barLine, failure: _failure);
+    final double barHeight = FormSubmitBar.heightFor(context, line: barLine, failure: _failure, maxWidth: _formWidth);
     String? helperName;
     for (final BountyClaim c in b.claims) {
       if (c.claimantId == _claimantId) helperName = c.claimantName;
     }
+    // Once drawn, the line under the text box is measured (see [_rate]).
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measureUnderTheBox());
 
     return GlassSchemeScope(
       scheme: GlassScheme.light,
@@ -168,13 +243,23 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
             onPressed: () => leavePage(context),
           ),
         ),
-        bottomBar: FormSubmitBar(
-          height: barHeight,
-          line: barLine,
-          failure: _failure,
-          label: _failure != null && _canRetry ? 'Try again' : 'Settle Bounty',
-          onPost: _failure != null && !_canRetry ? null : () => _settle(b),
-          keyPrefix: 'settle',
+        // The bar keeps to the form's width too, in the middle of a wide window.
+        bottomBar: ColoredBox(
+          color: AppColors.canvas,
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _formWidth),
+              child: FormSubmitBar(
+                height: barHeight,
+                line: barLine,
+                failure: _failure,
+                label: _failure != null && _canRetry ? 'Try again' : 'Settle Bounty',
+                onPost: _failure != null && !_canRetry ? null : () => _settle(b),
+                keyPrefix: 'settle',
+              ),
+            ),
+          ),
         ),
         bottomBarHeight: barHeight,
         body: CustomScrollView(
@@ -184,74 +269,67 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
                 top: PushedPage.headerBottom(context) + AppMetrics.chromeFade,
                 bottom: safe.bottom + barHeight + AppMetrics.chromeFade,
               ),
-              sliver: SliverList.list(
-                children: <Widget>[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
-                    child: Text(
-                      '“${b.title}”: pick the student who helped you, then rate them. Your rating joins their '
-                      'rating everywhere it shows.',
-                      key: const Key('settle-intro'),
-                      style: AppType.footnote,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.s16),
-                  GroupedPanel(
-                    label: 'Who helped you?',
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16, vertical: AppSpace.s4),
-                    dividers: true,
-                    children: <Widget>[
-                      for (final BountyClaim c in b.claims)
-                        _ClaimantRow(
-                          claim: c,
-                          chosen: c.claimantId == _claimantId,
-                          ago: postedAgo(c.at, ref.watch(bountiesNowProvider)),
-                          onTap: () {
-                            playHaptic(ref, Haptic.selection);
-                            setState(() {
-                              _claimantId = c.claimantId;
-                              _serverProblems = const <String, String>{};
-                            });
-                          },
+              // One column at a phone's width, or at a reading width in the middle of a wider window.
+              sliver: SliverToBoxAdapter(
+                child: Center(
+                  child: ConstrainedBox(
+                    key: const Key('settle-form'),
+                    constraints: const BoxConstraints(maxWidth: _formWidth),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+                          child: Text(
+                            '“${b.title}”: pick the student who helped you, then rate them. Your rating joins '
+                            'their rating everywhere it\u00A0shows.',
+                            key: const Key('settle-intro'),
+                            style: AppType.footnote,
+                          ),
                         ),
-                    ],
-                  ),
-                  if (problems[settleClaimantField] != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s8, AppSpace.gutter, 0),
-                      child: ErrorLine(problems[settleClaimantField]!, key: const Key('settle-error-claimant')),
-                    ),
-                  const SizedBox(height: AppSpace.groupGap),
-                  GroupedPanel(
-                    label: helperName == null ? 'Rate them' : 'How did $helperName do?',
-                    note: 'Ratings only come from settled requests. Be fair: it is how other students choose.',
-                    children: <Widget>[
-                      const FormFieldLabel('Stars', required: true),
-                      _StarPicker(
-                        stars: _stars,
-                        onPick: (int stars) {
-                          playHaptic(ref, Haptic.selection);
-                          setState(() {
-                            _stars = stars;
-                            _serverProblems = const <String, String>{};
-                          });
-                        },
-                      ),
-                      const SizedBox(height: AppSpace.s8),
-                      Text(
-                        _stars == null
-                            ? 'Tap a star: 1 is poor, 5 is excellent.'
-                            : '$_stars out of 5 · ${starWords[_stars]}',
-                        key: const Key('settle-stars-words'),
-                        style: AppType.subhead,
-                      ),
-                      if (problems[settleStarsField] != null) ...<Widget>[
-                        const SizedBox(height: AppSpace.s8),
-                        ErrorLine(problems[settleStarsField]!, key: const Key('settle-error-stars')),
+                        const SizedBox(height: AppSpace.s16),
+                        GroupedPanel(
+                          label: 'Who helped you?',
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16, vertical: AppSpace.s4),
+                          dividers: true,
+                          children: <Widget>[
+                            for (final BountyClaim c in b.claims)
+                              _ClaimantRow(
+                                claim: c,
+                                chosen: c.claimantId == _claimantId,
+                                ago: postedAgo(c.at, ref.watch(bountiesNowProvider)),
+                                onTap: () {
+                                  playHaptic(ref, Haptic.selection);
+                                  setState(() {
+                                    _claimantId = c.claimantId;
+                                    _serverProblems = const <String, String>{};
+                                  });
+                                },
+                              ),
+                          ],
+                        ),
+                        if (problems[settleClaimantField] != null)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s8, AppSpace.gutter, 0),
+                            child: ErrorLine(problems[settleClaimantField]!, key: const Key('settle-error-claimant')),
+                          ),
+                        const SizedBox(height: AppSpace.groupGap),
+                        GroupedPanel(
+                          label: helperName == null ? 'Rate them' : 'How did $helperName do?',
+                          note: '${helperName ?? 'The student you choose'} will see this rating and know it is from '
+                              'you. Be fair: other students go by ratings when they\u00A0choose.',
+                          children: <Widget>[
+                            if (_claimantId case final String chosen) ..._earlier(me, chosen, helperName),
+                            // While typing, the box and the line under it stay above the bar at the bottom and
+                            // its fade (the bar's own height, the home bar's strip, the fade).
+                            if (!_removedChosen)
+                              ..._rate(problems, covered: safe.bottom + barHeight + AppMetrics.chromeFade),
+                          ],
+                        ),
                       ],
-                    ],
+                    ),
                   ),
-                ],
+                ),
               ),
             ),
           ],
@@ -259,6 +337,99 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
       ),
     );
   }
+
+  /// The widest the form runs (its words, its panels and its button): a reading width and the panels' margins.
+  static const double _formWidth = AppDesk.readingWidth + 2 * AppSpace.gutter;
+
+  /// The stars, their words and the text box: what a rating is. On a laptop-width window the box keeps to a width a
+  /// line can be read at. While the box is typed in, it and the line under it stay in view above the bottom [covered]
+  /// points of the page (the bar and its fade); the box grows to five lines before it scrolls inside.
+  ///
+  /// The box's own scroll, which brings the line being typed on into view, keeps the same room under that line as
+  /// [KeepInView] keeps under the box: what is inside the box under its last line, the line under the box as drawn,
+  /// and the bar with its fade. (It kept a fixed 142 points, 14 short of that, and when it ran while the page was
+  /// still scrolling for a new line it stopped the page there, with the line under the box in the fade.)
+  List<Widget> _rate(Map<String, String> problems, {required double covered}) => <Widget>[
+        const FormFieldLabel('Stars', required: true),
+        StarPicker(
+          stars: _stars,
+          words: starWords,
+          keyPrefix: 'settle-star',
+          onPick: (int stars) {
+            playHaptic(ref, Haptic.selection);
+            setState(() {
+              _stars = stars;
+              _serverProblems = const <String, String>{};
+            });
+          },
+        ),
+        const SizedBox(height: AppSpace.s8),
+        Text(
+          _stars == null ? 'Pick a star: 1 is poor, 5 is excellent.' : starsInWords(_stars!),
+          key: const Key('settle-stars-words'),
+          style: AppType.subhead,
+        ),
+        if (problems[settleStarsField] != null) ...<Widget>[
+          const SizedBox(height: AppSpace.s8),
+          ErrorLine(problems[settleStarsField]!, key: const Key('settle-error-stars')),
+        ],
+        const SizedBox(height: AppSpace.s16),
+        const FormFieldLabel('Your words'),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppDesk.readingWidth),
+            child: KeepInView(
+              key: const Key('settle-keep-in-view'),
+              coveredBelow: covered,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  FormTextBox(
+                    key: const Key('settle-text'),
+                    controller: _text,
+                    placeholder: 'Optional. How did they help?',
+                    lines: 3,
+                    growTo: settleTextMostLines,
+                    roomUnderCaret: FormTextBox.insideBelowText + _underTheBoxHeight + covered,
+                    capitalization: TextCapitalization.sentences,
+                    error: problems[settleTextField] != null || _tooLong,
+                    onChanged: (_) => setState(() => _serverProblems = const <String, String>{}),
+                  ),
+                  const SizedBox(height: AppSpace.s4),
+                  Row(
+                    key: _underTheBox,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Expanded(
+                        child: problems[settleTextField] != null || _tooLong
+                            ? ErrorLine(
+                                problems[settleTextField] ?? 'Keep the text to $ratingTextMax characters.',
+                                key: const Key('settle-error-text'),
+                              )
+                            : const Text(
+                                'Leave it empty to give stars only.',
+                                key: Key('settle-text-note'),
+                                style: AppType.footnote,
+                              ),
+                      ),
+                      const SizedBox(width: AppSpace.s12),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          '${ratingTextLength(_text.text)} of $ratingTextMax',
+                          key: const Key('settle-text-count'),
+                          style: AppType.footnote.copyWith(color: _tooLong ? AppColors.danger : null),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ];
 }
 
 /// One student who claimed the request: a round choice mark, their initials, name, rating and when they claimed it.
@@ -315,44 +486,6 @@ class _ClaimantRow extends ConsumerWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Five stars to tap, each a 44-point button that says its number and its word to VoiceOver ("4 out of 5, Very
-/// good"). Stars up to the chosen one are filled gold; the words under the stars say the choice too.
-class _StarPicker extends StatelessWidget {
-  const _StarPicker({required this.stars, required this.onPick});
-
-  final int? stars;
-  final ValueChanged<int> onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    final int chosen = stars ?? 0;
-    return Row(
-      children: <Widget>[
-        for (int n = lowestStars; n <= highestStars; n++)
-          Semantics(
-            button: true,
-            selected: n == stars,
-            label: '$n out of 5, ${starWords[n]}',
-            excludeSemantics: true,
-            child: GestureDetector(
-              key: Key('settle-star-$n'),
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onPick(n),
-              child: SizedBox.square(
-                dimension: AppMetrics.minTapTarget + AppSpace.s4,
-                child: Icon(
-                  n <= chosen ? AppIcons.rating : AppIcons.ratingOff,
-                  size: AppSpace.s40,
-                  color: n <= chosen ? AppColors.ratingStar : AppColors.inkTertiary,
-                ),
-              ),
-            ),
-          ),
-      ],
     );
   }
 }

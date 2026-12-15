@@ -17,6 +17,7 @@ import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/dashboard/dashboard_parts.dart';
 import '../../../core/widgets/error_line.dart';
 import '../../../core/widgets/rating_line.dart';
+import '../../auth/data/ratings.dart';
 import '../data/business.dart';
 import '../data/my_business.dart';
 import '../data/my_business_words.dart';
@@ -254,58 +255,60 @@ class BizFiguresCard extends StatelessWidget {
           label: waitingForReplyWords,
           value: countWords(b.awaitingReply),
         ),
-        BizRatingRow(business: b),
+        // The services' rating together, like the rows above it (rules approved 2026-12-14: it is about the
+        // services, not the student). The one service the charts pick has its own beside the picker.
+        DashFact(
+          key: const Key('biz-figure-rating'),
+          label: 'Rating',
+          value: '${b.ratingOf(null)?.words ?? noRatingsYetShortWords}\n${newRatingsWords(b.ratings14Of(null))}',
+        ),
       ],
     );
   }
 }
 
-/// The student's own rating as a row of a card: the app's gold star and words ("4.6 from 5 students"), or "No
-/// ratings yet". Laid out like a fact row in either layout.
-class BizRatingRow extends StatelessWidget {
-  const BizRatingRow({required this.business, super.key = const Key('biz-figure-rating')});
+/// What a rating says while nobody has rated: in a figure or a cell, and as a sentence.
+const String noRatingsYetShortWords = 'No ratings yet';
 
-  final MyBusiness business;
+/// Where a service's rating comes from, for one nobody rated yet (rules approved 2026-12-14: a student may rate a
+/// service once they and its owner have both written in a chat about it).
+const String noRatingsYetMeansWords = 'Students rate a service once you have both written in a chat about\u00A0it.';
+
+/// "3 new ratings in the last 14 days": the ratings first given lately.
+String newRatingsWords(int n) => '${countWords(n)} new ${n == 1 ? 'rating' : 'ratings'} in the last 14 days';
+
+/// The picked service's own rating, beside the charts' service picker (in both layouts): its rating in all, with the
+/// new ones under it. Nothing while every service is shown: the figures above are about all of them.
+class BizPickedRating extends StatelessWidget {
+  const BizPickedRating({required this.board, super.key = const Key('biz-chart-rating')});
+
+  final BizBoard board;
 
   @override
   Widget build(BuildContext context) {
+    final MyService? service = board.charted;
+    if (service == null) return const SizedBox.shrink();
     final bool desktop = DashDesktop.of(context);
-    final TextStyle label = desktop ? AppType.footnote : AppType.subhead.copyWith(color: AppColors.inkSecondary);
-    final TextStyle value = desktop ? AppType.footnoteStrong : AppType.subheadStrong;
     return MergeSemantics(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: desktop ? AppDesk.factRow : AppCards.factRow),
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: desktop ? AppSpace.s8 : AppSpace.s12),
-          child: Row(
-            children: <Widget>[
-              Text('Rating', style: label),
-              const SizedBox(width: AppSpace.s16),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: ratingWords(business, style: value),
-                ),
-              ),
-            ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          KeyedSubtree(
+            key: const Key('biz-chart-rating-words'),
+            child: ratingWords(service.rating, style: desktop ? AppType.footnoteStrong : AppType.subheadStrong),
           ),
-        ),
+          Text(newRatingsWords(service.ratings14), key: const Key('biz-chart-rating-recent'), style: AppType.footnote),
+        ],
       ),
     );
   }
 }
 
-/// Where a rating comes from, for a student who has none yet (features/auth/data/ratings.dart: a rating is given
-/// when a Looking For post is settled, and no other way).
-const String noRatingsYetMeansWords = 'A student rates you when they settle a Looking For post with you.';
-
-/// The rating the way the app shows one everywhere, or the plain words when nobody has rated the student yet.
-Widget ratingWords(MyBusiness business, {required TextStyle style}) {
-  final rating = business.rating;
-  return rating == null
-      ? Text('No ratings yet', style: style)
-      : RatingLine(words: rating.words, spoken: rating.spoken, style: style);
-}
+/// A rating the way the app shows one everywhere, or the plain words when nobody has rated yet.
+Widget ratingWords(RatingSummary? rating, {required TextStyle style}) => rating == null
+    ? Text(noRatingsYetShortWords, style: style)
+    : RatingLine(words: rating.words, spoken: rating.spoken, style: style);
 
 /// "Needs you": what the owner should act on, each with its button, and what they should simply know.
 class BizNeedsCard extends StatelessWidget {
@@ -396,6 +399,10 @@ class BizChartsCard extends StatelessWidget {
                 selected: board.charted?.id,
                 onChanged: board.onChartService,
               ),
+              if (board.charted != null) ...<Widget>[
+                const SizedBox(height: AppSpace.s8),
+                BizPickedRating(board: board),
+              ],
             ],
           ),
         ),
@@ -438,6 +445,10 @@ class BizServicesListCard extends StatelessWidget {
                       children: <Widget>[
                         Text(s.name, style: AppType.subheadStrong),
                         Text(s.categoryName, style: AppType.footnote),
+                        KeyedSubtree(
+                          key: Key('biz-services-list-rating-${s.id}'),
+                          child: ratingWords(s.rating, style: AppType.footnote),
+                        ),
                       ],
                     ),
                   ),
@@ -547,6 +558,12 @@ class BizServiceCard extends StatelessWidget {
             key: Key('biz-service-waiting-${s.id}'),
             label: waitingForReplyWords,
             value: countWords(s.awaitingReply),
+          ),
+          DashFact(
+            key: Key('biz-service-rating-${s.id}'),
+            label: 'Rating',
+            // The last 14 days first, then all time, as on the rows above.
+            value: '${newRatingsWords(s.ratings14)}\n${s.rating?.words ?? noRatingsYetShortWords}',
           ),
         ] else
           DashQuiet(noFiguresYetWords, key: Key('biz-service-no-figures-${s.id}')),

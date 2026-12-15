@@ -307,7 +307,12 @@ class _BigNote extends ConsumerWidget {
                 const SizedBox(height: AppSpace.s16),
                 const DottedRule(),
                 const SizedBox(height: AppSpace.s16),
-                _Fact(label: "Most they'd pay", value: b.budgetWords, valueKey: const Key('bounty-detail-budget')),
+                // The student who posted it reads their own request: "you", not "they".
+                _Fact(
+                  label: mine ? "Most you'd pay" : "Most they'd pay",
+                  value: b.budgetWords,
+                  valueKey: const Key('bounty-detail-budget'),
+                ),
                 const SizedBox(height: AppSpace.s12),
                 _Fact(label: 'Posted', value: postedAgo(b.postedAt, now), valueKey: const Key('bounty-detail-posted')),
                 const SizedBox(height: AppSpace.s12),
@@ -350,10 +355,14 @@ class _BigNote extends ConsumerWidget {
     final Bounty b = bounty;
     if (!b.isOpen) {
       final String detail = switch (b.status) {
-        BountyStatus.settled when mine =>
-          'You settled it with ${b.settledWithName} and gave ${b.stars} out of 5. It is off the Bounty Board.',
-        BountyStatus.settled when settledWithMe =>
-          '${b.ownerName} settled it with you and gave you ${b.stars} out of 5. It is off the Bounty Board.',
+        BountyStatus.settled when mine => b.stars == null
+            ? 'You settled it with ${b.settledWithName}, with no rating. It is off the Bounty Board.'
+            : 'You settled it with ${b.settledWithName} and gave ${starsInWords(b.stars!)}. It is off the Bounty '
+                'Board.',
+        BountyStatus.settled when settledWithMe => b.stars == null
+            ? '${b.ownerName} settled it with you. It is off the Bounty Board.'
+            : '${b.ownerName} settled it with you and gave you ${starsInWords(b.stars!)}. It is off the Bounty '
+                'Board.',
         BountyStatus.settled => 'It is off the Bounty Board and takes no more claims.',
         _ => '${mine ? 'You' : b.ownerName} took it down. It is off the Bounty Board.',
       };

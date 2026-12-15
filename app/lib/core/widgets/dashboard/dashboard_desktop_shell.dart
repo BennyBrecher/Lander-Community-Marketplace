@@ -230,13 +230,32 @@ class DeskRailItem extends StatelessWidget {
                         ?badge,
                       ],
                     )
-                  // Narrow: the icon in the middle, and the count as a small tag at its corner.
+                  // Narrow: the icon in the middle, and the count as a small tag at its corner, ringed in the rail's
+                  // white (as the tab bar's count is) and set a little further out past the pill's right edge, so on
+                  // the selected pill it sits over the corner on a white edge of its own instead of biting into the
+                  // blue. It goes no higher than before: the line above is just 2 points away.
                   : Stack(
                       clipBehavior: Clip.none,
                       alignment: Alignment.center,
                       children: <Widget>[
                         picture,
-                        if (badge != null) Positioned(top: -AppSpace.s8, right: -AppSpace.s4, child: badge),
+                        if (badge != null)
+                          Positioned(
+                            top: -AppSpace.s8,
+                            right: -AppSpace.s8,
+                            child: DecoratedBox(
+                              key: const Key('dash-rail-count-ring'),
+                              decoration: const ShapeDecoration(
+                                color: AppColors.surface,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.all(
+                                    Radius.circular(AppRadius.tag + AppCards.countBadgeRing),
+                                  ),
+                                ),
+                              ),
+                              child: Padding(padding: const EdgeInsets.all(AppCards.countBadgeRing), child: badge),
+                            ),
+                          ),
                       ],
                     ),
             );

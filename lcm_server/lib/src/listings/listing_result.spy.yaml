@@ -1,7 +1,10 @@
 # The answer of getListing and updateMyListing. unavailable is true for a listing that was unlisted: the app then
-# shows the veiled "Item No Longer Available" card.
+# shows the veiled "Item No Longer Available" card. getListing also says whether the caller may rate the seller.
 class: ListingResult
 fields:
   outcome: Outcome
   listing: ListingDetail?
   unavailable: bool, default=false
+  # getListing only, veiled or not: whether the caller may rate this listing's seller and why not. Null in the
+  # answer of updateMyListing.
+  sellerRating: SellerRatingStatus?

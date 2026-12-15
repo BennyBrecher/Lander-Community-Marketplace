@@ -10,9 +10,14 @@
 // up). Since slice 4 "Message seller" sends a real (in-memory) message into a conversation about this item (SRS 3.5),
 // and "Make offer" sends the offer as a chat message ("Offer: $40"); the seller is told.
 //
-// A listing its seller deleted is still openable from bookmarks for 30 days (SRS 3.2). Its page then opens with a
-// banner saying it is no longer available, and has no action bar at all: no message, bid or offer (SRS 4.1.2,
-// "Unavailable saved content").
+// The student the seller named as the buyer sees a quiet banner under the seller: "You bought this. Rate <seller>."
+// (features/auth/presentation/seller_rating_banner.dart); nobody else sees one. A plain listing has a buyer only
+// once it is taken down, and an auction once it has closed, so only then does the page ask.
+//
+// A listing its seller deleted is still openable from bookmarks for 30 days (SRS 3.2), and from a chat about it. Its
+// page then opens with a banner saying it is no longer available, in words for whoever is looking (its seller, a
+// student who bookmarked it, its buyer, a chat partner), and has no action bar at all: no message, bid or offer (SRS
+// 4.1.2, "Unavailable saved content").
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -34,6 +39,8 @@ import '../../../core/widgets/price_tag.dart';
 import '../../../core/widgets/pushed_page.dart';
 import '../../../core/widgets/rating_line.dart';
 import '../../auth/data/ratings.dart';
+import '../../auth/data/seller_ratings.dart';
+import '../../auth/presentation/seller_rating_banner.dart';
 import '../../messages/presentation/message_someone.dart';
 import '../data/category_catalog.dart';
 import '../data/category_providers.dart';
@@ -154,7 +161,9 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                 builder: (BuildContext context, double strength, Widget? _) => ChromeBacking(
                   topCover: PushedPage.headerBottom(context),
                   topStrength: strength,
-                  bottomCover: AppCards.actionBarHeight + AppCards.actionBarBottomGap,
+                  // A deleted listing has no action bar, so only the home bar's strip is covered: no empty band is
+                  // kept where the bar would be, over what is under it.
+                  bottomCover: listing.isAvailable ? AppCards.actionBarHeight + AppCards.actionBarBottomGap : null,
                 ),
               ),
             ),
@@ -216,9 +225,12 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
               ),
             ),
             // Room under the last line, so it scrolls fully clear of the action bar and of the soft edge above it.
+            // With no action bar (a deleted listing) it is the room any pushed page leaves at its end.
             SliverPadding(
               padding: EdgeInsets.only(
-                bottom: safe.bottom + AppCards.actionBarHeight + AppCards.actionBarBottomGap + AppMetrics.chromeFade,
+                bottom: listing.isAvailable
+                    ? safe.bottom + AppCards.actionBarHeight + AppCards.actionBarBottomGap + AppMetrics.chromeFade
+                    : safe.bottom + AppSpace.s40,
               ),
             ),
           ],
@@ -337,7 +349,7 @@ class _Panel extends ConsumerWidget {
         children: <Widget>[
           if (!listing.isAvailable) ...<Widget>[
             const SizedBox(height: AppSpace.s20),
-            _UnavailableBanner(daysLeft: listing.daysLeftInBookmarks(now)),
+            _UnavailableBanner(listing: listing, daysLeft: listing.daysLeftInBookmarks(now)),
           ],
           Padding(
             padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s24, AppSpace.gutter, 0),
@@ -390,6 +402,13 @@ class _Panel extends ConsumerWidget {
           ],
           const SizedBox(height: AppSpace.s16),
           _SellerPanel(seller: listing.seller),
+          if (_mayHaveBuyer(listing, now) && listing.seller.id != ref.watch(currentStudentProvider).id)
+            SellerRatingBanner(
+              listingId: listing.id,
+              keyPrefix: 'detail-bought',
+              // Lined up with the seller's panel above it, which keeps the panels' inset from the screen's edges.
+              padding: const EdgeInsets.fromLTRB(AppSpace.chromeInset, AppSpace.s12, AppSpace.chromeInset, 0),
+            ),
           const SizedBox(height: AppSpace.groupGap),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
@@ -438,6 +457,11 @@ class _Panel extends ConsumerWidget {
     );
   }
 }
+
+/// True when [listing] can have a buyer to rate its seller: it was taken down (a seller names a buyer then), or it is
+/// an auction that has closed.
+bool _mayHaveBuyer(Listing listing, DateTime now) =>
+    !listing.isAvailable || (listing.auction != null && !listing.auction!.isLiveAt(now));
 
 /// Auctions only: how long is left, the bar that shows it, and what the next bid must be.
 class _AuctionPanel extends StatelessWidget {
@@ -498,17 +522,94 @@ class _AuctionPanel extends StatelessWidget {
   }
 }
 
-/// The banner at the top of a deleted listing's page, opened from bookmarks: what happened, in words, and how long
-/// the bookmark has left. Not red: nothing went wrong, the seller took it down.
-class _UnavailableBanner extends StatelessWidget {
-  const _UnavailableBanner({required this.daysLeft});
+/// Who is looking at a deleted listing's page, for what its banner says.
+enum UnavailableViewer {
+  /// The student who deleted it.
+  seller,
 
+  /// A student who bookmarked it and is not its named buyer.
+  bookmarked,
+
+  /// Its named buyer, who bookmarked it too.
+  bookmarkedBuyer,
+
+  /// A student who bookmarked it, while LCM has not yet said whether they are its buyer.
+  bookmarkedChecking,
+
+  /// Anyone else who can open it: its named buyer, or someone who chatted with the seller about it.
+  fromChat,
+}
+
+/// What the banner on a deleted listing's page says under "Item No Longer Available", to [viewer], with [daysLeft]
+/// whole days before it is gone for good. Never that it cannot be bought to the student the seller named as buyer.
+String unavailableWords(UnavailableViewer viewer, int daysLeft) {
+  final String days = daysLeft == 1 ? '1 more day' : '$daysLeft more days';
+  return switch (viewer) {
+    UnavailableViewer.seller =>
+      'You deleted this listing. It is gone for good in ${daysLeft == 1 ? '1 day' : '$daysLeft days'}.',
+    UnavailableViewer.bookmarked => 'The seller deleted this listing, so it cannot be messaged, bid on or bought. It '
+        'stays in your bookmarks for $days, then it is gone for good.',
+    UnavailableViewer.bookmarkedBuyer => 'The seller deleted this listing. It stays in your bookmarks and opens from '
+        'your chat for $days, then it is gone for good.',
+    UnavailableViewer.bookmarkedChecking =>
+      'The seller deleted this listing. It stays in your bookmarks for $days, then it is gone for good.',
+    UnavailableViewer.fromChat =>
+      'The seller deleted this listing. It opens from your chat for $days, then it is gone for good.',
+  };
+}
+
+/// The banner at the top of a deleted listing's page: what happened, in words, and how long the page can still be
+/// opened, said to whoever is looking (the seller, a student who bookmarked it, its buyer or a chat partner). Not
+/// red: nothing went wrong, the seller took it down.
+class _UnavailableBanner extends ConsumerStatefulWidget {
+  const _UnavailableBanner({required this.listing, required this.daysLeft});
+
+  final Listing listing;
   final int daysLeft;
 
   @override
+  ConsumerState<_UnavailableBanner> createState() => _UnavailableBannerState();
+}
+
+class _UnavailableBannerState extends ConsumerState<_UnavailableBanner> {
+  /// True when the student looking is the buyer the seller named; null until LCM has said.
+  bool? _buyer;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    final SellerRatingAnswer answer = await ref.read(sellerRatingsApiProvider).status(widget.listing.id);
+    if (!mounted) return;
+    setState(() => _buyer = switch (answer) {
+          SellerRatingLoaded(:final SellerRatingStatus status) => status.isBuyer,
+          SellerRatingNotLoaded() => false,
+        });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    ref.listen<Object?>(sellerRatingsChangedProvider, (_, _) => unawaited(_load()));
+    final bool mine = widget.listing.seller.id == ref.watch(currentStudentProvider).id;
+    final bool bookmarked = ref.watch(
+      savedListingIdsProvider.select((Set<String> ids) => ids.contains(widget.listing.id)),
+    );
+    // A bookmarked page is told it cannot be bought only once LCM has said the student is not its buyer.
+    final UnavailableViewer viewer = mine
+        ? UnavailableViewer.seller
+        : !bookmarked
+            ? UnavailableViewer.fromChat
+            : switch (_buyer) {
+                null => UnavailableViewer.bookmarkedChecking,
+                true => UnavailableViewer.bookmarkedBuyer,
+                false => UnavailableViewer.bookmarked,
+              };
+    // Inset as the seller's panel and the buyer's banner under it are, so the three share their left and right edges.
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.chromeInset),
       child: Container(
         key: const Key('detail-unavailable'),
         padding: const EdgeInsets.all(AppSpace.s16),
@@ -529,9 +630,8 @@ class _UnavailableBanner extends StatelessWidget {
                     Semantics(header: true, child: const Text('Item No Longer Available', style: AppType.headline)),
                     const SizedBox(height: AppSpace.s4),
                     Text(
-                      'The seller deleted this listing, so it cannot be messaged, bid on or bought. It stays in your '
-                      'bookmarks for ${daysLeft == 1 ? '1 more day' : '$daysLeft more days'}, then it is gone for '
-                      'good.',
+                      unavailableWords(viewer, widget.daysLeft),
+                      key: const Key('detail-unavailable-words'),
                       style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
                     ),
                   ],
@@ -546,7 +646,8 @@ class _UnavailableBanner extends StatelessWidget {
 }
 
 /// The seller: who they are, what they study, when they graduate, whether their Lander account is verified, and, since
-/// slice 5, their rating from settled Looking For posts (SRS 3.7), when anyone has rated them.
+/// slice 5, their rating from settled Looking For posts (SRS 3.7), when anyone has rated them. In the server build it
+/// is the number the listing's own answer carries for the seller.
 class _SellerPanel extends ConsumerWidget {
   const _SellerPanel({required this.seller});
 
@@ -554,7 +655,7 @@ class _SellerPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final RatingSummary? rating = ref.watch(ratingSummaryProvider(seller.id));
+    final RatingSummary? rating = seller.rating ?? ref.watch(ratingSummaryProvider(seller.id));
     return GroupedPanel(
       key: const Key('detail-seller'),
       children: <Widget>[

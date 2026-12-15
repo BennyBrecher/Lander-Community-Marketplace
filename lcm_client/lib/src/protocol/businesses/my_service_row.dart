@@ -39,8 +39,12 @@ abstract class MyServiceRow
     required this.chatsTotal,
     required this.chats14,
     required this.awaitingReply,
+    this.ratingAverage,
+    int? ratingCount,
+    int? ratings14,
     required this.days,
-  });
+  }) : ratingCount = ratingCount ?? 0,
+       ratings14 = ratings14 ?? 0;
 
   factory MyServiceRow({
     required int id,
@@ -64,6 +68,9 @@ abstract class MyServiceRow
     required int chatsTotal,
     required int chats14,
     required int awaitingReply,
+    double? ratingAverage,
+    int? ratingCount,
+    int? ratings14,
     required List<_ih4gwpg4.MyServiceDay> days,
   }) = _MyServiceRowImpl;
 
@@ -106,6 +113,9 @@ abstract class MyServiceRow
       chatsTotal: jsonSerialization['chatsTotal'] as int,
       chats14: jsonSerialization['chats14'] as int,
       awaitingReply: jsonSerialization['awaitingReply'] as int,
+      ratingAverage: (jsonSerialization['ratingAverage'] as num?)?.toDouble(),
+      ratingCount: jsonSerialization['ratingCount'] as int?,
+      ratings14: jsonSerialization['ratings14'] as int?,
       days: _iuvmid2z.Protocol().deserialize<List<_ih4gwpg4.MyServiceDay>>(
         jsonSerialization['days'],
       ),
@@ -154,6 +164,12 @@ abstract class MyServiceRow
 
   int awaitingReply;
 
+  double? ratingAverage;
+
+  int ratingCount;
+
+  int ratings14;
+
   List<_ih4gwpg4.MyServiceDay> days;
 
   /// Returns a shallow copy of this [MyServiceRow]
@@ -181,6 +197,9 @@ abstract class MyServiceRow
     int? chatsTotal,
     int? chats14,
     int? awaitingReply,
+    double? ratingAverage,
+    int? ratingCount,
+    int? ratings14,
     List<_ih4gwpg4.MyServiceDay>? days,
   });
   @override
@@ -208,6 +227,9 @@ abstract class MyServiceRow
       'chatsTotal': chatsTotal,
       'chats14': chats14,
       'awaitingReply': awaitingReply,
+      if (ratingAverage != null) 'ratingAverage': ratingAverage,
+      'ratingCount': ratingCount,
+      'ratings14': ratings14,
       'days': days.toJson(valueToJson: (v) => v.toJson()),
     };
   }
@@ -237,6 +259,9 @@ abstract class MyServiceRow
       'chatsTotal': chatsTotal,
       'chats14': chats14,
       'awaitingReply': awaitingReply,
+      if (ratingAverage != null) 'ratingAverage': ratingAverage,
+      'ratingCount': ratingCount,
+      'ratings14': ratings14,
       'days': days.toJson(valueToJson: (v) => v.toJsonForProtocol()),
     };
   }
@@ -272,6 +297,9 @@ class _MyServiceRowImpl extends MyServiceRow {
     required int chatsTotal,
     required int chats14,
     required int awaitingReply,
+    double? ratingAverage,
+    int? ratingCount,
+    int? ratings14,
     required List<_ih4gwpg4.MyServiceDay> days,
   }) : super._(
          id: id,
@@ -295,6 +323,9 @@ class _MyServiceRowImpl extends MyServiceRow {
          chatsTotal: chatsTotal,
          chats14: chats14,
          awaitingReply: awaitingReply,
+         ratingAverage: ratingAverage,
+         ratingCount: ratingCount,
+         ratings14: ratings14,
          days: days,
        );
 
@@ -324,6 +355,9 @@ class _MyServiceRowImpl extends MyServiceRow {
     int? chatsTotal,
     int? chats14,
     int? awaitingReply,
+    Object? ratingAverage = _Undefined,
+    int? ratingCount,
+    int? ratings14,
     List<_ih4gwpg4.MyServiceDay>? days,
   }) {
     return MyServiceRow(
@@ -354,6 +388,11 @@ class _MyServiceRowImpl extends MyServiceRow {
       chatsTotal: chatsTotal ?? this.chatsTotal,
       chats14: chats14 ?? this.chats14,
       awaitingReply: awaitingReply ?? this.awaitingReply,
+      ratingAverage: ratingAverage is double?
+          ? ratingAverage
+          : this.ratingAverage,
+      ratingCount: ratingCount ?? this.ratingCount,
+      ratings14: ratings14 ?? this.ratings14,
       days: days ?? this.days.map((e0) => e0.copyWith()).toList(),
     );
   }

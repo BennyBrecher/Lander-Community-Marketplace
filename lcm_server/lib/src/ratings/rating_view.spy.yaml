@@ -1,0 +1,12 @@
+# One rating of a service as students see it: stars, text and dates. Never who wrote it.
+class: RatingView
+fields:
+  id: int
+  stars: int
+  body: String?
+  createdAt: DateTime
+  # When the stars or text last changed; equal to createdAt until the rater changes them.
+  updatedAt: DateTime
+  # True when it has been reported to staff and they have not decided yet. Only the service's owner is told;
+  # it is always false for anyone else.
+  reported: bool

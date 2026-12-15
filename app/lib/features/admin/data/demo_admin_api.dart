@@ -14,6 +14,11 @@
 // post form read. The router hands it in ([DemoAdminApi.categoryPort], data/category_port.dart), so a category
 // renamed on the practice dashboard is renamed on the practice Home at once.
 //
+// THE RATINGS are not kept here either: they are the demo build's own ratings of services and people, which the
+// flyer, the cards and the Account page read. The router hands them in the same way ([DemoAdminApi.ratingsPort],
+// data/ratings_port.dart), so a rating removed here is gone from the practice flyer at once, and the Rules page's
+// spotlight rule moves the practice Service Hub's spotlight.
+//
 // The DATABASE really moves: available → stopping → stopped, and after Start with the demo passphrase, starting →
 // available, each step a few seconds long. Nothing ticks to make that happen: the state is worked out from the
 // clock each time someone asks, so a test can move the clock and see every step.
@@ -36,6 +41,7 @@ import 'admin_models.dart';
 import 'admin_words.dart';
 import 'category_port.dart';
 import 'demo_admin_seed.dart';
+import 'ratings_port.dart';
 
 /// The name the server gives the test-data college, and so does the demo.
 const String demoCollegeName = 'LCM Test Data College';
@@ -314,6 +320,10 @@ class DemoAdminApi implements AdminApi {
   /// reach the listings world where it is kept. Null where nobody handed it in (a test of something else): the
   /// category calls then say the list is not connected.
   DemoCategoryPort? categoryPort;
+
+  /// The demo build's ratings, handed in by the router the same way. Null where nobody handed them in: the ratings
+  /// calls then say the list is not connected.
+  DemoRatingsPort? ratingsPort;
 
   /// The moment the all-time activity chart counts from, and the day it was last emptied (null = never).
   late DateTime _activitySince;
@@ -1672,6 +1682,125 @@ class DemoAdminApi implements AdminApi {
     return null;
   }
 
+  // ─── Ratings ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  static const AdminProblem _noRatingsList = AdminProblem(
+    AdminProblemKind.failed,
+    'The practice ratings are not connected here.',
+  );
+
+  /// The server's sentences, word for word.
+  static const String _noSuchRating = 'No such rating.';
+
+  AdminProblem? _ratingsRefusal() => _refusal(staff: true) ?? (ratingsPort == null ? _noRatingsList : null);
+
+  /// The rating [id], when this person may act on it (staff only in their own college), or null.
+  RatingRow? _rating(String id) {
+    for (final RatingRow r in ratingsPort!.rows()) {
+      if (r.id == id) return (_isDeveloper || r.collegeId == collegeId) ? r : null;
+    }
+    return null;
+  }
+
+  /// What a rating is about, for the log: the service by name or the student by username, never the text.
+  static String _ratingTarget(RatingRow r) =>
+      r.aboutService ? 'the service "${r.serviceName}"' : 'the student ${r.ratedUsername ?? ''}';
+
+  @override
+  Future<AdminAnswer<AdminList<RatingRow>>> findRatings({
+    String? collegeId,
+    RatingFilter filter = RatingFilter.all,
+    int offset = 0,
+  }) async {
+    final AdminProblem? no = _ratingsRefusal();
+    if (no != null) return AdminRefused<AdminList<RatingRow>>(no);
+    // Staff see their own college; a developer sees every college, or the one named.
+    final String? only = _isDeveloper ? collegeId : this.collegeId;
+    final List<RatingRow> found = <RatingRow>[
+      for (final RatingRow r in ratingsPort!.rows())
+        if ((only == null || r.collegeId == only) &&
+            switch (filter) {
+              RatingFilter.all => true,
+              RatingFilter.reported => r.state == RatingState.reported,
+              RatingFilter.removed => r.state == RatingState.removed,
+            })
+          r,
+    ]
+      // Open reports first, then the newest.
+      ..sort((RatingRow a, RatingRow b) {
+        final bool x = a.state == RatingState.reported;
+        final bool y = b.state == RatingState.reported;
+        if (x != y) return x ? -1 : 1;
+        return b.createdAt.compareTo(a.createdAt);
+      });
+    return AdminGot<AdminList<RatingRow>>(
+      AdminList<RatingRow>(found.skip(offset < 0 ? 0 : offset).take(adminListCap).toList(), matching: found.length),
+    );
+  }
+
+  @override
+  Future<AdminProblem?> removeRating(String ratingId, String reason) async {
+    final AdminProblem? no = _ratingsRefusal();
+    if (no != null) return no;
+    final RatingRow? r = _rating(ratingId);
+    if (r == null) return _no(_noSuchRating);
+    if (r.state == RatingState.removed) return _no('This rating was already removed.');
+    // Tidied the server's way before it is measured: its ends cut, each run of spaces made one.
+    final String note = reason.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (note.length < reviewReasonMin || note.length > reviewReasonMax) {
+      return _invalid(
+        reasonField,
+        'Say in $reviewReasonMin to $reviewReasonMax characters why the rating is removed. Its writer will be told '
+        'it was removed.',
+      );
+    }
+    ratingsPort!.remove(r.id, reason: note, byUsername: username);
+    _record(
+      'rating.remove',
+      'Removed a ${r.stars}-star rating of ${_ratingTarget(r)}: $note',
+      targetKind: 'rating',
+      targetId: r.id,
+      college: r.collegeId,
+    );
+    return null;
+  }
+
+  @override
+  Future<AdminProblem?> restoreRating(String ratingId) async {
+    final AdminProblem? no = _ratingsRefusal();
+    if (no != null) return no;
+    final RatingRow? r = _rating(ratingId);
+    if (r == null) return _no(_noSuchRating);
+    if (r.state != RatingState.removed) return _no('This rating is not removed.');
+    ratingsPort!.restore(r.id);
+    _record(
+      'rating.restore',
+      'Restored a ${r.stars}-star rating of ${_ratingTarget(r)}.',
+      targetKind: 'rating',
+      targetId: r.id,
+      college: r.collegeId,
+    );
+    return null;
+  }
+
+  @override
+  Future<AdminProblem?> keepRating(String ratingId) async {
+    final AdminProblem? no = _ratingsRefusal();
+    if (no != null) return no;
+    final RatingRow? r = _rating(ratingId);
+    if (r == null) return _no(_noSuchRating);
+    if (r.state != RatingState.reported) return _no('This rating has no open report.');
+    ratingsPort!.keep(r.id);
+    _record(
+      'rating.keep',
+      'Kept a reported ${r.stars}-star rating of ${_ratingTarget(r)}.',
+      targetKind: 'rating',
+      targetId: r.id,
+      college: r.collegeId,
+    );
+    return null;
+  }
+
   // ─── Sign-ins ───────────────────────────────────────────────────────────────────────────────────────────────────
 
   static const int _loginsCap = 100;
@@ -2067,6 +2196,7 @@ class DemoAdminApi implements AdminApi {
     // Saving the value it already has changes nothing and adds no line.
     if (_ruleChanges[rule.key]?.value != text) {
       _ruleChanges[rule.key] = (value: text, by: username, at: _clock());
+      if (rule.key == spotlightRuleKey) ratingsPort?.spotlightRuleChanged(number.toInt());
       _record(
         'setting.change',
         'Changed "${rule.label}" (${rule.key}) from $old to $text ${rule.unit}.',
@@ -2083,6 +2213,7 @@ class DemoAdminApi implements AdminApi {
     final SeedRule? rule = _rule(key);
     if (rule == null) return _noSuchRule;
     final ({String value, String by, DateTime at})? removed = _ruleChanges.remove(rule.key);
+    if (removed != null && rule.key == spotlightRuleKey) ratingsPort?.spotlightRuleChanged(rule.defaultValue.toInt());
     if (removed != null) {
       _record(
         'setting.reset',

@@ -10,3 +10,13 @@ values:
   - auction_closed
   - auction_canceled
   - service_reviewed
+  # Someone rated the recipient's service, or changed their rating of it.
+  - service_rated
+  # Someone rated the recipient, or changed their rating of them.
+  - student_rated
+  # Staff removed the recipient's rating.
+  - rating_removed
+  # A day after a chat about a service began: rate that service (subject: the service). Or: rate the seller of
+  # a listing you bought (subject: the listing), when the seller names you, or for an auction you won, when the
+  # seller marks it handed over or three days after it closed.
+  - rating_ask

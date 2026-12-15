@@ -4,6 +4,8 @@
 //
 // Moved here from the post-a-listing form in slice 3, unchanged, so the service form (and later the Looking For
 // form) behave the same way without importing the listings world.
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
@@ -36,7 +38,7 @@ class FormFieldLabel extends StatelessWidget {
 }
 
 /// A box to type in: solid white with an outline, 56 tall (taller when it holds several lines). The outline turns
-/// red and thicker while [error] is true.
+/// red and thicker while [error] is true; the words inside stay where they are (they do not re-wrap).
 class FormTextBox extends StatelessWidget {
   const FormTextBox({
     required this.controller,
@@ -44,11 +46,13 @@ class FormTextBox extends StatelessWidget {
     required this.onChanged,
     this.prefix,
     this.lines = 1,
+    this.growTo,
     this.maxLength,
     this.keyboard,
     this.formatters,
     this.capitalization = TextCapitalization.none,
     this.error = false,
+    this.roomUnderCaret,
     super.key,
   });
 
@@ -59,57 +63,76 @@ class FormTextBox extends StatelessWidget {
   /// Something fixed in front of the typed text, such as the dollar sign.
   final String? prefix;
   final int lines;
+
+  /// The most lines the box grows to as more is typed (past that it scrolls inside), or null to stay [lines] tall.
+  final int? growTo;
   final int? maxLength;
   final TextInputType? keyboard;
   final List<TextInputFormatter>? formatters;
   final TextCapitalization capitalization;
   final bool error;
 
+  /// How much of the page the box's own scroll keeps in view under the line being typed on, or null for the room a
+  /// form's button bar needs. A page that keeps what is under the box in view as well passes what that takes, so
+  /// the two never pull the page to different places.
+  final double? roomUnderCaret;
+
+  /// The room inside the box under its last line of words: its 16-point padding and the 1-point outline inset.
+  static const double insideBelowText = AppSpace.s16 + 1;
+
   @override
   Widget build(BuildContext context) {
-    return Container(
+    // DecoratedBox and a fixed 1-point inset, not a Container: a Container moves its content in by the outline's
+    // width, so the typed words would re-wrap when the outline thickens.
+    return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: AppCards.formRow),
-      decoration: ShapeDecoration(
-        color: AppColors.surface,
-        shape: RoundedSuperellipseBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(AppRadius.field)),
-          side: BorderSide(
-            color: error ? AppColors.danger : AppColors.fieldBorder,
-            width: error ? AppGate.errorOutline : 1,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: AppColors.surface,
+          shape: RoundedSuperellipseBorder(
+            borderRadius: const BorderRadius.all(Radius.circular(AppRadius.field)),
+            side: BorderSide(
+              color: error ? AppColors.danger : AppColors.fieldBorder,
+              width: error ? AppGate.errorOutline : 1,
+            ),
           ),
         ),
+        child: Padding(padding: const EdgeInsets.all(1), child: _field()),
       ),
-      child: CupertinoTextField(
-        controller: controller,
-        onChanged: onChanged,
-        placeholder: placeholder,
-        placeholderStyle: AppType.body.copyWith(color: AppColors.inkTertiary),
-        style: AppType.body,
-        cursorColor: AppColors.brandBlue,
-        keyboardType: keyboard,
-        inputFormatters: formatters,
-        textCapitalization: capitalization,
-        maxLength: maxLength,
-        minLines: lines,
-        maxLines: lines,
-        textAlignVertical: lines > 1 ? TextAlignVertical.top : TextAlignVertical.center,
-        // Keeps the box being typed in clear of the button pinned at the bottom of the page.
-        scrollPadding: const EdgeInsets.only(bottom: FormSubmitBar.baseHeight + AppSpace.s40),
-        prefix: prefix == null
-            ? null
-            : Padding(
-                padding: const EdgeInsets.only(left: AppSpace.s16),
-                child: Text(prefix!, style: AppType.body.copyWith(color: AppColors.inkSecondary)),
-              ),
-        padding: EdgeInsets.fromLTRB(
-          prefix == null ? AppSpace.s16 : AppSpace.s4,
-          AppSpace.s16,
-          AppSpace.s16,
-          AppSpace.s16,
-        ),
-        // No box of its own: the white box around it is the box.
-        decoration: null,
+    );
+  }
+
+  Widget _field() {
+    return CupertinoTextField(
+      controller: controller,
+      onChanged: onChanged,
+      placeholder: placeholder,
+      placeholderStyle: AppType.body.copyWith(color: AppColors.inkTertiary),
+      style: AppType.body,
+      cursorColor: AppColors.brandBlue,
+      keyboardType: keyboard,
+      inputFormatters: formatters,
+      textCapitalization: capitalization,
+      maxLength: maxLength,
+      minLines: lines,
+      maxLines: growTo ?? lines,
+      textAlignVertical: lines > 1 ? TextAlignVertical.top : TextAlignVertical.center,
+      // Keeps the box being typed in clear of the button pinned at the bottom of the page.
+      scrollPadding: EdgeInsets.only(bottom: roomUnderCaret ?? FormSubmitBar.baseHeight + AppSpace.s40),
+      prefix: prefix == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(left: AppSpace.s16),
+              child: Text(prefix!, style: AppType.body.copyWith(color: AppColors.inkSecondary)),
+            ),
+      padding: EdgeInsets.fromLTRB(
+        prefix == null ? AppSpace.s16 : AppSpace.s4,
+        AppSpace.s16,
+        AppSpace.s16,
+        AppSpace.s16,
       ),
+      // No box of its own: the white box around it is the box.
+      decoration: null,
     );
   }
 }
@@ -149,11 +172,18 @@ class FormSubmitBar extends StatelessWidget implements PreferredSizeWidget {
   static const double baseHeight = AppCards.formRow + AppSpace.s12 + 18 + AppSpace.s8 + AppSpace.s8;
 
   /// The bar's height: one more 18-point line when its sentence (the grey [line], or the red [failure] after its
-  /// error icon) takes two lines at the phone's width and text size.
-  static double heightFor(BuildContext context, {required String? line, required String? failure}) {
+  /// error icon) takes two lines at the phone's width and text size. [maxWidth] is the bar's own width where a page
+  /// keeps it narrower than the window.
+  static double heightFor(
+    BuildContext context, {
+    required String? line,
+    required String? failure,
+    double? maxWidth,
+  }) {
     final String text = failure ?? line ?? '';
+    final double barWidth = math.min(MediaQuery.sizeOf(context).width, maxWidth ?? double.infinity);
     // The failure line starts with a 16-point icon and a 6-point gap.
-    final double width = MediaQuery.sizeOf(context).width - 2 * AppSpace.gutter - (failure != null ? 22 : 0);
+    final double width = barWidth - 2 * AppSpace.gutter - (failure != null ? 22 : 0);
     final TextPainter painter = TextPainter(
       text: TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(AppType.footnote)),
       textDirection: TextDirection.ltr,

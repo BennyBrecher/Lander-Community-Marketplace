@@ -18,16 +18,22 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:go_router/go_router.dart';
 
 import '../../features/account/presentation/account_screen.dart';
+import '../../features/account/presentation/ratings_about_me_screen.dart';
 import '../../features/admin/data/admin_models.dart';
 import '../../features/admin/data/admin_providers.dart';
 import '../../features/admin/data/category_port.dart';
+import '../../features/admin/data/ratings_port.dart';
 import '../../features/admin/presentation/admin_screen.dart';
 import '../../features/admin/presentation/browsing_banner.dart';
 import '../../features/admin/presentation/dashboard_entry.dart';
 import '../../features/admin/presentation/dashboard_screen.dart';
 import '../../features/admin/presentation/status_screen.dart';
 import '../../features/auth/data/account.dart';
+import '../../features/auth/data/accounts_repository.dart';
+import '../../features/auth/data/people.dart';
+import '../../features/auth/data/ratings.dart';
 import '../../features/auth/data/server_session.dart';
+import '../../features/auth/data/tenants.dart';
 import '../../features/auth/data/session.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/onboarding/account_step.dart';
@@ -43,7 +49,10 @@ import '../../features/bounties/presentation/bounty_detail.dart';
 import '../../features/bounties/presentation/my_bounties_section.dart';
 import '../../features/bounties/presentation/post_bounty_screen.dart';
 import '../../features/bounties/presentation/settle_bounty_screen.dart';
+import '../../features/businesses/data/business.dart';
 import '../../features/businesses/data/businesses_providers.dart';
+import '../../features/businesses/data/demo_service_ratings.dart';
+import '../../features/businesses/data/service_ratings_providers.dart';
 import '../../features/businesses/data/service_suggestions.dart';
 import '../../features/businesses/presentation/bookmarked_services_tab.dart';
 import '../../features/businesses/presentation/business_dashboard_screen.dart';
@@ -68,9 +77,11 @@ import '../../features/messages/data/messages_repository.dart';
 import '../../features/messages/presentation/chats_screen.dart';
 import '../../features/messages/presentation/conversation_screen.dart';
 import '../../features/notifications/data/notifications_repository.dart';
+import '../../features/notifications/data/rating_notifications.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../backend/backend.dart';
+import '../demo/demo_clock.dart';
 import '../glass/glass_lab.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/account_avatar.dart';
@@ -186,6 +197,14 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
   // this file hands its stand-in the way in. The server build has no such list: its categories are the server's.
   if (!usesServer) ref.read(demoAdminApiProvider).categoryPort = DemoCategoryDesk(ref.read);
 
+  // The same for the demo build's ratings: a service's are kept in the businesses world, a person's with the accounts
+  // (features/admin/data/ratings_port.dart). Reading the services' store here also starts its watch for the asks to
+  // rate a service (rule 9), from the moment the app opens.
+  if (!usesServer) {
+    ref.read(demoAdminApiProvider).ratingsPort = DemoRatingsDesk(ref.read);
+    ref.read(demoServiceRatingsProvider);
+  }
+
   final GoRouter router = GoRouter(
     initialLocation: RoutePaths.home,
     refreshListenable: Listenable.merge(<Listenable>[signedInAs, signInStep]),
@@ -232,6 +251,9 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
       return null; // otherwise go where you asked
     },
     routes: <RouteBase>[
+      // The bare address ("/", a browser's "/#/"): no page of its own. The sign-in rules above run first (signed out:
+      // the sign-in screen; an admin: their dashboard), and everyone else lands on Home, as the app's start does.
+      GoRoute(path: RoutePaths.root, redirect: (_, _) => RoutePaths.home),
       GoRoute(path: RoutePaths.login, pageBuilder: (_, GoRouterState s) => _fadeIn(s, const LoginScreen())),
       // One wizard step per address. A step that is not reached in order (its address typed by hand, or a step
       // before it still unanswered) sends the student back to the first unanswered step.
@@ -404,7 +426,14 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
       // A service's flyer, over whatever page opened it (the board, a bookmark, a search result, the review queue).
       GoRoute(
         path: RoutePaths.servicePattern,
-        pageBuilder: (_, GoRouterState s) => ServiceFlyerPage(key: s.pageKey, businessId: s.pathParameters['id']!),
+        pageBuilder: (_, GoRouterState s) => ServiceFlyerPage(
+          key: s.pageKey,
+          businessId: s.pathParameters['id']!,
+          // "?rate=1": the ask to rate a service opens its flyer with the rating sheet (and its ratings open).
+          openRating: s.uri.queryParameters['rate'] == '1',
+          // "?ratings=1": any other notification about its ratings opens its flyer with the ratings open.
+          openRatings: s.uri.queryParameters['ratings'] == '1',
+        ),
       ),
       // The Bounty Board's pages (SRS 3.7). The new-request form gets two finders, one from each world, for its
       // suggestions step (SRS 2.2: "the top 5 items/services already in our database"); the Bounty Board itself never
@@ -432,7 +461,20 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
       // One conversation, over the tabs (SRS 3.5, Continuing A conversation), and the bell's list (slice 4).
       GoRoute(
         path: RoutePaths.chatPattern,
-        pageBuilder: (_, GoRouterState s) => _slideIn(s, ConversationScreen(conversationId: s.pathParameters['id']!)),
+        pageBuilder: (_, GoRouterState s) => _slideIn(
+          s,
+          ConversationScreen(
+            conversationId: s.pathParameters['id']!,
+            // "?rateSeller=<listing>": the ask to rate a seller opens the chat with the rating sheet.
+            rateSellerOf: s.uri.queryParameters[RoutePaths.rateSellerParam],
+          ),
+        ),
+      ),
+      // The ratings about the signed-in student, opened from their rating on the Account page (and from a "a student
+      // rated you" notification). It shows people's ratings only, so it imports neither world.
+      GoRoute(
+        path: RoutePaths.myRatings,
+        pageBuilder: (_, GoRouterState s) => _slideIn(s, const RatingsAboutMeScreen()),
       ),
       GoRoute(
         path: RoutePaths.notifications,
@@ -564,4 +606,138 @@ class DemoCategoryDesk implements DemoCategoryPort {
 
   @override
   CategoryPortAnswer setRetired(String slug, {required bool retired}) => _answer(_store.setRetired(slug, retired));
+}
+
+/// The practice dashboard's way to the demo build's ratings (features/admin/data/ratings_port.dart): a service's from
+/// the businesses world (features/businesses/data/demo_service_ratings.dart), a person's from the accounts
+/// (features/auth/data/ratings.dart). It translates between their shapes and the dashboard's, and tells a rater when
+/// staff removed their rating, with the reason (rule 7, approved 2026-12-14).
+///
+/// [read] reads a provider: the router's own `ref.read`, or a test's `container.read`.
+class DemoRatingsDesk implements DemoRatingsPort {
+  const DemoRatingsDesk(this._read);
+
+  final T Function<T>(ProviderListenable<T> provider) _read;
+
+  /// The person with [id]: one made on this phone, or one of the demo people.
+  Account? _person(String id) {
+    for (final StoredAccount stored in _read(accountsProvider)) {
+      if (stored.account.id == id) return stored.account;
+    }
+    return demoPersonById(id);
+  }
+
+  String? _username(String? id) => id == null ? null : (_person(id)?.username ?? id);
+
+  Business? _service(String id) {
+    for (final Business b in _read(allBusinessesProvider)) {
+      if (b.id == id) return b;
+    }
+    return null;
+  }
+
+  static String _collegeName(String tenantId) => tenantById(tenantId)?.name ?? tenantId;
+
+  RatingRow _serviceRow(DemoServiceRating r) {
+    final Business? service = _service(r.serviceId);
+    final String tenant = service?.tenantId ?? landerCollegeId;
+    return RatingRow(
+      id: r.id,
+      collegeId: tenant,
+      collegeName: _collegeName(tenant),
+      stars: r.stars,
+      createdAt: r.createdAt,
+      updatedAt: r.updatedAt,
+      raterUsername: _username(r.raterId),
+      serviceName: service?.name ?? r.serviceId,
+      body: r.body,
+      reportedAt: r.reportedAt,
+      reportedByUsername: _username(r.reportedBy),
+      removedAt: r.removedAt,
+      removedByUsername: r.removedBy,
+      removedReason: r.removedReason,
+    );
+  }
+
+  RatingRow _personRow(Rating r) {
+    final Account? rated = _person(r.ratedId);
+    final String tenant = rated?.tenantId ?? landerCollegeId;
+    return RatingRow(
+      id: r.id,
+      collegeId: tenant,
+      collegeName: _collegeName(tenant),
+      stars: r.stars,
+      createdAt: r.at,
+      updatedAt: r.updatedAt ?? r.at,
+      raterUsername: _username(r.raterId),
+      ratedUsername: rated?.username ?? r.ratedId,
+      basedOnTitle: r.basedOnTitle,
+      basis: r.basis,
+      body: r.body,
+      reportedAt: r.reportedAt,
+      reportedByUsername: r.reportedAt == null ? null : rated?.username,
+      removedAt: r.removedAt,
+      removedByUsername: r.removedBy,
+      removedReason: r.removedReason,
+    );
+  }
+
+  @override
+  List<RatingRow> rows() => <RatingRow>[
+        for (final DemoServiceRating r in _read(demoServiceRatingsProvider)) _serviceRow(r),
+        for (final Rating r in _read(ratingsStoreProvider)) _personRow(r),
+      ];
+
+  @override
+  void remove(String id, {required String reason, required String byUsername}) {
+    final DemoServiceRatingsStore services = _read(demoServiceRatingsProvider.notifier);
+    final DemoServiceRating? service = services.byId(id);
+    final NotificationsStore notes = _read(notificationsStoreProvider.notifier);
+    if (service != null) {
+      services.remove(id, reason: reason, by: byUsername);
+      notes.ratingRemoved(
+        raterId: service.raterId,
+        what: _service(service.serviceId)?.name ?? 'a service',
+        reason: reason,
+        route: RoutePaths.serviceRatings(service.serviceId),
+      );
+      return;
+    }
+    final RatingsStore people = _read(ratingsStoreProvider.notifier);
+    final Rating? person = people.byId(id);
+    if (person == null) return;
+    people.remove(id, reason: reason, by: byUsername, at: _read(demoClockProvider)());
+    notes.ratingRemoved(
+      raterId: person.raterId,
+      what: _person(person.ratedId)?.displayName ?? 'a student',
+      reason: reason,
+      // A sale's rating was about the listing bought; any other about the Looking For post settled.
+      route: person.basis == RatingBasis.sale
+          ? RoutePaths.listing(person.bountyId)
+          : RoutePaths.bounty(person.bountyId),
+    );
+  }
+
+  @override
+  void restore(String id) {
+    final DemoServiceRatingsStore services = _read(demoServiceRatingsProvider.notifier);
+    if (services.byId(id) != null) {
+      services.restore(id);
+    } else {
+      _read(ratingsStoreProvider.notifier).restore(id);
+    }
+  }
+
+  @override
+  void keep(String id) {
+    final DemoServiceRatingsStore services = _read(demoServiceRatingsProvider.notifier);
+    if (services.byId(id) != null) {
+      services.keep(id);
+    } else {
+      _read(ratingsStoreProvider.notifier).keep(id);
+    }
+  }
+
+  @override
+  void spotlightRuleChanged(int value) => _read(spotlightMinRatingsProvider.notifier).set(value);
 }

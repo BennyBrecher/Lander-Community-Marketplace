@@ -1,4 +1,5 @@
-# A bounty on the Looking For board. Settling it records the chosen claimant and the rating in the same row.
+# A bounty on the Looking For board. Settling it records the chosen claimant here; the requester's rating of
+# that student is a row of the rating table.
 # Server only: the app never receives this row; it gets the view classes instead.
 class: LookingForPost
 table: looking_for_post
@@ -13,7 +14,6 @@ fields:
   status: LookingForStatus, default=open
   expiresAt: DateTime, column=expires_at
   settledClaimantId: int?, relation(parent=student, onDelete=NoAction), column=settled_claimant_id
-  settledRating: int?, column=settled_rating
   settledAt: DateTime?, column=settled_at
   createdAt: DateTime, default=now, column=created_at
 indexes:

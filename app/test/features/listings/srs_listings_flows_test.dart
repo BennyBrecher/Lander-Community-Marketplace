@@ -233,10 +233,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('delete-confirm')));
     await tester.pumpAndSettle();
+    // Then "Did it sell?" (sale_ratings_test.dart), asked over Account once the form has gone (where the row's own
+    // "Did it sell?" now shows too); "Not now" says nothing.
+    expect(tester.widget<Text>(find.byKey(const Key('sale-title'))).data, 'Did it sell?');
+    await tester.tap(find.byKey(const Key('sale-not-now')));
+    await tester.pumpAndSettle();
 
-    // Back on Account, where it is no longer in My listings.
+    // Back on Account, where it is no longer among the listings that are up, but shown as taken down.
     expect(titlePill('Account'), findsOneWidget);
     expect(find.byKey(const Key('account-listing-e8')), findsNothing);
+    expect(find.byKey(const Key('account-down-e8'), skipOffstage: false), findsOneWidget);
     expect(containerOf(tester).read(listingByIdProvider('e8'))!.status, ListingStatus.unbrowsable);
 
     // Not on Home, and not found by search.

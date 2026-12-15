@@ -14,6 +14,7 @@ import '../../../core/widgets/whole_word_text.dart';
 import '../../auth/data/ratings.dart';
 import '../data/business.dart';
 import '../data/business_category_icons.dart';
+import '../data/service_ratings_providers.dart';
 import 'board_layout.dart';
 
 /// One sentence a screen reader says for a business, so a card is one stop and not seven.
@@ -28,15 +29,16 @@ String ownerLine(Business b) {
   return year == null ? b.ownerName : "${b.ownerName} · '${year % 100}";
 }
 
-/// A business card pinned to the board: emblem, name, what they do, a dotted rule, the price, the hours and who
-/// runs it. The top 28 points are the clear band (no words), where its one pin and its strings live.
+/// A business card pinned to the board: emblem, name, what they do, a dotted rule, the price, the hours, the
+/// service's own rating once students have rated it (rules approved 2026-12-14), and who runs it. The top 28 points
+/// are the clear band (no words), where its one pin and its strings live.
 ///
 /// THE CARD IS AS TALL AS ITS WORDS. [heightFor] measures them before the board is laid out, and the board
 /// (board_layout.dart) makes the card that tall, never less than the smallest card size. So a description or
 /// the hours are never cut short while the card has room to give (review round 2), and a card with few words
 /// has no tall blank gap above the owner's name. Only past the line limits below is a word ever cut, with "…".
 class BusinessPaperCard extends StatelessWidget {
-  const BusinessPaperCard({required this.card, required this.pinned, required this.onTap, super.key});
+  const BusinessPaperCard({required this.card, required this.pinned, required this.onTap, this.rating, super.key});
 
   /// The business's name on the card: the headline size, bold.
   static final TextStyle nameStyle = AppType.headline.copyWith(fontWeight: FontWeight.w700);
@@ -55,8 +57,14 @@ class BusinessPaperCard extends StatelessWidget {
   static const double sidePadding = AppSpace.s12 + AppSpace.s2;
 
   /// How tall the card for [b] must be to show all its words on a card [cardWidth] wide: the fixed parts
-  /// (BoardMetrics.cardFixedHeight) plus each part's words, measured in the font the card draws them in.
-  static double heightFor(Business b, {required double cardWidth, required BuildContext context}) {
+  /// (BoardMetrics.cardFixedHeight) plus each part's words, measured in the font the card draws them in, plus the
+  /// line of its own [rating] when it has one.
+  static double heightFor(
+    Business b, {
+    required double cardWidth,
+    required BuildContext context,
+    RatingSummary? rating,
+  }) {
     final double width = cardWidth - 2 * sidePadding;
     final TextScaler scaler = MediaQuery.textScalerOf(context);
     final TextStyle base = DefaultTextStyle.of(context).style;
@@ -80,7 +88,8 @@ class BusinessPaperCard extends StatelessWidget {
         tall(b.description, AppType.footnote, descriptionMaxLines) +
         tall(b.priceNote, priceStyle, priceMaxLines) +
         tall(b.hours, AppType.caption, hoursMaxLines) +
-        tall(ownerLine(b), AppType.caption, 1);
+        tall(ownerLine(b), AppType.caption, 1) +
+        (rating == null ? 0 : ratingLineGap + _lines(AppType.caption, 1, scaler.scale(1)));
     // Rounded up to a whole point, so a fraction of a point can never leave the last line without room.
     return (BoardMetrics.cardFixedHeight + words).ceilToDouble();
   }
@@ -94,16 +103,23 @@ class BusinessPaperCard extends StatelessWidget {
 
   final VoidCallback onTap;
 
+  /// The service's own rating, or null while nobody rated it (the card then shows no rating line).
+  final RatingSummary? rating;
+
+  /// The room above the rating line.
+  static const double ratingLineGap = AppSpace.s4;
+
   @override
   Widget build(BuildContext context) {
     final Business b = card.business;
     final double s = MediaQuery.textScalerOf(context).scale(1);
+    final RatingSummary? rating = this.rating;
     return Positioned.fromRect(
       rect: card.rect,
       child: RepaintBoundary(
         child: Semantics(
           button: true,
-          label: '${businessSentence(b)}${pinned ? ' Bookmarked.' : ''}',
+          label: '${businessSentence(b)}${rating == null ? '' : ' ${rating.spoken}.'}${pinned ? ' Bookmarked.' : ''}',
           excludeSemantics: true,
           child: PaperSheet(
             key: Key('business-${b.id}'),
@@ -127,6 +143,18 @@ class BusinessPaperCard extends StatelessWidget {
                   WholeWordText(b.priceNote, style: priceStyle, maxLines: priceMaxLines),
                   const SizedBox(height: AppSpace.s2),
                   WholeWordText(b.hours, style: AppType.caption, maxLines: hoursMaxLines),
+                  if (rating != null) ...<Widget>[
+                    const SizedBox(height: ratingLineGap),
+                    SizedBox(
+                      height: _lines(AppType.caption, 1, s),
+                      child: RatingLine(
+                        key: Key('business-rating-${b.id}'),
+                        words: rating.words,
+                        spoken: rating.spoken,
+                        style: AppType.caption,
+                      ),
+                    ),
+                  ],
                   // The owner's name sits at the bottom, at least 10 below the hours.
                   const SizedBox(height: AppSpace.s8 + AppSpace.s2),
                   const Spacer(),
@@ -164,9 +192,8 @@ class CategoryEmblem extends StatelessWidget {
   }
 }
 
-/// The wide card at the top of the board: the featured business, landscape, held by one flame pin. Since slice 5 it
-/// is the TOP RATED service (SRS 1.2), and its kicker says so with the owner's rating beside it; an unrated one (no
-/// owner rated at all) still says FEATURED.
+/// The wide card at the top of the board: the featured business, landscape, held by one flame pin: the TOP RATED
+/// service (SRS 1.2; rule 8, approved 2026-12-14), and its kicker says so with the service's own rating beside it.
 class FeaturedBusinessCard extends ConsumerWidget {
   const FeaturedBusinessCard({required this.featured, required this.onTap, super.key});
 
@@ -177,7 +204,7 @@ class FeaturedBusinessCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final Business b = featured.business;
     final double s = MediaQuery.textScalerOf(context).scale(1);
-    final RatingSummary? rating = ref.watch(ratingSummaryProvider(b.ownerId));
+    final RatingSummary? rating = ref.watch(serviceRatingSummaryProvider(b.id));
     return Positioned.fromRect(
       rect: featured.rect,
       child: RepaintBoundary(

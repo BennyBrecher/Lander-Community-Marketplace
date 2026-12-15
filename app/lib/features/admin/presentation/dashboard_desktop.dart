@@ -35,11 +35,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../data/admin_api.dart';
 import '../data/admin_models.dart';
 import '../data/admin_providers.dart';
 import 'dashboard_desktop_log.dart';
 import 'dashboard_desktop_marketplace.dart';
 import 'dashboard_desktop_overview.dart';
+import 'dashboard_desktop_ratings.dart';
 import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/dashboard/dashboard_desktop_shell.dart';
 import '../../../core/widgets/dashboard/dashboard_notice.dart';
@@ -48,8 +50,8 @@ import 'dashboard_desktop_system.dart';
 import 'dashboard_screen.dart';
 
 /// The pages of the desktop layout. The ones in the middle are the phone's sections, under the same names; the
-/// Overview is the page a developer lands on, and "College figures" is the staff dashboard's second page (a
-/// developer finds the figures on the Colleges page).
+/// Overview is the page a developer lands on, and "College figures" is the staff dashboard's last page (a developer
+/// finds the figures on the Colleges page).
 enum DeskSection {
   overview(AppIcons.overview),
   health(AppIcons.health, phone: DashSection.health, group: 'System'),
@@ -60,6 +62,7 @@ enum DeskSection {
   services(AppIcons.services, phone: DashSection.services, group: 'Records'),
   requests(AppIcons.lookingFor, phone: DashSection.requests, group: 'Records'),
   review(AppIcons.reviewQueue, phone: DashSection.review, group: 'Records'),
+  ratings(AppIcons.rating, phone: DashSection.ratings, group: 'Records'),
   logins(AppIcons.signIns, phone: DashSection.logins, group: 'Records'),
   categories(AppIcons.categories, phone: DashSection.categories, group: 'Marketplace'),
   rules(AppIcons.rules, phone: DashSection.rules, group: 'Marketplace'),
@@ -94,13 +97,14 @@ enum DeskSection {
     services,
     requests,
     review,
+    ratings,
     logins,
     categories,
     rules,
     demo,
     log,
   ];
-  static const List<DeskSection> forStaff = <DeskSection>[review, figures];
+  static const List<DeskSection> forStaff = <DeskSection>[review, ratings, figures];
 }
 
 /// The desktop layout. [access] is what the server said this person may open, once it allowed this dashboard; until
@@ -134,6 +138,9 @@ class _DashDesktopShellState extends ConsumerState<DashDesktopShell> {
   /// Null until the first answer. Read when the dashboard opens and again whenever something on it changes.
   AdminAnswer<AdminList<ReviewService>>? _waiting;
 
+  /// The ratings with an open report, for the number beside "Ratings" in the rail. Null until the first answer.
+  AdminAnswer<AdminList<RatingRow>>? _reported;
+
   bool get _forDevelopers => widget.kind == DashboardKind.developer;
 
   List<DeskSection> get _sections => _forDevelopers ? DeskSection.forDevelopers : DeskSection.forStaff;
@@ -152,8 +159,15 @@ class _DashDesktopShellState extends ConsumerState<DashDesktopShell> {
   }
 
   Future<void> _readWaiting() async {
-    final AdminAnswer<AdminList<ReviewService>> answer = await ref.read(adminApiProvider).reviewQueue();
-    if (mounted) setState(() => _waiting = answer);
+    final AdminApi api = ref.read(adminApiProvider);
+    final (AdminAnswer<AdminList<ReviewService>> waiting, AdminAnswer<AdminList<RatingRow>> reported) =
+        await (api.reviewQueue(), api.findRatings(filter: RatingFilter.reported)).wait;
+    if (mounted) {
+      setState(() {
+        _waiting = waiting;
+        _reported = reported;
+      });
+    }
   }
 
   void _open(DeskSection section) {
@@ -180,9 +194,13 @@ class _DashDesktopShellState extends ConsumerState<DashDesktopShell> {
               label: section.label,
               group: section.group,
               selected: section == _section,
-              // The number of services waiting, beside the review queue.
-              count: section == DeskSection.review ? _waiting?.valueOrNull?.total : null,
-              countKey: const Key('dash-nav-review-count'),
+              // The number of services waiting, beside the review queue, and of open reports, beside Ratings.
+              count: switch (section) {
+                DeskSection.review => _waiting?.valueOrNull?.total,
+                DeskSection.ratings => _reported?.valueOrNull?.total,
+                _ => null,
+              },
+              countKey: Key('dash-nav-${section.name}-count'),
               onTap: () => _open(section),
             ),
         ],
@@ -226,6 +244,7 @@ class _DashDesktopShellState extends ConsumerState<DashDesktopShell> {
       DeskSection.services => const DeskServicesPage(),
       DeskSection.requests => const DeskRequestsPage(),
       DeskSection.review => const DeskReviewPage(),
+      DeskSection.ratings => const DeskRatingsPage(),
       DeskSection.logins => const DeskLoginsPage(),
       DeskSection.categories => const DeskCategoriesPage(),
       DeskSection.rules => const DeskRulesPage(),

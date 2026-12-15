@@ -1,0 +1,7 @@
+# The answer of a rate call: the caller's rating as saved, or the refusal.
+class: RateResult
+fields:
+  outcome: Outcome
+  # Which rule refused it, when one did; null for a wrong entry (invalid_input names the field) and on success.
+  refusal: RatingRefusal?
+  rating: RatingView?

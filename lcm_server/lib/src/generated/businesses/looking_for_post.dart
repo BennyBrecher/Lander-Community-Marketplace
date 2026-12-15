@@ -27,7 +27,6 @@ abstract class LookingForPost
     _ism5fxxf.LookingForStatus? status,
     required this.expiresAt,
     this.settledClaimantId,
-    this.settledRating,
     this.settledAt,
     DateTime? createdAt,
   }) : status = status ?? _ism5fxxf.LookingForStatus.open,
@@ -44,7 +43,6 @@ abstract class LookingForPost
     _ism5fxxf.LookingForStatus? status,
     required DateTime expiresAt,
     int? settledClaimantId,
-    int? settledRating,
     DateTime? settledAt,
     DateTime? createdAt,
   }) = _LookingForPostImpl;
@@ -67,7 +65,6 @@ abstract class LookingForPost
         jsonSerialization['expiresAt'],
       ),
       settledClaimantId: jsonSerialization['settledClaimantId'] as int?,
-      settledRating: jsonSerialization['settledRating'] as int?,
       settledAt: jsonSerialization['settledAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['settledAt']),
@@ -102,8 +99,6 @@ abstract class LookingForPost
 
   int? settledClaimantId;
 
-  int? settledRating;
-
   DateTime? settledAt;
 
   DateTime createdAt;
@@ -125,7 +120,6 @@ abstract class LookingForPost
     _ism5fxxf.LookingForStatus? status,
     DateTime? expiresAt,
     int? settledClaimantId,
-    int? settledRating,
     DateTime? settledAt = const _is.$UndefinedDateTime(),
     DateTime? createdAt,
   });
@@ -143,7 +137,6 @@ abstract class LookingForPost
       'status': status.toJson(),
       'expiresAt': expiresAt.toJson(),
       if (settledClaimantId != null) 'settledClaimantId': settledClaimantId,
-      if (settledRating != null) 'settledRating': settledRating,
       if (settledAt != null) 'settledAt': settledAt?.toJson(),
       'createdAt': createdAt.toJson(),
     };
@@ -196,7 +189,6 @@ class _LookingForPostImpl extends LookingForPost {
     _ism5fxxf.LookingForStatus? status,
     required DateTime expiresAt,
     int? settledClaimantId,
-    int? settledRating,
     DateTime? settledAt,
     DateTime? createdAt,
   }) : super._(
@@ -210,7 +202,6 @@ class _LookingForPostImpl extends LookingForPost {
          status: status,
          expiresAt: expiresAt,
          settledClaimantId: settledClaimantId,
-         settledRating: settledRating,
          settledAt: settledAt,
          createdAt: createdAt,
        );
@@ -230,7 +221,6 @@ class _LookingForPostImpl extends LookingForPost {
     _ism5fxxf.LookingForStatus? status,
     DateTime? expiresAt,
     Object? settledClaimantId = _Undefined,
-    Object? settledRating = _Undefined,
     DateTime? settledAt = const _is.$UndefinedDateTime(),
     DateTime? createdAt,
   }) {
@@ -247,7 +237,6 @@ class _LookingForPostImpl extends LookingForPost {
       settledClaimantId: settledClaimantId is int?
           ? settledClaimantId
           : this.settledClaimantId,
-      settledRating: settledRating is int? ? settledRating : this.settledRating,
       settledAt: settledAt is _is.UndefinedSentinel
           ? this.settledAt
           : settledAt,
@@ -303,11 +292,6 @@ class LookingForPostUpdateTable extends _is.UpdateTable<LookingForPostTable> {
 
   _is.ColumnValue<int, int> settledClaimantId(int? value) => _is.ColumnValue(
     table.settledClaimantId,
-    value,
-  );
-
-  _is.ColumnValue<int, int> settledRating(int? value) => _is.ColumnValue(
-    table.settledRating,
     value,
   );
 
@@ -372,11 +356,6 @@ class LookingForPostTable extends _is.Table<int?> {
       this,
       fieldName: 'settledClaimantId',
     );
-    settledRating = _is.ColumnInt(
-      'settled_rating',
-      this,
-      fieldName: 'settledRating',
-    );
     settledAt = _is.ColumnDateTime(
       'settled_at',
       this,
@@ -410,8 +389,6 @@ class LookingForPostTable extends _is.Table<int?> {
 
   late final _is.ColumnInt settledClaimantId;
 
-  late final _is.ColumnInt settledRating;
-
   late final _is.ColumnDateTime settledAt;
 
   late final _is.ColumnDateTime createdAt;
@@ -428,7 +405,6 @@ class LookingForPostTable extends _is.Table<int?> {
     status,
     expiresAt,
     settledClaimantId,
-    settledRating,
     settledAt,
     createdAt,
   ];

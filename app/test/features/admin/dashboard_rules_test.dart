@@ -144,9 +144,10 @@ void main() {
         await openDeveloperDesktop(tester);
         await go(tester, DeskSection.rules);
         expect(pageTitle(tester), 'Rules');
-        expect(find.byType(DeskTable<RuleRow>), findsNWidgets(2));
+        expect(find.byType(DeskTable<RuleRow>), findsNWidgets(3));
         expect(find.text('Interest scoring'), findsOneWidget);
         expect(find.text('Keeping posts'), findsOneWidget);
+        expect(find.text('Ratings'), findsWidgets);
         expect(rowIds(tester, 'dash-rule:'), <String>[
           'interest.view_points',
           bookmarking,
@@ -155,6 +156,7 @@ void main() {
           'interest.request_post_points',
           fading,
           keeping,
+          'ratings.spotlight_min_ratings',
         ]);
         final Finder row = find.byKey(const Key('dash-rule:$fading'));
         for (final String words in <String>['How fast interest fades', '30 days', '1 to 365', 'At its default']) {

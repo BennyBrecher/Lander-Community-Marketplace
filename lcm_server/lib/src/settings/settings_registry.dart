@@ -55,10 +55,12 @@ abstract final class SettingKeys {
   static const requestPostPoints = 'interest.request_post_points';
   static const interestHalfLifeDays = 'interest.half_life_days';
   static const unlistedRetentionDays = 'retention.unlisted_days';
+  static const spotlightMinRatings = 'ratings.spotlight_min_ratings';
 }
 
 const _interest = 'Interest scoring';
 const _keeping = 'Keeping posts';
+const _ratings = 'Ratings';
 
 /// Every rule that may be changed, in the order the Rules page shows them. The defaults are the values the
 /// code used before this list existed.
@@ -151,6 +153,19 @@ final List<SettingDefinition> settingsRegistry = [
     defaultValue: unlistedRetention.inDays,
     min: 1,
     max: 365,
+  ),
+  SettingDefinition(
+    key: SettingKeys.spotlightMinRatings,
+    group: _ratings,
+    label: 'Ratings for the spotlight',
+    help:
+        'The fewest ratings a service needs before it can be the Service '
+        'Hub\'s spotlight, the best-rated available service of its college.',
+    kind: SettingKind.whole_number,
+    unit: 'ratings',
+    defaultValue: 3,
+    min: 1,
+    max: 20,
   ),
 ];
 

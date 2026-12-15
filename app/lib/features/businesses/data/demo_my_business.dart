@@ -8,7 +8,8 @@
 //   - bookmarks         the "bookmarked your service" notifications the student was sent (features/notifications):
 //                       the demo keeps other students' bookmarks nowhere else;
 //   - approvals         the "approved" and "not approved" notifications, the same way;
-//   - the rating        where every screen reads a person's rating (features/auth/data/ratings.dart);
+//   - the rating        each service's own, from the ratings the demo keeps (demo_service_ratings.dart); the
+//                       student's own rating as a person is read where every screen reads it (ratings.dart);
 //   - views             NOWHERE: the demo build records no views. Each service gets made-up daily views worked out
 //                       from its id and the date, so they are the same on every run and a day keeps its number as
 //                       the days go by. Only days on which the service was on the hub get any, and "in all" is
@@ -36,6 +37,7 @@ import '../../notifications/data/notifications_repository.dart';
 import '../../settings/data/notification_settings.dart';
 import 'business.dart';
 import 'businesses_providers.dart';
+import 'demo_service_ratings.dart';
 import 'my_business.dart';
 import 'service_writes.dart';
 
@@ -374,6 +376,11 @@ class DemoMyBusinessApi implements MyBusinessApi {
       viewsTotal += demoViewsOn(b, day);
     }
     final DateTime? unlistedAt = b.unlistedAt;
+    // Its own ratings that are shown (staff removed none of them), and the ones first given in the window.
+    final List<DemoServiceRating> rated = <DemoServiceRating>[
+      for (final DemoServiceRating r in _ref.read(demoServiceRatingsProvider))
+        if (r.serviceId == b.id && !r.removed) r,
+    ];
     return MyService(
       id: b.id,
       name: b.name,
@@ -394,6 +401,8 @@ class DemoMyBusinessApi implements MyBusinessApi {
       chatsTotal: chats.length,
       chats14: chats.where((Conversation c) => !c.startedAt.isBefore(windowStart)).length,
       awaitingReply: chats.where((Conversation c) => c.latest!.senderId != me.id).length,
+      rating: RatingSummary.of(<int>[for (final DemoServiceRating r in rated) r.stars]),
+      ratings14: rated.where((DemoServiceRating r) => !r.createdAt.isBefore(windowStart)).length,
       days: List<MyServiceDay>.unmodifiable(history),
     );
   }

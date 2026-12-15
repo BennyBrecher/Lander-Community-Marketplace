@@ -45,6 +45,12 @@ class LcmGlassSheetOrigin extends StatelessWidget {
 /// a sheet as wide as the window would be a slab with its few words lost in it. Null = 8 in from each side, as on a
 /// phone.
 ///
+/// [riseWithKeyboard] is for a sheet that rests at its content's height and holds a box to type in: a glass sheet
+/// stays where it is when the keyboard comes up, so the keyboard would cover most of a short one. With it, the sheet
+/// goes up to its full height while the keyboard is up, and back down to its resting height when the keyboard goes.
+/// Dragged back down while the keyboard is up, it closes the keyboard, so it rests with everything in view. (A solid
+/// sheet always rides above the keyboard.)
+///
 /// What goes INSIDE a sheet is never glass (spec 3.4): use flat widgets there.
 Future<T?> showLcmGlassSheet<T>({
   required BuildContext context,
@@ -53,6 +59,7 @@ Future<T?> showLcmGlassSheet<T>({
   double halfHeight = 0.64,
   GlassMorphAnchor? morphFrom,
   double? maxWidth,
+  bool riseWithKeyboard = false,
 }) {
   // A function cannot "watch" a provider the way a widget does, so it reads the current mode once, here.
   final GlassMode mode = ProviderScope.containerOf(context, listen: false).read(glassModeProvider);
@@ -93,7 +100,12 @@ Future<T?> showLcmGlassSheet<T>({
     context: context,
     builder: (BuildContext sheetContext) => GlassSchemeScope(
       scheme: room,
-      child: _ClearOfTheScreenEdge(controller: controller, sink: sink, child: builder(sheetContext)),
+      child: _ClearOfTheScreenEdge(
+        controller: controller,
+        sink: sink,
+        riseWithKeyboard: riseWithKeyboard,
+        child: builder(sheetContext),
+      ),
     ),
     controller: controller,
     useRootNavigator: true, // above the tab bar: see the note on the solid sheet above
@@ -112,26 +124,83 @@ Future<T?> showLcmGlassSheet<T>({
 
 /// Lifts a glass sheet's content by as much as the sheet has sunk below the bottom of the screen: nothing at the
 /// half-way resting height, [sink] points when it is pulled all the way up, and smoothly in between while it is
-/// dragged.
+/// dragged. With [riseWithKeyboard] it also takes the sheet up to its full height while the keyboard is up, and back
+/// to its resting height once the keyboard goes (if it was this that took it up); dragged down to its resting height
+/// while the keyboard is up, it closes the keyboard.
 class _ClearOfTheScreenEdge extends StatefulWidget {
-  const _ClearOfTheScreenEdge({required this.controller, required this.sink, required this.child});
+  const _ClearOfTheScreenEdge({
+    required this.controller,
+    required this.sink,
+    required this.riseWithKeyboard,
+    required this.child,
+  });
 
   final GlassModalSheetController controller;
   final double sink;
+  final bool riseWithKeyboard;
   final Widget child;
 
   @override
   State<_ClearOfTheScreenEdge> createState() => _ClearOfTheScreenEdgeState();
 }
 
-class _ClearOfTheScreenEdgeState extends State<_ClearOfTheScreenEdge> {
+class _ClearOfTheScreenEdgeState extends State<_ClearOfTheScreenEdge> with WidgetsBindingObserver {
   /// Stands in until the sheet is on the screen and its controller can report where it is.
   final ValueNotifier<int> _notYet = ValueNotifier<int>(0);
 
+  /// True while the sheet is up at its full height because the keyboard came up.
+  bool _raised = false;
+
+  /// Where the sheet rested the last time it moved with the keyboard down (it opens at its resting height).
+  GlassSheetState _restedAt = GlassSheetState.half;
+
+  /// True once the sheet the keyboard took up has got all the way there: from then on, a sheet that comes back
+  /// down to its resting height was dragged there.
+  bool _upForTheKeyboard = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.riseWithKeyboard) WidgetsBinding.instance.addObserver(this);
+  }
+
   @override
   void dispose() {
+    if (widget.riseWithKeyboard) WidgetsBinding.instance.removeObserver(this);
     _notYet.dispose();
     super.dispose();
+  }
+
+  /// True while the on-screen keyboard is up (read from the screen itself).
+  bool _keyboardUp() => MediaQueryData.fromView(View.of(context)).viewInsets.bottom > 0;
+
+  @override
+  void didChangeMetrics() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final bool keyboard = _keyboardUp();
+        final GlassSheetState at = widget.controller.currentState;
+        // Up from its resting height (the box's own scroll may already have pulled it up).
+        if (keyboard && !_raised && _restedAt == GlassSheetState.half) {
+          _raised = true;
+          if (at != GlassSheetState.full) widget.controller.snapToState(GlassSheetState.full);
+        } else if (!keyboard && _raised) {
+          _raised = false;
+          _upForTheKeyboard = false;
+          if (at == GlassSheetState.full) widget.controller.snapToState(GlassSheetState.half);
+        }
+      });
+
+  /// A sheet the keyboard took up, dragged back down to its resting height while the keyboard is still up, would
+  /// rest there cramped (its buttons under the keyboard): the keyboard goes too, so it rests with everything in view.
+  void _closeTheKeyboardIfDraggedDown() {
+    if (!_raised || !_keyboardUp()) return;
+    final GlassSheetState at = widget.controller.currentState;
+    if (at == GlassSheetState.full && widget.controller.progress >= 1) _upForTheKeyboard = true;
+    if (!_upForTheKeyboard || at != GlassSheetState.half || widget.controller.progress > 0) return;
+    _upForTheKeyboard = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) FocusManager.instance.primaryFocus?.unfocus();
+    });
   }
 
   @override
@@ -147,10 +216,15 @@ class _ClearOfTheScreenEdgeState extends State<_ClearOfTheScreenEdge> {
     // its typing and its keyboard.
     return ListenableBuilder(
       listenable: moving ?? _notYet,
-      builder: (BuildContext context, Widget? content) => Padding(
-        padding: EdgeInsets.only(bottom: widget.sink * widget.controller.progress),
-        child: content,
-      ),
+      builder: (BuildContext context, Widget? content) {
+        // Remembers where it rests while no keyboard is up, so the keyboard going takes it back there.
+        if (widget.riseWithKeyboard && !_raised && !_keyboardUp()) _restedAt = widget.controller.currentState;
+        if (widget.riseWithKeyboard) _closeTheKeyboardIfDraggedDown();
+        return Padding(
+          padding: EdgeInsets.only(bottom: widget.sink * widget.controller.progress),
+          child: content,
+        );
+      },
       child: widget.child,
     );
   }

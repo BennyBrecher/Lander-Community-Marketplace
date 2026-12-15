@@ -22,6 +22,7 @@ import '../../../core/backend/sign_in_gateway.dart';
 import '../../../core/demo/outcome.dart';
 import '../../../core/storage/preferences.dart';
 import 'account.dart';
+import 'ratings.dart';
 
 /// Where "Sign in again" (the dashboards' button) keeps the address to come back to, and when it was pressed, as
 /// `milliseconds|address`. It has to outlive the page: in a browser, signing out leaves LCM for the sign-in
@@ -43,10 +44,15 @@ final class ProfileFound extends ProfileAnswer {
     required this.onboarded,
     required this.collegeName,
     this.viewingCollegeName,
+    this.rating,
   });
 
   final Account account;
   final bool onboarded;
+
+  /// The student's own rating as LCM counts it, or null while nobody has rated them. Every place that shows them
+  /// shows this number (ratings.dart, [OwnServerRating]).
+  final RatingSummary? rating;
 
   /// The college LCM matched from the school email's ending ("Lander College for Men"), for the wizard's first
   /// screen, where the student confirms it.
@@ -188,6 +194,7 @@ class ServerSession extends Notifier<ServerSessionState> {
     state = ServerSessionState(step: SignInStep.loading, who: who);
     final ProfileAnswer answer = await ref.read(profileServiceProvider).me(who);
     if (!ref.mounted || asking != _asked) return;
+    _hearRating(answer);
     state = switch (answer) {
       ProfileFound(
         :final Account account,
@@ -209,6 +216,13 @@ class ServerSession extends Notifier<ServerSessionState> {
           message: failure.sentence('Not signed in'),
         ),
     };
+  }
+
+  /// Notes the student's own rating the profile carried, so every place that shows them shows it.
+  void _hearRating(ProfileAnswer answer) {
+    if (answer case ProfileFound(:final Account account, :final RatingSummary? rating)) {
+      ref.read(ownServerRatingProvider.notifier).heard(account.id, rating);
+    }
   }
 
   /// "Try again" on the sign-in screen after [SignInStep.unreachable].
@@ -233,6 +247,7 @@ class ServerSession extends Notifier<ServerSessionState> {
     final ProfileAnswer answer = await ref.read(profileServiceProvider).me(who);
     // A sign-out or another fetch in the meantime makes this answer stale.
     if (!ref.mounted || asking != _asked || state.step != SignInStep.ready) return;
+    _hearRating(answer);
     if (answer case ProfileFound(
       :final Account account,
       onboarded: true,

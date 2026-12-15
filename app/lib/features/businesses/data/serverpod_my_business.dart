@@ -105,6 +105,8 @@ MyService serviceFromApi(api.MyServiceRow s) => MyService(
       chatsTotal: s.chatsTotal,
       chats14: s.chats14,
       awaitingReply: s.awaitingReply,
+      rating: RatingSummary.fromAverage(s.ratingAverage, s.ratingCount),
+      ratings14: s.ratings14,
       days: <MyServiceDay>[for (final api.MyServiceDay d in s.days) dayFromApi(d)],
     );
 
@@ -152,12 +154,11 @@ MyBusiness businessFromApi(api.MyBusiness b) {
   final Map<int, api.MyServiceRow> byId = <int, api.MyServiceRow>{
     for (final api.MyServiceRow s in b.services) s.id: s,
   };
-  final double? average = b.ratingAverage;
   return MyBusiness(
     services: <MyService>[for (final api.MyServiceRow s in b.services) serviceFromApi(s)],
     inbox: <MyServiceChat>[for (final api.MyServiceChat c in b.inbox) chatFromApi(c)],
     events: <MyServiceEvent>[for (final api.MyServiceEvent e in b.events) eventFromApi(e, services: byId)],
-    rating: average == null || b.ratingCount == 0 ? null : RatingSummary(average: average, count: b.ratingCount),
+    rating: RatingSummary.fromAverage(b.ratingAverage, b.ratingCount),
     unlistedDays: b.unlistedDays,
   );
 }

@@ -45,21 +45,26 @@ class AdminServicesSection extends ConsumerWidget {
     switch (outcome) {
       case Succeeded():
         playHaptic(ref, Haptic.success);
-        showLcmToast(context, message: 'Approved. ${b.name} is on the ${_collegeName(b.tenantId)} Service Hub.');
+        showLcmToast(
+          context,
+          message: 'Approved. ${b.name} is on the ${_collegeName(b.tenantId)} Service Hub.',
+          bottomGap: toastGapWithoutTabBar,
+        );
       case final Failed failed:
         playHaptic(ref, Haptic.error);
         showLcmToast(
           context,
           message: failed.sentence('Not approved yet'),
+          bottomGap: toastGapWithoutTabBar,
           actionLabel: 'Try again',
           onAction: () => unawaited(_approve(context, ref, b)),
         );
       case NotAllowed(:final String reason):
         playHaptic(ref, Haptic.error);
-        showLcmToast(context, message: reason);
+        showLcmToast(context, message: reason, bottomGap: toastGapWithoutTabBar);
       case Invalid(:final Map<String, String> problems):
         playHaptic(ref, Haptic.error);
-        showLcmToast(context, message: problems.values.first);
+        showLcmToast(context, message: problems.values.first, bottomGap: toastGapWithoutTabBar);
     }
   }
 
@@ -71,7 +76,11 @@ class AdminServicesSection extends ConsumerWidget {
       builder: (BuildContext sheetContext) => _TurnDownSheet(business: b),
     );
     if (done == true && context.mounted) {
-      showLcmToast(context, message: '${b.name} was turned down. Its owner sees your reason on their Account page.');
+      showLcmToast(
+        context,
+        message: '${b.name} was turned down. Its owner sees your reason on their Account page.',
+        bottomGap: toastGapWithoutTabBar,
+      );
     }
   }
 

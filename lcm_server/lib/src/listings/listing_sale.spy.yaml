@@ -1,0 +1,13 @@
+# A listing's sale as its seller sees it: what they said became of it, and whether they can still change that.
+class: ListingSale
+fields:
+  listingId: int
+  # Null until the seller says.
+  outcome: ListingSaleOutcome?
+  # The student it was sold to; null unless outcome is sold_to_student, and once that student was deleted.
+  buyerId: int?
+  buyerUsername: String?
+  # When the seller last said so.
+  markedAt: DateTime?
+  # True once the buyer has rated the seller for this sale: the outcome and the buyer can no longer change.
+  locked: bool

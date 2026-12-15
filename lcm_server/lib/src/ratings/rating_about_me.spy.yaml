@@ -1,0 +1,14 @@
+# One rating about the caller, as they see it: stars, text, dates and what it was based on. Never who wrote it.
+class: RatingAboutMe
+fields:
+  id: int
+  stars: int
+  body: String?
+  createdAt: DateTime
+  updatedAt: DateTime
+  basedOnKind: RatingBasisKind
+  basedOnId: int
+  # The Looking For post's title, or the title of the listing sold or auctioned; null once it was deleted.
+  basedOnTitle: String?
+  # True when the caller reported it and staff have not decided yet.
+  reported: bool

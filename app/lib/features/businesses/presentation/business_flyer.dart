@@ -5,8 +5,10 @@
 // What is on it: the category, the name, what they do, the price, the hours, where on campus, who runs it, a Message
 // button, the SRS bookmark in the paper's top right corner (SRS 3.3: "the bookmark icon in the top right corner of
 // every listing/service"; it replaced the "Pin to my board" button in slice 3), and a tear-off strip along the
-// bottom (decoration that also opens the message sheet). Since slice 5, the owner's rating under RUN BY (SRS 3.7:
-// ratings come from settled Looking For posts). Never "Book now", or anything that leads to an item for sale.
+// bottom (decoration that also opens the message sheet). Since ratings were approved (2026-12-14), the service's OWN
+// rating, "Rate this service" and the ratings students gave it (service_ratings_section.dart). The page shows the
+// service's rating only: the owner's rating as a person (from settled Looking For posts) is not on it, so the page
+// never shows two unlabelled ratings. Never "Book now", or anything that leads to an item for sale.
 //
 // It is opened by its address, /service/<id> (core/router/app_router.dart builds [ServiceFlyerPage]), and reads the
 // service by id, so an edit shows here at once. What it offers depends on the service and on who is looking
@@ -16,8 +18,10 @@
 //   - the owner's own service, or one waiting for review or turned down: a line saying so, and no Message;
 //   - an admin: no bookmark and no Message (admins review; they do not shop).
 //
-// The paper sits in the middle of the screen, below the header row, so the close button top right never
-// touches the tape on the paper's corner.
+// The paper sits in the middle of the screen when it opens, below the header row, so the close button top right
+// never touches the tape on the paper's corner. From then on its top edge stays where it is while its ratings open
+// and fold, so the ratings row stays under the finger (it grew from the middle until 2026-12-14, and the row ran away
+// from a second press).
 //
 // "Message" (and the tear-off strip) opens the message sheet wired to the Chat Archives (slice 4, SRS 3.5): the words
 // go into a conversation with the owner about this service, the owner is told, and "Open chat" opens it. A simulated
@@ -25,6 +29,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -37,17 +42,19 @@ import '../../../core/widgets/account_avatar.dart';
 import '../../../core/widgets/bookmark_disc.dart';
 import '../../../core/widgets/corkboard/cork_painters.dart';
 import '../../../core/widgets/corkboard/cork_pieces.dart';
+import '../../../core/widgets/dashboard/dashboard_layout.dart';
+import '../../../core/widgets/fade_mask.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/main_button.dart';
-import '../../../core/widgets/rating_line.dart';
+import '../../../core/widgets/whole_word_text.dart';
 import '../../auth/data/account.dart';
-import '../../auth/data/ratings.dart';
 import '../../auth/data/session.dart';
 import '../../messages/presentation/message_someone.dart';
 import '../data/business.dart';
 import '../data/business_category_icons.dart';
 import '../data/business_chat.dart';
 import '../data/businesses_providers.dart';
+import 'service_ratings_section.dart';
 
 /// Opens [business]'s flyer over the whole screen (over the tab bar too), at its address `/service/<id>`.
 Future<void> showBusinessFlyer(BuildContext context, Business business) =>
@@ -56,9 +63,21 @@ Future<void> showBusinessFlyer(BuildContext context, Business business) =>
 /// The page the router shows at `/service/<id>`: the flyer of that service. A see-through page, so the blurred page
 /// it was opened from shows behind the paper.
 class ServiceFlyerPage extends Page<void> {
-  const ServiceFlyerPage({required this.businessId, super.key, super.name});
+  const ServiceFlyerPage({
+    required this.businessId,
+    this.openRating = false,
+    this.openRatings = false,
+    super.key,
+    super.name,
+  });
 
   final String businessId;
+
+  /// True opens the rating sheet once the ratings have loaded (the ask to rate a service leads here).
+  final bool openRating;
+
+  /// True starts the page with its ratings open (every other notification about its ratings leads here).
+  final bool openRatings;
 
   @override
   Route<void> createRoute(BuildContext context) => _FlyerRoute(this);
@@ -95,7 +114,7 @@ class _FlyerRoute extends PageRoute<void> {
 
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) =>
-      BusinessFlyer(businessId: _page.businessId);
+      BusinessFlyer(businessId: _page.businessId, openRating: _page.openRating, openRatings: _page.openRatings);
 
   @override
   Widget buildTransitions(
@@ -128,9 +147,15 @@ enum _Viewer {
 }
 
 class BusinessFlyer extends ConsumerWidget {
-  const BusinessFlyer({required this.businessId, super.key});
+  const BusinessFlyer({required this.businessId, this.openRating = false, this.openRatings = false, super.key});
 
   final String businessId;
+
+  /// True opens the rating sheet once the ratings have loaded.
+  final bool openRating;
+
+  /// True starts the ratings open.
+  final bool openRatings;
 
   /// The least room between the header row (where the close button sits) and the paper's top edge. The tape
   /// overhangs the paper by about 9 points, so this keeps it clear of the button.
@@ -176,21 +201,24 @@ class BusinessFlyer extends ConsumerWidget {
             ),
           ),
         ),
-        // The paper, in the middle of the room left under the header row. A tall flyer (large text) fills the
-        // room and scrolls inside.
+        // The paper, in the middle of the room left under the header row when the page opens; from then on its top
+        // edge stays put while its ratings open and fold, so the row pressed stays under the finger. A tall flyer
+        // (large text, or its ratings open) fills the room down to the bottom and scrolls inside.
         Positioned(
           left: AppSpace.chromeInset,
           right: AppSpace.chromeInset,
           top: safe.top + AppMetrics.headerHeight + paperTopGap,
           bottom: safe.bottom + AppSpace.chromeInset,
-          child: Align(
-            alignment: Alignment.center,
+          child: _HeldTop(
+            serviceId: businessId,
             child: business == null
                 ? const _GonePaper()
                 : _FlyerPaper(
                     business: business,
                     viewer: viewer,
                     bookmarked: bookmarked,
+                    openRating: openRating,
+                    openRatings: openRatings,
                     now: ref.watch(servicesNowProvider),
                     onBookmark: () => ref.read(bookmarkedBusinessIdsProvider.notifier).toggle(business.id),
                     onMessage: () => _message(context, ref, business),
@@ -211,6 +239,66 @@ class BusinessFlyer extends ConsumerWidget {
         ),
       ],
     );
+  }
+}
+
+/// Places the paper in the room it is given: in the middle the first time (and again for another service, or when
+/// the room changes size), then with its top edge held where it is, so the paper grows and shrinks at the bottom only
+/// and the ratings row stays under the finger as the ratings open and fold. Grown past the bottom of the room, the
+/// paper fills it and scrolls inside; folding a scrolled paper lets its scroll come back as far as the folded paper
+/// needs, so the row returns to where it was before the paper was scrolled.
+class _HeldTop extends SingleChildRenderObjectWidget {
+  const _HeldTop({required this.serviceId, super.child});
+
+  final String serviceId;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderHeldTop(serviceId);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderHeldTop renderObject) => renderObject.serviceId = serviceId;
+}
+
+class _RenderHeldTop extends RenderShiftedBox {
+  _RenderHeldTop(this._serviceId) : super(null);
+
+  String _serviceId;
+  set serviceId(String value) {
+    if (value == _serviceId) return;
+    _serviceId = value;
+    _top = null;
+    markNeedsLayout();
+  }
+
+  /// Where the paper's top edge is held, from the top of the room; null until the paper is first placed.
+  double? _top;
+
+  /// The room the paper was placed in: a room of another size places it in the middle again.
+  BoxConstraints? _placedIn;
+
+  @override
+  void performLayout() {
+    size = constraints.biggest;
+    final RenderBox? paper = child;
+    if (paper == null) return;
+    if (_placedIn != constraints) {
+      _placedIn = constraints;
+      _top = null;
+    }
+    final BoxConstraints loose = constraints.loosen();
+    // Laid out once, in the room under its top edge: grown past it, it fills that much and scrolls inside. (Laid out
+    // first in the whole room and then again shorter, its scroll saw a taller window for a moment and was pulled
+    // back to fit it, by the room above the paper, and the shorter window did not give it back: a report on a
+    // paper scrolled to its end moved the page.) Only the first time is it laid out in the whole room, to find
+    // the middle; a paper taller than the room is then at the top and fits it, so once is enough there too.
+    final double? held = _top;
+    if (held == null) {
+      paper.layout(loose, parentUsesSize: true);
+      _top = math.max(0, (size.height - paper.size.height) / 2);
+    } else {
+      paper.layout(loose.copyWith(maxHeight: size.height - held), parentUsesSize: true);
+    }
+    (paper.parentData! as BoxParentData).offset = Offset((size.width - paper.size.width) / 2, _top!);
   }
 }
 
@@ -255,6 +343,8 @@ class _FlyerPaper extends StatelessWidget {
     required this.business,
     required this.viewer,
     required this.bookmarked,
+    required this.openRating,
+    required this.openRatings,
     required this.now,
     required this.onBookmark,
     required this.onMessage,
@@ -263,6 +353,8 @@ class _FlyerPaper extends StatelessWidget {
   final Business business;
   final _Viewer viewer;
   final bool bookmarked;
+  final bool openRating;
+  final bool openRatings;
   final DateTime now;
   final VoidCallback onBookmark;
   final VoidCallback onMessage;
@@ -293,84 +385,97 @@ class _FlyerPaper extends StatelessWidget {
             borderRadius: const BorderRadius.all(Radius.circular(AppSpace.s4)),
             child: Stack(
               children: <Widget>[
-                // The stamp: the category's icon, big and faint, turned a little, low on the right beside RUN BY.
-                // (It sat top right until the SRS bookmark took that corner in slice 3; under the bookmark it ran
-                // into the description and the status box, seen in the simulator.)
-                Positioned(
-                  bottom: (contactable ? _TearOffStrip.height + 52 + AppSpace.s24 : 0) + AppSpace.s24,
-                  right: AppSpace.s20,
-                  child: ExcludeSemantics(
-                    child: Transform.rotate(
-                      angle: 8 * math.pi / 180,
-                      child: Icon(b.category.icon, size: 64, color: AppBoard.flyerStamp),
-                    ),
-                  ),
-                ),
-                SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(AppSpace.s24, AppSpace.s32 + AppSpace.s4, AppSpace.s24, 0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Padding(
-                              // Room on the right for the bookmark in the corner.
-                              padding: const EdgeInsets.only(right: AppSpace.s40),
-                              child: Text(
-                                b.category.label.toUpperCase(),
-                                key: const Key('flyer-category'),
-                                style: AppType.kicker.copyWith(color: AppColors.brandBlue),
+                // Words scrolled up past the paper's top fade out there, as on the app's other scrolling surfaces,
+                // and are not cut off in a hard line. (At rest the words start below the fade.)
+                FadeMask(
+                  key: const Key('flyer-paper-fade'),
+                  end: false,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(AppSpace.s24, AppSpace.s32 + AppSpace.s4, AppSpace.s24, 0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Padding(
+                                // Room on the right for the bookmark in the corner.
+                                padding: const EdgeInsets.only(right: AppSpace.s40),
+                                child: Text(
+                                  b.category.label.toUpperCase(),
+                                  key: const Key('flyer-category'),
+                                  style: AppType.kicker.copyWith(color: AppColors.brandBlue),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: AppSpace.s4 + AppSpace.s2),
-                            Semantics(
-                              header: true,
-                              child: Padding(
-                                // Room on the right so the name never runs under the bookmark or the stamp.
-                                padding: const EdgeInsets.only(right: AppSpace.s56),
-                                child: Text(b.name, key: const Key('flyer-name'), style: AppType.title1),
+                              const SizedBox(height: AppSpace.s4 + AppSpace.s2),
+                              Semantics(
+                                header: true,
+                                child: Padding(
+                                  // Room on the right so the name never runs under the bookmark or the stamp.
+                                  padding: const EdgeInsets.only(right: AppSpace.s56),
+                                  child: Text(b.name, key: const Key('flyer-name'), style: AppType.title1),
+                                ),
                               ),
-                            ),
-                            if (status != null) ...<Widget>[
+                              if (status != null) ...<Widget>[
+                                const SizedBox(height: AppSpace.s12),
+                                _StatusBanner(status: status),
+                              ],
                               const SizedBox(height: AppSpace.s12),
-                              _StatusBanner(status: status),
-                            ],
-                            const SizedBox(height: AppSpace.s12),
-                            Text(
-                              b.description,
-                              key: const Key('flyer-description'),
-                              style: AppType.bodyReading.copyWith(color: AppColors.inkSecondary),
-                            ),
-                            const SizedBox(height: AppSpace.s16),
-                            const DottedRule(),
-                            const SizedBox(height: AppSpace.s16),
-                            _Fact(label: 'Price', value: b.priceNote, valueKey: const Key('flyer-price')),
-                            const SizedBox(height: AppSpace.s12),
-                            _Fact(label: 'Hours', value: b.hours, valueKey: const Key('flyer-hours')),
-                            const SizedBox(height: AppSpace.s12),
-                            _Fact(label: 'Where', value: b.area, valueKey: const Key('flyer-area')),
-                            const SizedBox(height: AppSpace.s12),
-                            _RunBy(business: b),
-                            const SizedBox(height: AppSpace.s24),
-                            // The way to get in touch: one clear, full-width button. (The tear-off tabs below
-                            // open the same message sheet, but they are tiny and turned on their side.)
-                            if (contactable) ...<Widget>[
-                              MainButton(
-                                key: const Key('flyer-message-button'),
-                                label: 'Message ${b.name}',
-                                height: 52,
-                                onPressed: onMessage,
+                              Text(
+                                b.description,
+                                key: const Key('flyer-description'),
+                                style: AppType.bodyReading.copyWith(color: AppColors.inkSecondary),
                               ),
+                              const SizedBox(height: AppSpace.s16),
+                              const DottedRule(),
+                              const SizedBox(height: AppSpace.s16),
+                              _Fact(label: 'Price', value: b.priceNote, valueKey: const Key('flyer-price')),
+                              const SizedBox(height: AppSpace.s12),
+                              _Fact(label: 'Hours', value: b.hours, valueKey: const Key('flyer-hours')),
+                              const SizedBox(height: AppSpace.s12),
+                              _Fact(label: 'Where', value: b.area, valueKey: const Key('flyer-area')),
+                              const SizedBox(height: AppSpace.s12),
+                              _RunBy(business: b, stamp: b.category.icon),
                               const SizedBox(height: AppSpace.s24),
+                              // The way to get in touch: one clear, full-width button. (The tear-off tabs below
+                              // open the same message sheet, but they are tiny and turned on their side.)
+                              if (contactable) ...<Widget>[
+                                MainButton(
+                                  key: const Key('flyer-message-button'),
+                                  label: 'Message ${b.name}',
+                                  height: 52,
+                                  onPressed: onMessage,
+                                ),
+                                const SizedBox(height: AppSpace.s24),
+                              ],
+                              // The service's own rating in one row, which opens to "Rate this service" and what
+                              // students wrote. A service that was never on the Service Hub has no ratings to show
+                              // anyone but its owner.
+                              if (b.isAvailable ||
+                                  b.status == BusinessStatus.unlisted ||
+                                  viewer == _Viewer.owner) ...<Widget>[
+                                const DottedRule(),
+                                const SizedBox(height: AppSpace.s16),
+                                ServiceRatingsSection(
+                                  business: b,
+                                  canRate: viewer == _Viewer.student,
+                                  openSheet: openRating,
+                                  startOpen: openRatings,
+                                  // On a phone the row's chevron keeps clear of the bookmark pinned at the paper's
+                                  // edge, as the stamp does. In a laptop-width window the ratings keep to a reading
+                                  // width far from the bookmark, so the row ends where what it opens ends.
+                                  endInset: isDesktopWidth(context) ? 0 : _RunBy._stampRight,
+                                ),
+                                const SizedBox(height: AppSpace.s24),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                      ),
-                      if (contactable) _TearOffStrip(business: b, onTap: onMessage),
-                    ],
+                        if (contactable) _TearOffStrip(business: b, onTap: onMessage),
+                      ],
+                    ),
                   ),
                 ),
                 // The bookmark, in the paper's top right corner (SRS 3.3).
@@ -530,35 +635,63 @@ class _Fact extends StatelessWidget {
   }
 }
 
-/// "RUN BY": the owner's initials in a disc, their name, their class year and, since slice 5, their rating from
-/// settled Looking For posts (SRS 3.7; changed by the SRS: the flyer used to show no rating).
-class _RunBy extends ConsumerWidget {
-  const _RunBy({required this.business});
+/// "RUN BY": the owner's initials in a disc, their name and their class year, with the stamp beside them: the
+/// category's icon, big and faint, turned a little, at the right. (The stamp sat top right until the SRS bookmark
+/// took that corner in slice 3, then low on the paper's right edge; once the ratings came under the Message button
+/// it sat behind their dates and words on a phone, so it now travels with RUN BY.) The stamp keeps clear of the
+/// paper's right edge, where the bookmark stays pinned while the paper scrolls, so the two never overlap. No rating
+/// here: the page shows the service's own rating only (service_ratings_section.dart).
+class _RunBy extends StatelessWidget {
+  const _RunBy({required this.business, required this.stamp});
 
   final Business business;
+  final IconData stamp;
+
+  /// The stamp's size, and how far in from this column's right edge it sits: the column stops 24 points inside the
+  /// paper and the pinned bookmark's 44-point tap area stops 56 points inside it, so 36 keeps 4 points between them.
+  static const double _stampSize = 64;
+  static const double _stampRight = AppSpace.s40 - AppSpace.s4;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final RatingSummary? rating = ref.watch(ratingSummaryProvider(business.ownerId));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
       children: <Widget>[
-        const Text('RUN BY', style: AppType.kicker),
-        const SizedBox(height: AppSpace.s8),
-        Row(
+        Positioned(
+          right: _stampRight,
+          bottom: -AppSpace.s4,
+          child: ExcludeSemantics(
+            key: const Key('flyer-stamp'),
+            child: Transform.rotate(
+              angle: 8 * math.pi / 180,
+              child: Icon(stamp, size: _stampSize, color: AppBoard.flyerStamp),
+            ),
+          ),
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            ExcludeSemantics(child: AccountAvatar(initials: initialsFromName(business.ownerName), size: 40)),
-            const SizedBox(width: AppSpace.s12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(business.ownerName, key: const Key('flyer-owner'), style: AppType.body),
-                  if (business.classYear != null) Text('Class of ${business.classYear}', style: AppType.footnote),
-                  if (rating != null)
-                    RatingLine(key: const Key('flyer-owner-rating'), words: rating.words, spoken: rating.spoken),
-                ],
-              ),
+            const Text('RUN BY', style: AppType.kicker),
+            const SizedBox(height: AppSpace.s8),
+            Row(
+              children: <Widget>[
+                ExcludeSemantics(child: AccountAvatar(initials: initialsFromName(business.ownerName), size: 40)),
+                const SizedBox(width: AppSpace.s12),
+                Expanded(
+                  child: Padding(
+                    // Room on the right so the name never runs under the stamp.
+                    padding: const EdgeInsets.only(right: _stampRight + _stampSize),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(business.ownerName, key: const Key('flyer-owner'), style: AppType.body),
+                        if (business.classYear != null)
+                          Text('Class of ${business.classYear}', style: AppType.footnote),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -616,10 +749,15 @@ class _TearOffStrip extends StatelessWidget {
                                 overflow: TextOverflow.fade,
                                 style: AppType.kicker.copyWith(color: AppColors.brandBlue),
                               ),
+                              // A long name ends between two words with "…", never cut through a letter.
                               SizedBox(
                                 width: height - AppSpace.s16,
-                                child: Text(business.name, maxLines: 1, overflow: TextOverflow.fade, softWrap: false,
-                                    style: AppType.caption),
+                                child: WholeWordText(
+                                  business.name,
+                                  key: const Key('flyer-tab-name'),
+                                  maxLines: 1,
+                                  style: AppType.caption,
+                                ),
                               ),
                             ],
                           ),

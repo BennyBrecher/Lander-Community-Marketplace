@@ -16,6 +16,7 @@ import 'package:lcm_client/lcm_client.dart' as api;
 import '../../../core/backend/server_outcome.dart';
 import '../../../core/demo/outcome.dart';
 import '../../auth/data/account.dart';
+import '../../auth/data/serverpod_ratings_about_me.dart';
 import 'admin_api.dart';
 import 'admin_models.dart';
 import 'admin_words.dart';
@@ -242,6 +243,33 @@ ReviewService reviewFromApi(api.ReviewServiceRow r) => ReviewService(
   area: r.area,
   contactNote: r.contactNote,
 );
+
+RatingRow ratingFromApi(api.AdminRatingRow r) => RatingRow(
+  id: '${r.id}',
+  collegeId: '${r.collegeId}',
+  collegeName: r.collegeName,
+  stars: r.stars,
+  createdAt: r.createdAt.toLocal(),
+  updatedAt: r.updatedAt.toLocal(),
+  raterUsername: r.raterUsername,
+  // A row names a service or a student. One whose service or student is gone still says which kind it was about.
+  serviceName: r.serviceId == null ? null : (r.serviceName ?? 'a service that is gone'),
+  ratedUsername: r.ratedStudentId == null ? null : (r.ratedUsername ?? 'a student who is gone'),
+  body: r.body,
+  reportedAt: r.reportedAt?.toLocal(),
+  reportedByUsername: r.reportedByUsername,
+  removedAt: r.removedAt?.toLocal(),
+  removedByUsername: r.removedByUsername,
+  removedReason: r.removedReason,
+  basedOnTitle: r.basedOnTitle,
+  basis: basisFromApi(r.basedOnKind),
+);
+
+api.RatingFilter ratingFilterToApi(RatingFilter filter) => switch (filter) {
+  RatingFilter.all => api.RatingFilter.all,
+  RatingFilter.reported => api.RatingFilter.reported,
+  RatingFilter.removed => api.RatingFilter.removed,
+};
 
 ServiceState serviceStateFromApi(api.ServiceStatus status) => switch (status) {
   api.ServiceStatus.pending_review => ServiceState.pendingReview,
@@ -718,6 +746,45 @@ class ServerpodAdminApi implements AdminApi {
     final int? id = _number(serviceId);
     if (id == null) return noSuchRecord;
     return _change(() => _client.admin.decideService(id, approve, reason: reason));
+  }
+
+  @override
+  Future<AdminAnswer<AdminList<RatingRow>>> findRatings({
+    String? collegeId,
+    RatingFilter filter = RatingFilter.all,
+    int offset = 0,
+  }) =>
+      _fetch<api.AdminRatingsResult, AdminList<RatingRow>>(
+        () => _client.admin.findRatings(
+          collegeId: _number(collegeId),
+          filter: ratingFilterToApi(filter),
+          offset: offset == 0 ? null : offset,
+        ),
+        outcome: (api.AdminRatingsResult r) => r.outcome,
+        value: (api.AdminRatingsResult r) => AdminList<RatingRow>(<RatingRow>[
+          for (final api.AdminRatingRow row in r.ratings) ratingFromApi(row),
+        ], matching: r.total),
+      );
+
+  @override
+  Future<AdminProblem?> removeRating(String ratingId, String reason) async {
+    final int? id = _number(ratingId);
+    if (id == null) return noSuchRecord;
+    return _change(() => _client.admin.removeRating(id, reason));
+  }
+
+  @override
+  Future<AdminProblem?> restoreRating(String ratingId) async {
+    final int? id = _number(ratingId);
+    if (id == null) return noSuchRecord;
+    return _change(() => _client.admin.restoreRating(id));
+  }
+
+  @override
+  Future<AdminProblem?> keepRating(String ratingId) async {
+    final int? id = _number(ratingId);
+    if (id == null) return noSuchRecord;
+    return _change(() => _client.admin.keepRating(id));
   }
 
   @override

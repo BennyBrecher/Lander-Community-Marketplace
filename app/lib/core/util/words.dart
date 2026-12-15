@@ -74,6 +74,14 @@ String agoWords(DateTime at, DateTime now) {
 /// The same words with every space a non-breaking one, so a line never ends in the middle of them.
 String unbroken(String words) => words.replaceAll(' ', '\u00A0');
 
+/// [text] with its last space a non-breaking one, so the last two words share a line and the last word never stands
+/// alone on one ("...about Dorm Room" / "Haircuts."). For a sentence built from a name; a fixed sentence writes the
+/// non-breaking space itself.
+String keepLastTwo(String text) {
+  final int at = text.lastIndexOf(' ');
+  return at < 0 ? text : text.replaceRange(at, at + 1, '\u00A0');
+}
+
 /// Both at once: "3 minutes ago (2 Dec 2026, 2:05 PM)". The exact time is [unbroken]: on a narrow row the whole
 /// bracket moves to the next line, instead of the date being cut in two ("... (2 Dec" / "2026, 2:05 PM)").
 String agoWithExact(DateTime at, DateTime now) => '${agoWords(at, now)} (${unbroken(exactTime(at))})';

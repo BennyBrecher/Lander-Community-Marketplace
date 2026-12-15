@@ -15,6 +15,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../glass/lcm_glass.dart';
 import '../../theme/app_tokens.dart';
+import '../fade_mask.dart';
+import '../keep_in_view.dart';
 import '../main_button.dart';
 import 'dashboard_desktop_parts.dart';
 import 'dashboard_layout.dart';
@@ -37,11 +39,23 @@ double dashSheetKeyboard(BuildContext context, WidgetRef ref) =>
     ref.watch(glassModeProvider) == GlassMode.solid ? 0 : MediaQuery.viewInsetsOf(context).bottom;
 
 /// Opens a dashboard sheet: [showLcmGlassSheet], kept to [dashSheetMaxOuterWidth] in a wide window. Opened from
-/// the desktop layout, the same content is a dialog in the middle of the window instead ([showDeskDialog]).
-Future<T?> showDashSheet<T>(BuildContext context, {required WidgetBuilder builder, double height = dashSheetTall}) =>
-    DashDesktop.at(context)
+/// the desktop layout, the same content is a dialog in the middle of the window instead ([showDeskDialog]). A sheet
+/// that rests at its content's [height] and holds a box to type in passes [riseWithKeyboard] (see
+/// [showLcmGlassSheet]).
+Future<T?> showDashSheet<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  double height = dashSheetTall,
+  bool riseWithKeyboard = false,
+}) => DashDesktop.at(context)
     ? showDeskDialog<T>(context, builder: builder)
-    : showLcmGlassSheet<T>(context: context, halfHeight: height, maxWidth: dashSheetMaxOuterWidth, builder: builder);
+    : showLcmGlassSheet<T>(
+        context: context,
+        halfHeight: height,
+        maxWidth: dashSheetMaxOuterWidth,
+        riseWithKeyboard: riseWithKeyboard,
+        builder: builder,
+      );
 
 /// The inside of every dashboard sheet: its rows in one scrolling column, kept to a readable width, with room at
 /// the end for the keyboard when it covers the bottom of the sheet.
@@ -62,26 +76,54 @@ class DashSheetBody extends ConsumerWidget {
 
   Widget _sheet(BuildContext context, WidgetRef ref) => Padding(
     // The top 20 points of a sheet hold its drag handle. The scrolling part starts under them, so words scrolled up
-    // (while the keyboard is open) are cut off below the handle and never run into it or the sheet's round corners.
+    // (while the keyboard is open) are cut off below the handle and never run into it or the sheet's round corners;
+    // they fade out over the scrolling part's top 16 points, so half a line never shows at its edge. (At rest the
+    // words start 16 points down, just below the fade.)
     padding: const EdgeInsets.only(top: AppSpace.s20),
-    child: SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        AppSpace.s24,
-        AppSpace.s16,
-        AppSpace.s24,
-        AppSpace.s24 + dashSheetKeyboard(context, ref),
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: dashSheetMaxWidth),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: children,
-          ),
+    child: FadeMask(
+      key: const Key('dash-sheet-fade'),
+      end: false,
+      child: _scroll(context, ref),
+    ),
+  );
+
+  Widget _scroll(BuildContext context, WidgetRef ref) => SingleChildScrollView(
+    padding: EdgeInsets.fromLTRB(
+      AppSpace.s24,
+      AppSpace.s16,
+      AppSpace.s24,
+      AppSpace.s24 + dashSheetKeyboard(context, ref),
+    ),
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: dashSheetMaxWidth),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: children,
         ),
       ),
     ),
+  );
+}
+
+/// What must stay in view together while the keyboard is up in a phone sheet: a box to type in and everything under
+/// it down to the sheet's buttons (the count, the main button, "Cancel"). When the keyboard comes up while the box
+/// inside has it, the sheet scrolls just far enough that the bottom of this part clears the keyboard, by the same
+/// amount every time ([KeepInView]). A glass sheet stays where it is and the keyboard covers its lower part; a solid
+/// one rides above the keyboard.
+class DashKeepInView extends ConsumerWidget {
+  const DashKeepInView({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => KeepInView(
+    // Down to the end of the sheet's own bottom margin where there is room, so "Cancel" is not pressed against the
+    // sheet's edge.
+    margin: AppSpace.s24,
+    keyboardCoversIt: ref.watch(glassModeProvider) != GlassMode.solid,
+    child: child,
   );
 }
 

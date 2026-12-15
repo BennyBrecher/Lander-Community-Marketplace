@@ -1,0 +1,5 @@
+# The answer of getListingSellerRating, or a null status when the call was refused.
+class: SellerRatingStatusResult
+fields:
+  outcome: Outcome
+  status: SellerRatingStatus?

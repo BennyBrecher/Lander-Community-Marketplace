@@ -11,6 +11,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../auth/data/account.dart';
+import '../../auth/data/ratings.dart';
 
 // ─── The answer to a call ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -673,6 +674,93 @@ class ReviewService {
   final String? hours;
   final String? area;
   final String? contactNote;
+}
+
+// ─── Ratings (staff and developers) ───────────────────────────────────────────────────────────────────────────────
+
+/// Which ratings the staff list shows: every one, those with an open report, or the removed ones.
+enum RatingFilter {
+  all('All'),
+  reported('Reported'),
+  removed('Removed');
+
+  const RatingFilter(this.label);
+
+  /// The words on its chip.
+  final String label;
+}
+
+/// Where a rating stands, for staff.
+enum RatingState {
+  shown('Shown'),
+  reported('Reported'),
+  removed('Removed');
+
+  const RatingState(this.label);
+
+  /// The words on its chip.
+  final String label;
+}
+
+/// One rating, as staff see it: everything about it, who wrote it included (rules approved 2026-12-14: nobody but
+/// staff sees who wrote a rating). It is about exactly one thing: a service ([serviceName]) or a student
+/// ([ratedUsername]).
+@immutable
+class RatingRow {
+  const RatingRow({
+    required this.id,
+    required this.collegeId,
+    required this.collegeName,
+    required this.stars,
+    required this.createdAt,
+    required this.updatedAt,
+    this.raterUsername,
+    this.serviceName,
+    this.ratedUsername,
+    this.body,
+    this.reportedAt,
+    this.reportedByUsername,
+    this.removedAt,
+    this.removedByUsername,
+    this.removedReason,
+    this.basedOnTitle,
+    this.basis = RatingBasis.lookingFor,
+  });
+
+  final String id;
+  final String collegeId;
+  final String collegeName;
+  final int stars;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  /// Who wrote it. Null when their account is gone.
+  final String? raterUsername;
+
+  /// What it is about: a service's name, or a student's username. One of the two is set.
+  final String? serviceName;
+  final String? ratedUsername;
+  final String? body;
+
+  /// The open report: when, and by whom (the service's owner, or the student it is about).
+  final DateTime? reportedAt;
+  final String? reportedByUsername;
+
+  /// When staff removed it, who did, and the reason its writer was told.
+  final DateTime? removedAt;
+  final String? removedByUsername;
+  final String? removedReason;
+
+  /// What a rating of a student was for ([basis]: a Looking For post, an auction or a sale) and that thing's title.
+  /// The title is null for a service's rating, and once the post or listing is gone.
+  final String? basedOnTitle;
+  final RatingBasis basis;
+
+  bool get aboutService => serviceName != null;
+
+  RatingState get state => removedAt != null
+      ? RatingState.removed
+      : (reportedAt != null ? RatingState.reported : RatingState.shown);
 }
 
 /// Where a service stands.

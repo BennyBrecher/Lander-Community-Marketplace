@@ -13,6 +13,8 @@ import 'package:lcm/features/messages/data/conversation.dart';
 import 'package:lcm/features/messages/data/messages_repository.dart';
 
 import '../../support/pump_app.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import '../../support/practice_sales.dart';
 
 /// Opens the page of listing [id] the way a tapped card would (the router carries the card's paper).
 Future<void> openListing(WidgetTester tester, String id, {String? from, int? stock}) async {
@@ -24,7 +26,7 @@ void main() {
   testOnPhone('tapping a card opens the listing, with its picture, title, price, seller and pickup spot', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     await tester.tap(find.byKey(const Key('card-history-e7')));
     await tester.pumpAndSettle();
 
@@ -58,7 +60,7 @@ void main() {
   testOnPhone('opening a listing is remembered, and Home\'s first row changes to what was viewed', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     expect(find.text('01 · NEWEST, UNTIL YOU BROWSE'), findsOneWidget);
     await tester.tap(find.byKey(const Key('card-history-e7')));
     await tester.pumpAndSettle();
@@ -72,7 +74,7 @@ void main() {
   testOnPhone('the save button on the page and the bookmark on the card are the same switch', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     await tester.tap(find.byKey(const Key('card-history-e7')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('detail-save')));
@@ -88,7 +90,7 @@ void main() {
     testOnPhone('offers "Message seller" and "Make offer"; the message sheet sends into the Chat Archives', (
       WidgetTester tester,
     ) async {
-      await pumpApp(tester, signedIn: true);
+      await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
       await openListing(tester, 'p2'); // the desk lamp, $12
       expect(find.byKey(const Key('detail-message')), findsOneWidget);
       expect(find.text('Message seller'), findsOneWidget);
@@ -125,7 +127,7 @@ void main() {
     testOnPhone('the offer sheet starts at the asking price and steps by \$5; confirming sends it as a chat message', (
       WidgetTester tester,
     ) async {
-      await pumpApp(tester, signedIn: true);
+      await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
       await openListing(tester, 'p2');
       await tester.tap(find.byKey(const Key('detail-offer')));
       await tester.pumpAndSettle();
@@ -161,7 +163,7 @@ void main() {
     testOnPhone('shows the countdown, the top bid and the next bid, with "Place bid" as the main button', (
       WidgetTester tester,
     ) async {
-      await pumpApp(tester, signedIn: true);
+      await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
       await openListing(tester, 'e1'); // the headphones: top bid $95, 9 bids, closes in 3.1 hours
       expect(find.byKey(const Key('detail-bid')), findsOneWidget);
       expect(find.text('Place bid'), findsOneWidget);
@@ -177,7 +179,7 @@ void main() {
     testOnPhone('the bid sheet starts at the lowest next bid, never goes under it, and places the bid for real', (
       WidgetTester tester,
     ) async {
-      await pumpApp(tester, signedIn: true);
+      await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
       await openListing(tester, 'e1');
       await tester.tap(find.byKey(const Key('detail-bid')));
       await tester.pumpAndSettle();
@@ -203,7 +205,12 @@ void main() {
 
     testOnPhone('an ended auction cannot be bid on', (WidgetTester tester) async {
       // The fan closes 1.2 hours after launch; the clock is set two hours on.
-      await pumpApp(tester, signedIn: true, clock: () => appTestNow.add(const Duration(hours: 2)));
+      await pumpApp(
+        tester,
+        signedIn: true,
+        overrides: <Override>[withoutPracticeSaleChats],
+        clock: () => appTestNow.add(const Duration(hours: 2)),
+      );
       await openListing(tester, 'p3');
       expect(find.text('Ended'), findsWidgets);
       expect(find.byKey(const Key('detail-bid')), findsNothing);
@@ -213,7 +220,7 @@ void main() {
   });
 
   testOnPhone('a free listing has no "Make offer"', (WidgetTester tester) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     await openListing(tester, 'o4'); // two folding chairs, free
     expect(find.text('Free'), findsOneWidget);
     expect(find.byKey(const Key('detail-offer')), findsNothing);
@@ -223,7 +230,7 @@ void main() {
   testOnPhone('the student\'s own listing offers no way to message or bid against themselves', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     await openListing(tester, 'e8'); // the demo student's mouse
     expect(find.text('This is your listing'), findsOneWidget);
     expect(find.byKey(const Key('detail-message')), findsNothing);
@@ -232,14 +239,14 @@ void main() {
   });
 
   testOnPhone('a seller whose account is not confirmed is marked in words', (WidgetTester tester) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     await openListing(tester, 't11'); // Binyomin Feuer, not yet verified
     expect(find.text('Not verified'), findsOneWidget);
     expect(find.byIcon(AppIcons.verified), findsNothing);
   });
 
   testOnPhone('a listing that does not exist gets a page that says so, not a crash', (WidgetTester tester) async {
-    await pumpApp(tester, signedIn: true);
+    await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     await openListing(tester, 'nope');
     expect(find.text('This listing is gone'), findsOneWidget);
     expect(tester.takeException(), isNull);

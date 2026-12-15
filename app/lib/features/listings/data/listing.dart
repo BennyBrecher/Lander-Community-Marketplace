@@ -7,6 +7,7 @@
 // with identical fields would count as "changed" and make every screen that watches it rebuild for nothing.
 import 'package:flutter/foundation.dart';
 
+import '../../auth/data/ratings.dart';
 import '../../auth/data/tenants.dart';
 import 'listing_photo.dart';
 
@@ -65,6 +66,7 @@ class Seller {
     required this.major,
     required this.verified,
     this.classYear,
+    this.rating,
   });
 
   final String id;
@@ -75,6 +77,11 @@ class Seller {
   final int? classYear;
   final bool verified;
 
+  /// Their rating as a person, as the server sent it with the listing (server build only; the demo build reads it
+  /// where every screen reads a person's rating, features/auth/data/ratings.dart). Null when the answer carried
+  /// none, or nobody rated them.
+  final RatingSummary? rating;
+
   @override
   bool operator ==(Object other) =>
       other is Seller &&
@@ -82,10 +89,11 @@ class Seller {
       other.name == name &&
       other.major == major &&
       other.classYear == classYear &&
-      other.verified == verified;
+      other.verified == verified &&
+      other.rating == rating;
 
   @override
-  int get hashCode => Object.hash(id, name, major, classYear, verified);
+  int get hashCode => Object.hash(id, name, major, classYear, verified, rating);
 }
 
 /// Auction details, present only on a listing that takes bids.
