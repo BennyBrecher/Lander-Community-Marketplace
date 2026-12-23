@@ -44,7 +44,10 @@ import 'admin/purge_report.dart' as _ilv1t6yq;
 import 'admin/review_queue_result.dart' as _iysoqd3v;
 import 'admin/review_service_row.dart' as _il46wtko;
 import 'agents/bid_request_status.dart' as _i8lfm64t;
+import 'bookmarks/bookmark_entry.dart' as _irg4fz7g;
+import 'bookmarks/bookmark_ids_result.dart' as _i4mxvy5p;
 import 'bookmarks/bookmark_target_kind.dart' as _ifljhz6n;
+import 'bookmarks/my_bookmarks_result.dart' as _ixhn6gbw;
 import 'businesses/looking_for_status.dart' as _ik6o21dl;
 import 'businesses/my_business.dart' as _irejowj6;
 import 'businesses/my_business_history.dart' as _ikprke15;
@@ -54,7 +57,13 @@ import 'businesses/my_service_chat.dart' as _iv495axd;
 import 'businesses/my_service_day.dart' as _iyc928bj;
 import 'businesses/my_service_event.dart' as _i71m8snr;
 import 'businesses/my_service_row.dart' as _iubkja83;
+import 'businesses/service_card.dart' as _il23z3hs;
+import 'businesses/service_detail.dart' as _i442y4bm;
+import 'businesses/service_draft.dart' as _irnkjocb;
+import 'businesses/service_result.dart' as _i82zjzgr;
+import 'businesses/service_search_result.dart' as _iuivqpjh;
 import 'businesses/service_status.dart' as _i8a1nub1;
+import 'businesses/submit_service_result.dart' as _i55y8d6i;
 import 'demo/demo_status.dart' as _irx6y4ay;
 import 'demo/demo_status_result.dart' as _iwy1aicm;
 import 'listings/auction_status.dart' as _i3arxpje;
@@ -160,7 +169,10 @@ export 'admin/purge_report.dart';
 export 'admin/review_queue_result.dart';
 export 'admin/review_service_row.dart';
 export 'agents/bid_request_status.dart';
+export 'bookmarks/bookmark_entry.dart';
+export 'bookmarks/bookmark_ids_result.dart';
 export 'bookmarks/bookmark_target_kind.dart';
+export 'bookmarks/my_bookmarks_result.dart';
 export 'businesses/looking_for_status.dart';
 export 'businesses/my_business.dart';
 export 'businesses/my_business_history.dart';
@@ -170,7 +182,13 @@ export 'businesses/my_service_chat.dart';
 export 'businesses/my_service_day.dart';
 export 'businesses/my_service_event.dart';
 export 'businesses/my_service_row.dart';
+export 'businesses/service_card.dart';
+export 'businesses/service_detail.dart';
+export 'businesses/service_draft.dart';
+export 'businesses/service_result.dart';
+export 'businesses/service_search_result.dart';
 export 'businesses/service_status.dart';
+export 'businesses/submit_service_result.dart';
 export 'demo/demo_status.dart';
 export 'demo/demo_status_result.dart';
 export 'listings/auction_status.dart';
@@ -291,7 +309,10 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_iysoqd3v.ReviewQueueResult>,
           _isc.getType<_il46wtko.ReviewServiceRow>,
           _isc.getType<_i8lfm64t.BidRequestStatus>,
+          _isc.getType<_irg4fz7g.BookmarkEntry>,
+          _isc.getType<_i4mxvy5p.BookmarkIdsResult>,
           _isc.getType<_ifljhz6n.BookmarkTargetKind>,
+          _isc.getType<_ixhn6gbw.MyBookmarksResult>,
           _isc.getType<_ik6o21dl.LookingForStatus>,
           _isc.getType<_irejowj6.MyBusiness>,
           _isc.getType<_ikprke15.MyBusinessHistory>,
@@ -301,7 +322,13 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_iyc928bj.MyServiceDay>,
           _isc.getType<_i71m8snr.MyServiceEvent>,
           _isc.getType<_iubkja83.MyServiceRow>,
+          _isc.getType<_il23z3hs.ServiceCard>,
+          _isc.getType<_i442y4bm.ServiceDetail>,
+          _isc.getType<_irnkjocb.ServiceDraft>,
+          _isc.getType<_i82zjzgr.ServiceResult>,
+          _isc.getType<_iuivqpjh.ServiceSearchResult>,
           _isc.getType<_i8a1nub1.ServiceStatus>,
+          _isc.getType<_i55y8d6i.SubmitServiceResult>,
           _isc.getType<_irx6y4ay.DemoStatus>,
           _isc.getType<_iwy1aicm.DemoStatusResult>,
           _isc.getType<_i3arxpje.AuctionStatus>,
@@ -407,7 +434,10 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_iysoqd3v.ReviewQueueResult?>,
           _isc.getType<_il46wtko.ReviewServiceRow?>,
           _isc.getType<_i8lfm64t.BidRequestStatus?>,
+          _isc.getType<_irg4fz7g.BookmarkEntry?>,
+          _isc.getType<_i4mxvy5p.BookmarkIdsResult?>,
           _isc.getType<_ifljhz6n.BookmarkTargetKind?>,
+          _isc.getType<_ixhn6gbw.MyBookmarksResult?>,
           _isc.getType<_ik6o21dl.LookingForStatus?>,
           _isc.getType<_irejowj6.MyBusiness?>,
           _isc.getType<_ikprke15.MyBusinessHistory?>,
@@ -417,7 +447,13 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_iyc928bj.MyServiceDay?>,
           _isc.getType<_i71m8snr.MyServiceEvent?>,
           _isc.getType<_iubkja83.MyServiceRow?>,
+          _isc.getType<_il23z3hs.ServiceCard?>,
+          _isc.getType<_i442y4bm.ServiceDetail?>,
+          _isc.getType<_irnkjocb.ServiceDraft?>,
+          _isc.getType<_i82zjzgr.ServiceResult?>,
+          _isc.getType<_iuivqpjh.ServiceSearchResult?>,
           _isc.getType<_i8a1nub1.ServiceStatus?>,
+          _isc.getType<_i55y8d6i.SubmitServiceResult?>,
           _isc.getType<_irx6y4ay.DemoStatus?>,
           _isc.getType<_iwy1aicm.DemoStatusResult?>,
           _isc.getType<_i3arxpje.AuctionStatus?>,
@@ -504,12 +540,14 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<List<_i8mekzzt.LoginRow>>,
           _isc.getType<List<_ialal72z.PurgeCount>>,
           _isc.getType<List<_il46wtko.ReviewServiceRow>>,
+          _isc.getType<List<int>>,
+          _isc.getType<List<_irg4fz7g.BookmarkEntry>>,
           _isc.getType<List<_iubkja83.MyServiceRow>>,
           _isc.getType<List<_iv495axd.MyServiceChat>>,
           _isc.getType<List<_i71m8snr.MyServiceEvent>>,
           _isc.getType<List<_iyc928bj.MyServiceDay>>,
+          _isc.getType<List<_il23z3hs.ServiceCard>>,
           _isc.getType<List<_itj1uida.CategoryView>>,
-          _isc.getType<List<int>>,
           _isc.getType<List<_io8q3w39.MyTakenDownListing>>,
           _isc.getType<List<_ip7pd4jc.SaleCandidate>>,
           _isc.getType<List<_ii3y65f1.ConversationView>>,
@@ -561,7 +599,10 @@ class Protocol extends _isc.SerializationManager
           'ReviewQueueResult',
           'ReviewServiceRow',
           'BidRequestStatus',
+          'BookmarkEntry',
+          'BookmarkIdsResult',
           'BookmarkTargetKind',
+          'MyBookmarksResult',
           'LookingForStatus',
           'MyBusiness',
           'MyBusinessHistory',
@@ -571,7 +612,13 @@ class Protocol extends _isc.SerializationManager
           'MyServiceDay',
           'MyServiceEvent',
           'MyServiceRow',
+          'ServiceCard',
+          'ServiceDetail',
+          'ServiceDraft',
+          'ServiceResult',
+          'ServiceSearchResult',
           'ServiceStatus',
+          'SubmitServiceResult',
           'DemoStatus',
           'DemoStatusResult',
           'AuctionStatus',
@@ -768,8 +815,17 @@ class Protocol extends _isc.SerializationManager
     if (t == _i8lfm64t.BidRequestStatus) {
       return _i8lfm64t.BidRequestStatus.fromJson(data) as T;
     }
+    if (t == _irg4fz7g.BookmarkEntry) {
+      return _irg4fz7g.BookmarkEntry.fromJson(data) as T;
+    }
+    if (t == _i4mxvy5p.BookmarkIdsResult) {
+      return _i4mxvy5p.BookmarkIdsResult.fromJson(data) as T;
+    }
     if (t == _ifljhz6n.BookmarkTargetKind) {
       return _ifljhz6n.BookmarkTargetKind.fromJson(data) as T;
+    }
+    if (t == _ixhn6gbw.MyBookmarksResult) {
+      return _ixhn6gbw.MyBookmarksResult.fromJson(data) as T;
     }
     if (t == _ik6o21dl.LookingForStatus) {
       return _ik6o21dl.LookingForStatus.fromJson(data) as T;
@@ -798,8 +854,26 @@ class Protocol extends _isc.SerializationManager
     if (t == _iubkja83.MyServiceRow) {
       return _iubkja83.MyServiceRow.fromJson(data) as T;
     }
+    if (t == _il23z3hs.ServiceCard) {
+      return _il23z3hs.ServiceCard.fromJson(data) as T;
+    }
+    if (t == _i442y4bm.ServiceDetail) {
+      return _i442y4bm.ServiceDetail.fromJson(data) as T;
+    }
+    if (t == _irnkjocb.ServiceDraft) {
+      return _irnkjocb.ServiceDraft.fromJson(data) as T;
+    }
+    if (t == _i82zjzgr.ServiceResult) {
+      return _i82zjzgr.ServiceResult.fromJson(data) as T;
+    }
+    if (t == _iuivqpjh.ServiceSearchResult) {
+      return _iuivqpjh.ServiceSearchResult.fromJson(data) as T;
+    }
     if (t == _i8a1nub1.ServiceStatus) {
       return _i8a1nub1.ServiceStatus.fromJson(data) as T;
+    }
+    if (t == _i55y8d6i.SubmitServiceResult) {
+      return _i55y8d6i.SubmitServiceResult.fromJson(data) as T;
     }
     if (t == _irx6y4ay.DemoStatus) {
       return _irx6y4ay.DemoStatus.fromJson(data) as T;
@@ -1155,8 +1229,20 @@ class Protocol extends _isc.SerializationManager
       return (data != null ? _i8lfm64t.BidRequestStatus.fromJson(data) : null)
           as T;
     }
+    if (t == _isc.getType<_irg4fz7g.BookmarkEntry?>()) {
+      return (data != null ? _irg4fz7g.BookmarkEntry.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_i4mxvy5p.BookmarkIdsResult?>()) {
+      return (data != null ? _i4mxvy5p.BookmarkIdsResult.fromJson(data) : null)
+          as T;
+    }
     if (t == _isc.getType<_ifljhz6n.BookmarkTargetKind?>()) {
       return (data != null ? _ifljhz6n.BookmarkTargetKind.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ixhn6gbw.MyBookmarksResult?>()) {
+      return (data != null ? _ixhn6gbw.MyBookmarksResult.fromJson(data) : null)
           as T;
     }
     if (t == _isc.getType<_ik6o21dl.LookingForStatus?>()) {
@@ -1194,8 +1280,34 @@ class Protocol extends _isc.SerializationManager
     if (t == _isc.getType<_iubkja83.MyServiceRow?>()) {
       return (data != null ? _iubkja83.MyServiceRow.fromJson(data) : null) as T;
     }
+    if (t == _isc.getType<_il23z3hs.ServiceCard?>()) {
+      return (data != null ? _il23z3hs.ServiceCard.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i442y4bm.ServiceDetail?>()) {
+      return (data != null ? _i442y4bm.ServiceDetail.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_irnkjocb.ServiceDraft?>()) {
+      return (data != null ? _irnkjocb.ServiceDraft.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i82zjzgr.ServiceResult?>()) {
+      return (data != null ? _i82zjzgr.ServiceResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_iuivqpjh.ServiceSearchResult?>()) {
+      return (data != null
+              ? _iuivqpjh.ServiceSearchResult.fromJson(data)
+              : null)
+          as T;
+    }
     if (t == _isc.getType<_i8a1nub1.ServiceStatus?>()) {
       return (data != null ? _i8a1nub1.ServiceStatus.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_i55y8d6i.SubmitServiceResult?>()) {
+      return (data != null
+              ? _i55y8d6i.SubmitServiceResult.fromJson(data)
+              : null)
           as T;
     }
     if (t == _isc.getType<_irx6y4ay.DemoStatus?>()) {
@@ -1568,6 +1680,15 @@ class Protocol extends _isc.SerializationManager
               .toList()
           as T;
     }
+    if (t == List<int>) {
+      return (data as List).map((e) => deserialize<int>(e)).toList() as T;
+    }
+    if (t == List<_irg4fz7g.BookmarkEntry>) {
+      return (data as List)
+              .map((e) => deserialize<_irg4fz7g.BookmarkEntry>(e))
+              .toList()
+          as T;
+    }
     if (t == List<_iubkja83.MyServiceRow>) {
       return (data as List)
               .map((e) => deserialize<_iubkja83.MyServiceRow>(e))
@@ -1592,14 +1713,17 @@ class Protocol extends _isc.SerializationManager
               .toList()
           as T;
     }
+    if (t == List<_il23z3hs.ServiceCard>) {
+      return (data as List)
+              .map((e) => deserialize<_il23z3hs.ServiceCard>(e))
+              .toList()
+          as T;
+    }
     if (t == List<_itj1uida.CategoryView>) {
       return (data as List)
               .map((e) => deserialize<_itj1uida.CategoryView>(e))
               .toList()
           as T;
-    }
-    if (t == List<int>) {
-      return (data as List).map((e) => deserialize<int>(e)).toList() as T;
     }
     if (t == List<_io8q3w39.MyTakenDownListing>) {
       return (data as List)
@@ -1730,7 +1854,10 @@ class Protocol extends _isc.SerializationManager
       _iysoqd3v.ReviewQueueResult => 'ReviewQueueResult',
       _il46wtko.ReviewServiceRow => 'ReviewServiceRow',
       _i8lfm64t.BidRequestStatus => 'BidRequestStatus',
+      _irg4fz7g.BookmarkEntry => 'BookmarkEntry',
+      _i4mxvy5p.BookmarkIdsResult => 'BookmarkIdsResult',
       _ifljhz6n.BookmarkTargetKind => 'BookmarkTargetKind',
+      _ixhn6gbw.MyBookmarksResult => 'MyBookmarksResult',
       _ik6o21dl.LookingForStatus => 'LookingForStatus',
       _irejowj6.MyBusiness => 'MyBusiness',
       _ikprke15.MyBusinessHistory => 'MyBusinessHistory',
@@ -1740,7 +1867,13 @@ class Protocol extends _isc.SerializationManager
       _iyc928bj.MyServiceDay => 'MyServiceDay',
       _i71m8snr.MyServiceEvent => 'MyServiceEvent',
       _iubkja83.MyServiceRow => 'MyServiceRow',
+      _il23z3hs.ServiceCard => 'ServiceCard',
+      _i442y4bm.ServiceDetail => 'ServiceDetail',
+      _irnkjocb.ServiceDraft => 'ServiceDraft',
+      _i82zjzgr.ServiceResult => 'ServiceResult',
+      _iuivqpjh.ServiceSearchResult => 'ServiceSearchResult',
       _i8a1nub1.ServiceStatus => 'ServiceStatus',
+      _i55y8d6i.SubmitServiceResult => 'SubmitServiceResult',
       _irx6y4ay.DemoStatus => 'DemoStatus',
       _iwy1aicm.DemoStatusResult => 'DemoStatusResult',
       _i3arxpje.AuctionStatus => 'AuctionStatus',
@@ -1892,8 +2025,14 @@ class Protocol extends _isc.SerializationManager
         return 'ReviewServiceRow';
       case _i8lfm64t.BidRequestStatus():
         return 'BidRequestStatus';
+      case _irg4fz7g.BookmarkEntry():
+        return 'BookmarkEntry';
+      case _i4mxvy5p.BookmarkIdsResult():
+        return 'BookmarkIdsResult';
       case _ifljhz6n.BookmarkTargetKind():
         return 'BookmarkTargetKind';
+      case _ixhn6gbw.MyBookmarksResult():
+        return 'MyBookmarksResult';
       case _ik6o21dl.LookingForStatus():
         return 'LookingForStatus';
       case _irejowj6.MyBusiness():
@@ -1912,8 +2051,20 @@ class Protocol extends _isc.SerializationManager
         return 'MyServiceEvent';
       case _iubkja83.MyServiceRow():
         return 'MyServiceRow';
+      case _il23z3hs.ServiceCard():
+        return 'ServiceCard';
+      case _i442y4bm.ServiceDetail():
+        return 'ServiceDetail';
+      case _irnkjocb.ServiceDraft():
+        return 'ServiceDraft';
+      case _i82zjzgr.ServiceResult():
+        return 'ServiceResult';
+      case _iuivqpjh.ServiceSearchResult():
+        return 'ServiceSearchResult';
       case _i8a1nub1.ServiceStatus():
         return 'ServiceStatus';
+      case _i55y8d6i.SubmitServiceResult():
+        return 'SubmitServiceResult';
       case _irx6y4ay.DemoStatus():
         return 'DemoStatus';
       case _iwy1aicm.DemoStatusResult():
@@ -2166,8 +2317,17 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName == 'BidRequestStatus') {
       return deserialize<_i8lfm64t.BidRequestStatus>(data['data']);
     }
+    if (dataClassName == 'BookmarkEntry') {
+      return deserialize<_irg4fz7g.BookmarkEntry>(data['data']);
+    }
+    if (dataClassName == 'BookmarkIdsResult') {
+      return deserialize<_i4mxvy5p.BookmarkIdsResult>(data['data']);
+    }
     if (dataClassName == 'BookmarkTargetKind') {
       return deserialize<_ifljhz6n.BookmarkTargetKind>(data['data']);
+    }
+    if (dataClassName == 'MyBookmarksResult') {
+      return deserialize<_ixhn6gbw.MyBookmarksResult>(data['data']);
     }
     if (dataClassName == 'LookingForStatus') {
       return deserialize<_ik6o21dl.LookingForStatus>(data['data']);
@@ -2196,8 +2356,26 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName == 'MyServiceRow') {
       return deserialize<_iubkja83.MyServiceRow>(data['data']);
     }
+    if (dataClassName == 'ServiceCard') {
+      return deserialize<_il23z3hs.ServiceCard>(data['data']);
+    }
+    if (dataClassName == 'ServiceDetail') {
+      return deserialize<_i442y4bm.ServiceDetail>(data['data']);
+    }
+    if (dataClassName == 'ServiceDraft') {
+      return deserialize<_irnkjocb.ServiceDraft>(data['data']);
+    }
+    if (dataClassName == 'ServiceResult') {
+      return deserialize<_i82zjzgr.ServiceResult>(data['data']);
+    }
+    if (dataClassName == 'ServiceSearchResult') {
+      return deserialize<_iuivqpjh.ServiceSearchResult>(data['data']);
+    }
     if (dataClassName == 'ServiceStatus') {
       return deserialize<_i8a1nub1.ServiceStatus>(data['data']);
+    }
+    if (dataClassName == 'SubmitServiceResult') {
+      return deserialize<_i55y8d6i.SubmitServiceResult>(data['data']);
     }
     if (dataClassName == 'DemoStatus') {
       return deserialize<_irx6y4ay.DemoStatus>(data['data']);

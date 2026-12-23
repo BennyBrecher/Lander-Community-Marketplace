@@ -11,25 +11,35 @@
 // With nothing bookmarked: a drawn bookmark, one title, one sentence, one button to Home.
 //
 // Businesses never appear here. This file imports nothing under features/businesses (data_boundary_test.dart).
+//
+// IN THE STUDENTS' LAPTOP FRAME the line under the page's name holds the Items | Services switch at its start and
+// the sort at its end, each as wide as its words; then the summary, the watched auctions as tickets side by side,
+// and everything else in a grid of four or five columns.
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/backend/backend.dart';
+import '../../../core/backend/server_bookmarks.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/section_header.dart';
+import '../../../core/widgets/student_desk.dart';
 import '../../../core/widgets/tab_page.dart';
 import '../../../core/widgets/toast.dart';
 import '../../auth/data/session.dart';
 import '../data/bookmarked_listings.dart';
 import '../data/listing.dart';
 import '../data/listings_providers.dart';
+import '../data/server_saved_listings.dart';
 import 'listing_card.dart';
 import 'listing_grid.dart';
+import 'save_disc.dart';
 import 'tiles/tile_look.dart';
 import 'tiles/tile_objects.dart';
 import 'tiles/tile_painter.dart';
@@ -170,9 +180,19 @@ class _BookmarkedItemsTabState extends ConsumerState<BookmarkedItemsTab> {
     );
   }
 
+  /// Server build: a bookmark change the server refused has already been put back (a removed card comes back, an
+  /// Undo is taken away again), so the "Removed from Bookmarks" toast and its Undo no longer hold. Say why instead,
+  /// once (save_disc.dart).
+  void _onTrouble(BookmarkTrouble? _, BookmarkTrouble? trouble) {
+    if (trouble == null) return;
+    _hideToast?.call();
+    _hideToast = sayBookmarkTrouble(context, trouble);
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen<Set<String>>(savedListingIdsProvider, _onSavedIdsChanged);
+    if (usesServer) ref.listen<BookmarkTrouble?>(savedListingTroubleProvider, _onTrouble);
     final SavedPage page = ref.watch(savedPageProvider);
     final SavedSort sort = ref.watch(savedSortProvider);
     final List<Listing> auctions = _withLeaving(page.auctions, _Section.auctions);
@@ -190,7 +210,7 @@ class _BookmarkedItemsTabState extends ConsumerState<BookmarkedItemsTab> {
             child: EmptyState(
               key: const Key('saved-empty'),
               title: 'No bookmarks yet',
-              message: 'Tap the bookmark on any listing to keep it here.',
+              message: 'Use the bookmark on any listing to keep it here.',
               picture: const _BookmarkTile(),
               actionLabel: 'Browse listings',
               onAction: () => context.go(RoutePaths.home),
@@ -200,8 +220,47 @@ class _BookmarkedItemsTabState extends ConsumerState<BookmarkedItemsTab> {
       );
     }
 
+    // The laptop's layout (see the top of this file).
+    final bool desk = StudentDesk.of(context);
+    void chooseSort(SavedSort next) {
+      playHaptic(ref, Haptic.selection);
+      ref.read(savedSortProvider.notifier).choose(next);
+    }
+
     return TabPage(
       secondRow: widget.switcher,
+      // The laptop's line under the page's name: the switch where the Services tab has it, the sort at the far end.
+      deskUnder: desk
+          ? SizedBox(
+              height: AppMetrics.controlSize,
+              child: Row(
+                children: <Widget>[
+                  Expanded(child: widget.switcher),
+                  const SizedBox(width: AppSpace.s16),
+                  Text('Sort', style: AppType.footnote.copyWith(color: AppColors.inkSecondary)),
+                  const SizedBox(width: AppSpace.s8),
+                  Semantics(
+                    container: true,
+                    label: 'Sort bookmarks',
+                    child: DeskSegmented(
+                      key: const Key('saved-sort'),
+                      segments: <DeskSegment>[
+                        for (final SavedSort choice in SavedSort.values)
+                          DeskSegment(
+                            key: Key('saved-sort-${choice.name}'),
+                            label: choice.label,
+                            selected: choice == sort,
+                            onTap: () {
+                              if (choice != sort) chooseSort(choice);
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : null,
       slivers: <Widget>[
         SliverToBoxAdapter(
           child: Padding(
@@ -214,14 +273,10 @@ class _BookmarkedItemsTabState extends ConsumerState<BookmarkedItemsTab> {
                   key: const Key('saved-summary'),
                   style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
                 ),
-                const SizedBox(height: AppSpace.s12),
-                _SortControl(
-                  value: sort,
-                  onChanged: (SavedSort next) {
-                    playHaptic(ref, Haptic.selection);
-                    ref.read(savedSortProvider.notifier).choose(next);
-                  },
-                ),
+                if (!desk) ...<Widget>[
+                  const SizedBox(height: AppSpace.s12),
+                  _SortControl(value: sort, onChanged: chooseSort),
+                ],
               ],
             ),
           ),
@@ -234,23 +289,39 @@ class _BookmarkedItemsTabState extends ConsumerState<BookmarkedItemsTab> {
               title: 'Auctions you are watching',
             ),
           ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
-            sliver: SliverList.separated(
-              itemCount: auctions.length,
-              separatorBuilder: (_, _) => const SizedBox(height: AppSpace.cardGap),
-              itemBuilder: (BuildContext context, int i) => _fading(
-                auctions[i],
-                // The ticket is as wide as the page between its gutters, and its picture travels to the listing.
-                ListingCard(
-                  listing: auctions[i],
-                  shape: CardShape.ticket,
-                  source: 'saved-auctions',
-                  width: AppCards.savedTicketWidth,
+          if (desk)
+            // The laptop: tickets side by side, each as wide as its column of the grid.
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+              sliver: DeskSliverGrid(
+                count: auctions.length,
+                least: _deskTicketWidth,
+                lineGap: deskCardGap,
+                heightFor: (_) => ListingCard.heightOf(CardShape.ticket, MediaQuery.textScalerOf(context)),
+                itemBuilder: (BuildContext context, int i, double width) => _fading(
+                  auctions[i],
+                  ListingCard(listing: auctions[i], shape: CardShape.ticket, source: 'saved-auctions', width: width),
+                ),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+              sliver: SliverList.separated(
+                itemCount: auctions.length,
+                separatorBuilder: (_, _) => const SizedBox(height: AppSpace.cardGap),
+                itemBuilder: (BuildContext context, int i) => _fading(
+                  auctions[i],
+                  // The ticket is as wide as the page between its gutters, and its picture travels to the listing.
+                  ListingCard(
+                    listing: auctions[i],
+                    shape: CardShape.ticket,
+                    source: 'saved-auctions',
+                    width: AppCards.savedTicketWidth,
+                  ),
                 ),
               ),
             ),
-          ),
           const SliverPadding(padding: EdgeInsets.only(top: AppSpace.rowGap)),
         ],
         if (others.isNotEmpty) ...<Widget>[
@@ -269,6 +340,9 @@ class _BookmarkedItemsTabState extends ConsumerState<BookmarkedItemsTab> {
   }
 
   static String _countWords(int n) => n == 1 ? '1 listing' : '$n listings';
+
+  /// The narrowest a ticket is in the laptop's grid.
+  static const double _deskTicketWidth = 320;
 }
 
 /// Recent · Ending soon · Price. Flutter's own segmented control (a row of choices with a sliding white thumb),

@@ -1,29 +1,36 @@
 // The SERVER build's screens, driven end to end against fakes (fakes.dart): the sign-in card, the four-screen
-// wizard, Home on fetched listings, the tabs that are not connected yet, posting, Message seller, and the
-// conversation page when its live stream drops. Run with the command in README.md; a plain `flutter test` does not
+// wizard, Home on fetched listings, the tab and page that are not connected yet (Bounties, the notifications list),
+// posting, Message seller, and the conversation page when its live stream drops. Services and bookmarks are
+// connected; their pages are tested in connected_pages_test.dart. Run with the command in README.md; a plain `flutter test` does not
 // compile these as the server build, so they would not be testing it.
 import 'dart:async';
 
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/core/backend/backend.dart';
+import 'package:lcm/core/backend/server_bookmarks.dart';
 import 'package:lcm/core/backend/sign_in_gateway.dart';
 import 'package:lcm/core/demo/outcome.dart';
 import 'package:lcm/core/router/app_router.dart';
 import 'package:lcm/core/router/route_paths.dart';
-import 'package:lcm/core/theme/app_tokens.dart';
 import 'package:lcm/core/widgets/corkboard/cork_pieces.dart';
 import 'package:lcm/core/widgets/corkboard/empty_corkboard.dart';
 import 'package:lcm/core/widgets/corkboard/paper_sheet.dart';
+import 'package:lcm/core/widgets/dashboard/dashboard_desktop_parts.dart' show DeskFocusRing;
 import 'package:lcm/core/widgets/empty_state.dart';
 import 'package:lcm/core/widgets/not_connected.dart';
+import 'package:lcm/features/admin/data/admin_providers.dart';
+import 'package:lcm/features/admin/data/demo_admin_api.dart';
 import 'package:lcm/features/auth/data/server_session.dart';
 import 'package:lcm/features/auth/data/session.dart';
 import 'package:lcm/features/auth/presentation/onboarding/onboarding_draft.dart';
 import 'package:lcm/features/bounties/data/bounties_providers.dart';
 import 'package:lcm/features/businesses/data/businesses_providers.dart';
+import 'package:lcm/features/businesses/data/my_business_providers.dart';
+import 'package:lcm/features/businesses/data/server_services.dart';
 import 'package:lcm/features/listings/data/listing.dart';
 import 'package:lcm/features/listings/data/listing_draft.dart';
 import 'package:lcm/features/listings/data/listings_providers.dart';
@@ -34,6 +41,7 @@ import 'package:lcm/features/messages/data/messages_repository.dart';
 import 'package:lcm/features/messages/data/server_chat.dart';
 
 import '../test/support/pump_app.dart';
+import 'connected_fakes.dart';
 import 'fakes.dart';
 
 List<Override> _fakes({
@@ -47,6 +55,10 @@ List<Override> _fakes({
       profileServiceProvider.overrideWithValue(profiles),
       listingsApiProvider.overrideWithValue(listings ?? FakeListings()),
       chatApiProvider.overrideWithValue(chat ?? FakeChat()),
+      // Services and bookmarks are connected: an empty hub, no bookmarks, no services of her own.
+      servicesApiProvider.overrideWithValue(NoServices()),
+      myBusinessApiProvider.overrideWithValue(NoBusiness()),
+      bookmarksApiProvider.overrideWithValue(NoBookmarks()),
     ];
 
 /// Opens the page at [address] over the app, the way a tap would.
@@ -75,6 +87,73 @@ void main() {
     await tester.pumpAndSettle();
     expect(gateway.calls, <String>['sign-in', 'sign-up']);
   });
+
+  testWidgets(
+    'signed out, at 1280 by 800, by keyboard alone: Tab reaches "Sign in", "Create an account" and "Is LCM up?", each '
+    'with the focus ring; Enter and Space press them',
+    (WidgetTester tester) async {
+      final FakeGateway gateway = FakeGateway();
+      await pumpApp(
+        tester,
+        overrides: <Override>[
+          ..._fakes(gateway: gateway, profiles: FakeProfiles()),
+          // The status page "Is LCM up?" opens asks this (its public call): a stand-in that answers at once.
+          adminApiProvider.overrideWithValue(
+            DemoAdminApi.as(DemoCaller.nobody, clock: () => DateTime(2026, 12, 17, 12)),
+          ),
+        ],
+      );
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.padding = FakeViewPadding.zero;
+      tester.view.viewPadding = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+
+      bool keyboardOn(String key) {
+        final BuildContext? at = FocusManager.instance.primaryFocus?.context;
+        if (at is! Element) return false;
+        final Element target = tester.element(find.byKey(Key(key)));
+        bool inside = identical(at, target);
+        at.visitAncestorElements((Element e) {
+          if (identical(e, target)) inside = true;
+          return !inside;
+        });
+        return inside;
+      }
+
+      bool ringShows(String key) => find
+          .descendant(of: find.byKey(Key(key)), matching: find.byType(CustomPaint), matchRoot: true)
+          .evaluate()
+          .map((Element e) => (e.widget as CustomPaint).foregroundPainter)
+          .whereType<DeskFocusRing>()
+          .any((DeskFocusRing ring) => ring.show);
+
+      Future<void> tabTo(String key) async {
+        for (int i = 0; i < 8 && !keyboardOn(key); i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pumpAndSettle();
+        }
+        expect(keyboardOn(key), isTrue, reason: 'Tab reaches $key');
+        expect(ringShows(key), isTrue, reason: 'the focus ring shows on $key');
+      }
+
+      await tabTo('login-submit');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      await tabTo('login-create');
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.pumpAndSettle();
+      expect(gateway.calls, <String>['sign-in', 'sign-up']);
+      await tabTo('login-status');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(
+        containerOf(tester).read(appRouterProvider).routerDelegate.currentConfiguration.matches.last.matchedLocation,
+        RoutePaths.status,
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 
   testOnPhone('an email LCM does not serve: the reason, who they are signed in as, and Sign out', (WidgetTester tester) async {
     final FakeGateway gateway = FakeGateway(remembered: sara);
@@ -148,7 +227,8 @@ void main() {
     expect(find.text('STEP 2 OF 4'), findsOneWidget);
   });
 
-  testOnPhone('an onboarded student opens on Home; the tabs that are not connected say so', (WidgetTester tester) async {
+  testOnPhone('an onboarded student opens on Home; the tab and the page that are not connected say so; Services and '
+      'Bookmarks are connected', (WidgetTester tester) async {
     await pumpApp(
       tester,
       overrides: _fakes(gateway: FakeGateway(remembered: sara), profiles: FakeProfiles()),
@@ -158,19 +238,22 @@ void main() {
 
     await tester.tap(tab('Services'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('services-not-connected')), findsOneWidget);
-    await tester.tap(tab('Bounties'));
+    expect(find.byKey(const Key('services-not-connected')), findsNothing);
+    expect(find.byKey(const Key('corkboard')), findsOneWidget, reason: 'the Service Hub, on the server\'s services');
+    await tester.tap(tab('Looking For'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('bounties-not-connected')), findsOneWidget);
     await tester.tap(tab('Bookmarks'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('bookmarks-not-connected')), findsOneWidget);
+    expect(find.byKey(const Key('bookmarks-not-connected')), findsNothing);
+    expect(find.byKey(const Key('saved-empty')), findsOneWidget, reason: 'the Items tab, with nothing bookmarked yet');
 
     await _open(tester, RoutePaths.notifications);
     expect(find.byKey(const Key('notifications-not-connected')), findsOneWidget);
   });
 
-  testOnPhone('Services and Bounties keep their corkboard: bare cork and one honest note, nothing made up', (
+  testOnPhone('Bounties keeps its corkboard: bare cork and one honest note; Services is the server\'s hub; nothing '
+      'made up', (
     WidgetTester tester,
   ) async {
     await pumpApp(
@@ -179,8 +262,8 @@ void main() {
     );
     final ProviderContainer c = containerOf(tester);
 
-    // What each of the two tabs must show: its own board, in its place between the header and the tab bar, with
-    // ONE piece of paper on it, the note that names the board and says what is not connected.
+    // What a tab that is not connected must show: its own board, in its place between the header and the tab bar,
+    // with ONE piece of paper on it, the note that names the board and says what is not connected.
     Future<void> expectBareBoard({
       required String tabName,
       required String pageTitle,
@@ -217,20 +300,19 @@ void main() {
       expect(note.top >= cork.top && note.bottom <= cork.bottom, isTrue, reason: 'note $note, cork $cork');
     }
 
-    await expectBareBoard(
-      tabName: 'Services',
-      pageTitle: 'Service Hub',
-      tabKey: const Key('services-not-connected'),
-      board: 'THE SERVICES BOARD',
-      what: 'student services',
-    );
-    // None of the demo Service Hub: no chips, no demo board, no card.
-    expect(find.byKey(const Key('board-filter-strip')), findsNothing);
-    expect(find.byKey(const Key('corkboard')), findsNothing);
+    // Services is connected: the Service Hub's own board, with no note, and no demo service on it (the server's hub is
+    // empty here, so no card and no spotlight).
+    await tester.tap(tab('Services'));
+    await tester.pumpAndSettle();
+    expect(titlePill('Service Hub'), findsOneWidget);
+    expect(find.byKey(const Key('services-not-connected')), findsNothing);
+    expect(find.byType(NotConnectedBoard), findsNothing);
+    expect(find.byKey(const Key('corkboard')), findsOneWidget);
     expect(find.byKey(const Key('business-featured')), findsNothing);
+    expect(find.text('Not connected yet'), findsNothing);
 
     await expectBareBoard(
-      tabName: 'Bounties',
+      tabName: 'Looking For',
       pageTitle: 'Bounty Board',
       tabKey: const Key('bounties-not-connected'),
       board: 'THE BOUNTY BOARD',
@@ -241,14 +323,15 @@ void main() {
     expect(find.byKey(const Key('bounty-board')), findsNothing);
     expect(find.byKey(const Key('bounty-post')), findsNothing);
 
-    // And the demo's made-up services and requests were never even read.
+    // And the demo's made-up services and requests were never even read: the hub's services are the server's.
     expect(c.exists(serviceStoreProvider), isFalse, reason: 'the demo services were read');
-    expect(c.exists(boardBusinessesProvider), isFalse);
+    expect(c.read(businessesRepositoryProvider), isA<FetchedBusinessesRepository>());
+    expect(c.read(boardBusinessesProvider), isEmpty);
     expect(c.exists(bountyStoreProvider), isFalse, reason: 'the demo requests were read');
     expect(c.exists(boardBountiesProvider), isFalse);
   });
 
-  testOnPhone('the cork is only on those two tabs: Bookmarks and Notifications keep the plain page', (
+  testOnPhone('the cork is only on the Bounties tab: Notifications keeps the plain page, Bookmarks is the real one', (
     WidgetTester tester,
   ) async {
     await pumpApp(
@@ -257,11 +340,11 @@ void main() {
     );
     await tester.tap(tab('Bookmarks'));
     await tester.pumpAndSettle();
-    final Finder bookmarks = find.byKey(const Key('bookmarks-not-connected'));
-    expect(tester.widget(bookmarks), isA<NotConnectedTab>());
-    expect(find.descendant(of: bookmarks, matching: find.byType(EmptyState)), findsOneWidget);
-    expect(find.descendant(of: bookmarks, matching: find.text('Bookmarks are not connected yet')), findsOneWidget);
-    expect(find.descendant(of: bookmarks, matching: find.byIcon(AppIcons.savedOff)), findsOneWidget);
+    expect(find.byKey(const Key('bookmarks-not-connected')), findsNothing);
+    expect(find.byType(NotConnectedTab), findsNothing);
+    expect(find.byKey(const Key('bookmarks-switch')), findsOneWidget, reason: 'the Items | Services switch');
+    expect(find.byKey(const Key('saved-empty')), findsOneWidget);
+    expect(find.text('Bookmarks are not connected yet'), findsNothing);
     expect(find.byType(EmptyCorkboard), findsNothing);
     expect(find.byType(PaperSheet), findsNothing);
 
@@ -308,7 +391,7 @@ void main() {
       ),
     );
     await _open(tester, RoutePaths.listing('40'));
-    expect(find.byKey(const Key('detail-save')), findsNothing, reason: 'bookmarks are not connected');
+    expect(find.byKey(const Key('detail-save')), findsOneWidget, reason: 'bookmarks are connected');
     expect(find.byKey(const Key('detail-pickup')), findsNothing, reason: 'the server keeps no pickup spot');
 
     await tester.tap(find.byKey(const Key('detail-message')));
@@ -325,6 +408,44 @@ void main() {
     expect(mine.id, '7');
     expect(mine.peerName, 'covy');
     expect(mine.messages.single.status, MessageStatus.sent);
+  });
+
+  // Found 2026-12-17: "Message seller" with the connection off ("Not sent"), then again with the same words once it
+  // was back: the chat held two bubbles, and Try again on the first sent the words a second time.
+  testOnPhone('the same words sent again while a not-sent copy waits: that copy is sent, with its request id', (
+    WidgetTester tester,
+  ) async {
+    final _FlakyChat chat = _FlakyChat();
+    await pumpApp(
+      tester,
+      overrides: _fakes(
+        gateway: FakeGateway(remembered: sara),
+        profiles: FakeProfiles(),
+        listings: FakeListings(<Listing>[lamp()]),
+        chat: chat,
+      ),
+    );
+    final ProviderContainer c = containerOf(tester);
+    const ChatSubject subject =
+        ChatSubject(kind: ChatSubjectKind.item, id: '40', title: 'Desk lamp', route: '/listing/40');
+    MessagesWrites writes() => c.read(messagesWritesProvider);
+
+    chat.failNext = true;
+    SendAttempt sendIt() => writes().send(peerId: '31', peerName: 'covy', subject: subject, text: 'Is it still there?');
+    final SendAttempt first = sendIt();
+    expect(await first.outcome, isA<Failed>());
+    await tester.pumpAndSettle();
+    final SendAttempt again = sendIt();
+    expect(again.messageId, first.messageId, reason: 'the waiting copy is the one sent');
+    expect(await again.outcome, isA<Succeeded>());
+    await tester.pumpAndSettle();
+
+    expect(chat.requestIds, hasLength(2));
+    expect(chat.requestIds[1], chat.requestIds[0], reason: 'the same request id: the server keeps one message');
+    final List<Conversation> all = c.read(messagesStoreProvider);
+    expect(all, hasLength(1));
+    expect(all.single.messages.map((ChatMessage m) => m.text), <String>['Is it still there?']);
+    expect(all.single.messages.single.status, MessageStatus.sent);
   });
 
   testOnPhone('an open conversation says Reconnecting when its stream drops, waits, and catches up', (WidgetTester tester) async {
@@ -378,3 +499,19 @@ void main() {
 
 /// The key the server build keeps sara's unfinished wizard under (her LCM id is 12).
 const String onboardingProgress = 'lcm.auth.onboarding.12';
+
+/// The server's chat, whose next first message fails to get through when [failNext] is set. It notes each request id.
+class _FlakyChat extends FakeChat {
+  bool failNext = false;
+  final List<String> requestIds = <String>[];
+
+  @override
+  Future<SentAnswer> start({required ChatSubject subject, required String text, required String requestId}) async {
+    requestIds.add(requestId);
+    if (failNext) {
+      failNext = false;
+      return const SentAnswer(Failed(FailureReason.noConnection));
+    }
+    return super.start(subject: subject, text: text, requestId: requestId);
+  }
+}

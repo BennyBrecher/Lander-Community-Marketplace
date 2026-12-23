@@ -4,8 +4,10 @@
 // it (AGENTS.md rule 7).
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/backend/backend.dart';
 import 'business.dart';
 import 'businesses_providers.dart';
+import 'server_services.dart';
 
 /// How much a word counts where it is found: in the name most, then the kind of service, what they do, the price,
 /// the owner's name and where they work. The same idea as the listings' "Best match", with the services' fields.
@@ -62,6 +64,16 @@ List<Business> searchServices(List<Business> from, String query) {
 
 /// The services Home's results show for [query]: only ones the student can browse (Available, their own college),
 /// so a service waiting for review, delisted, or at another college never appears (SRS 3.4, 4.1.3).
-final serviceSearchProvider = Provider.family<List<Business>, String>(
-  (Ref ref, String query) => searchServices(ref.watch(browsableBusinessesProvider), query),
-);
+///
+/// The server build asks the server's search (searchServices with the words; server_services.dart), which applies the
+/// same rule, and shows its matches in its order; nothing until it answers. "autoDispose": a question no screen shows
+/// any more is thrown away, so a word typed letter by letter asks the server once.
+final serviceSearchProvider = Provider.autoDispose.family<List<Business>, String>((Ref ref, String query) {
+  if (!usesServer) return searchServices(ref.watch(browsableBusinessesProvider), query);
+  final List<String> ids = ref.watch(serverServiceSearchProvider(query).select((ServiceSearchState s) => s.ids));
+  final Map<String, Business> byId = ref.watch(serverBusinessesByIdProvider);
+  return List<Business>.unmodifiable(<Business>[
+    for (final String id in ids)
+      if (byId[id] case final Business b? when b.isAvailable) b,
+  ]);
+});

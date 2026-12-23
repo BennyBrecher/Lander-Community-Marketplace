@@ -72,9 +72,25 @@ class SellerRatingBanner extends ConsumerStatefulWidget {
   ConsumerState<SellerRatingBanner> createState() => _SellerRatingBannerState();
 }
 
+/// The asks to rate a seller already used on each page (the route the chat is on): the listings whose rating sheet
+/// the address (`?rateSeller=<listing>`) opened there. Kept with the page and not with the banner, because the
+/// banner can be built afresh while its page stays (the chat's laptop and phone layouts each build their own), and a
+/// fresh banner would open the sheet again (audit of 2026-12-17). The same as a service's asks
+/// (service_ratings_section.dart). An Expando forgets a page once the page itself is gone.
+final Expando<Set<String>> _sellerAsksUsed = Expando<Set<String>>('seller rating asks used');
+
 class _SellerRatingBannerState extends ConsumerState<SellerRatingBanner> {
   SellerRatingStatus? _status;
-  bool _opened = false;
+
+  /// The page this banner is on, as the navigator knows it ([_sellerAsksUsed]).
+  Route<Object?>? get _page => ModalRoute.of(context);
+
+  /// True when the address's ask already opened the sheet on this page, or the page is leaving or covered: then it
+  /// does not open again ([_sellerAsksUsed]).
+  bool get _askUsedHere {
+    final Route<Object?>? page = _page;
+    return page == null || !page.isCurrent || (_sellerAsksUsed[page]?.contains(widget.listingId) ?? false);
+  }
 
   /// Counts the reads, so an answer that arrives after a newer read began is not shown.
   int _reads = 0;
@@ -91,6 +107,11 @@ class _SellerRatingBannerState extends ConsumerState<SellerRatingBanner> {
     if (old.listingId != widget.listingId) {
       _status = null;
       unawaited(_load());
+    } else if (widget.openRating && !old.openRating) {
+      // A new ask on the same page (the address gained "?rateSeller=" again) may open the sheet once more.
+      final Route<Object?>? page = _page;
+      if (page != null) _sellerAsksUsed[page]?.remove(widget.listingId);
+      unawaited(_load());
     }
   }
 
@@ -104,8 +125,10 @@ class _SellerRatingBannerState extends ConsumerState<SellerRatingBanner> {
           SellerRatingNotLoaded() => null,
         });
     final SellerRatingStatus? status = _status;
-    if (widget.openRating && !_opened && status != null && status.mayRate) {
-      _opened = true;
+    // Whether or not the student rated this seller before (then the sheet is "Change your rating of ...").
+    if (widget.openRating && status != null && status.mayRate && !_askUsedHere) {
+      final Route<Object?>? here = _page;
+      if (here != null) (_sellerAsksUsed[here] ??= <String>{}).add(widget.listingId);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_rate(status));
       });

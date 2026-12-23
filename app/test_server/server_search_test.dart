@@ -261,7 +261,7 @@ void main() {
     expect(find.text('This listing is gone'), findsNothing);
     expect(tester.widget<Text>(find.byKey(const Key('detail-title'))).data, 'Banker lamp');
     expect(find.text('Works well.'), findsOneWidget, reason: 'the page fetched the listing in full');
-    expect(find.byKey(const Key('detail-save')), findsNothing, reason: 'no bookmark in this build, as on any listing');
+    expect(find.byKey(const Key('detail-save')), findsOneWidget, reason: 'the bookmark button, as on any listing');
 
     await tester.tap(find.byKey(const Key('detail-message')));
     await tester.pumpAndSettle();

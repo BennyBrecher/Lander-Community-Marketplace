@@ -167,7 +167,9 @@ void main() {
 
     expect(sales.asked, contains('set 60 didNotSell'));
     expect(listings.takenDownFetches, greaterThan(before));
-    expect(find.text('Did not sell'), findsOneWidget);
+    // The row's line, and its chip, which now says what became of it as the laptop's State column does (P18,
+    // 2026-12-20).
+    expect(find.text('Did not sell'), findsNWidgets(2));
     expect(find.text('Sold. No buyer named.'), findsNothing);
   });
 

@@ -3,8 +3,10 @@
 //
 // It lives in the listings world and is handed to the Account page by the router, so the Account page itself
 // imports neither listings nor businesses (it is a "frame"; see docs/srs-conformance-plan.md, section 2.3).
-// Moved here from account_screen.dart on 2026-10-25 without changing what it shows, except that "Saved" is now
-// "Bookmarks".
+// Moved here from account_screen.dart on 2026-10-25 without changing what it shows, except that "Saved" became
+// "Bookmarks". Since 2026-12-15 that number's word is "Bookmarked items": it counts bookmarked LISTINGS only (this
+// world may not know about services, AGENTS.md rule 7), and a student with three services bookmarked and no item
+// read "0 Bookmarks".
 //
 // Under the listings that are up, the student's deleted ones (while they still exist, 30 days) each say what the
 // student recorded of its sale (rules approved by Benny): "Sold to dov.brenner", "Sold. No buyer named." or "Did not
@@ -14,6 +16,23 @@
 // In the server build those rows, with their sales, come from LCM (listMyTakenDownListings, held by
 // server_listings.dart), fetched when this section opens, with Home's listings, after a take-down and after a sale is
 // saved, so they are still there after the app starts again.
+//
+// IN THE STUDENTS' LAPTOP FRAME (the Account page's right-hand column) MY LISTINGS is a table, drawn with the same
+// pieces as My services and My Looking For posts (core/widgets/desk_group_table.dart): one row a listing, with its
+// picture and title (and, for a deleted one, who it was sold to), its price, its state as a word, the day it was
+// posted (from a width the column has room for it), and at the row's end its buttons: Edit and Delete on a listing
+// that is up, as a service's row has; "Did it sell?" or Change on a deleted one. "Post a listing" is a button as wide
+// as its words on the table's own heading line, and the pickup spot is one quiet line under the table. Each row is
+// the SAME row widget as the phone's, with the same reads, the same question and the same keys: only how it is drawn
+// differs.
+//
+// - THE STATE of a deleted listing says what became of it, so it never disagrees with the line under the title:
+//   "Sold" once the seller said it sold (the line under says to whom), "Did not sell" once they said that, and
+//   "Deleted" while they have said nothing. (The phone's row keeps its "Deleted" chip over the same line.)
+// - THE WHOLE ROW opens the listing, wherever it is clicked: the tint under the mouse marks one target.
+// - DELETE in the row asks exactly what Delete on the edit form asks ("Delete this listing?", then "Did it sell?"),
+//   and says the same sentence after: the section's `_delete`, whose words are a copy of the edit form's own
+//   (post_listing_screen.dart, `_delete`; student_laptop_pages_review_test.dart compares the two, word for word).
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -23,11 +42,17 @@ import 'package:go_router/go_router.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/util/words.dart';
 import '../../../core/widgets/badge.dart';
+import '../../../core/widgets/confirm_sheet.dart';
+import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
+import '../../../core/widgets/dashboard/dashboard_layout.dart';
+import '../../../core/widgets/desk_group_table.dart';
 import '../../../core/widgets/grouped_panel.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/main_button.dart';
 import '../../../core/widgets/price_tag.dart';
+import '../../../core/widgets/student_desk.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../core/widgets/whole_word_text.dart';
 import '../data/bookmarked_listings.dart';
@@ -81,6 +106,38 @@ class _MyItemsSectionState extends ConsumerState<MyItemsSection> {
     }
   }
 
+  /// Delete in a row of the laptop's table: the very steps of Delete on the edit form (SRS 3.2; the form's `_delete`
+  /// in post_listing_screen.dart, whose words these are a copy of). It asks once more; Delete takes the listing
+  /// down; then "Did it sell?" is asked, and one sentence says what happened. Asked from the section's own place,
+  /// which stays when the listing's row moves down among the deleted ones.
+  Future<void> _delete(Listing listing) async {
+    playHaptic(ref, Haptic.selection);
+    final bool deleted = await showConfirmSheet(
+      context,
+      title: 'Delete this listing?',
+      message: 'It leaves Home and search at once. Anyone who bookmarked it sees "Item No Longer Available" for 30 '
+          'days; after that it is gone for good.',
+      confirmLabel: 'Delete',
+      cancelLabel: 'Keep it',
+      notDone: 'Not deleted',
+      onConfirm: () => ref.read(listingWritesProvider).remove(listing.id),
+      confirmKey: const Key('delete-confirm'),
+      cancelKey: const Key('delete-cancel'),
+      asDialog: isDesktopWidth(context),
+    );
+    if (!deleted || !mounted) return;
+    String? notAsked;
+    await askDidItSell(context, listing: listing, problem: (String why) => notAsked = why);
+    if (!mounted) return;
+    showLcmToast(
+      context,
+      message: notAsked == null
+          ? 'Listing deleted. Bookmarks show it as no longer available for 30 days.'
+          : 'Listing deleted. $notAsked You can say who bought it under My listings.',
+      bottomGap: isDesktopWidth(context) ? toastGapWithoutTabBar : null,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final List<Listing> mine = ref.watch(myListingsProvider);
@@ -94,6 +151,129 @@ class _MyItemsSectionState extends ConsumerState<MyItemsSection> {
         ? ref.watch(serverListingsProvider.select((ServerListingsState s) => s.takenDownSales))
         : const <String, ListingSale>{};
 
+    void post() {
+      playHaptic(ref, Haptic.selection);
+      context.push(RoutePaths.postListing);
+    }
+
+    // The laptop's layout. See the top of this file.
+    if (StudentDesk.of(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          // The numbers' boxes are set in as far as a panel sets its own box in, so they line up with the table.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.chromeInset),
+            child: _StatRow(listings: mine.length, bookmarked: bookmarked, viewed: viewed),
+          ),
+          const SizedBox(height: AppSpace.groupGap),
+          // The table's heading line: its name where a panel's label goes, and what the section is for at its end
+          // (SRS 3.2: posting starts from Home or from this button).
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.chromeInset + AppSpace.s4,
+              0,
+              AppSpace.chromeInset,
+              AppSpace.s8,
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(child: Semantics(header: true, child: const Text('MY LISTINGS', style: AppType.kicker))),
+                const SizedBox(width: AppSpace.s12),
+                DeskButton(
+                  key: const Key('account-post'),
+                  label: 'Post a listing',
+                  icon: AppIcons.add,
+                  kind: DeskButtonKind.filled,
+                  onTap: post,
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.chromeInset),
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints room) {
+                final List<DeskGroupColumn> columns = _Table.columns(dated: room.maxWidth >= _Table.datedFrom);
+                return ClipRSuperellipse(
+                  key: const Key('account-listings-table'),
+                  borderRadius: const BorderRadius.all(Radius.circular(AppRadius.panel)),
+                  child: ColoredBox(
+                    color: AppColors.surface,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        if (mine.isEmpty && down.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: AppDesk.tableSide),
+                            child: _QuietRow(
+                              key: Key('account-no-listings'),
+                              text: 'Nothing posted yet. Your listings will show here.',
+                            ),
+                          )
+                        else ...<Widget>[
+                          DeskGroupTableHead(columns: columns, actionsWidth: _Table.actions),
+                          for (final Listing listing in mine) ...<Widget>[
+                            const PanelDivider(),
+                            _MyListingRow(
+                              listing: listing,
+                              now: now,
+                              columns: columns,
+                              onOpen: () => context.push(RoutePaths.listing(listing.id, from: 'account')),
+                              onEdit: () {
+                                playHaptic(ref, Haptic.selection);
+                                context.push(RoutePaths.editListing(listing.id));
+                              },
+                              onDelete: () => unawaited(_delete(listing)),
+                            ),
+                          ],
+                          for (final Listing listing in down) ...<Widget>[
+                            const PanelDivider(),
+                            _TakenDownRow(
+                              key: Key('account-down-${listing.id}'),
+                              listing: listing,
+                              sale: sales[listing.id],
+                              columns: columns,
+                              onOpen: () => context.push(RoutePaths.listing(listing.id, from: 'account')),
+                            ),
+                          ],
+                        ],
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          // The usual pickup spot: one quiet line under the table (the phone's SELLING panel).
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.chromeInset + AppSpace.s4,
+              AppSpace.s12,
+              AppSpace.chromeInset + AppSpace.s4,
+              0,
+            ),
+            child: MergeSemantics(
+              child: Wrap(
+                key: const Key('account-pickup'),
+                spacing: AppSpace.s8,
+                runSpacing: AppSpace.s2,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  const Icon(AppIcons.pickup, size: AppSpace.s16, color: AppColors.inkSecondary),
+                  const Text('Pickup spot', style: AppType.footnote),
+                  Text(pickup ?? 'Not set', style: AppType.footnoteStrong),
+                  if (!usesServer) const Text('The pickup spot is set in Settings.', style: AppType.footnote),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -102,29 +282,10 @@ class _MyItemsSectionState extends ConsumerState<MyItemsSection> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Row(
-                children: <Widget>[
-                  _StatPanel(key: const Key('account-stat-listings'), number: mine.length, word: 'Listings'),
-                  const SizedBox(width: AppSpace.cardGap),
-                  // Bookmarks are not connected to the server yet, so the server build shows no count of them.
-                  if (!usesServer) ...<Widget>[
-                    _StatPanel(key: const Key('account-stat-saved'), number: bookmarked, word: 'Bookmarks'),
-                    const SizedBox(width: AppSpace.cardGap),
-                  ],
-                  _StatPanel(key: const Key('account-stat-viewed'), number: viewed, word: 'Viewed'),
-                ],
-              ),
+              _StatRow(listings: mine.length, bookmarked: bookmarked, viewed: viewed),
               const SizedBox(height: AppSpace.s24),
               // SRS 3.2: posting starts from the '+' on Home or from this button.
-              MainButton(
-                key: const Key('account-post'),
-                label: 'Post a listing',
-                height: 52,
-                onPressed: () {
-                  playHaptic(ref, Haptic.selection);
-                  context.push(RoutePaths.postListing);
-                },
-              ),
+              MainButton(key: const Key('account-post'), label: 'Post a listing', height: 52, onPressed: post),
             ],
           ),
         ),
@@ -179,12 +340,55 @@ class _MyItemsSectionState extends ConsumerState<MyItemsSection> {
   }
 }
 
+/// The three numbers, side by side: the student's listings that are up, the LISTINGS they bookmarked (not the
+/// services: those are the other world's, and this one may not count them, so the word says "items"), and the
+/// listings they looked at.
+///
+/// The three boxes share one height. Where "Bookmarked items" does not fit on a line (a phone), it takes two, and
+/// every box grows with it; the figures stay on one line across the three, each at the top of its box.
+class _StatRow extends StatelessWidget {
+  const _StatRow({required this.listings, required this.bookmarked, required this.viewed});
+
+  final int listings;
+  final int bookmarked;
+  final int viewed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          // The word agrees with its figure: "1 Listing", "2 Listings".
+          _StatPanel(
+            key: const Key('account-stat-listings'),
+            number: listings,
+            word: listings == 1 ? 'Listing' : 'Listings',
+          ),
+          const SizedBox(width: AppSpace.cardGap),
+          _StatPanel(
+            key: const Key('account-stat-saved'),
+            number: bookmarked,
+            word: bookmarked == 1 ? 'Bookmarked item' : 'Bookmarked items',
+          ),
+          const SizedBox(width: AppSpace.cardGap),
+          _StatPanel(key: const Key('account-stat-viewed'), number: viewed, word: 'Viewed'),
+        ],
+      ),
+    );
+  }
+}
+
 /// One of the three numbers: a big figure over a word, on a white panel.
 class _StatPanel extends StatelessWidget {
   const _StatPanel({required this.number, required this.word, super.key});
 
   final int number;
   final String word;
+
+  /// The room over the figure and under the word: what centres a figure and a one-line word in a box of the least
+  /// height ([AppCards.statPanelHeight]), so a box whose word fits on a line looks as it always has.
+  static const double _room = AppSpace.s12 + AppSpace.s2;
 
   @override
   Widget build(BuildContext context) {
@@ -193,17 +397,17 @@ class _StatPanel extends StatelessWidget {
       child: MergeSemantics(
         child: Container(
           constraints: const BoxConstraints(minHeight: AppCards.statPanelHeight),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8, vertical: AppSpace.s12),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8, vertical: _room),
           decoration: const ShapeDecoration(
             color: AppColors.surface,
             shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(AppRadius.panel))),
           ),
+          // From the top, not the middle: beside a box whose word took two lines, the figures still share a line.
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
               Text('$number', style: AppType.title2.copyWith(fontFeatures: AppType.price.fontFeatures)),
               const SizedBox(height: AppSpace.s2),
-              Text(word, maxLines: 1, style: AppType.footnote),
+              Text(word, maxLines: 2, textAlign: TextAlign.center, style: AppType.footnote),
             ],
           ),
         ),
@@ -212,14 +416,28 @@ class _StatPanel extends StatelessWidget {
   }
 }
 
-/// One of the student's own listings: its small picture, title, price, a status word, and Edit.
+/// One of the student's own listings: its small picture, title, price, a status word, and Edit (in the laptop's
+/// table Delete too, after an upright line, as a service's row has).
 class _MyListingRow extends ConsumerWidget {
-  const _MyListingRow({required this.listing, required this.now, required this.onOpen, required this.onEdit});
+  const _MyListingRow({
+    required this.listing,
+    required this.now,
+    required this.onOpen,
+    required this.onEdit,
+    this.onDelete,
+    this.columns,
+  });
 
   final Listing listing;
   final DateTime now;
   final VoidCallback onOpen;
   final VoidCallback onEdit;
+
+  /// The laptop's table only: Delete in the row. (On the phone Delete is on the edit form.)
+  final VoidCallback? onDelete;
+
+  /// The laptop's table: the row is drawn as one of its rows. Null: the phone's row.
+  final List<DeskGroupColumn>? columns;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -228,6 +446,54 @@ class _MyListingRow extends ConsumerWidget {
     final (String status, BadgeTone tone) = auction != null && !auction.isLiveAt(now)
         ? ('Ended', BadgeTone.sold)
         : ('Active', BadgeTone.active);
+
+    final List<DeskGroupColumn>? columns = this.columns;
+    if (columns != null) {
+      final VoidCallback? onDelete = this.onDelete;
+      return DeskGroupTableRow(
+        key: Key('account-listing-${listing.id}'),
+        columns: columns,
+        actionsWidth: _Table.actions,
+        // A click anywhere on the row opens the listing, so the tint under the mouse marks one target.
+        onOpen: onOpen,
+        cells: <Widget>[
+          _TableItem(
+            listing: listing,
+            spoken: '${displayTitle(listing)}, ${PriceTag.format(listing.currentPrice.toDouble())}, $status',
+            onOpen: onOpen,
+          ),
+          PriceTag(
+            amount: listing.currentPrice.toDouble(),
+            size: PriceSize.small,
+            perMonth: pricedPerMonth(ref.watch(categoryCatalogProvider), listing.categorySlug),
+          ),
+          LcmBadge(label: status, tone: tone),
+          if (_Table.dated(columns)) _PostedCell(listing.postedAt),
+        ],
+        // The same two buttons a service's row has, drawn the same way.
+        actions: DeskRowActions(
+          soft: <Widget>[
+            DeskButton(
+              key: Key('account-edit-${listing.id}'),
+              label: 'Edit',
+              semantics: 'Edit ${displayTitle(listing)}',
+              height: AppDesk.rowControl,
+              onTap: onEdit,
+            ),
+          ],
+          danger: onDelete == null
+              ? null
+              : DeskButton(
+                  key: Key('account-delete-${listing.id}'),
+                  label: 'Delete',
+                  semantics: 'Delete ${displayTitle(listing)}',
+                  colour: AppColors.danger,
+                  height: AppDesk.rowControl,
+                  onTap: onDelete,
+                ),
+        ),
+      );
+    }
 
     final Widget details = Semantics(
       button: true,
@@ -316,10 +582,13 @@ class _MyListingRow extends ConsumerWidget {
 /// with Change at the row's right end until locked; or, while nothing was said, "Did it sell?" at that place. While
 /// the line is being read, or could not be, it is left out: the row is still there.
 class _TakenDownRow extends ConsumerStatefulWidget {
-  const _TakenDownRow({required this.listing, required this.onOpen, this.sale, super.key});
+  const _TakenDownRow({required this.listing, required this.onOpen, this.sale, this.columns, super.key});
 
   final Listing listing;
   final VoidCallback onOpen;
+
+  /// The laptop's table: the row is drawn as one of its rows. Null: the phone's row.
+  final List<DeskGroupColumn>? columns;
 
   /// The sale as the fetch of the taken-down rows gave it (server build), so the row need not read it alone. Null:
   /// the row reads it itself.
@@ -389,6 +658,61 @@ class _TakenDownRowState extends ConsumerState<_TakenDownRow> {
     final Listing listing = widget.listing;
     final ListingSale? sale = _sale;
     final String id = listing.id;
+
+    final List<DeskGroupColumn>? columns = widget.columns;
+    if (columns != null) {
+      // The same one action, at the row's end: "Did it sell?" while nothing was said, Change after, nothing once the
+      // buyer rated them.
+      final bool asking = sale != null && sale.outcome == null;
+      // The state says what became of it, so it never disagrees with the line under the title: "Sold", "Did not
+      // sell", or "Deleted" while the seller has said nothing (or the sale is still being read).
+      final String state = takenDownStateWord(sale);
+      // That line is left out where the state has already said all of it ("Did not sell" under "Did not sell").
+      final bool says = sale != null && sale.outcome != null && saleLineWords(sale) != state;
+      return DeskGroupTableRow(
+        columns: columns,
+        actionsWidth: _Table.actions,
+        // A click anywhere on the row opens the listing's page, as its picture and title do.
+        onOpen: widget.onOpen,
+        cells: <Widget>[
+          _TableItem(
+            listing: listing,
+            spoken: '${displayTitle(listing)}, ${state.toLowerCase()}. Opens it.',
+            onOpen: widget.onOpen,
+          ),
+          PriceTag(
+            amount: listing.currentPrice.toDouble(),
+            size: PriceSize.small,
+            perMonth: pricedPerMonth(ref.watch(categoryCatalogProvider), listing.categorySlug),
+          ),
+          LcmBadge(key: Key('account-down-state-$id'), label: state, tone: BadgeTone.sold),
+          if (_Table.dated(columns)) _PostedCell(listing.postedAt),
+        ],
+        // Who it was sold to, under the title and as wide as the row has room for, so a sentence stays a line.
+        underInset: _Table.thumbWidth + AppSpace.s12,
+        under: <Widget>[
+          if (says) Text(saleLineWords(sale), key: Key('account-sale-$id'), style: AppType.footnote),
+          if (sale != null && sale.outcome != null && sale.locked)
+            Text(
+              saleLockedWords(sale),
+              key: Key('account-sale-locked-$id'),
+              style: AppType.footnote.copyWith(color: AppColors.inkSecondary),
+            ),
+        ],
+        actions: sale == null || sale.locked
+            ? null
+            : DeskButton(
+                key: Key(asking ? 'account-sale-ask-$id' : 'account-sale-change-$id'),
+                label: asking ? saleLineWords(sale) : 'Change',
+                semantics: asking
+                    ? 'Did ${displayTitle(listing)} sell? Say who bought it.'
+                    : 'Change what became of ${displayTitle(listing)}',
+                height: AppDesk.rowControl,
+                onTap: () => _ask(sale),
+              ),
+      );
+    }
+
     // Change sits at the row's right end, where the rows above have Edit (under the words at large text sizes); so
     // does "Did it sell?" while nothing was said, in the same style.
     final Widget? change = sale == null || sale.locked
@@ -418,7 +742,8 @@ class _TakenDownRowState extends ConsumerState<_TakenDownRow> {
           children: <Widget>[
             Semantics(
               button: true,
-              label: '${displayTitle(listing)}, deleted. Opens it.',
+              // Spoken as its chip says it ("Sold", "Did not sell", "Deleted"), C19 of round 3.
+              label: '${displayTitle(listing)}, ${takenDownStateWord(sale).toLowerCase()}. Opens it.',
               excludeSemantics: true,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -449,7 +774,8 @@ class _TakenDownRowState extends ConsumerState<_TakenDownRow> {
                     ),
                   ),
                   const SizedBox(height: AppSpace.s4),
-                  const LcmBadge(label: 'Deleted', tone: BadgeTone.sold),
+                  // The same word as the laptop's State column ("Sold", "Did not sell", "Deleted"): P18, 2026-12-20.
+                  LcmBadge(label: takenDownStateWord(sale), tone: BadgeTone.sold),
                   if (sale != null && sale.outcome != null) ...<Widget>[
                     const SizedBox(height: AppSpace.s4),
                     Text(saleLineWords(sale), key: Key('account-sale-$id'), style: AppType.subhead),
@@ -550,6 +876,129 @@ class _QuietRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: AppSpace.s16),
         child: Text(text, style: AppType.subhead.copyWith(color: AppColors.inkSecondary)),
       ),
+    );
+  }
+}
+
+/// The word in the State column of the laptop's table for a taken-down listing whose [sale] says what became of it:
+/// "Sold" (to a student or to someone else), "Did not sell", or "Deleted" while the seller has said nothing (and
+/// while the sale is not read yet).
+String takenDownStateWord(ListingSale? sale) => switch (sale?.outcome) {
+      SaleOutcome.soldToStudent || SaleOutcome.soldToSomeoneElse => 'Sold',
+      SaleOutcome.didNotSell => 'Did not sell',
+      null => 'Deleted',
+    };
+
+/// The sizes and the columns of the laptop's MY LISTINGS table. The item takes the room the others leave.
+abstract final class _Table {
+  /// The table shows the day each listing was posted from this width up: under it that column would leave a title
+  /// some hundred points, which breaks it into three or four short lines.
+  static const double datedFrom = 720;
+
+  /// The picture at the start of a row.
+  static const double thumbWidth = 56;
+  static const double thumbHeight = 46;
+
+  static const double price = 72;
+
+  /// As wide as "Did not sell" needs as a status word.
+  static const double state = 92;
+
+  /// As wide as "29 Sep 2026" needs.
+  static const double posted = 84;
+
+  /// As wide as Edit, the upright line and Delete need (My services keeps the same room for the same two).
+  static const double actions = 132;
+
+  static List<DeskGroupColumn> columns({required bool dated}) => <DeskGroupColumn>[
+        const DeskGroupColumn('Item'),
+        const DeskGroupColumn('Price', width: price),
+        const DeskGroupColumn('State', width: state),
+        if (dated) const DeskGroupColumn('Posted', width: posted),
+      ];
+
+  /// True when [columns] has the day a listing was posted.
+  static bool dated(List<DeskGroupColumn> columns) => columns.length > 3;
+}
+
+/// The day a listing was posted, in the table's last column.
+class _PostedCell extends StatelessWidget {
+  const _PostedCell(this.posted);
+
+  final DateTime posted;
+
+  @override
+  Widget build(BuildContext context) => Text(dateWords(posted), maxLines: 1, style: AppType.footnote);
+}
+
+/// The first cell of a row: the listing's picture and title. Both open the listing, as tapping the phone's row
+/// does; the picture is the keyboard's stop for it.
+class _TableItem extends StatefulWidget {
+  const _TableItem({required this.listing, required this.spoken, required this.onOpen});
+
+  final Listing listing;
+
+  /// What a screen reader says for the picture.
+  final String spoken;
+  final VoidCallback onOpen;
+
+  @override
+  State<_TableItem> createState() => _TableItemState();
+}
+
+class _TableItemState extends State<_TableItem> {
+  /// True while the mouse is on the picture or the title: the title is underlined, as a link is.
+  bool _over = false;
+
+  void _hover(bool over) {
+    if (mounted && over != _over) setState(() => _over = over);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Listing listing = widget.listing;
+    return Row(
+      children: <Widget>[
+        MouseRegion(
+          onEnter: (_) => _hover(true),
+          onExit: (_) => _hover(false),
+          child: DeskPressable(
+            onTap: widget.onOpen,
+            semantics: widget.spoken,
+            ringRadius: AppRadius.thumb,
+            builder: (BuildContext context, DeskStates s) => SizedBox(
+              width: _Table.thumbWidth,
+              height: _Table.thumbHeight,
+              child: ListingTile(
+                listing: listing,
+                corners: const BorderRadius.all(Radius.circular(AppRadius.thumb)),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpace.s12),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              onEnter: (_) => _hover(true),
+              onExit: (_) => _hover(false),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onOpen,
+                child: WholeWordText(
+                  keepLastWordAttached(displayTitle(listing)),
+                  maxLines: 2,
+                  style: AppType.subheadStrong.copyWith(
+                    decoration: _over ? TextDecoration.underline : TextDecoration.none,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

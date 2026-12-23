@@ -26,6 +26,10 @@ import 'serverpod_listing_sales.dart';
 const int _pageSize = 50;
 const int _mostPages = homeListingsLimit ~/ _pageSize;
 
+/// A short listing row as the server's cards have it (the search, the bookmark list): no description, the seller by
+/// id only. [tenantId] is the college id the app files it under.
+Listing listingFromCard(api.ListingCard card, String tenantId) => ServerpodListingsApi._fromCard(card, tenantId);
+
 class ServerpodListingsApi implements ListingsApi {
   const ServerpodListingsApi(this._client);
 

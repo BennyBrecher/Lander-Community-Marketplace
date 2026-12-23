@@ -52,6 +52,30 @@ abstract final class CorkMetrics {
   static const Size tapeWhite = Size(44, 16);
 }
 
+/// The sizes both boards share in the students' laptop frame, where a board is as wide as the room beside the rail
+/// and hangs as many columns of paper as fit (on a phone a board is always two columns, or one at large text).
+abstract final class CorkDeskMetrics {
+  /// The narrowest a card or a note is on a laptop's board: a little wider than the phone's (about 190), so three
+  /// hang across the narrowest laptop window and four or five across a wide one, none of them a poster.
+  static const double columnLeast = 216;
+
+  /// The gap between two columns on a laptop's board.
+  static const double columnGap = 16;
+
+  /// How many columns of paper fit across [contentWidth] (the cork inside its padding) at text size [textScale]:
+  /// each at least [columnLeast] wide, and that much wider again as the text grows, so a note's words keep their
+  /// room. Never fewer than one.
+  static int columns(double contentWidth, {double textScale = 1}) {
+    final double least = columnLeast * math.max(1, textScale);
+    return math.max(1, ((contentWidth + columnGap) / (least + columnGap)).floor());
+  }
+
+  /// How many of [columns] columns the masthead takes at the top of a laptop's board when another piece of paper
+  /// hangs beside it (the spotlight card; the card that posts a request): half, rounded down, so the piece beside it
+  /// is never the smaller of the two.
+  static int mastheadColumns(int columns) => math.max(1, columns ~/ 2);
+}
+
 /// One pushpin: where its middle is, its colour, how big its ball is, and which piece of paper it goes through.
 class BoardPin {
   const BoardPin({required this.at, required this.kind, required this.piece, this.size = CorkMetrics.pinSize});

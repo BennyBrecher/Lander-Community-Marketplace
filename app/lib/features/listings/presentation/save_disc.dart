@@ -3,13 +3,34 @@
 //
 // The disc itself (its look, its pop, what VoiceOver says) is core/widgets/bookmark_disc.dart, shared with the
 // services' bookmark so both look the same; this file only ties it to the listings' own bookmark list.
+//
+// In the server build a tap is sent to the server. When the server refuses it or cannot be reached, the mark goes
+// back by itself (server_saved_listings.dart) and [sayBookmarkTrouble] says why in a toast: the discs say it here, the
+// listing's page and the Items tab of Bookmarks call it too, and it is said once however many of them are listening.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/backend/backend.dart';
+import '../../../core/backend/server_bookmarks.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/bookmark_disc.dart';
+import '../../../core/widgets/toast.dart';
 import '../data/listings_providers.dart';
+import '../data/server_saved_listings.dart';
+
+/// The refused bookmark change last said in a toast. Every refusal is a new [BookmarkTrouble], so comparing by
+/// identity says each one once, however many discs and pages heard it.
+BookmarkTrouble? _troubleSaid;
+
+/// Says [trouble] (a listing's bookmark change the server refused or never got; savedListingTroubleProvider) in a
+/// toast from [context], unless it was already said or [context] is not on screen (a hidden tab, a page under
+/// another). Returns the function that takes the toast away, or null when nothing was shown.
+VoidCallback? sayBookmarkTrouble(BuildContext context, BookmarkTrouble? trouble) {
+  if (trouble == null || identical(trouble, _troubleSaid) || !context.mounted) return null;
+  if (!TickerMode.valuesOf(context).enabled) return null;
+  _troubleSaid = trouble;
+  return showLcmToast(context, message: trouble.sentence);
+}
 
 class SaveDisc extends ConsumerWidget {
   const SaveDisc({
@@ -33,9 +54,13 @@ class SaveDisc extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Server build: bookmarks are not connected to the server yet, so no disc is offered (a bookmark kept only on
-    // this device, with no word to the owner, would pass for the real thing).
-    if (usesServer) return const SizedBox.shrink();
+    // Server build: a tap the server refused has already been put back; say why, once (see the top of this file).
+    if (usesServer) {
+      ref.listen<BookmarkTrouble?>(
+        savedListingTroubleProvider,
+        (_, BookmarkTrouble? trouble) => sayBookmarkTrouble(context, trouble),
+      );
+    }
     // `select` means: rebuild this disc only when ITS listing's saved state changes, not on every save.
     final bool saved = ref.watch(savedListingIdsProvider.select((Set<String> ids) => ids.contains(listingId)));
     return BookmarkDisc(

@@ -396,7 +396,7 @@ void main() {
       await fillTitleAndCategory(tester, 'Desk lamp');
       await typeInto(tester, const Key('post-price'), '12');
       await submit(tester);
-      expect(find.text('Not posted: no connection. Your entries are kept — try again.'), findsOneWidget);
+      expect(find.text('Not posted: no connection. Your entries are kept. Try again.'), findsOneWidget);
       expect(find.text('Try again'), findsOneWidget);
       expect(containerOf(tester).read(postedListingsProvider), isEmpty);
       expect(fieldText(tester, const Key('post-title')), 'Desk lamp');

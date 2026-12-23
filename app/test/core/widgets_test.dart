@@ -196,6 +196,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Saved'), findsNothing);
     });
+
+    testWidgets('handed a place that has left the screen, it shows nothing and throws nothing',
+        (WidgetTester tester) async {
+      late BuildContext gone;
+      await pumpPiece(
+        tester,
+        Builder(
+          builder: (BuildContext context) {
+            gone = context;
+            return const Text('Here');
+          },
+        ),
+      );
+      await pumpPiece(tester, const Text('Elsewhere'));
+      expect(gone.mounted, isFalse);
+      showLcmToast(gone, message: 'Saved');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Saved'), findsNothing);
+    });
   });
 
   group('ChromeBacking', () {

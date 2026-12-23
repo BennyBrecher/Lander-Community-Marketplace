@@ -1246,6 +1246,53 @@ void main() {
           expect(row.min, 1);
           expect(row.max, 20);
         });
+
+        test('then the hub, its search and a service\'s page tell the app the '
+            'rule, and follow a change to it', () async {
+          final college = await newCollege();
+          final shop = await rated(college, 10, 2);
+          final viewer = await makeStudent(
+            sessionBuilder,
+            collegeId: college.id,
+          );
+          Future<List<int?>> told() async => [
+            (await endpoints.business.searchServices(
+              viewer.calls,
+              pageSize: 20,
+            )).spotlightMinRatings,
+            (await endpoints.business.searchServices(
+              viewer.calls,
+              query: 'zzz-no-such-words',
+              pageSize: 20,
+            )).spotlightMinRatings,
+            (await endpoints.business.getService(
+              viewer.calls,
+              shop.id!,
+            )).spotlightMinRatings,
+          ];
+
+          expect(await told(), [3, 3, 3]);
+          await const SettingsService().set(
+            session,
+            actor: developer.row,
+            key: SettingKeys.spotlightMinRatings,
+            value: '2',
+          );
+          expect(await told(), [2, 2, 2]);
+          final page = await endpoints.business.getService(
+            viewer.calls,
+            shop.id!,
+          );
+          expect(page.service?.id, shop.id);
+
+          // A refused call carries no rule.
+          final refused = await endpoints.business.getService(
+            viewer.calls,
+            -1,
+          );
+          expect(refused.service, isNull);
+          expect(refused.spotlightMinRatings, isNull);
+        });
       });
 
       // ---------------------------------------------------------------------------------------------------

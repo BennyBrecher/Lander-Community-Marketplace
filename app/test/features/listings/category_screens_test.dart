@@ -157,13 +157,20 @@ void main() {
         )
         .toList();
     expect(lines, isNotEmpty);
-    // In a row of mixed categories a textbook's card names its category, the longest of them: too long for the card.
+    // In a row of mixed categories a textbook's card names its category, the longest of them: too long for the card,
+    // it ends after a whole word with "…" ("TEXTBOOKS & COURSE…"), never inside one ("TEXTBOOKS & COURSE MAT…").
+    const String name = 'TEXTBOOKS & COURSE MATERIALS';
     final List<Text> long = <Text>[
       for (final Text line in lines)
-        if (line.data!.startsWith('TEXTBOOKS & COURSE MATERIALS')) line,
+        if (line.data!.startsWith('TEXTBOOKS') && line.data!.endsWith('…')) line,
     ];
     expect(long, isNotEmpty, reason: 'a textbook is among the recommended listings');
-    expect(long.every((Text line) => line.overflow == TextOverflow.ellipsis), isTrue);
+    for (final Text line in long) {
+      final String kept = line.data!.substring(0, line.data!.length - 1);
+      expect(name, startsWith(kept));
+      expect(name.substring(kept.length), matches(RegExp('^[ ,]')), reason: '"${line.data}" ends after a whole word');
+      expect(line.overflow, TextOverflow.ellipsis);
+    }
     // A short one ("LIKE NEW" in a category's own row) fits whole and gets no ellipsis.
     expect(lines.where((Text line) => line.overflow == TextOverflow.clip), isNotEmpty);
   });

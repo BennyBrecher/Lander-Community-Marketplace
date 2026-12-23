@@ -153,6 +153,7 @@ class _BusinessDashboardScreenState extends ConsumerState<BusinessDashboardScree
       context,
       asDialog: desktop,
       name: service.name,
+      status: service.status,
       days: days,
       onDelete: () async {
         final MyBusinessProblem? problem = await ref.read(myBusinessProvider.notifier).delist(service.id);
@@ -236,7 +237,8 @@ class _BusinessDashboardScreenState extends ConsumerState<BusinessDashboardScree
       MyBusinessNotLoaded(:final MyBusinessProblem problem) => _notLoaded(problem),
       MyBusinessLoaded() => empty ? _noServices(board!) : null,
     };
-    const Widget loading = DashLoading(key: Key('biz-loading'), words: 'Loading your business dashboard…');
+    Widget loading({required bool centred}) =>
+        DashLoading(key: const Key('biz-loading'), words: 'Loading your business dashboard…', centred: centred);
 
     // In the demo build both layouts sit under one strip that says this is a practice copy.
     if (isDesktopWidth(context)) {
@@ -245,14 +247,16 @@ class _BusinessDashboardScreenState extends ConsumerState<BusinessDashboardScree
           board: empty ? null : board,
           section: _section,
           onBack: _back,
-          instead: answer == null ? loading : notice?.forDesktop(),
+          instead: answer == null ? loading(centred: true) : notice?.forDesktop(),
         ),
       );
     }
 
     final List<Widget> slivers = <Widget>[
       if (answer == null)
-        const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(AppSpace.s24), child: loading))
+        SliverToBoxAdapter(
+          child: Padding(padding: const EdgeInsets.all(AppSpace.s24), child: loading(centred: false)),
+        )
       else if (notice != null)
         SliverToBoxAdapter(child: notice.forPhone())
       else

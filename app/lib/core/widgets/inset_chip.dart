@@ -4,6 +4,9 @@
 import 'package:flutter/widgets.dart';
 
 import '../theme/app_tokens.dart';
+import 'dashboard/dashboard_desktop_parts.dart';
+import 'dashboard/dashboard_layout.dart';
+import 'student_desk.dart';
 
 class InsetChip extends StatelessWidget {
   const InsetChip({
@@ -11,6 +14,7 @@ class InsetChip extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.onRemove = false,
+    this.oneOf = false,
     super.key,
   });
 
@@ -22,13 +26,23 @@ class InsetChip extends StatelessWidget {
   /// filter that is on, and takes it off when tapped.
   final bool onRemove;
 
+  /// True for one chip of a set of which one is chosen (a category, the condition): a screen reader hears a radio
+  /// button. False: a box that is ticked or not. Either way a chosen chip is heard as chosen; a browser reads a
+  /// button's "selected" alone as "current" (2026-12-17).
+  final bool oneOf;
+
   @override
   Widget build(BuildContext context) {
+    // In a laptop's layout (the students' frame, a dialog) a chip is as wide chosen as not: its room for the tick is
+    // kept, so choosing it never pushes the chips after it along (the phone's chips are as they were).
+    final bool laptop = StudentDesk.of(context) || DashDesktop.of(context);
     final Color fill = selected ? AppColors.brandBlue : AppColors.insetChipFill;
     final Color words = selected ? AppColors.white : AppColors.ink;
-    return Semantics(
+    final Widget chip = Semantics(
       button: true,
       selected: selected,
+      checked: onRemove ? null : selected,
+      inMutuallyExclusiveGroup: oneOf && !onRemove ? true : null,
       label: onRemove ? 'Remove $label' : label,
       excludeSemantics: true,
       child: GestureDetector(
@@ -39,30 +53,45 @@ class InsetChip extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget),
           child: Center(
             widthFactor: 1,
-            child: AnimatedContainer(
-              duration: AppMotion.press,
-              constraints: const BoxConstraints(minHeight: AppCards.insetChipHeight),
-              padding: const EdgeInsets.symmetric(horizontal: AppCards.insetChipPadding, vertical: AppSpace.s8),
-              decoration: ShapeDecoration(color: fill, shape: const StadiumBorder()),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  if (selected && !onRemove) ...<Widget>[
-                    Icon(AppIcons.tick, size: AppSpace.s16, color: words),
-                    const SizedBox(width: AppSpace.s4),
-                  ],
-                  Flexible(child: Text(label, style: AppType.subhead.copyWith(color: words))),
-                  if (onRemove) ...<Widget>[
-                    const SizedBox(width: AppSpace.s4),
-                    Icon(AppIcons.close, size: AppSpace.s16, color: words),
-                  ],
-                ],
+            // A stop for the Tab key, pressed by Enter and Space, with the ring round the pill while the keyboard is
+            // on it (2026-12-17: the forms' chips answered taps only). Nothing shows without a keyboard.
+            child: KeyboardReach(
+              onPressed: onTap,
+              child: AnimatedContainer(
+                duration: AppMotion.press,
+                constraints: const BoxConstraints(minHeight: AppCards.insetChipHeight),
+                padding: const EdgeInsets.symmetric(horizontal: AppCards.insetChipPadding, vertical: AppSpace.s8),
+                decoration: ShapeDecoration(color: fill, shape: const StadiumBorder()),
+                child: laptop && !onRemove
+                    ? SameWidthChosen(
+                        chosen: selected,
+                        tick: Icon(AppIcons.tick, size: AppSpace.s16, color: words),
+                        gap: AppSpace.s4,
+                        label: Text(label, maxLines: 1, style: AppType.subhead.copyWith(color: words)),
+                      )
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          if (selected && !onRemove) ...<Widget>[
+                            Icon(AppIcons.tick, size: AppSpace.s16, color: words),
+                            const SizedBox(width: AppSpace.s4),
+                          ],
+                          Flexible(child: Text(label, style: AppType.subhead.copyWith(color: words))),
+                          if (onRemove) ...<Widget>[
+                            const SizedBox(width: AppSpace.s4),
+                            Icon(AppIcons.close, size: AppSpace.s16, color: words),
+                          ],
+                        ],
+                      ),
               ),
             ),
           ),
         ),
       ),
     );
+    // In a laptop's layout the mouse shows the pointing hand over a chip.
+    final bool forMouse = onTap != null && laptop;
+    return forMouse ? MouseRegion(cursor: SystemMouseCursors.click, child: chip) : chip;
   }
 }
 

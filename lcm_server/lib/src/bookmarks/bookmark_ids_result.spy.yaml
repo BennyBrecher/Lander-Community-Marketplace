@@ -1,0 +1,7 @@
+# The ids of everything the caller has bookmarked, so the app can draw each card's bookmark mark without one call
+# per card. Newest bookmark first.
+class: BookmarkIdsResult
+fields:
+  outcome: Outcome
+  listingIds: List<int>
+  serviceIds: List<int>

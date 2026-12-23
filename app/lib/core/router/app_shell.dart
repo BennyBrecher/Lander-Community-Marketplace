@@ -3,9 +3,16 @@
 //
 // The header follows the whiteboard: account top-left, the title in the middle, the gear top-right; since slice 4 a
 // bell sits beside the gear, with the count of new notifications (SRS 3.3, 3.5). The bottom
-// follows the SRS (changed by the SRS, 2026-10-25): five tabs - Services, Bounties, Home, Chats, Bookmarks - and,
+// follows the SRS (changed by the SRS, 2026-10-25): five tabs - Services, Looking For, Home, Chats,
+// Bookmarks - and,
 // on Home, the round "+" beside them that opens the post-a-listing form (SRS 3.2). Spec 4.0; the order and its
 // reasons are in docs/srs-conformance-plan.md, section 2.2.
+//
+// IN A LAPTOP-WIDTH WINDOW the shell draws the students' laptop frame instead (student_frame.dart): a rail down the
+// left holds the five tabs and what the header held (the bell, Settings, the account disc), and the current tab's
+// page has the room beside it. No glass header, no tab bar, no round "+": Home shows "Post a listing" as a button
+// on its own bar. The same tabs, the same pages and the same counts; only the drawing differs. When the student hides
+// the rail, the frame shows the phone's tab bar at the bottom instead (student_frame.dart).
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,8 +22,10 @@ import '../glass/glass.dart';
 import '../glass/lcm_glass.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/account_avatar.dart';
+import '../widgets/dashboard/dashboard_layout.dart';
 import '../widgets/haptics.dart';
 import 'route_paths.dart';
+import 'student_frame.dart';
 
 /// One tab: the word under its icon, the page's name in the title pill, its two icons, and which room its page
 /// is in.
@@ -34,7 +43,8 @@ const List<ShellTab> shellTabs = <ShellTab>[
     scheme: GlassScheme.board,
   ),
   (
-    label: 'Bounties',
+    // The rail's word too (round 6 G1: he wants the two menus to say the same). The page keeps "Bounty Board".
+    label: 'Looking For',
     title: 'Bounty Board',
     icon: AppIcons.bountiesOff,
     activeIcon: AppIcons.bountiesOn,
@@ -70,9 +80,18 @@ const int postButtonTabIndex = 2;
 /// Which tab carries the count of unread messages: Chats (SRS 3.5; slice 4).
 const int chatsTabIndex = 3;
 
+/// Which rail spot each tab is, in [shellTabs]' order (the rail lists Home first; the branches stay as they are).
+const List<RailSpot> shellTabSpots = <RailSpot>[
+  RailSpot.services,
+  RailSpot.bounties,
+  RailSpot.home,
+  RailSpot.chats,
+  RailSpot.bookmarks,
+];
+
 /// go_router builds this once and hands it the [navigationShell]: the widget that holds all five tabs' pages
 /// (each tab keeps its own page stack, so switching tabs does not lose your place).
-class AppShell extends ConsumerWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({
     required this.navigationShell,
     required this.accountInitials,
@@ -94,16 +113,42 @@ class AppShell extends ConsumerWidget {
   final int chatsBadge;
   final int notificationsBadge;
 
+  @override
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  /// Keeps the tabs' pages (and where each was scrolled to) when the window is dragged across the laptop width and
+  /// they move between the phone's frame and the laptop's.
+  final GlobalKey _pages = GlobalKey(debugLabel: 'shell-pages');
+
+  StatefulNavigationShell get navigationShell => widget.navigationShell;
+  String get accountInitials => widget.accountInitials;
+  Uint8List? get accountPhoto => widget.accountPhoto;
+  int get chatsBadge => widget.chatsBadge;
+  int get notificationsBadge => widget.notificationsBadge;
+
   void _selectTab(WidgetRef ref, int index) {
     playHaptic(ref, Haptic.selection);
     // Tapping the tab you are already on takes that tab back to its first page.
     navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex);
   }
 
+  /// A line of the laptop's rail was pressed: a tab changes tab, as the tab bar does; the three at its foot open
+  /// their page over the tabs, as the header's buttons do (student_frame.dart, [openRailFoot]).
+  void _railGo(RailSpot spot) {
+    if (spot.isTab) {
+      _selectTab(ref, shellTabSpots.indexOf(spot));
+    } else {
+      openRailFoot(context, spot);
+    }
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final ShellTab current = shellTabs[navigationShell.currentIndex];
     final bool still = MediaQuery.disableAnimationsOf(context);
+    final bool desk = isDesktopWidth(context);
 
     // TweenAnimationBuilder glides a number to a new target whenever the target changes. Here the number is
     // "how far into the board's colours are we": 0 on a light page, 1 on Services and Bounties. Everything that changes
@@ -113,8 +158,34 @@ class AppShell extends ConsumerWidget {
       tween: Tween<double>(end: current.scheme == GlassScheme.board ? 1 : 0),
       duration: still ? AppMotion.reduced : AppMotion.move,
       curve: AppMotion.moveCurve,
-      child: navigationShell,
+      child: KeyedSubtree(key: _pages, child: navigationShell),
       builder: (BuildContext context, double boardAmount, Widget? pages) {
+        if (desk) {
+          // The laptop's frame: the rail, and the tabs' pages on the same ground the phone gives them (the pale
+          // page, with the board's wall fading in over it on Services and Bounties).
+          return StudentFrame(
+            selected: shellTabSpots[navigationShell.currentIndex],
+            onGo: _railGo,
+            accountInitials: accountInitials,
+            accountPhoto: accountPhoto,
+            chatsBadge: chatsBadge,
+            notificationsBadge: notificationsBadge,
+            boardAmount: boardAmount,
+            // With the rail hidden, the phone's own tab bar (the same five, words and selected tab), built at a
+            // phone's width. No round "+": Home shows "Post a listing" on its bar.
+            glassBar: (BuildContext context) => shellGlassBar(
+              context,
+              selectedIndex: navigationShell.currentIndex,
+              chatsBadge: chatsBadge,
+              boardAmount: boardAmount,
+              onTabSelected: (int index) => _selectTab(ref, index),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[_ShellBackground(boardAmount: boardAmount), pages!],
+            ),
+          );
+        }
         return GlassScaffold(
           backgroundColor: Color.lerp(AppColors.canvas, AppBoard.wallTop, boardAmount),
           background: _ShellBackground(boardAmount: boardAmount),
@@ -175,12 +246,12 @@ class AppShell extends ConsumerWidget {
             },
             tabBar: LcmGlassTabBar(
               key: const Key('shell-tab-bar'),
-              // Each label's room on the bar at its narrowest (Home, beside the Post button): a fifth of the pill,
-              // less the package's row padding and a point on each side so neighbouring labels never touch.
-              labelRoom: (_narrowestPill(context) - 2 * AppMetrics.tabBarRowPadding) / shellTabs.length - AppSpace.s2,
+              // The widest a label may be drawn, which decides the one size all five share.
+              labelRoom: _tabLabelRoom(context),
               tabs: <LcmTab>[
                 for (int i = 0; i < shellTabs.length; i++)
                   LcmTab(
+                    name: shellTabSpots[i].name,
                     label: shellTabs[i].label,
                     icon: shellTabs[i].icon,
                     activeIcon: shellTabs[i].activeIcon,
@@ -199,17 +270,57 @@ class AppShell extends ConsumerWidget {
   }
 }
 
-/// How wide the tab bar's pill is at its narrowest: the screen less 20 on each side, less the Post button and its
-/// gap when the button is switched on.
-double _narrowestPill(BuildContext context) =>
-    MediaQuery.sizeOf(context).width -
-    2 * AppMetrics.tabBarSideInset -
-    (showPostButtonOnHome ? AppCards.postButton + AppCards.postButtonGap : 0);
+/// The phone's glass tab bar as the laptop shows it while the rail is hidden: the same five, words and selected tab.
+/// The tabs' own frame hands it in, and so does a page opened over the tabs that IS a tab on a laptop (a conversation
+/// open in Chat Archives' two panes, app_router.dart).
+Widget shellGlassBar(
+  BuildContext context, {
+  required int selectedIndex,
+  required int chatsBadge,
+  required double boardAmount,
+  required ValueChanged<int> onTabSelected,
+}) =>
+    LcmGlassTabBar(
+      key: const Key('shell-tab-bar'),
+      labelRoom: _tabLabelRoom(context),
+      tabs: <LcmTab>[
+        for (int i = 0; i < shellTabs.length; i++)
+          LcmTab(
+            name: shellTabSpots[i].name,
+            label: shellTabs[i].label,
+            icon: shellTabs[i].icon,
+            activeIcon: shellTabs[i].activeIcon,
+            badge: i == chatsTabIndex ? chatsBadge : 0,
+          ),
+      ],
+      selectedIndex: selectedIndex,
+      onTabSelected: onTabSelected,
+      boardAmount: boardAmount,
+    );
+
+/// The widest a tab label may be drawn on this screen. The longest label ("Looking For") is drawn exactly this wide
+/// when it would otherwise be wider, and the other four share its size (`fitTabLabels` in glass_bar.dart).
+///
+/// A label is tight in two places, and the smaller answer counts:
+///   SELECTED, on the bar at its full width (the screen less 20 on each side). The label has to sit inside its
+///   pill, which is a fifth of the bar less the 4 it stops short of each edge, with air on both sides.
+///   ON HOME, where the Post button and its gap narrow the bar. Five labels stand side by side, each in a slot at
+///   least as wide as itself, with air between the row and both of the bar's round ends.
+/// On the 440-wide reference phone "Looking For" then fits at about 10.5 points; on a 393-wide iPhone at about 8.7.
+double _tabLabelRoom(BuildContext context) {
+  final double bar = MediaQuery.sizeOf(context).width - 2 * AppMetrics.tabBarSideInset;
+  final double inPill = bar / shellTabs.length - 2 * AppMetrics.tabPillInset - 2 * AppMetrics.tabLabelPillAir;
+  final double besideBar = showPostButtonOnHome ? AppCards.postButton + AppCards.postButtonGap : 0;
+  final double onHome = (bar - besideBar - 2 * AppMetrics.tabBarEndAir) / shellTabs.length;
+  return inPill < onHome ? inPill : onHome;
+}
 
 /// The bottom of the shell: the tab bar, and beside it (on Home) the round Post button.
 ///
 /// When the Post button is showing, the tab bar gives up 72 points on its right: the button's 64 and a gap of 8
-/// (spec 4.0). Nothing floats over a card: the button lives in the same strip the tab bar already covers.
+/// (spec 4.0). Nothing floats over a card: the button lives in the same strip the tab bar already covers. The
+/// narrowed bar sets the four labels beside Home clear of its round ends and of Home's pill (`tabLabelShifts` in
+/// glass_bar.dart); the bar sees its own width, so that follows `amount` by itself.
 class _ShellBottomBar extends StatelessWidget implements PreferredSizeWidget {
   const _ShellBottomBar({
     required this.tabBar,

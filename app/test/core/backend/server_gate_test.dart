@@ -49,27 +49,37 @@ void main() {
     expect(go(SignInStep.ready, RoutePaths.login, wanted: RoutePaths.login), RoutePaths.home);
     expect(go(SignInStep.ready, RoutePaths.login, wanted: RoutePaths.onboarding('major')), RoutePaths.home);
     expect(go(SignInStep.ready, RoutePaths.login, wanted: RoutePaths.admin), RoutePaths.home);
-    expect(go(SignInStep.ready, RoutePaths.login, wanted: RoutePaths.business), RoutePaths.home);
+    // A service's page and the business dashboard are connected: a shared link to one is where they land.
+    expect(go(SignInStep.ready, RoutePaths.login, wanted: RoutePaths.service('7')), RoutePaths.service('7'));
+    expect(go(SignInStep.ready, RoutePaths.login, wanted: RoutePaths.business), RoutePaths.business);
+    expect(go(SignInStep.ready, RoutePaths.login, wanted: RoutePaths.bounty('lf-1')), RoutePaths.home);
   });
 
   test('pages whose server part is not connected yet send an onboarded student Home', () {
     for (final String page in <String>[
-      RoutePaths.newService,
-      RoutePaths.service('b01'),
-      RoutePaths.editService('b01'),
       RoutePaths.newBounty,
       RoutePaths.bounty('lf-1'),
       RoutePaths.settleBounty('lf-1'),
+      RoutePaths.editBounty('lf-1'),
       RoutePaths.admin,
-      // A student's business dashboard: it leads to the service pages above, so it opens the day they do.
-      RoutePaths.business,
     ]) {
       expect(isNotConnectedYet(page), isTrue, reason: page);
       expect(go(SignInStep.ready, page), RoutePaths.home, reason: page);
     }
-    // The tabs themselves stay (each says "not connected yet"), and so do the connected pages.
-    for (final String page in <String>[RoutePaths.services, RoutePaths.bounties, RoutePaths.bookmarks, RoutePaths.postListing]) {
+    // The Bounties tab itself stays (it says "not connected yet"), and the connected pages open: the Services and
+    // Bookmarks tabs, a service's page, the service form and the business dashboard among them.
+    for (final String page in <String>[
+      RoutePaths.services,
+      RoutePaths.bounties,
+      RoutePaths.bookmarks,
+      RoutePaths.postListing,
+      RoutePaths.newService,
+      RoutePaths.service('b01'),
+      RoutePaths.editService('b01'),
+      RoutePaths.business,
+    ]) {
       expect(isNotConnectedYet(page), isFalse, reason: page);
+      expect(go(SignInStep.ready, page), isNull, reason: page);
     }
   });
 

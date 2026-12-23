@@ -57,7 +57,7 @@ void main() {
   });
 
   test('covers every category the proposal names, plus at most three more', () {
-    const Set<BusinessCategory> proposal = <BusinessCategory>{
+    final Set<BusinessCategory> proposal = <BusinessCategory>{
       BusinessCategory.barbers,
       BusinessCategory.tailoring,
       BusinessCategory.food,

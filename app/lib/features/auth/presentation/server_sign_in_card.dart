@@ -12,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/brand_spinner.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/main_button.dart';
 import '../data/server_session.dart';
@@ -60,7 +61,7 @@ class ServerSignInCard extends ConsumerWidget {
           Row(
             key: const Key('login-checking'),
             children: <Widget>[
-              const CupertinoActivityIndicator(),
+              const BrandSpinner(),
               const SizedBox(width: AppSpace.s12),
               Expanded(
                 child: Text(

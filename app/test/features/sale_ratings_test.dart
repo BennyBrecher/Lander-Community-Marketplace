@@ -406,6 +406,38 @@ void main() {
       expect(keyed('seller-rate-replaces'), findsOneWidget);
     });
 
+    // Browser run of 2026-12-17: with an earlier rating of the seller the ask's address showed only the banner.
+    testOnPhone('the ask\'s address opens the sheet for a buyer who rated the seller before, as "Change your rating"', (
+      WidgetTester tester,
+    ) async {
+      await pumpApp(tester, signedIn: true);
+      c(tester).read(ratingsStoreProvider.notifier).add(
+            Rating(raterId: demoStudentId, ratedId: demoBoughtSellerId, stars: 4, bountyId: 'lf-1', at: appTestNow),
+          );
+      await openAddress(tester, RoutePaths.chatRateSeller(demoBoughtChatId, demoBoughtListingId));
+      expect(find.byType(RateSellerSheet), findsOneWidget);
+      expect(wordsOf(tester, 'seller-rate-title'), 'Change your rating of Chaim Weinberg');
+    });
+
+    // Audit of 2026-12-17: the ask was noted as used by the banner, so a banner built afresh on the same page (the
+    // window changing between a laptop's and a phone's) opened the sheet a second time.
+    testOnDesktop('the ask opens the sheet once per page: closed, it does not come back when the banner is rebuilt', (
+      WidgetTester tester,
+    ) async {
+      await pumpApp(tester, signedIn: true);
+      await useWindow(tester, const Size(1280, 800));
+      await openAddress(tester, RoutePaths.chatRateSeller(demoBoughtChatId, demoBoughtListingId));
+      expect(find.byType(RateSellerSheet), findsOneWidget);
+      await tapKey(tester, 'seller-rate-cancel');
+      expect(find.byType(RateSellerSheet), findsNothing);
+      for (final Size window in <Size>[const Size(800, 900), const Size(1280, 800)]) {
+        await useWindow(tester, window);
+        await tester.pumpAndSettle();
+        expect(keyed('chat-seller-rating'), findsOneWidget, reason: 'the banner, built again at ${window.width}');
+        expect(find.byType(RateSellerSheet), findsNothing, reason: 'not opened again at ${window.width}');
+      }
+    });
+
     testOnPhone('no banner for anyone who is not the buyer: the seller\'s own chats, and a chat about a service', (
       WidgetTester tester,
     ) async {
@@ -510,7 +542,8 @@ void main() {
         expect(find.byType(RateSellerSheet), findsOneWidget);
         final double blank =
             panelOf(tester, 'seller-rate-cancel').bottom - tester.getRect(keyed('seller-rate-cancel')).bottom;
-        expect(blank, inInclusiveRange(phone == shortPhone ? shortPhoneLeast : 60, 110));
+        // Since the simulator review of 2026-12-17: one margin under "Cancel", as the confirm sheets end.
+        expect(blank, closeTo(24, 1));
         expect(cutIn(find.byType(RateSellerSheet)), isEmpty);
         for (final String key in <String>[
           'seller-rate-title',

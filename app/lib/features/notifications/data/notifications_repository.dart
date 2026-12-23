@@ -19,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/backend/backend.dart';
 import '../../../core/demo/demo_clock.dart';
+import '../../../core/router/route_paths.dart';
 import '../../auth/data/account.dart';
 import '../../auth/data/ratings.dart';
 import '../../auth/data/session.dart';
@@ -171,7 +172,22 @@ class NotificationBanner extends Notifier<AppNotification?> {
   @override
   AppNotification? build() => null;
 
-  void show(AppNotification note) => state = note;
+  /// The address of the page in front, without its "?...", handed in by app.dart (the router's): a notice that opens
+  /// the very page in front shows no banner, which would only cover that page's header (2026-12-20).
+  static String Function()? pageInFront;
+
+  void show(AppNotification note) {
+    String? here;
+    try {
+      here = pageInFront?.call();
+    } on Object {
+      here = null; // no router to ask (a page on its way out): show it as before
+    }
+    if (here != null && note.route.isNotEmpty && Uri.parse(note.route).path == here) return;
+    // The Notifications list in front shows the notice itself: no banner over it (2026-12-21).
+    if (here == RoutePaths.notifications) return;
+    state = note;
+  }
 
   void hide() => state = null;
 }

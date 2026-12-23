@@ -13,7 +13,31 @@
 //
 // Every icon sits in the same small grey tile, in one colour. A switch row is ONE tap area: tapping anywhere on
 // the row flips it.
+//
+// IN THE STUDENTS' LAPTOP FRAME the page is laid out for a laptop: the groups are cards in TWO COLUMNS that share the
+// room, so the page uses its width and no row is a long stretched line.
+//
+//   ┌──────────────────────────────┬──────────────────────────────┐
+//   │ APPEARANCE                   │ DEMO CONTROLS  (demo build)  │
+//   │ NOTIFICATIONS                │ ABOUT LCM                    │
+//   │ MARKETPLACE   (demo build)   │                              │
+//   └──────────────────────────────┴──────────────────────────────┘
+//
+// What a student sets is on the left, what the build is and how it is shown in class on the right. The two columns
+// start at the page's left margin, as the bar over them does, so the first card starts under the title, and in a
+// laptop's window they run to the right margin. A card is some 440 to 540 points wide there and never wider than
+// [SettingsScreen._cardMost] (in a very wide window the two keep to the left and the rest of the room stays empty),
+// so each switch or value stands beside its label. Each row is made for a mouse and a keyboard: it tints under
+// the mouse, Tab reaches it and Enter or Space works it; the Glass style control and "Jump ahead" sit on their row's
+// own line instead of under it; the words are set a size smaller, as on the frame's other pages, and no sentence
+// leaves its last word alone on a line; and the two lists of choices (the pickup spot, the demo connection) open as
+// dialogs in the middle of the window. An admin's Settings has no students' frame and keeps the phone's one column.
+//
+// AT LAPTOP WIDTH (in the frame or not) nothing on the page calls the device a phone, and FEEL is not offered: a
+// laptop, or a tablet that wide, has nothing to tap back with, and a switch that does nothing is not shown (spec 8,
+// rule 24). Under that width every word is as it was.
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,9 +48,14 @@ import '../../../core/demo/demo_network.dart';
 import '../../../core/demo/demo_simulation.dart';
 import '../../../core/glass/lcm_glass.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/util/words.dart';
+import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
+import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/grouped_panel.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/pushed_page.dart';
+import '../../../core/widgets/sheet_measure.dart';
+import '../../../core/widgets/student_desk.dart';
 import '../../listings/data/listings_providers.dart';
 import '../../listings/data/pickup_spots.dart';
 import '../data/notification_settings.dart';
@@ -35,28 +64,32 @@ class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   Future<void> _choosePickupSpot(BuildContext context, WidgetRef ref) async {
-    final String? chosen = await showLcmGlassSheet<String>(
-      context: context,
-      halfHeight: 0.5,
-      builder: (BuildContext sheetContext) => _PickupSpotSheet(
-        current: ref.read(usualPickupSpotProvider),
-        onChoose: (String spot) => Navigator.of(sheetContext).pop(spot),
-      ),
-    );
+    Widget sheet(BuildContext sheetContext) => _PickupSpotSheet(
+          current: ref.read(usualPickupSpotProvider),
+          onChoose: (String spot) => Navigator.of(sheetContext).pop(spot),
+        );
+    // In the students' laptop frame: a dialog in the middle of the window.
+    final String? chosen = StudentDesk.at(context)
+        ? await showDeskDialog<String>(context, builder: sheet)
+        : await showLcmGlassSheet<String>(context: context, halfHeight: 0.5, builder: sheet);
     if (chosen == null) return;
     playHaptic(ref, Haptic.selection);
     ref.read(usualPickupSpotProvider.notifier).choose(chosen);
   }
 
   Future<void> _chooseConnection(BuildContext context, WidgetRef ref) async {
-    final DemoConnection? chosen = await showLcmGlassSheet<DemoConnection>(
-      context: context,
-      halfHeight: 0.5,
-      builder: (BuildContext sheetContext) => _ConnectionSheet(
-        current: ref.read(demoConnectionProvider),
-        onChoose: (DemoConnection connection) => Navigator.of(sheetContext).pop(connection),
-      ),
-    );
+    Widget sheet(BuildContext sheetContext) => _ConnectionSheet(
+          current: ref.read(demoConnectionProvider),
+          onChoose: (DemoConnection connection) => Navigator.of(sheetContext).pop(connection),
+        );
+    final DemoConnection? chosen = StudentDesk.at(context)
+        ? await showDeskDialog<DemoConnection>(context, builder: sheet)
+        : await showLcmGlassSheet<DemoConnection>(
+            context: context,
+            // As tall as its choices: it was half the screen, which left about 120 points blank under the last one.
+            panelHeight: _ConnectionSheet.fittedHeight(context, ref.read(demoConnectionProvider)),
+            builder: sheet,
+          );
     if (chosen == null) return;
     playHaptic(ref, Haptic.selection);
     ref.read(demoConnectionProvider.notifier).choose(chosen);
@@ -67,149 +100,269 @@ class SettingsScreen extends ConsumerWidget {
     final bool locked = ref.watch(glassLockedToSolidProvider);
     final String? pickup = ref.watch(usualPickupSpotProvider);
     final bool haptics = ref.watch(hapticsEnabledProvider);
+    final bool desk = StudentDesk.of(context);
+    // The words are a laptop's from the width a laptop's layouts start at, whether or not the page is in the frame.
+    final bool laptop = isDesktopWidth(context);
+    // In the students' laptop frame the control sits at the end of its row's line, unless it has a sentence to say
+    // under itself (while it is locked), which needs the row's whole width.
+    final bool pickerOnLine = desk && !locked;
+
+    final Widget appearance = _Group(
+      label: 'Appearance',
+      note: locked
+          ? null
+          : laptop
+              ? 'Liquid bends what is behind LCM\'s glass, Frosted only blurs it, Solid hides it. Reduce Transparency '
+                  'and Increase Contrast, in this device\'s settings, force\u00A0Solid.'
+              : 'Liquid bends the page behind the bars, Frosted only blurs it, Solid hides it. The iPhone\'s '
+                  'Reduce Transparency and Increase Contrast switches force Solid.',
+      children: <Widget>[
+        if (pickerOnLine)
+          const _SettingRow(
+            icon: AppIcons.appearance,
+            title: 'Glass style',
+            trailing: SizedBox(width: _pickerWidth, child: GlassStylePicker()),
+          )
+        else
+          const _SettingRow(
+            icon: AppIcons.appearance,
+            title: 'Glass style',
+            below: Padding(
+              padding: EdgeInsets.only(top: AppSpace.s12, bottom: AppSpace.s4),
+              child: GlassStylePicker(),
+            ),
+          ),
+      ],
+    );
+    final Widget notifications = _Group(
+      label: 'Notifications',
+      dividers: true,
+      // The last sentence is true of every build (2026-12-17): no build sends anything while LCM is closed yet (the
+      // server's push worker is not built, core/backend/browser_alerts.dart). It said they "arrive with LCM's server".
+      note: laptop
+          ? 'In the app: a small card at the bottom left of the page and a count on the bell (and on Chats, for '
+              'messages). Off stops the card and the count; the bell\'s list still keeps everything. Notifications '
+              'while LCM is closed are not sent\u00A0yet.'
+          : 'In the app: a banner under the header and a count on the bell (and on Chats, for messages). '
+              'Off stops the banner and the count; the bell\'s list still keeps everything. Phone notifications '
+              'are not sent yet.',
+      children: <Widget>[
+        for (final NotificationKind kind in NotificationKind.values)
+          _SwitchRow(
+            key: Key('settings-notify-${kind.name}'),
+            icon: kind.icon,
+            title: kind.label,
+            detail: kind.detail,
+            value: ref.watch(notificationSwitchProvider(kind)),
+            onChanged: (bool on) {
+              playHaptic(ref, Haptic.selection);
+              ref.read(notificationSwitchProvider(kind).notifier).set(on: on);
+            },
+          ),
+      ],
+    );
+    // The usual pickup spot belongs to the demo build: a listing on the server has no pickup spot yet (the design's
+    // listing table has no column for one), so the server build does not offer a setting for it.
+    final Widget? marketplace = !appIsDemo
+        ? null
+        : _Group(
+            label: 'Marketplace',
+            note: 'A public spot near campus. New listings start at this spot; you can still change it on the form.',
+            children: <Widget>[
+              _PickRow(
+                key: const Key('settings-pickup'),
+                icon: AppIcons.pickup,
+                title: 'Usual pickup spot',
+                value: pickup ?? 'Choose',
+                onTap: () => unawaited(_choosePickupSpot(context, ref)),
+              ),
+            ],
+          );
+    // Not at laptop width: nothing there taps back, so the switch would do nothing.
+    final Widget? feel = laptop
+        ? null
+        : _Group(
+            label: 'Feel',
+            children: <Widget>[
+              _SwitchRow(
+                key: const Key('settings-haptics'),
+                icon: AppIcons.haptics,
+                title: 'Haptics',
+                detail: 'Small taps from the phone when you choose, save or sign in',
+                value: haptics,
+                onChanged: (bool on) {
+                  ref.read(hapticsEnabledProvider.notifier).set(enabled: on);
+                  // Played AFTER the switch is set, so turning haptics on gives one tap and off gives none.
+                  playHaptic(ref, Haptic.selection);
+                },
+              ),
+            ],
+          );
+    final Widget? demoControls =
+        appIsDemo ? _DemoControls(onChooseConnection: () => unawaited(_chooseConnection(context, ref))) : null;
+    final Widget about = _Group(
+      label: 'About LCM',
+      dividers: true,
+      children: <Widget>[
+        _SettingRow(
+          key: const Key('settings-version'),
+          icon: AppIcons.about,
+          title: 'Version',
+          trailing: Text(appVersionLabel, style: AppType.subheadStrong.copyWith(color: AppColors.inkSecondary)),
+        ),
+        _SettingRow(
+          key: const Key('settings-team'),
+          icon: AppIcons.team,
+          title: 'Built for $appCourse',
+          detail: 'by ${appTeam.join(' and ')}, Lander College',
+        ),
+        // What this build runs on. The demo build's two rows say what is made up; the server build's row says what
+        // is real and what is not connected yet.
+        if (appIsDemo) ...<Widget>[
+          const _SettingRow(
+            key: Key('settings-demo-data'),
+            icon: AppIcons.demoData,
+            title: 'Demo data',
+            detail: 'The listings, the businesses, the Looking For posts, the ratings and the students who '
+                'answer your chats are made-up demo data.',
+          ),
+          // The technical side of the demo, kept here and out of the screens people use every day.
+          _SettingRow(
+            key: const Key('settings-demo-server'),
+            icon: AppIcons.server,
+            title: 'What the demo leaves out',
+            detail: laptop
+                ? 'This practice copy has no server. Accounts stay on this device, and the school email is '
+                    'checked for its shape only. Posted listings, bids, deletions, photos, chats and notifications '
+                    'live in this device\'s memory until LCM is closed, and the other students are simulated. The '
+                    'live LCM runs on its own server, and students sign in through its own sign-in service.'
+                : 'This practice copy has no server. Accounts stay on this phone, and the school email is '
+                    'checked for its shape only. Posted listings, bids, deletions, photos, chats and notifications '
+                    'live in this phone\'s memory until LCM is closed, and the other students are simulated. The '
+                    'live LCM runs on its own server, and students sign in through its own sign-in service.',
+          ),
+        ] else
+          const _SettingRow(
+            key: Key('settings-server'),
+            icon: AppIcons.server,
+            title: "Running on LCM's server",
+            detail: "Sign-in, your profile, listings, services, bookmarks and chats are real and kept on "
+                "LCM's server. The Bounty Board, the notifications list, photos, bidding and alerts while LCM is "
+                'closed are not connected yet, so this build leaves them out.',
+          ),
+      ],
+    );
+
+    // The laptop's two columns. See the top of this file.
+    if (desk) {
+      Widget column(String key, List<Widget?> groups) => Column(
+            key: Key(key),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: _spaced(groups),
+          );
+      return PushedPage(
+        title: 'Settings',
+        // As wide as the two columns at their widest, so with the rail hidden the whole page (Back and the title
+        // with it) sits in the window's middle on the content's left edge (round 4 R8; 2026-12-21: the columns alone
+        // were centred, and Back stayed at the room's left).
+        deskWidth: 2 * (_cardMost + 2 * AppSpace.chromeInset) + 2 * (AppSpace.gutter - AppSpace.chromeInset),
+        slivers: <Widget>[
+          SliverToBoxAdapter(
+            child: Padding(
+              // The cards set themselves in by 16; 4 more makes the page's 20 (as on the Account page).
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter - AppSpace.chromeInset),
+              child: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints room) {
+                  // Half the room each, up to the widest a card reads well at (with the 16 it is set in by each
+                  // side).
+                  final double each = (room.maxWidth / 2).clamp(0, _cardMost + 2 * AppSpace.chromeInset).toDouble();
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      // No gap of its own between the two: each column's cards are set in by 16, which makes 32.
+                      // Tab goes down the left column before it starts on the right one.
+                      SizedBox(
+                        width: each,
+                        child: FocusTraversalGroup(
+                          child: column('settings-column-yours', <Widget?>[appearance, notifications, marketplace]),
+                        ),
+                      ),
+                      SizedBox(
+                        width: each,
+                        child: FocusTraversalGroup(
+                          child: column('settings-column-build', <Widget?>[demoControls, about]),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     return PushedPage(
       title: 'Settings',
+      // An admin's Settings in a laptop's window: a column in the middle, not the phone's page stretched across it.
+      laptopWidth: AppDesk.readingWidth + 2 * AppSpace.gutter,
       slivers: <Widget>[
         const SliverPadding(padding: EdgeInsets.only(top: AppSpace.s8)),
         SliverList.list(
-          children: <Widget>[
-            GroupedPanel(
-              label: 'Appearance',
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
-              note: locked
-                  ? null
-                  : 'Liquid bends the page behind the bars, Frosted only blurs it, Solid hides it. The iPhone\'s '
-                      'Reduce Transparency and Increase Contrast switches force Solid.',
-              children: const <Widget>[
-                _SettingRow(
-                  icon: AppIcons.appearance,
-                  title: 'Glass style',
-                  below: Padding(
-                    padding: EdgeInsets.only(top: AppSpace.s12, bottom: AppSpace.s4),
-                    child: GlassStylePicker(),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpace.groupGap),
-            GroupedPanel(
-              label: 'Notifications',
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
-              dividers: true,
-              note: 'In the app: a banner under the header and a count on the bell (and on Chats, for messages). '
-                  'Off stops the banner and the count; the bell\'s list still keeps everything. Phone notifications '
-                  'arrive with LCM\'s server.',
-              children: <Widget>[
-                for (final NotificationKind kind in NotificationKind.values)
-                  _SwitchRow(
-                    key: Key('settings-notify-${kind.name}'),
-                    icon: kind.icon,
-                    title: kind.label,
-                    detail: kind.detail,
-                    value: ref.watch(notificationSwitchProvider(kind)),
-                    onChanged: (bool on) {
-                      playHaptic(ref, Haptic.selection);
-                      ref.read(notificationSwitchProvider(kind).notifier).set(on: on);
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: AppSpace.groupGap),
-            // The usual pickup spot belongs to the demo build: a listing on the server has no pickup spot yet (the
-            // design's listing table has no column for one), so the server build does not offer a setting for it.
-            if (appIsDemo) ...<Widget>[
-              GroupedPanel(
-                label: 'Marketplace',
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
-                note: 'A public spot near campus. New listings start at this spot; you can still change it on the form.',
-                children: <Widget>[
-                  _PickRow(
-                    key: const Key('settings-pickup'),
-                    icon: AppIcons.pickup,
-                    title: 'Usual pickup spot',
-                    value: pickup ?? 'Choose',
-                    onTap: () => unawaited(_choosePickupSpot(context, ref)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpace.groupGap),
-            ],
-            GroupedPanel(
-              label: 'Feel',
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
-              children: <Widget>[
-                _SwitchRow(
-                  key: const Key('settings-haptics'),
-                  icon: AppIcons.haptics,
-                  title: 'Haptics',
-                  detail: 'Small taps from the phone when you choose, save or sign in',
-                  value: haptics,
-                  onChanged: (bool on) {
-                    ref.read(hapticsEnabledProvider.notifier).set(enabled: on);
-                    // Played AFTER the switch is set, so turning haptics on gives one tap and off gives none.
-                    playHaptic(ref, Haptic.selection);
-                  },
-                ),
-              ],
-            ),
-            if (appIsDemo) ...<Widget>[
-              const SizedBox(height: AppSpace.groupGap),
-              _DemoControls(onChooseConnection: () => unawaited(_chooseConnection(context, ref))),
-            ],
-            const SizedBox(height: AppSpace.groupGap),
-            GroupedPanel(
-              label: 'About LCM',
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
-              dividers: true,
-              children: <Widget>[
-                _SettingRow(
-                  key: const Key('settings-version'),
-                  icon: AppIcons.about,
-                  title: 'Version',
-                  trailing: Text(appVersionLabel, style: AppType.subheadStrong.copyWith(color: AppColors.inkSecondary)),
-                ),
-                _SettingRow(
-                  key: const Key('settings-team'),
-                  icon: AppIcons.team,
-                  title: 'Built for $appCourse',
-                  detail: 'by ${appTeam.join(' and ')}, Lander College',
-                ),
-                // What this build runs on. The demo build's two rows say what is made up; the server build's row
-                // says what is real and what is not connected yet.
-                if (appIsDemo) ...<Widget>[
-                const _SettingRow(
-                  key: Key('settings-demo-data'),
-                  icon: AppIcons.demoData,
-                  title: 'Demo data',
-                  detail: 'The listings, the businesses, the Looking For posts, the ratings and the students who '
-                      'answer your chats are made-up demo data.',
-                ),
-                // The technical side of the demo, kept here and out of the screens people use every day.
-                const _SettingRow(
-                  key: Key('settings-demo-server'),
-                  icon: AppIcons.server,
-                  title: 'What the demo leaves out',
-                  detail: 'Accounts stay on this phone, with each password kept only as a salted hash, and the '
-                      'school email is checked for its shape only; AWS Cognito will handle real sign-in. Posted '
-                      'listings, bids, deletions, photos, chats and notifications live in this phone\'s memory until '
-                      'LCM is closed, and the other students are simulated. All of it moves to LCM\'s AWS server '
-                      'later.',
-                ),
-                ] else
-                  const _SettingRow(
-                    key: Key('settings-server'),
-                    icon: AppIcons.server,
-                    title: "Running on LCM's server",
-                    detail: "Sign-in, your profile, listings and chats are real and kept on LCM's server. Services, "
-                        'the Bounty Board, bookmarks, the notifications list, photos, bidding and alerts while LCM '
-                        'is closed are not connected yet, so this build leaves them out.',
-                  ),
-              ],
-            ),
-          ],
+          children: _spaced(<Widget?>[appearance, notifications, marketplace, feel, demoControls, about]),
         ),
       ],
+    );
+  }
+
+  /// The [groups] that show, with the gap between two groups between each pair.
+  static List<Widget> _spaced(List<Widget?> groups) => <Widget>[
+        for (final (int i, Widget group) in groups.nonNulls.indexed) ...<Widget>[
+          if (i > 0) const SizedBox(height: AppSpace.groupGap),
+          group,
+        ],
+      ];
+
+  /// The widest a card grows in the laptop's two columns: a row's switch is never further than this from its label.
+  static const double _cardMost = 560;
+
+  /// The Glass style control at the end of its row's line: as wide as its three words need, so "Glass style" keeps
+  /// its line in the narrowest card.
+  static const double _pickerWidth = 232;
+}
+
+/// One group of rows: the phone's grouped panel, or in the students' laptop frame the same group drawn for a mouse
+/// (a box whose rows tint under it and bring their own side margins).
+class _Group extends StatelessWidget {
+  const _Group({required this.label, required this.children, this.note, this.dividers = false});
+
+  final String label;
+  final List<Widget> children;
+  final String? note;
+  final bool dividers;
+
+  @override
+  Widget build(BuildContext context) {
+    final String? note = this.note;
+    if (StudentDesk.of(context)) {
+      return DeskGroup(
+        label: label,
+        // Its last two words together, so the sentence does not end with a word alone on a line.
+        note: note == null ? null : keepLastTwo(note),
+        dividers: dividers,
+        // The line between two rows starts under their words, past the icon tile.
+        dividerInset: AppSpace.s16 + AppCards.settingsIconTile + AppSpace.s12,
+        children: children,
+      );
+    }
+    return GroupedPanel(
+      label: label,
+      note: note,
+      dividers: dividers,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
+      children: children,
     );
   }
 }
@@ -226,9 +379,17 @@ class _DemoControls extends ConsumerWidget {
     final Duration ahead = ref.watch(demoClockOffsetProvider);
     final bool rival = ref.watch(rivalBidderProvider);
     final bool simulated = ref.watch(simulatedStudentsProvider);
-    return GroupedPanel(
+    final bool desk = StudentDesk.of(context);
+    // At laptop width the bid is made in a dialog, and nothing is called a sheet.
+    final bool laptop = isDesktopWidth(context);
+    final String jumpWords = 'Jump ahead ${demoJump.inDays} days';
+    void jump() {
+      playHaptic(ref, Haptic.medium);
+      ref.read(demoClockOffsetProvider.notifier).jumpAhead();
+    }
+
+    return _Group(
       label: 'Demo controls',
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
       dividers: true,
       note: 'For showing LCM in class. None of these is saved: closing LCM puts all four back.',
       children: <Widget>[
@@ -246,28 +407,28 @@ class _DemoControls extends ConsumerWidget {
           detail: ahead == Duration.zero
               ? 'Today. Jump ahead to see a deleted listing leave bookmarks after 30 days.'
               : '${ahead.inDays} days ahead. Close LCM to come back to today.',
-          below: Padding(
-            // In line with the row's title, after the icon tile and its gap.
-            padding: const EdgeInsets.only(top: AppSpace.s4, left: AppCards.settingsIconTile + AppSpace.s12),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: _TextButton(
-                key: const Key('settings-demo-jump'),
-                label: 'Jump ahead ${demoJump.inDays} days',
-                onTap: () {
-                  playHaptic(ref, Haptic.medium);
-                  ref.read(demoClockOffsetProvider.notifier).jumpAhead();
-                },
-              ),
-            ),
-          ),
+          // In the laptop's frame: a button at the end of the row's line, as wide as its words.
+          trailing: desk ? DeskButton(key: const Key('settings-demo-jump'), label: jumpWords, onTap: jump) : null,
+          below: desk
+              ? null
+              : Padding(
+                  // In line with the row's title, after the icon tile and its gap.
+                  padding: const EdgeInsets.only(top: AppSpace.s4, left: AppCards.settingsIconTile + AppSpace.s12),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: _TextButton(key: const Key('settings-demo-jump'), label: jumpWords, onTap: jump),
+                  ),
+                ),
         ),
         _SwitchRow(
           key: const Key('settings-demo-rival'),
           icon: AppIcons.bids,
           title: 'Rival bidder',
-          detail: 'A made-up student bids ${rivalBidDelay.inSeconds} seconds after you open a bid sheet, so a bid '
-              'made at the old price is refused.',
+          detail: laptop
+              ? 'A made-up student bids ${rivalBidDelay.inSeconds} seconds after you press Place bid, so a bid made '
+                  'at the old price is refused.'
+              : 'A made-up student bids ${rivalBidDelay.inSeconds} seconds after you open a bid sheet, so a bid '
+                  'made at the old price is refused.',
           value: rival,
           onChanged: (bool on) {
             playHaptic(ref, Haptic.selection);
@@ -328,62 +489,152 @@ class _ConnectionSheet extends StatelessWidget {
   final DemoConnection current;
   final ValueChanged<DemoConnection> onChoose;
 
+  static const String sentence = 'This practice copy has no server, so this stands in for the network. Every post, '
+      'edit, delete, bid and message goes through it.';
+
+  /// The phone sheet's panel height: the title, [sentence] and every choice, added up the way they are laid out
+  /// below, ending with the sheet's 24-point bottom margin under the last choice (sheet_measure.dart).
+  static double fittedHeight(BuildContext context, DemoConnection current) {
+    final SheetMeasure m = SheetMeasure(context);
+    double choices = 0;
+    for (final DemoConnection c in DemoConnection.values) {
+      // The chosen row keeps room for its tick at the end of the line.
+      final double width = m.width - (c == current ? AppSpace.s20 : 0);
+      final double words = AppSpace.s8 +
+          m.text(c.label, c == current ? AppType.subheadStrong : AppType.subhead, width: width) +
+          m.text(c.detail, AppType.footnote, width: width) +
+          AppSpace.s8;
+      choices += math.max(AppCards.formRow, words);
+    }
+    final double content = AppSpace.s20 +
+        AppSpace.s16 +
+        m.text('Demo connection', AppType.title3) +
+        AppSpace.s4 +
+        m.text(sentence, AppType.footnote) +
+        AppSpace.s16 +
+        choices +
+        AppSpace.s24;
+    return m.fittedHeight(content);
+  }
+
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      // The top 20 points of a sheet hold its drag handle.
-      padding: const EdgeInsets.fromLTRB(AppSpace.s24, AppSpace.s20 + AppSpace.s16, AppSpace.s24, AppSpace.s24),
+      padding: _choicesPadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Semantics(header: true, child: const Text('Demo connection', style: AppType.title3)),
-          const SizedBox(height: AppSpace.s4),
-          const Text(
-            'LCM has no server yet, so this stands in for the network. Every post, edit, delete, bid and message '
-            'goes through it.',
-            style: AppType.footnote,
+          Padding(
+            padding: _choicesHeadPadding(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Semantics(header: true, child: const Text('Demo connection', style: AppType.title3)),
+                const SizedBox(height: AppSpace.s4),
+                const Text(
+                  _ConnectionSheet.sentence,
+                  style: AppType.footnote,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: AppSpace.s16),
           for (final DemoConnection connection in DemoConnection.values)
-            Semantics(
-              button: true,
-              selected: connection == current,
+            _ChoiceRow(
+              key: Key('connection-${connection.name}'),
               label: '${connection.label}. ${connection.detail}',
-              excludeSemantics: true,
-              child: GestureDetector(
-                key: Key('connection-${connection.name}'),
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onChoose(connection),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: AppCards.formRow),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
-                    child: Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              Text(
-                                connection.label,
-                                style: connection == current ? AppType.subheadStrong : AppType.subhead,
-                              ),
-                              Text(connection.detail, style: AppType.footnote),
-                            ],
-                          ),
-                        ),
-                        if (connection == current)
-                          const Icon(AppIcons.tick, size: AppSpace.s20, color: AppColors.brandBlueBright),
-                      ],
-                    ),
-                  ),
+              chosen: connection == current,
+              minHeight: AppCards.formRow,
+              onTap: () => onChoose(connection),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(connection.label, style: connection == current ? AppType.subheadStrong : AppType.subhead),
+                    Text(connection.detail, style: AppType.footnote),
+                  ],
                 ),
               ),
             ),
         ],
       ),
+    );
+  }
+}
+
+/// The margin inside a sheet of choices: under the drag handle on a phone (the top 20 points of a sheet hold it); a
+/// laptop's dialog has no handle, only its own margin, less the room each choice keeps for its tint.
+EdgeInsets _choicesPadding(BuildContext context) => DashDesktop.of(context)
+    ? const EdgeInsets.all(AppDesk.dialogPadding - _ChoiceRow.deskInset)
+    : const EdgeInsets.fromLTRB(AppSpace.s24, AppSpace.s20 + AppSpace.s16, AppSpace.s24, AppSpace.s24);
+
+/// What stands over the choices in a sheet (its title and sentence): in a laptop's dialog it is set in as far as the
+/// choices' words are.
+EdgeInsets _choicesHeadPadding(BuildContext context) =>
+    DashDesktop.of(context) ? const EdgeInsets.symmetric(horizontal: _ChoiceRow.deskInset) : EdgeInsets.zero;
+
+/// One choice in a sheet (a pickup spot, a demo connection): its words, and a tick when it is the one in force. In a
+/// laptop's dialog it is made for a mouse and a keyboard: it tints under the mouse, Tab reaches it, and Enter or
+/// Space chooses it.
+class _ChoiceRow extends StatelessWidget {
+  const _ChoiceRow({
+    required this.label,
+    required this.chosen,
+    required this.minHeight,
+    required this.onTap,
+    required this.child,
+    super.key,
+  });
+
+  /// What a screen reader says.
+  final String label;
+  final bool chosen;
+  final double minHeight;
+  final VoidCallback onTap;
+  final Widget child;
+
+  /// In a dialog each choice has this much room each side of its words, for the tint under the mouse.
+  static const double deskInset = AppSpace.s12;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget row = ConstrainedBox(
+      constraints: BoxConstraints(minHeight: minHeight),
+      child: Row(
+        children: <Widget>[
+          Expanded(child: child),
+          if (chosen) const Icon(AppIcons.tick, size: AppSpace.s20, color: AppColors.brandBlueBright),
+        ],
+      ),
+    );
+    if (DashDesktop.of(context)) {
+      return DeskPressable(
+        onTap: onTap,
+        semantics: label,
+        selected: chosen,
+        ringRadius: AppRadius.thumb,
+        builder: (BuildContext context, DeskStates s) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: deskInset),
+          decoration: ShapeDecoration(
+            color: s.pressed ? AppColors.surfaceSunken : (s.hovered ? AppColors.rowHover : AppColors.transparent),
+            shape: const RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.all(Radius.circular(AppRadius.thumb)),
+            ),
+          ),
+          child: row,
+        ),
+      );
+    }
+    return Semantics(
+      button: true,
+      selected: chosen,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: row),
     );
   }
 }
@@ -420,6 +671,7 @@ class _SettingRow extends StatelessWidget {
     this.detail,
     this.trailing,
     this.below,
+    this.inPressable = false,
     super.key,
   });
 
@@ -429,12 +681,20 @@ class _SettingRow extends StatelessWidget {
   final Widget? trailing;
   final Widget? below;
 
+  /// True for a row that is the inside of a row that can be pressed in the laptop's frame (a switch, a choice): that
+  /// one brings the side margins and the least height itself.
+  final bool inPressable;
+
   @override
   Widget build(BuildContext context) {
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: AppCards.formRow),
+      constraints: BoxConstraints(minHeight: inPressable ? 0 : AppCards.formRow),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.s12),
+        // On the phone the panel around the rows has the side margins. In the laptop's frame each row brings its
+        // own, so a row that tints under the mouse is tinted to the box's edges.
+        padding: inPressable
+            ? EdgeInsets.zero
+            : EdgeInsets.symmetric(vertical: AppSpace.s12, horizontal: StudentDesk.of(context) ? AppSpace.s16 : 0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -448,10 +708,12 @@ class _SettingRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      Text(title, style: AppType.body),
+                      // In the laptop's frame the words are set a size smaller, as on its other pages, and a sentence
+                      // keeps its last two words together, so none ends with a word alone on a line.
+                      Text(title, style: StudentDesk.of(context) ? AppType.subhead : AppType.body),
                       if (detail != null) ...<Widget>[
                         const SizedBox(height: AppSpace.s2),
-                        Text(detail!, style: AppType.footnote),
+                        Text(StudentDesk.of(context) ? keepLastTwo(detail!) : detail!, style: AppType.footnote),
                       ],
                     ],
                   ),
@@ -486,6 +748,22 @@ class _SwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Widget toggle = ExcludeSemantics(
+      child: CupertinoSwitch(value: value, activeTrackColor: AppColors.brandBlueBright, onChanged: onChanged),
+    );
+    // In the laptop's frame: the same one target, tinting under the mouse, with Tab, Enter and Space.
+    if (StudentDesk.of(context)) {
+      return MergeSemantics(
+        child: Semantics(
+          toggled: value,
+          child: DeskGroupRow(
+            onTap: () => onChanged(!value),
+            semantics: detail == null ? title : '$title. $detail',
+            child: _SettingRow(icon: icon, title: title, detail: detail, trailing: toggle, inPressable: true),
+          ),
+        ),
+      );
+    }
     return MergeSemantics(
       child: Semantics(
         toggled: value,
@@ -493,18 +771,7 @@ class _SwitchRow extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => onChanged(!value),
-          child: _SettingRow(
-            icon: icon,
-            title: title,
-            detail: detail,
-            trailing: ExcludeSemantics(
-              child: CupertinoSwitch(
-                value: value,
-                activeTrackColor: AppColors.brandBlueBright,
-                onChanged: onChanged,
-              ),
-            ),
-          ),
+          child: _SettingRow(icon: icon, title: title, detail: detail, trailing: toggle),
         ),
       ),
     );
@@ -522,6 +789,28 @@ class _PickRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Widget now = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Flexible(
+          child: Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppType.subheadStrong.copyWith(color: AppColors.brandBlueBright),
+          ),
+        ),
+        const Icon(AppIcons.chevron, size: AppSpace.s20, color: AppColors.inkTertiary),
+      ],
+    );
+    // In the laptop's frame: the same one target, tinting under the mouse, with Tab, Enter and Space.
+    if (StudentDesk.of(context)) {
+      return DeskGroupRow(
+        onTap: onTap,
+        semantics: '$title, $value',
+        child: _SettingRow(icon: icon, title: title, trailing: now, inPressable: true),
+      );
+    }
     return Semantics(
       button: true,
       label: '$title, $value',
@@ -529,24 +818,7 @@ class _PickRow extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: _SettingRow(
-          icon: icon,
-          title: title,
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Flexible(
-                child: Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppType.subheadStrong.copyWith(color: AppColors.brandBlueBright),
-                ),
-              ),
-              const Icon(AppIcons.chevron, size: AppSpace.s20, color: AppColors.inkTertiary),
-            ],
-          ),
-        ),
+        child: _SettingRow(icon: icon, title: title, trailing: now),
       ),
     );
   }
@@ -563,42 +835,35 @@ class _PickupSpotSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      // The top 20 points of a sheet hold its drag handle.
-      padding: const EdgeInsets.fromLTRB(AppSpace.s24, AppSpace.s20 + AppSpace.s16, AppSpace.s24, AppSpace.s24),
+      padding: _choicesPadding(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Semantics(header: true, child: const Text('Usual pickup spot', style: AppType.title3)),
-          const SizedBox(height: AppSpace.s4),
-          Text(
-            'Public spots near campus. Buyers and sellers meet here; nobody shares a home address.',
-            style: AppType.footnote,
+          Padding(
+            padding: _choicesHeadPadding(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Semantics(header: true, child: const Text('Usual pickup spot', style: AppType.title3)),
+                const SizedBox(height: AppSpace.s4),
+                Text(
+                  'Public spots near campus. Buyers and sellers meet here; nobody shares a home address.',
+                  style: AppType.footnote,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: AppSpace.s16),
           for (final String spot in pickupSpots)
-            Semantics(
-              button: true,
-              selected: spot == current,
+            _ChoiceRow(
+              key: Key('pickup-$spot'),
               label: spot,
-              excludeSemantics: true,
-              child: GestureDetector(
-                key: Key('pickup-$spot'),
-                behavior: HitTestBehavior.opaque,
-                onTap: () => onChoose(spot),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: AppCards.sortRow),
-                  child: Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Text(spot, style: spot == current ? AppType.subheadStrong : AppType.subhead),
-                      ),
-                      if (spot == current)
-                        const Icon(AppIcons.tick, size: AppSpace.s20, color: AppColors.brandBlueBright),
-                    ],
-                  ),
-                ),
-              ),
+              chosen: spot == current,
+              minHeight: AppCards.sortRow,
+              onTap: () => onChoose(spot),
+              child: Text(spot, style: spot == current ? AppType.subheadStrong : AppType.subhead),
             ),
         ],
       ),

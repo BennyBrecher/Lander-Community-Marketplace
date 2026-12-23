@@ -206,7 +206,8 @@ void main() {
         await openRateSheet(tester, phone);
         final Rect panel = panelOf(tester, 'rate-cancel');
         final double blank = panel.bottom - tester.getRect(keyed('rate-cancel')).bottom;
-        expect(blank, inInclusiveRange(phone == shortPhone ? shortPhoneLeast : least, most));
+        // Since the simulator review of 2026-12-17: one margin under "Cancel", as the confirm sheets end.
+        expect(blank, closeTo(24, 1));
         expect(cutIn(find.byType(RateServiceSheet)), isEmpty);
         for (final String key in <String>['rate-title', 'rate-text', 'rate-count', 'rate-save', 'rate-cancel']) {
           expect(await reachable(tester, key, 'rate-cancel'), isTrue, reason: key);
@@ -265,7 +266,9 @@ void main() {
         await openReportQuestion(tester, phone);
         final Rect panel = panelOf(tester, 'flyer-rating-report-cancel');
         final double blank = panel.bottom - tester.getRect(keyed('flyer-rating-report-cancel')).bottom;
-        expect(blank, inInclusiveRange(least, most));
+        // A confirm sheet ends one bottom margin under its last button (2026-12-17, confirm_sheet_fit_test.dart); it
+        // was the 60 to 110 points the sheets with a box to type in still leave.
+        expect(blank, closeTo(shortPhoneLeast, 0.5));
         expect(await reachable(tester, 'confirm-quote', 'flyer-rating-report-cancel'), isTrue);
         expect(await reachable(tester, 'flyer-rating-report-confirm', 'flyer-rating-report-cancel'), isTrue);
       });

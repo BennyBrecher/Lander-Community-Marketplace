@@ -10,6 +10,7 @@
 //
 // Nothing on it is glass: it sits ON glass (spec 3.4). What a sheet ASKS (the staff and developer dashboards'
 // confirmations) is with the feature that asks it: features/admin/presentation/dashboard_sheets.dart.
+import 'package:flutter/services.dart' show KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -141,6 +142,7 @@ class DashSheetButtons extends StatelessWidget {
     this.cancelKey,
     this.onCancel,
     this.cancelLabel = 'Cancel',
+    this.cancelFirst = false,
     super.key,
   });
 
@@ -160,10 +162,16 @@ class DashSheetButtons extends StatelessWidget {
   /// The words of "Cancel", for a sheet that says it its own way ("Keep it").
   final String cancelLabel;
 
+  /// True makes "Cancel" the safe way in the desktop dialog ("Keep editing"): the dialog opens with the keyboard just
+  /// before it, so the first Tab lands on it, and Enter pressed before any Tab takes it too. (Until 2026-12-17 the
+  /// keyboard started ON it, so the first Tab went past it to the red button.)
+  final bool cancelFirst;
+
   @override
   Widget build(BuildContext context) {
     if (DashDesktop.of(context)) {
-      return Padding(
+      final VoidCallback? onCancel = this.onCancel;
+      final Widget buttons = Padding(
         padding: const EdgeInsets.only(top: AppSpace.s8),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.end,
@@ -191,6 +199,20 @@ class DashSheetButtons extends StatelessWidget {
             ),
           ],
         ),
+      );
+      if (!cancelFirst || onCancel == null) return buttons;
+      // The keyboard's starting place: just before the two buttons, and no stop of its own.
+      return Focus(
+        autofocus: true,
+        skipTraversal: true,
+        onKeyEvent: (FocusNode node, KeyEvent event) {
+          final bool enter =
+              event.logicalKey == LogicalKeyboardKey.enter || event.logicalKey == LogicalKeyboardKey.numpadEnter;
+          if (event is! KeyDownEvent || !enter || !node.hasPrimaryFocus) return KeyEventResult.ignored;
+          onCancel();
+          return KeyEventResult.handled;
+        },
+        child: buttons,
       );
     }
     return Column(

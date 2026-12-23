@@ -1,0 +1,5 @@
+# The answer of submitService: the new service's id. It waits for staff review before it shows on the hub.
+class: SubmitServiceResult
+fields:
+  outcome: Outcome
+  serviceId: int?

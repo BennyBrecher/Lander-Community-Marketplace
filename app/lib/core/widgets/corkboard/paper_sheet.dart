@@ -7,6 +7,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../theme/app_tokens.dart';
+import '../dashboard/dashboard_desktop_parts.dart';
 import 'cork_pieces.dart';
 
 /// The colour of a piece of paper.
@@ -24,6 +25,7 @@ class PaperSheet extends StatefulWidget {
     required this.child,
     this.onTap,
     this.radius = AppRadius.paper,
+    this.ringColour = AppColors.brandFlame,
     super.key,
   });
 
@@ -32,6 +34,10 @@ class PaperSheet extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
   final double radius;
+
+  /// The focus ring's colour while the keyboard is on a sheet that opens something: the flame, which shows on the
+  /// cork. A sheet on the plain page (a service in Bookmarks) passes the bright blue.
+  final Color ringColour;
 
   @override
   State<PaperSheet> createState() => _PaperSheetState();
@@ -61,7 +67,16 @@ class _PaperSheetState extends State<PaperSheet> {
         scale: _down && !still ? 0.97 : 1,
         duration: AppMotion.press,
         curve: AppMotion.pressCurve,
-        child: paper,
+        // A sheet that opens something is a stop for the Tab key, opened by Enter and Space, with the ring round it
+        // (turned with it) while the keyboard is on it (2026-12-17: the boards' papers answered taps only).
+        child: widget.onTap == null
+            ? paper
+            : KeyboardReach(
+                onPressed: widget.onTap,
+                ringRadius: widget.radius,
+                ringColour: widget.ringColour,
+                child: paper,
+              ),
       ),
     );
     if (widget.onTap == null) return turned;

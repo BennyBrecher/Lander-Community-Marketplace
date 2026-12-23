@@ -1,0 +1,18 @@
+# A service as a Service Hub card, a search result or a bookmark shows it.
+class: ServiceCard
+fields:
+  id: int
+  name: String
+  categoryId: int
+  description: String
+  priceNote: String?
+  hours: String?
+  area: String?
+  ownerId: int
+  ownerUsername: String
+  # The service's own average stars (1 to 5), null while nobody has rated it, and how many shown ratings it has.
+  ratingAverage: double?
+  ratingCount: int
+  # Always available in search results; a bookmark of a service taken off the hub says unlisted.
+  status: ServiceStatus
+  createdAt: DateTime

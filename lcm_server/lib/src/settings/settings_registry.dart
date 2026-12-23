@@ -159,8 +159,9 @@ final List<SettingDefinition> settingsRegistry = [
     group: _ratings,
     label: 'Ratings for the spotlight',
     help:
-        'The fewest ratings a service needs before it can be the Service '
-        'Hub\'s spotlight, the best-rated available service of its college.',
+        'The fewest ratings a service needs before students see its average, '
+        'and before it can be the Service Hub\'s spotlight, the best-rated '
+        'available service of its college.',
     kind: SettingKind.whole_number,
     unit: 'ratings',
     defaultValue: 3,

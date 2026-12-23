@@ -17,6 +17,7 @@ import 'features/admin/data/admin_providers.dart';
 import 'features/auth/data/account.dart';
 import 'features/auth/data/session.dart';
 import 'features/notifications/presentation/notification_banner.dart';
+import 'core/router/open_route.dart';
 
 /// The maintenance notice's question to the public status call (features/admin, AdminApi.systemStatus): can LCM
 /// be reached, and is it paused?
@@ -41,6 +42,7 @@ class LcmApp extends ConsumerWidget {
     final GoRouter router = ref.watch(appRouterProvider);
     final bool signedIn = ref.watch(currentAccountProvider.select((Account? a) => a != null));
     return MaterialApp.router(
+      // The browser tab's words until the first page is up; from then on they name the page ([BrowserTabTitle]).
       title: 'LCM',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
@@ -49,7 +51,8 @@ class LcmApp extends ConsumerWidget {
       routerConfig: router,
       // `builder` wraps every page of the app. Two wrappers from spec 3.1, since slice 4 the notification banner
       // (spec 4.14), which has to sit above every page, so it is put around the router here and told how to open a
-      // page, and since 2026-12-13 the maintenance notice across the top (core/widgets/maintenance_notice.dart).
+      // page, since 2026-12-13 the maintenance notice across the top (core/widgets/maintenance_notice.dart), and
+      // since 2026-12-15 the browser tab's words, which name the page in front ("Home · LCM"; app_router.dart).
       builder: (BuildContext context, Widget? page) => GlassAccessibilityScope(
         // The package has its own fallback for "Reduce Transparency", but it stays partly see-through (its tint
         // stops at 80 %). Passing false switches that path off; LCM's own solid mode (core/glass/glass_mode.dart)
@@ -58,17 +61,23 @@ class LcmApp extends ConsumerWidget {
         // Text needs a Material ancestor to get its default style. This one is invisible: it paints nothing.
         child: Material(
           type: MaterialType.transparency,
-          child: MaintenanceNoticeHost(
-            watching: signedIn,
-            check: () => lcmReach(ref.read(adminApiProvider)),
-            onOpenStatus: () => unawaited(router.push(RoutePaths.status)),
-            // The demo build never has a failed request to start from: it asks at sign-in, and again whenever the
-            // practice dashboard stops or starts its made-up database.
-            checkOnStart: !usesServer,
-            changes: usesServer ? null : ref.read(demoAdminApiProvider).databaseMoves,
-            child: NotificationBannerHost(
-              onOpen: (String route) => unawaited(router.push(route)),
-              child: page ?? const SizedBox.shrink(),
+          child: BrowserTabTitle(
+            router: router,
+            child: MaintenanceNoticeHost(
+              watching: signedIn,
+              check: () => lcmReach(ref.read(adminApiProvider)),
+              onOpenStatus: () => unawaited(router.push(RoutePaths.status)),
+              // The demo build never has a failed request to start from: it asks at sign-in, and again whenever the
+              // practice dashboard stops or starts its made-up database.
+              checkOnStart: !usesServer,
+              changes: usesServer ? null : ref.read(demoAdminApiProvider).databaseMoves,
+              child: NotificationBannerHost(
+                // A tab's own address is gone to, never pushed (core/router/open_route.dart).
+                onOpen: (String route) => openRoute(router, route),
+                pageInFront: () => addressInFront(router.routerDelegate.currentConfiguration).path,
+                pageChanges: router.routerDelegate,
+                child: page ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         ),

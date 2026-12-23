@@ -1,0 +1,7 @@
+# One page of the caller's bookmarks of one kind, newest bookmark first, and the cursor for the next page (null on
+# the last page).
+class: MyBookmarksResult
+fields:
+  outcome: Outcome
+  items: List<BookmarkEntry>
+  nextCursor: String?

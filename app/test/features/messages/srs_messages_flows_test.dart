@@ -300,7 +300,7 @@ void main() {
     expect(failed.status, MessageStatus.failed);
     // The words are kept, in the chat, with the reason and a way to try again.
     expect(find.text('Can you do \$10?'), findsOneWidget);
-    expect(find.text('Not sent: no connection. Your entries are kept — try again.'), findsOneWidget);
+    expect(find.text('Not sent: no connection. Your entries are kept. Try again.'), findsOneWidget);
     expect(find.byKey(Key('chat-retry-${failed.id}')), findsOneWidget);
     expect(find.text('Sent'), findsNothing);
 

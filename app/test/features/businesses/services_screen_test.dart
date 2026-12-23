@@ -150,7 +150,8 @@ void main() {
     expect(topRated.name, 'Calc Clinic');
     final Finder featured = find.byKey(const Key('business-featured'));
     expect(find.descendant(of: featured, matching: find.text('TOP RATED')), findsOneWidget);
-    expect(find.descendant(of: featured, matching: find.text('4.9 from 7 students')), findsOneWidget);
+    // (On a phone's card the average is written short since 2026-12-16; a screen reader hears the whole sentence.)
+    expect(find.descendant(of: featured, matching: find.text('4.9 · 7 ratings')), findsOneWidget);
     expect(find.descendant(of: featured, matching: find.textContaining('Calc Clinic')), findsOneWidget);
     expect(find.textContaining('${topRated.vouchCount}'), findsNothing, reason: 'the vouch count is never shown');
 
@@ -230,6 +231,10 @@ void main() {
 
     // Bookmark one from its flyer: the bookmark sits in the paper's top right corner (SRS 3.3).
     await choose(tester, 'all');
+    // Into view first: with the test font the TOP RATED card's long price takes its second line (review item P2,
+    // 2026-12-15), so the card is a line taller and b02 sits that much lower, at the tab bar's edge.
+    await Scrollable.ensureVisible(tester.element(card('b02')), alignment: 0.5);
+    await tester.pumpAndSettle();
     await tester.tap(card('b02'));
     await tester.pumpAndSettle();
     final Rect paper = tester.getRect(find.byKey(const Key('flyer-paper')));

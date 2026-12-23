@@ -151,7 +151,7 @@ const String _interest = 'Interest scoring';
 const String _keeping = 'Keeping posts';
 const String _ratings = 'Ratings';
 
-/// The eight rules, in the order the Rules page shows them.
+/// The rules, in the order the Rules page shows them.
 const List<SeedRule> seedRules = <SeedRule>[
   SeedRule(
     key: 'interest.view_points',
@@ -241,8 +241,8 @@ const List<SeedRule> seedRules = <SeedRule>[
     group: _ratings,
     label: 'Ratings for the spotlight',
     help:
-        "The fewest ratings a service needs before it can be the Service Hub's spotlight, the best-rated available "
-        'service of its college.',
+        "The fewest ratings a service needs before students see its average, and before it can be the Service Hub's "
+        'spotlight, the best-rated available service of its college.',
     kind: RuleKind.wholeNumber,
     unit: 'ratings',
     defaultValue: 3,

@@ -21,6 +21,7 @@ import '../../theme/app_tokens.dart';
 import '../../util/words.dart';
 import '../grouped_panel.dart';
 import 'dashboard_layout.dart';
+import 'dashboard_parts.dart' show NamedTextField;
 
 /// The margin each side of a desktop page's content in a window this wide.
 double deskGutter(BuildContext context) =>
@@ -87,8 +88,12 @@ class DeskPressable extends StatefulWidget {
     required this.builder,
     this.semantics,
     this.selected,
+    this.oneOf = false,
     this.tooltip,
     this.ringRadius = _pill,
+    this.ringColour = AppColors.brandBlueBright,
+    this.ringInside = false,
+    this.ownRing = false,
     this.autofocus = false,
     this.focusNode,
     this.focusOnPress = true,
@@ -112,11 +117,27 @@ class DeskPressable extends StatefulWidget {
   /// For a choice among several (a rail item, a segment): whether this one is chosen.
   final bool? selected;
 
+  /// True for one choice of a set of which one is chosen (Price or Free): a screen reader hears it as a radio
+  /// button, chosen or not. (A browser reads [selected] alone on a button as "current", not as chosen.)
+  final bool oneOf;
+
   /// Shown in a small label when the mouse rests here: the full words of an icon-only button.
   final String? tooltip;
 
   /// The corner of the focus ring. The default follows a pill.
   final double ringRadius;
+
+  /// The colour of the focus ring: the bright blue, which shows on white and on the page colour. Something drawn on a
+  /// dark ground (the students' rail on the board pages) passes a colour that shows there.
+  final Color ringColour;
+
+  /// True draws the ring just inside the edge instead of outside it: for a row that fills a box which clips at its
+  /// edges (a list of suggestions in a dialog), where a ring outside is cut away.
+  final bool ringInside;
+
+  /// True: [builder] draws the ring itself, where [DeskStates.focused] says (round a link's words rather than round
+  /// its whole tap area, which would touch the button just above it). Nothing is drawn here then.
+  final bool ownRing;
   final bool autofocus;
 
   static const double _pill = 999;
@@ -152,6 +173,13 @@ class _DeskPressableState extends State<DeskPressable> {
     if (_focused && mounted) setState(() {});
   }
 
+  /// The mouse came over this or left it. Read from the mouse itself, as a tooltip does, and not from Flutter's "show a
+  /// hover highlight": that is off for as long as the last press was a finger's, and with a screen reader on the browser
+  /// sends every click as one, so a control showed its tooltip and did not light up (2026-12-22).
+  void _mouse(bool over) {
+    if (_hovered != over && mounted) setState(() => _hovered = over);
+  }
+
   void _press(bool down) {
     // A click takes the keyboard too, so Tab carries on from here and Escape closes a menu this opened.
     if (down && widget.focusOnPress) _focus.requestFocus();
@@ -173,7 +201,6 @@ class _DeskPressableState extends State<DeskPressable> {
       focusNode: _focus,
       autofocus: widget.autofocus,
       mouseCursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      onShowHoverHighlight: (bool over) => setState(() => _hovered = over),
       onShowFocusHighlight: (bool on) => setState(() => _focused = on),
       // Enter and Space press it. They are listed HERE, on the button itself, so they are answered before anything
       // around it that also listens for Enter (a dialog, whose Enter presses its main button): Enter on "Cancel"
@@ -191,18 +218,26 @@ class _DeskPressableState extends State<DeskPressable> {
         onTapUp: enabled ? (_) => _press(false) : null,
         onTapCancel: enabled ? () => _press(false) : null,
         child: CustomPaint(
-          foregroundPainter: DeskFocusRing(show: states.focused, radius: widget.ringRadius),
+          foregroundPainter: DeskFocusRing(
+            show: states.focused && !widget.ownRing,
+            radius: widget.ringRadius,
+            colour: widget.ringColour,
+            inside: widget.ringInside,
+          ),
           // The words of a button are not text to select: dragging across one must not start a selection.
           child: SelectionContainer.disabled(child: widget.builder(context, states)),
         ),
       ),
     );
+    child = MouseRegion(opaque: false, onEnter: (_) => _mouse(true), onExit: (_) => _mouse(false), child: child);
     final String? tooltip = widget.tooltip;
     if (tooltip != null) child = DeskTip(message: tooltip, child: child);
     return Semantics(
       button: true,
       enabled: enabled,
       selected: widget.selected,
+      checked: widget.oneOf ? widget.selected ?? false : null,
+      inMutuallyExclusiveGroup: widget.oneOf ? true : null,
       label: widget.semantics,
       excludeSemantics: widget.semantics != null,
       child: child,
@@ -210,31 +245,114 @@ class _DeskPressableState extends State<DeskPressable> {
   }
 }
 
+/// Gives the keyboard a button that already answers taps by itself (a glass button, whose press and glow are the
+/// glass package's own): Tab reaches it, Enter and Space press it, and the focus ring shows around it while the
+/// keyboard is on it. It adds nothing a finger or a mouse can tell, but the pointing hand. ([DeskPressable] is the
+/// whole button, taps included; this is only the keyboard's half, for a button that cannot be rebuilt on it.)
+/// [onPressed] null switches it off.
+class KeyboardReach extends StatefulWidget {
+  const KeyboardReach({
+    required this.onPressed,
+    required this.child,
+    this.ringRadius = 999,
+    this.ringColour = AppColors.brandBlueBright,
+    super.key,
+  });
+
+  final VoidCallback? onPressed;
+  final Widget child;
+
+  final double ringRadius;
+  final Color ringColour;
+
+  @override
+  State<KeyboardReach> createState() => _KeyboardReachState();
+}
+
+class _KeyboardReachState extends State<KeyboardReach> {
+  bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _watchInput();
+    deskKeyboardInUse.addListener(_inputChanged);
+  }
+
+  @override
+  void dispose() {
+    deskKeyboardInUse.removeListener(_inputChanged);
+    _stopWatchingInput();
+    super.dispose();
+  }
+
+  void _inputChanged() {
+    if (_focused && mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final VoidCallback? onPressed = widget.onPressed;
+    final bool enabled = onPressed != null;
+    return FocusableActionDetector(
+      enabled: enabled,
+      mouseCursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      onShowFocusHighlight: (bool on) => setState(() => _focused = on),
+      shortcuts: const <ShortcutActivator, Intent>{
+        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+      },
+      actions: <Type, Action<Intent>>{
+        ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => onPressed?.call()),
+      },
+      child: CustomPaint(
+        foregroundPainter: DeskFocusRing(
+          show: enabled && _focused && deskKeyboardInUse.value,
+          radius: widget.ringRadius,
+          colour: widget.ringColour,
+        ),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
 /// The outline around the thing the keyboard is on: two points of the bright blue, a little outside it, so it shows
 /// on a white panel, on the page colour, and around a solid blue button alike.
 class DeskFocusRing extends CustomPainter {
-  const DeskFocusRing({required this.show, required this.radius});
+  const DeskFocusRing({
+    required this.show,
+    required this.radius,
+    this.colour = AppColors.brandBlueBright,
+    this.inside = false,
+  });
 
   final bool show;
   final double radius;
+  final Color colour;
+
+  /// True draws it as far INSIDE the edge as it is usually drawn outside it.
+  final bool inside;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (!show) return;
     const double out = AppDesk.focusGap + AppDesk.focusRing / 2;
-    final Rect rect = (Offset.zero & size).inflate(out);
-    final double corner = math.min(radius + out, rect.shortestSide / 2);
+    final Rect rect = (Offset.zero & size).inflate(inside ? -out : out);
+    final double corner = math.max(0, math.min(radius + (inside ? -out : out), rect.shortestSide / 2));
     canvas.drawRRect(
       RRect.fromRectAndRadius(rect, Radius.circular(corner)),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = AppDesk.focusRing
-        ..color = AppColors.brandBlueBright,
+        ..color = colour,
     );
   }
 
   @override
-  bool shouldRepaint(DeskFocusRing old) => old.show != show || old.radius != radius;
+  bool shouldRepaint(DeskFocusRing old) =>
+      old.show != show || old.radius != radius || old.colour != colour || old.inside != inside;
 }
 
 /// A small dark label that appears when the mouse rests on [child]: the full words of an icon, or the whole of a
@@ -414,13 +532,19 @@ class DeskTextBox extends StatefulWidget {
     this.action,
     this.autofocus = false,
     this.leading,
+    this.trailing,
+    this.focusNode,
     this.lines = 1,
     this.grows = true,
+    this.semanticsLabel,
     super.key,
   });
 
   final TextEditingController controller;
   final String placeholder;
+
+  /// What a screen reader calls the box; given, its grey example is not read (NamedTextField, dashboard_parts.dart).
+  final String? semanticsLabel;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final bool obscure;
@@ -429,6 +553,13 @@ class DeskTextBox extends StatefulWidget {
   final TextInputAction? action;
   final bool autofocus;
   final IconData? leading;
+
+  /// Something small inside the box's right end (a search box's "clear" button).
+  final Widget? trailing;
+
+  /// The keyboard's place in the box, when the page that builds it needs to hold it too (Home's search box: the page
+  /// follows whether it is being typed in). Left out, the box keeps one of its own.
+  final FocusNode? focusNode;
 
   /// More than 1 makes it a box for a sentence or two: that many lines tall, Enter starts a new line.
   final int lines;
@@ -442,7 +573,8 @@ class DeskTextBox extends StatefulWidget {
 }
 
 class _DeskTextBoxState extends State<DeskTextBox> {
-  final FocusNode _focus = FocusNode();
+  FocusNode? _ownFocus;
+  FocusNode get _focus => widget.focusNode ?? (_ownFocus ??= FocusNode());
   bool _hovered = false;
 
   @override
@@ -452,10 +584,18 @@ class _DeskTextBoxState extends State<DeskTextBox> {
   }
 
   @override
+  void didUpdateWidget(DeskTextBox old) {
+    super.didUpdateWidget(old);
+    if (old.focusNode != widget.focusNode) {
+      (old.focusNode ?? _ownFocus)?.removeListener(_redraw);
+      _focus.addListener(_redraw);
+    }
+  }
+
+  @override
   void dispose() {
-    _focus
-      ..removeListener(_redraw)
-      ..dispose();
+    _focus.removeListener(_redraw);
+    _ownFocus?.dispose();
     super.dispose();
   }
 
@@ -508,36 +648,50 @@ class _DeskTextBoxState extends State<DeskTextBox> {
                   child: Icon(widget.leading, size: AppSpace.s16 + AppSpace.s2, color: AppColors.inkTertiary),
                 ),
               Expanded(
-                child: CupertinoTextField(
-                  controller: widget.controller,
-                  focusNode: _focus,
-                  autofocus: widget.autofocus,
-                  onChanged: widget.onChanged,
-                  onSubmitted: _submitted,
+                child: NamedTextField(
+                  label: widget.semanticsLabel,
                   placeholder: widget.placeholder,
                   placeholderStyle: AppType.subhead.copyWith(color: AppColors.inkTertiary),
-                  style: AppType.subhead,
-                  cursorColor: AppColors.brandBlue,
-                  keyboardType: widget.lines > 1 ? TextInputType.multiline : widget.keyboard,
-                  textInputAction: widget.lines > 1 ? TextInputAction.newline : widget.action,
-                  obscureText: widget.obscure,
-                  minLines: widget.lines > 1 ? widget.lines : null,
-                  maxLines: widget.lines > 1 ? widget.lines + (widget.grows ? 3 : 0) : 1,
-                  // Nothing typed into a one-line dashboard box is prose: no spell-check, no suggestions, no capitals
-                  // added.
-                  autocorrect: widget.lines > 1,
-                  enableSuggestions: widget.lines > 1,
-                  textCapitalization: widget.lines > 1 ? TextCapitalization.sentences : TextCapitalization.none,
                   padding: EdgeInsets.fromLTRB(
                     widget.leading == null ? AppSpace.s12 : AppSpace.s8,
                     AppSpace.s8 + AppSpace.s2,
                     AppSpace.s12,
                     AppSpace.s8 + AppSpace.s2,
                   ),
-                  // No box of its own: the white box around it is the box.
-                  decoration: null,
+                  controller: widget.controller,
+                  multiLine: widget.lines > 1,
+                  field: (String? shown) => CupertinoTextField(
+                    controller: widget.controller,
+                    focusNode: _focus,
+                    autofocus: widget.autofocus,
+                    onChanged: widget.onChanged,
+                    onSubmitted: _submitted,
+                    placeholder: shown,
+                    placeholderStyle: AppType.subhead.copyWith(color: AppColors.inkTertiary),
+                    style: AppType.subhead,
+                    cursorColor: AppColors.brandBlue,
+                    keyboardType: widget.lines > 1 ? TextInputType.multiline : widget.keyboard,
+                    textInputAction: widget.lines > 1 ? TextInputAction.newline : widget.action,
+                    obscureText: widget.obscure,
+                    minLines: widget.lines > 1 ? widget.lines : null,
+                    maxLines: widget.lines > 1 ? widget.lines + (widget.grows ? 3 : 0) : 1,
+                    // Nothing typed into a one-line dashboard box is prose: no spell-check, no suggestions, no capitals
+                    // added.
+                    autocorrect: widget.lines > 1,
+                    enableSuggestions: widget.lines > 1,
+                    textCapitalization: widget.lines > 1 ? TextCapitalization.sentences : TextCapitalization.none,
+                    padding: EdgeInsets.fromLTRB(
+                      widget.leading == null ? AppSpace.s12 : AppSpace.s8,
+                      AppSpace.s8 + AppSpace.s2,
+                      AppSpace.s12,
+                      AppSpace.s8 + AppSpace.s2,
+                    ),
+                    // No box of its own: the white box around it is the box.
+                    decoration: null,
+                  ),
                 ),
               ),
+              ?widget.trailing,
             ],
           ),
         ),
@@ -747,6 +901,31 @@ class DeskSegment {
   final Key? key;
 }
 
+/// A chosen thing's tick and its words, as wide whether it is chosen or not: the width of the tick, the gap and the
+/// words is always kept, and the words alone sit in the middle of it when there is no tick. So a chip or a segment
+/// never changes width when it is chosen, and nothing after it moves.
+class SameWidthChosen extends StatelessWidget {
+  const SameWidthChosen({required this.chosen, required this.tick, required this.gap, required this.label, super.key});
+
+  final bool chosen;
+  final Widget tick;
+  final double gap;
+  final Widget label;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget both = Row(mainAxisSize: MainAxisSize.min, children: <Widget>[tick, SizedBox(width: gap), label]);
+    return Stack(
+      alignment: Alignment.center,
+      children: <Widget>[
+        // Sets the width; never seen, never read out.
+        if (!chosen) ExcludeSemantics(child: Visibility.maintain(visible: false, child: both)),
+        if (chosen) both else label,
+      ],
+    );
+  }
+}
+
 /// A few choices side by side in one grey pill, the chosen one solid blue with a tick (a choice never depends on
 /// colour alone, spec 7): "Up and unlisted | Up | Unlisted".
 class DeskSegmented extends StatelessWidget {
@@ -779,15 +958,12 @@ class DeskSegmented extends StatelessWidget {
                       : (s.hovered ? AppColors.surfaceSunken : AppColors.transparent),
                   shape: const StadiumBorder(),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    if (segment.selected) ...<Widget>[
-                      Icon(AppIcons.tick, size: AppSpace.s12 + AppSpace.s2, color: words),
-                      const SizedBox(width: AppSpace.s4),
-                    ],
-                    Text(segment.label, style: AppType.footnoteStrong.copyWith(color: words)),
-                  ],
+                // As wide chosen as not (the tick's room is kept), so choosing one never moves the others.
+                child: SameWidthChosen(
+                  chosen: segment.selected,
+                  tick: Icon(AppIcons.tick, size: AppSpace.s12 + AppSpace.s2, color: words),
+                  gap: AppSpace.s4,
+                  label: Text(segment.label, style: AppType.footnoteStrong.copyWith(color: words)),
                 ),
               );
             },
@@ -1885,4 +2061,86 @@ class _DeskDialog extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The icon-only rail's tooltip: a name in a small dark label that opens to the RIGHT of the rail, level with what it
+/// names (a tooltip under it would land on the next icon down). The student rail's lines and logo, and the dashboards'
+/// logo, use it (round 4, 2026-12-21: the dashboards' logo name opened under the logo). [railWidth] is the rail's
+/// width; what it names is in the middle of the rail.
+class RailTip extends StatelessWidget {
+  const RailTip({required this.message, required this.railWidth, required this.child, super.key});
+
+  final String message;
+  final double railWidth;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: message,
+        waitDuration: const Duration(milliseconds: 350),
+        // What it names already says what it is to a screen reader.
+        excludeFromSemantics: true,
+        constraints: const BoxConstraints(maxWidth: 360),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8, vertical: AppSpace.s4 + AppSpace.s2),
+        decoration: const ShapeDecoration(
+          color: AppColors.ink,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(AppRadius.tag))),
+        ),
+        textStyle: AppType.footnote.copyWith(color: AppColors.white),
+        // `target` is the middle of what it names. Kept inside the window in a very short one.
+        positionDelegate: (TooltipPositionContext place) => Offset(
+          place.target.dx + railWidth / 2 + AppSpace.s8,
+          (place.target.dy - place.tooltipSize.height / 2)
+              .clamp(AppSpace.s4, place.overlaySize.height - place.tooltipSize.height - AppSpace.s4)
+              .toDouble(),
+        ),
+        child: child,
+      );
+}
+
+/// The first stop for Tab on a rail (the students' or a dashboard's): the first, in the order its lines are numbered,
+/// of the things under [rail] that can take the keyboard. Null when there is none.
+FocusNode? firstRailStop(FocusNode rail) {
+  FocusNode? first;
+  FocusOrder? firstOrder;
+  for (final FocusNode node in rail.traversalDescendants) {
+    final BuildContext? at = node.context;
+    if (at == null || !node.canRequestFocus) continue;
+    final FocusOrder? order = FocusTraversalOrder.maybeOf(at);
+    if (order == null) continue;
+    if (firstOrder == null || order.compareTo(firstOrder) < 0) {
+      first = node;
+      firstOrder = order;
+    }
+  }
+  return first;
+}
+
+/// The same small dark label as [RailTip], drawn where it is put instead of opened over the page: for the rail's grip,
+/// whose name shows for the keyboard as well as for the mouse. (Opened as a tooltip, it takes the browser's focus off
+/// the page while a screen reader is on, and the next Tab would start again at the top.) Not read out: what it names
+/// says what it is.
+class RailTipLabel extends StatelessWidget {
+  const RailTipLabel(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: DecoratedBox(
+          decoration: const ShapeDecoration(
+            color: AppColors.ink,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(AppRadius.tag))),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8, vertical: AppSpace.s4 + AppSpace.s2),
+            child: Text(
+              message,
+              maxLines: 1,
+              softWrap: false,
+              style: AppType.footnote.copyWith(color: AppColors.white),
+            ),
+          ),
+        ),
+      );
 }

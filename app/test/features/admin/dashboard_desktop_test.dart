@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lcm/core/widgets/brand_spinner.dart';
 import 'package:lcm/core/demo/demo_network.dart';
 import 'package:lcm/core/router/app_router.dart';
 import 'package:lcm/core/router/route_paths.dart';
@@ -1217,13 +1218,15 @@ void main() {
 
       // Tab: every rail item in order, top to bottom, before anything on the page.
       // The rail holds every page and, at its foot, the status page and the way back.
-      final int inRail = DeskSection.forDevelopers.length + 2;
+      // The logo comes first: it goes Home (2026-12-20).
+      final int inRail = DeskSection.forDevelopers.length + 3;
       final List<String> order = <String>[];
       for (int i = 0; i < inRail + 1; i++) {
         await press(tester, LogicalKeyboardKey.tab);
         order.add(focused() ?? '');
       }
       expect(order.sublist(0, inRail), <String>[
+        'dash-rail-home',
         for (final DeskSection s in DeskSection.forDevelopers) 'dash-nav-${s.name}',
         'dash-status-link',
         'page-back',
@@ -1232,7 +1235,7 @@ void main() {
 
       // Shift+Tab back into the rail, to Health, and Enter opens it.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-      for (int i = 0; i < inRail - 1; i++) {
+      for (int i = 0; i < inRail - 2; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       }
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
@@ -1425,6 +1428,12 @@ void main() {
       expect(find.byKey(const Key('dash-rail')), findsOneWidget);
       expect(find.byKey(const Key('dash-checking')), findsOneWidget);
       expect(find.text('Checking what you may open…'), findsOneWidget);
+      // The mark and the words together are in the middle of the page beside the rail (round 9 F3: they stood 180
+      // points left of it, because the row was in the middle and the words were at the row's start).
+      final double rail = tester.getRect(find.byKey(const Key('dash-rail'))).right;
+      final double start = tester.getRect(find.byType(BrandSpinner)).left;
+      final double end = tester.getRect(find.text('Checking what you may open…')).right;
+      expect((start + end) / 2, closeTo((rail + laptop.width) / 2, 1));
       expect(keysStarting(tester, 'dash-nav-'), isEmpty, reason: 'nothing to go to until the server has answered');
       expect(find.byKey(const Key('dash-overview')), findsNothing);
 

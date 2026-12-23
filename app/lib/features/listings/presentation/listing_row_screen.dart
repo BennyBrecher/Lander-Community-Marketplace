@@ -2,12 +2,16 @@
 //
 // Auctions are stacked as full-width tickets, because the countdown is the point of them. Every other row is a
 // two-column grid.
+//
+// In the students' laptop frame the row's whole title is the page's title on the bar, the count sits under it, and
+// the listings fill a grid of as many columns as fit (tickets three or so to a line, each as wide as its column).
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/pushed_page.dart';
+import '../../../core/widgets/student_desk.dart';
 import '../data/category_providers.dart';
 import '../data/home_feed.dart';
 import '../data/listing.dart';
@@ -39,15 +43,13 @@ final Provider<List<HomeRow>> fullRowsProvider = Provider<List<HomeRow>>((Ref re
         title: row.title,
         kickerWords: row.kickerWords,
         listings: switch (row.kind) {
-          HomeRowKind.history => history.isEmpty
-              ? newestListings(all, ownSellerId: student.id, limit: noLimit)
-              : recommendFromHistory(
-                  all,
-                  history,
-                  ownSellerId: student.id,
-                  catalog: ref.watch(categoryCatalogProvider),
-                  limit: noLimit,
-                ),
+          HomeRowKind.history => historyRowListings(
+              all,
+              history,
+              ownSellerId: student.id,
+              catalog: ref.watch(categoryCatalogProvider),
+              limit: noLimit,
+            ).$1,
           HomeRowKind.major => recommendForMajor(
               all,
               student.major,
@@ -72,7 +74,7 @@ class ListingRowScreen extends ConsumerWidget {
     final List<HomeRow> rows = ref.watch(fullRowsProvider);
     final HomeRow? row = rows.where((HomeRow r) => r.id == rowId).firstOrNull;
 
-    if (row == null) {
+    if (row == null || row.listings.isEmpty) {
       return const PushedPage(
         title: 'Listings',
         slivers: <Widget>[
@@ -91,18 +93,23 @@ class ListingRowScreen extends ConsumerWidget {
     // The tag that goes into each card's key, kept apart from the same row on Home underneath.
     final String source = 'all-${row.id}';
     final bool mixed = row.kind == HomeRowKind.history || row.kind == HomeRowKind.major;
+    // In the laptop's frame the bar has room for the whole title, so the page does not print it a second time.
+    final bool desk = StudentDesk.of(context);
 
     return PushedPage(
       title: _shortTitle(row),
+      deskTitle: row.title,
       slivers: <Widget>[
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s8, AppSpace.gutter, AppSpace.s16),
+            padding: EdgeInsets.fromLTRB(AppSpace.gutter, desk ? 0 : AppSpace.s8, AppSpace.gutter, AppSpace.s16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Semantics(header: true, child: Text(row.title, style: AppType.title2)),
-                const SizedBox(height: AppSpace.s4),
+                if (!desk) ...<Widget>[
+                  Semantics(header: true, child: Text(row.title, style: AppType.title2)),
+                  const SizedBox(height: AppSpace.s4),
+                ],
                 Text(
                   countWords(listings.length, 'listing', 'listings'),
                   key: const Key('row-count'),
@@ -140,10 +147,33 @@ class _TicketStack extends StatelessWidget {
   /// The shared clock's reading, so the order follows the same time every countdown does.
   final DateTime now;
 
+  /// The narrowest a ticket is in the laptop's grid: wide enough for its countdown and its line of bids.
+  static const double deskTicketWidth = 320;
+
   @override
   Widget build(BuildContext context) {
     final List<Listing> ordered = sortListings(listings, ListingSort.endingSoon, now: now);
     final List<int> stocks = stockIndexesForRow(<String>[for (final Listing l in ordered) l.id]);
+    if (StudentDesk.of(context)) {
+      // The laptop: tickets side by side, each as wide as its column of the grid.
+      final double height = ListingCard.heightOf(CardShape.ticket, MediaQuery.textScalerOf(context));
+      return SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+        sliver: DeskSliverGrid(
+          count: ordered.length,
+          least: deskTicketWidth,
+          lineGap: deskCardGap,
+          heightFor: (_) => height,
+          itemBuilder: (BuildContext context, int i, double width) => ListingCard(
+            listing: ordered[i],
+            shape: CardShape.ticket,
+            source: source,
+            stockIndex: stocks[i],
+            width: width,
+          ),
+        ),
+      );
+    }
     final double width = MediaQuery.sizeOf(context).width - 2 * AppSpace.gutter;
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),

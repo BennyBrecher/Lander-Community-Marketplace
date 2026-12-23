@@ -9,12 +9,17 @@
 //
 // Each tab is a whole page (it scrolls by itself and has its own empty state); the frame hands each one the switch
 // to show as its second row, so the switch sits in the same place whichever tab is showing.
+//
+// In the students' laptop frame the switch is the dashboards' solid one (a grey pill, the chosen half blue with a
+// tick), as wide as its two words, on the line under the page's name: the same place in both tabs.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/glass/lcm_glass.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/haptics.dart';
+import '../../../core/widgets/student_desk.dart';
 
 /// Builds one tab of Bookmarks around the frame's [switcher].
 typedef BookmarksTabBuilder = Widget Function(Widget switcher);
@@ -83,6 +88,24 @@ class BookmarksSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (StudentDesk.of(context)) {
+      // The laptop's switch: solid, as wide as its words, at the start of its line. The same keys.
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: DeskSegmented(
+          key: const Key('bookmarks-switch'),
+          segments: <DeskSegment>[
+            for (final BookmarksTab tab in BookmarksTab.values)
+              DeskSegment(
+                key: Key('bookmarks-tab-${tab.name}'),
+                label: tab.label,
+                selected: tab == value,
+                onTap: () => onChanged(tab),
+              ),
+          ],
+        ),
+      );
+    }
     return Center(
       child: LcmGlassSurface(
         key: const Key('bookmarks-switch'),

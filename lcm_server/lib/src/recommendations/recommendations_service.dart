@@ -9,12 +9,12 @@
 //   Action                                     Points  Awarded by                             Today
 //   Open a listing                             1       recordView, from getListing            live
 //   Start a chat about a listing               4       Messaging, through the chat's context  live
-//   Start a chat about a service               4       the same (ServiceContexts)             wired, no services yet
+//   Start a chat about a service               4       the same (ServiceContexts)             live
 //   Answer a Looking For post (the claim chat) 4       the same (LookingForContexts)          wired, no posts yet
-//   Bookmark a listing or a service            3       recordBookmark                         ready, no bookmarks yet
+//   Bookmark a listing or a service            3       recordBookmark, from setBookmark       live
 //   Place an accepted bid                      5       recordBid                              ready, no bidding yet
 //   Post a Looking For request                 5       recordRequestPost                      ready, no posting yet
-//   Open a service                             1       recordServiceView                      ready, no service page yet
+//   Open a service                             1       recordServiceView, from getService     live
 //   Open a Looking For post                    1       needs its own once-a-day record        comes with that page
 //
 // Hefker meals earn nothing on purpose: a claimed dinner every night would drown out every other interest.
@@ -143,9 +143,7 @@ ON CONFLICT (student_id, category_id) DO UPDATE SET
   /// Records that a student opened a service: the same once-a-day rule as [recordView], in service_view. The
   /// day's row is inserted first and the point is added only when that row is new. Returns whether it was new.
   /// The owner's dashboard counts these rows as the service's views.
-  ///
-  /// No endpoint calls this yet: the service page (getService) arrives with the student-facing service
-  /// endpoints, and calls it the way getListing calls [recordView].
+  /// getService calls it the way getListing calls [recordView].
   Future<bool> recordServiceView(
     Session session, {
     required int studentId,

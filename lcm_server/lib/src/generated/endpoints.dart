@@ -12,8 +12,12 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:lcm_server/src/generated/accounts/student_role.dart'
     as _irhgcg8e;
+import 'package:lcm_server/src/generated/bookmarks/bookmark_target_kind.dart'
+    as _ism17ql2;
 import 'package:lcm_server/src/generated/businesses/looking_for_status.dart'
     as _ijvceb73;
+import 'package:lcm_server/src/generated/businesses/service_draft.dart'
+    as _im2ttwur;
 import 'package:lcm_server/src/generated/businesses/service_status.dart'
     as _icbohq8i;
 import 'package:lcm_server/src/generated/listings/category_kind.dart'
@@ -37,6 +41,7 @@ import 'package:lcm_server/src/generated/ratings/rating_filter.dart'
 import 'package:serverpod/serverpod.dart' as _is;
 import '../accounts/account_endpoint.dart' as _izzfgwyn;
 import '../admin/admin_endpoint.dart' as _ido5l6pj;
+import '../bookmarks/bookmarks_endpoint.dart' as _ip7k7pi1;
 import '../businesses/business_endpoint.dart' as _i3pxfdhi;
 import '../listings/listings_endpoint.dart' as _irrnqcdl;
 import '../messaging/chat_endpoint.dart' as _i3s1ogsq;
@@ -63,6 +68,12 @@ class Endpoints extends _is.EndpointDispatch {
         ..initialize(
           server,
           'admin',
+          null,
+        ),
+      'bookmarks': _ip7k7pi1.BookmarksEndpoint()
+        ..initialize(
+          server,
+          'bookmarks',
           null,
         ),
       'business': _i3pxfdhi.BusinessEndpoint()
@@ -1282,10 +1293,194 @@ class Endpoints extends _is.EndpointDispatch {
         ),
       },
     );
+    connectors['bookmarks'] = _is.EndpointConnector(
+      name: 'bookmarks',
+      endpoint: endpoints['bookmarks']!,
+      methodConnectors: {
+        'setBookmark': _is.MethodConnector(
+          name: 'setBookmark',
+          params: {
+            'kind': _is.ParameterDescription(
+              name: 'kind',
+              type: _is.getType<_ism17ql2.BookmarkTargetKind>(),
+              nullable: false,
+            ),
+            'targetId': _is.ParameterDescription(
+              name: 'targetId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'on': _is.ParameterDescription(
+              name: 'on',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['bookmarks'] as _ip7k7pi1.BookmarksEndpoint)
+                  .setBookmark(
+                    session,
+                    params['kind'],
+                    params['targetId'],
+                    params['on'],
+                  ),
+        ),
+        'getMyBookmarkIds': _is.MethodConnector(
+          name: 'getMyBookmarkIds',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['bookmarks'] as _ip7k7pi1.BookmarksEndpoint)
+                  .getMyBookmarkIds(session),
+        ),
+        'listMyBookmarks': _is.MethodConnector(
+          name: 'listMyBookmarks',
+          params: {
+            'kind': _is.ParameterDescription(
+              name: 'kind',
+              type: _is.getType<_ism17ql2.BookmarkTargetKind>(),
+              nullable: false,
+            ),
+            'cursor': _is.ParameterDescription(
+              name: 'cursor',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'pageSize': _is.ParameterDescription(
+              name: 'pageSize',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['bookmarks'] as _ip7k7pi1.BookmarksEndpoint)
+                  .listMyBookmarks(
+                    session,
+                    params['kind'],
+                    cursor: params['cursor'],
+                    pageSize: params['pageSize'],
+                  ),
+        ),
+      },
+    );
     connectors['business'] = _is.EndpointConnector(
       name: 'business',
       endpoint: endpoints['business']!,
       methodConnectors: {
+        'searchServices': _is.MethodConnector(
+          name: 'searchServices',
+          params: {
+            'query': _is.ParameterDescription(
+              name: 'query',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'categoryId': _is.ParameterDescription(
+              name: 'categoryId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+            'cursor': _is.ParameterDescription(
+              name: 'cursor',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'pageSize': _is.ParameterDescription(
+              name: 'pageSize',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['business'] as _i3pxfdhi.BusinessEndpoint)
+                  .searchServices(
+                    session,
+                    query: params['query'],
+                    categoryId: params['categoryId'],
+                    cursor: params['cursor'],
+                    pageSize: params['pageSize'],
+                  ),
+        ),
+        'getService': _is.MethodConnector(
+          name: 'getService',
+          params: {
+            'serviceId': _is.ParameterDescription(
+              name: 'serviceId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['business'] as _i3pxfdhi.BusinessEndpoint)
+                  .getService(
+                    session,
+                    params['serviceId'],
+                  ),
+        ),
+        'submitService': _is.MethodConnector(
+          name: 'submitService',
+          params: {
+            'draft': _is.ParameterDescription(
+              name: 'draft',
+              type: _is.getType<_im2ttwur.ServiceDraft>(),
+              nullable: false,
+            ),
+            'requestId': _is.ParameterDescription(
+              name: 'requestId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['business'] as _i3pxfdhi.BusinessEndpoint)
+                  .submitService(
+                    session,
+                    params['draft'],
+                    params['requestId'],
+                  ),
+        ),
+        'updateMyService': _is.MethodConnector(
+          name: 'updateMyService',
+          params: {
+            'serviceId': _is.ParameterDescription(
+              name: 'serviceId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'draft': _is.ParameterDescription(
+              name: 'draft',
+              type: _is.getType<_im2ttwur.ServiceDraft>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['business'] as _i3pxfdhi.BusinessEndpoint)
+                  .updateMyService(
+                    session,
+                    params['serviceId'],
+                    params['draft'],
+                  ),
+        ),
         'getMyBusiness': _is.MethodConnector(
           name: 'getMyBusiness',
           params: {},

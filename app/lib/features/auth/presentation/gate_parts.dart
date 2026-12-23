@@ -3,6 +3,8 @@
 import 'package:flutter/cupertino.dart';
 
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
+import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/error_line.dart';
 
 /// The words above a field ("Username"). [required] adds "Required" after them, so a student knows before
@@ -28,8 +30,10 @@ class GateLabel extends StatelessWidget {
 }
 
 /// A solid white text field (typing never happens on glass, spec 3.4) with a hairline outline that turns into a
-/// 2-point red one while [error] is true.
-class GateField extends StatelessWidget {
+/// 2-point red one while [error] is true. In a laptop-width window the outline is the chat box's two points of bright
+/// blue while the field is typed in (2026-12-17: only the caret showed which box had the keyboard); a phone's field is
+/// as it was.
+class GateField extends StatefulWidget {
   const GateField({
     required this.controller,
     this.focus,
@@ -62,21 +66,32 @@ class GateField extends StatelessWidget {
   final VoidCallback? onSubmitted;
 
   @override
+  State<GateField> createState() => _GateFieldState();
+}
+
+class _GateFieldState extends State<GateField> {
+  /// True while the field has the keyboard.
+  bool _typing = false;
+
+  @override
   Widget build(BuildContext context) {
+    final GateField widget = this.widget;
+    final bool error = widget.error;
+    final VoidCallback? onSubmitted = widget.onSubmitted;
     // VoiceOver reads the field's label from the GateLabel just above it, and its placeholder as a hint.
-    return CupertinoTextField(
-        controller: controller,
-        focusNode: focus,
-        placeholder: placeholder,
+    final Widget field = CupertinoTextField(
+        controller: widget.controller,
+        focusNode: widget.focus,
+        placeholder: widget.placeholder,
         placeholderStyle: AppType.body.copyWith(color: AppColors.inkTertiary),
         style: AppType.body,
         cursorColor: AppColors.brandBlue,
-        keyboardType: keyboardType,
-        textInputAction: action,
-        obscureText: obscure,
+        keyboardType: widget.keyboardType,
+        textInputAction: widget.action,
+        obscureText: widget.obscure,
         autocorrect: false,
         enableSuggestions: false,
-        autofillHints: autofill,
+        autofillHints: widget.autofill,
         textCapitalization: TextCapitalization.none,
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16, vertical: AppSpace.s16),
         decoration: BoxDecoration(
@@ -87,8 +102,26 @@ class GateField extends StatelessWidget {
             width: error ? AppGate.errorOutline : 1,
           ),
         ),
-        onChanged: onChanged,
-        onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
+        onChanged: widget.onChanged,
+        onSubmitted: onSubmitted == null ? null : (_) => onSubmitted(),
+    );
+    final bool ring = _typing && !error && isDesktopWidth(context);
+    // Hears the field take and give up the keyboard; it is no stop of its own. The ring is drawn over the hairline,
+    // inside the field, so the words do not move when it comes.
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (bool on) => setState(() => _typing = on),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: ring
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.field),
+                border: Border.all(color: AppColors.brandBlueBright, width: AppDesk.focusRing),
+              )
+            : const BoxDecoration(),
+        child: field,
+      ),
     );
   }
 }
@@ -102,6 +135,11 @@ class GateError extends ErrorLine {
 
 /// A text link ("Create an account") with a 44-point tap area. Link blue on a light card; pass [onBlue] for the
 /// soft white used on the blue backdrop.
+///
+/// A stop for the Tab key, pressed by Enter and Space, with the app's focus ring around its tap area while the
+/// keyboard is on it (2026-12-17: it answered taps only, so "Create an account" and "Is LCM up?" could not be reached
+/// without a mouse). The ring is the bright blue on a card and the flame on the blue backdrop, as the rail's is on
+/// the board. A tap is as it was.
 class GateLink extends StatelessWidget {
   const GateLink({required this.label, required this.onTap, this.onBlue = false, super.key});
 
@@ -111,17 +149,23 @@ class GateLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget, minWidth: AppMetrics.minTapTarget),
-          child: Align(
-            widthFactor: 1,
+    return DeskPressable(
+      onTap: onTap,
+      semantics: label,
+      focusOnPress: false,
+      // The ring goes round the words, not round the 44-point tap area, whose ring touched "Sign in" just above
+      // (2026-12-17).
+      ownRing: true,
+      builder: (BuildContext context, DeskStates s) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget, minWidth: AppMetrics.minTapTarget),
+        child: Align(
+          widthFactor: 1,
+          child: CustomPaint(
+            foregroundPainter: DeskFocusRing(
+              show: s.focused,
+              radius: AppRadius.tag,
+              colour: onBlue ? AppColors.brandFlame : AppColors.brandBlueBright,
+            ),
             child: Text(
               label,
               style: AppType.subheadStrong.copyWith(color: onBlue ? AppColors.whiteSoft : AppColors.brandBlueBright),

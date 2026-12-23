@@ -10,17 +10,34 @@
 // The categories are whatever the category catalog offers (category_catalog.dart): the top-level ones not retired,
 // by their current names and in their current order. The chips are made by going through that list, and nothing
 // here names one.
+//
+// IN A LAPTOP-WIDTH WINDOW the same filters are a dialog laid out for a laptop ([_FiltersDialogBody]), in the middle
+// of the window:
+//   - the order is ONE line: "Sort by" and the five ways side by side in the dashboards' segmented control;
+//   - the five other sections stand in TWO COLUMNS (category, format, condition | price, major), so at a laptop's
+//     768 points of height every filter is in view with nothing to scroll;
+//   - at the foot "Cancel" and the count button, side by side. The filters still change as each chip is pressed
+//     (so the count on the button is live, and Home behind the dialog follows), and "Show 23 listings" keeps them.
+//     Closing it any other way ("Cancel", Escape, a click outside) puts the filters back as they were when it opened.
+// The dialog is the dashboards' own (core/widgets/dashboard: showDeskDialog), drawn here a second time only because
+// that one is fixed at one column of words (520 points) and two columns of chips need more ([_showFiltersDialog]).
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart' show Material, MaterialType;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/glass/lcm_glass.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
+import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/error_line.dart';
 import '../../../core/widgets/fade_mask.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/inset_chip.dart';
 import '../../../core/widgets/main_button.dart';
+import '../../../core/widgets/message_sheet.dart' show SheetDialogButtons;
 import '../data/category_catalog.dart';
 import '../data/category_providers.dart';
 import '../data/listing.dart';
@@ -68,8 +85,15 @@ String showListingsLabel(ListingCount count) {
 /// Opens the filters sheet. It slides up from the bottom; the filters button stays where it is in the search
 /// row. (It used to grow out of the button, which hid the button while the sheet was open and left a hole in
 /// the row.)
-Future<void> showFiltersSheet(BuildContext context) {
+Future<void> showFiltersSheet(BuildContext context) async {
   final ProviderContainer providers = ProviderScope.containerOf(context, listen: false);
+  // In a laptop-width window: a dialog in the middle of it. Only its count button keeps what was chosen in it.
+  if (isDesktopWidth(context)) {
+    final ListingFilters before = providers.read(listingFiltersProvider);
+    final bool? kept = await _showFiltersDialog(context);
+    if (kept != true) putFiltersBack(providers, before);
+    return;
+  }
   return showLcmGlassSheet<void>(
     context: context,
     halfHeight: FiltersSheet.restingHeight(
@@ -138,8 +162,15 @@ class FiltersSheet extends ConsumerWidget {
     return afterCategories < most ? afterCategories : most;
   }
 
+  /// The laptop's dialog: this wide at most (two columns of chips and the margin around them), and no taller than
+  /// most of the window. (840 until 2026-12-15, when a laptop's chip began keeping its tick's room chosen or not, so
+  /// choosing one never moves the others: the chips grew, and the dialog with them, so every filter still shows.)
+  static const double dialogWidth = 900;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // The laptop's dialog has its own layout (see the top of this file).
+    if (DashDesktop.of(context)) return const _FiltersDialogBody();
     final ListingFilters filters = ref.watch(listingFiltersProvider);
     final ListingFiltersNotifier change = ref.read(listingFiltersProvider.notifier);
     final List<String> majors = ref.watch(listingMajorsProvider);
@@ -153,12 +184,15 @@ class FiltersSheet extends ConsumerWidget {
       act();
     }
 
+    const double side = AppSpace.s24;
+    final VoidCallback? reset = filters == ListingFilters.none ? null : () => tapped(change.reset);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         // The header. The first 20 points of a sheet hold its drag handle.
         Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpace.s24, AppSpace.s20, AppSpace.s12, 0),
+          padding: const EdgeInsets.fromLTRB(side, AppSpace.s20, AppSpace.s12, 0),
           child: SizedBox(
             height: AppSpace.s56,
             child: Row(
@@ -170,7 +204,7 @@ class FiltersSheet extends ConsumerWidget {
                   key: const Key('filters-reset'),
                   label: 'Reset',
                   // Nothing to reset: the word greys out but stays readable.
-                  onTap: filters == ListingFilters.none ? null : () => tapped(change.reset),
+                  onTap: reset,
                 ),
               ],
             ),
@@ -184,12 +218,8 @@ class FiltersSheet extends ConsumerWidget {
           child: FadeMask(
             child: ListView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: EdgeInsets.fromLTRB(
-                AppSpace.s24,
-                AppMetrics.chromeFade,
-                AppSpace.s24,
-                AppMetrics.chromeFade + keyboard,
-              ),
+              padding: EdgeInsets.fromLTRB(side, AppMetrics.chromeFade, side, AppMetrics.chromeFade + keyboard),
+              // (The laptop's dialog draws the same six sections itself: [_FiltersDialogBody].)
               children: <Widget>[
                 const _SectionLabel('Sort by'),
                 for (final ListingSort sort in ListingSort.values)
@@ -290,13 +320,304 @@ class FiltersSheet extends ConsumerWidget {
   }
 }
 
+/// Puts the app's filters back to [before]: what closing the laptop's dialog without its count button does. (The
+/// filters are changed one at a time, by the same calls the chips make.)
+void putFiltersBack(ProviderContainer providers, ListingFilters before) {
+  if (providers.read(listingFiltersProvider) == before) return;
+  final ListingFiltersNotifier change = providers.read(listingFiltersProvider.notifier);
+  change.reset();
+  before.categories.forEach(change.toggleCategory);
+  before.formats.forEach(change.toggleFormat);
+  before.conditions.forEach(change.toggleCondition);
+  before.majors.forEach(change.toggleMajor);
+  change
+    ..setPriceRange(min: before.minPrice, max: before.maxPrice)
+    ..setSort(before.sort);
+}
+
+/// Opens the filters as the laptop's dialog; completes with true when its count button closed it. It is the
+/// dashboards' dialog (core/widgets/dashboard, showDeskDialog: the same dimmed page, white box, corners, shadow,
+/// fade and Escape), only wider.
+Future<bool?> _showFiltersDialog(BuildContext context) => showGeneralDialog<bool>(
+      context: context,
+      // Above every page, like the phone's sheets.
+      useRootNavigator: true,
+      barrierDismissible: true,
+      barrierLabel: 'Close',
+      barrierColor: AppColors.scrim,
+      transitionDuration: AppMotion.fade,
+      pageBuilder: (BuildContext dialogContext, _, _) {
+        final Size window = MediaQuery.sizeOf(dialogContext);
+        return SafeArea(
+          minimum: const EdgeInsets.all(AppSpace.s24),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: FiltersSheet.dialogWidth,
+                maxHeight: math.max(240, window.height * 0.88),
+              ),
+              child: Semantics(
+                scopesRoute: true,
+                explicitChildNodes: true,
+                child: const DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: AppColors.surface,
+                    shadows: AppShadows.lift,
+                    shape: RoundedSuperellipseBorder(
+                      borderRadius: BorderRadius.all(Radius.circular(AppRadius.feature)),
+                    ),
+                  ),
+                  child: ClipRSuperellipse(
+                    borderRadius: BorderRadius.all(Radius.circular(AppRadius.feature)),
+                    // Text needs a Material above it for its default style; this one paints nothing.
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: DashDesktop(child: FiltersSheet()),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      transitionBuilder: (BuildContext context, Animation<double> arriving, _, Widget dialog) {
+        final Animation<double> eased = CurvedAnimation(parent: arriving, curve: AppMotion.fadeCurve);
+        // With Reduce Motion on it only fades.
+        if (MediaQuery.disableAnimationsOf(context)) return FadeTransition(opacity: eased, child: dialog);
+        return FadeTransition(
+          opacity: eased,
+          child: ScaleTransition(scale: Tween<double>(begin: 0.97, end: 1).animate(eased), child: dialog),
+        );
+      },
+    );
+
+/// The filters laid out for the laptop's dialog. See the top of this file.
+class _FiltersDialogBody extends ConsumerWidget {
+  const _FiltersDialogBody();
+
+  /// Between the dialog's two columns, and between two sections of a column.
+  static const double _columnGap = AppSpace.s32;
+  static const double _sectionGap = AppSpace.s16;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ListingFilters filters = ref.watch(listingFiltersProvider);
+    final ListingFiltersNotifier change = ref.read(listingFiltersProvider.notifier);
+    final List<String> majors = ref.watch(listingMajorsProvider);
+    final ListingCount count = ref.watch(visibleListingCountProvider);
+
+    void tapped(VoidCallback act) {
+      playHaptic(ref, Haptic.selection);
+      act();
+    }
+
+    Widget section(String label, Widget body) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[_SectionLabel(label), body],
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        // The header: the dialog's name, and Reset, which takes every filter off.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppDesk.dialogPadding, AppSpace.s16, AppSpace.s20, AppSpace.s4),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Semantics(header: true, child: const Text('Filters', style: AppType.title3)),
+              ),
+              DeskButton(
+                key: const Key('filters-reset'),
+                label: 'Reset',
+                kind: DeskButtonKind.plain,
+                onTap: filters == ListingFilters.none ? null : () => tapped(change.reset),
+              ),
+            ],
+          ),
+        ),
+        // The filters. They fit a laptop's window whole; in a shorter one they scroll, the header and foot staying.
+        Flexible(
+          child: DeskScroll(
+            padding: const EdgeInsets.fromLTRB(AppDesk.dialogPadding, AppSpace.s8, AppDesk.dialogPadding, AppSpace.s8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                // The order: one line, the way chosen marked as every such choice is on the laptop.
+                Row(
+                  children: <Widget>[
+                    Semantics(header: true, child: const Text('SORT BY', style: AppType.kicker)),
+                    const SizedBox(width: AppSpace.s16),
+                    Flexible(
+                      // At a very large text size the five ways shrink to fit rather than run out of the dialog.
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: DeskSegmented(
+                          key: const Key('filters-sort'),
+                          segments: <DeskSegment>[
+                            for (final ListingSort sort in ListingSort.values)
+                              DeskSegment(
+                                key: Key('sort-${sort.name}'),
+                                label: sort.label,
+                                selected: filters.sort == sort,
+                                onTap: () => tapped(() => change.setSort(sort)),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.s20),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(
+                      child: Column(
+                        key: const Key('filters-column-what'),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          section(
+                            'Category',
+                            InsetChipWrap(
+                              children: <Widget>[
+                                for (final CatalogCategory category
+                                    in ref.watch(categoryCatalogProvider).offeredTopLevel)
+                                  InsetChip(
+                                    key: Key('filter-category-${category.slug}'),
+                                    label: category.name,
+                                    selected: filters.categories.contains(category.slug),
+                                    onTap: () => tapped(() => change.toggleCategory(category.slug)),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: _sectionGap),
+                          section(
+                            'Format',
+                            InsetChipWrap(
+                              children: <Widget>[
+                                for (final SaleFormat format in SaleFormat.values)
+                                  InsetChip(
+                                    key: Key('filter-format-${format.name}'),
+                                    label: format.filterLabel,
+                                    selected: filters.formats.contains(format),
+                                    onTap: () => tapped(() => change.toggleFormat(format)),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: _sectionGap),
+                          section(
+                            'Condition',
+                            InsetChipWrap(
+                              children: <Widget>[
+                                for (final ListingCondition condition in ListingCondition.values)
+                                  InsetChip(
+                                    key: Key('filter-condition-${condition.name}'),
+                                    label: condition.label,
+                                    selected: filters.conditions.contains(condition),
+                                    onTap: () => tapped(() => change.toggleCondition(condition)),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: _columnGap),
+                    Expanded(
+                      child: Column(
+                        key: const Key('filters-column-price'),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          section(
+                            'Price',
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                const _PriceRange(keyboard: 0, compact: true),
+                                const SizedBox(height: AppSpace.s8),
+                                InsetChipWrap(
+                                  children: <Widget>[
+                                    InsetChip(
+                                      key: const Key('filter-price-any'),
+                                      label: 'Any',
+                                      selected: !filters.hasPriceRange,
+                                      onTap: () => tapped(change.setPriceRange),
+                                    ),
+                                    for (final int band in priceBands)
+                                      InsetChip(
+                                        key: Key('filter-price-$band'),
+                                        label: priceBandLabel(band),
+                                        selected:
+                                            (filters.minPrice ?? 0) == 0 && filters.maxPrice == maxPriceForBand(band),
+                                        onTap: () => tapped(() => change.setPriceRange(max: maxPriceForBand(band))),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: _sectionGap),
+                          section(
+                            'Major',
+                            InsetChipWrap(
+                              children: <Widget>[
+                                for (final String major in majors)
+                                  InsetChip(
+                                    key: Key('filter-major-$major'),
+                                    label: major,
+                                    selected: filters.majors.contains(major),
+                                    onTap: () => tapped(() => change.toggleMajor(major)),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        // The foot: "Cancel" puts the filters back as they were; the count button keeps them. Each as wide as its
+        // words, at the right.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppDesk.dialogPadding, AppSpace.s12, AppDesk.dialogPadding, AppSpace.s20),
+          child: SheetDialogButtons(
+            mainKey: const Key('filters-show'),
+            label: showListingsLabel(count),
+            onPressed: count.isNone ? null : () => Navigator.of(context).pop(true),
+            cancelKey: const Key('filters-cancel'),
+            onCancel: () => Navigator.of(context).maybePop(),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// The two price boxes, "From $" and "To $", in whole dollars. What is typed sets the range at once (so the count
 /// on the button follows); a chip below, or Reset, writes its range back into the boxes.
 class _PriceRange extends ConsumerStatefulWidget {
-  const _PriceRange({required this.keyboard});
+  const _PriceRange({required this.keyboard, this.compact = false});
 
   /// How tall the keyboard is right now (0 when it is down), so a box scrolls clear of it.
   final double keyboard;
+
+  /// True in the laptop's dialog: the boxes are a mouse's height (40), not a thumb's (56).
+  final bool compact;
 
   @override
   ConsumerState<_PriceRange> createState() => _PriceRangeState();
@@ -352,6 +673,7 @@ class _PriceRangeState extends ConsumerState<_PriceRange> {
                 spoken: 'Lowest price, in dollars',
                 error: backwards,
                 keyboard: widget.keyboard,
+                compact: widget.compact,
                 onChanged: _typed,
               ),
             ),
@@ -367,6 +689,7 @@ class _PriceRangeState extends ConsumerState<_PriceRange> {
                 spoken: 'Highest price, in dollars',
                 error: backwards,
                 keyboard: widget.keyboard,
+                compact: widget.compact,
                 onChanged: _typed,
               ),
             ),
@@ -391,6 +714,7 @@ class _PriceBox extends StatelessWidget {
     required this.error,
     required this.keyboard,
     required this.onChanged,
+    this.compact = false,
     super.key,
   });
 
@@ -401,16 +725,24 @@ class _PriceBox extends StatelessWidget {
   final double keyboard;
   final VoidCallback onChanged;
 
+  /// True in the laptop's dialog: 40 tall with the dashboards' smaller words and corner.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
+    final TextStyle words = compact ? AppType.subhead : AppType.body;
+    // 16 above and below the words makes the phone's 56; 10 makes the laptop's 40.
+    final double above = compact ? AppSpace.s8 + AppSpace.s2 : AppSpace.s16;
+    // An entry of its own for a screen reader, named: the name joins the box's own entry. (It used to say "text
+    // field" as well; two text fields never merge, so the name sat on an entry apart and the box itself went unnamed.)
     return Semantics(
+      container: true,
       label: spoken,
-      textField: true,
       child: CupertinoTextField(
         controller: controller,
         placeholder: placeholder,
-        placeholderStyle: AppType.body.copyWith(color: AppColors.inkTertiary),
-        style: AppType.body,
+        placeholderStyle: words.copyWith(color: AppColors.inkTertiary),
+        style: words,
         cursorColor: AppColors.brandBlue,
         keyboardType: TextInputType.number,
         inputFormatters: <TextInputFormatter>[
@@ -422,13 +754,13 @@ class _PriceBox extends StatelessWidget {
         // Keeps the box clear of the keyboard, which covers the bottom of the sheet.
         scrollPadding: EdgeInsets.only(bottom: keyboard + AppSpace.s24),
         prefix: Padding(
-          padding: const EdgeInsets.only(left: AppSpace.s16),
-          child: Text('\$', style: AppType.body.copyWith(color: AppColors.inkSecondary)),
+          padding: EdgeInsets.only(left: compact ? AppSpace.s12 : AppSpace.s16),
+          child: Text('\$', style: words.copyWith(color: AppColors.inkSecondary)),
         ),
-        padding: const EdgeInsets.fromLTRB(AppSpace.s4, AppSpace.s16, AppSpace.s16, AppSpace.s16),
+        padding: EdgeInsets.fromLTRB(AppSpace.s4, above, compact ? AppSpace.s12 : AppSpace.s16, above),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.field),
+          borderRadius: BorderRadius.circular(compact ? AppRadius.thumb : AppRadius.field),
           border: Border.all(
             color: error ? AppColors.danger : AppColors.fieldBorder,
             width: error ? AppGate.errorOutline : 1,

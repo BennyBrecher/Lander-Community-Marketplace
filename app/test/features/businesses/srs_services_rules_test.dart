@@ -85,7 +85,7 @@ void main() {
   group('create → review queue → approved → on the Hub (SRS 3.4)', () {
     test('a new service waits for review: on the owner\'s Account, never on the Hub or in search', () async {
       final ProviderContainer c = await _asYoni();
-      final Outcome made = _writes(c).create(_good);
+      final Outcome made = await _writes(c).create(_good);
       expect(made, isA<Succeeded>());
       final String id = (made as Succeeded).id!;
       final Business b = _byId(c, id);
@@ -107,7 +107,7 @@ void main() {
     test('college staff approve it: it goes on the Hub and in search at once, and its owner is a Business Owner',
         () async {
       final ProviderContainer c = await _asYoni();
-      final String id = (_writes(c).create(_good) as Succeeded).id!;
+      final String id = (await _writes(c).create(_good) as Succeeded).id!;
       _signInAs(c, demoStaffId);
       expect(_ids(c.read(reviewQueueProvider(null))), containsAllInOrder(<String>['b25', id]));
       expect(_writes(c).approve(id), isA<Succeeded>());
@@ -124,7 +124,7 @@ void main() {
     test('turning one down needs a reason; the owner sees it, and editing sends the service back for review',
         () async {
       final ProviderContainer c = await _asYoni();
-      final String id = (_writes(c).create(_good) as Succeeded).id!;
+      final String id = (await _writes(c).create(_good) as Succeeded).id!;
       _signInAs(c, demoStaffId);
       final Outcome empty = _writes(c).reject(id, '   ');
       expect(empty, isA<Invalid>());
@@ -138,7 +138,7 @@ void main() {
       expect(turnedDown.reviewNote, 'Please add your hours.');
       expect(_ids(c.read(myServicesProvider)), <String>[id]);
       expect(c.read(isBusinessOwnerProvider), isFalse);
-      expect(_writes(c).saveEdit(id, _good.copyWith(hours: 'Sun–Thu 8–10 pm')), isA<Succeeded>());
+      expect(await _writes(c).saveEdit(id, _good.copyWith(hours: 'Sun–Thu 8–10 pm')), isA<Succeeded>());
       final Business again = _byId(c, id);
       expect(again.status, BusinessStatus.waiting);
       expect(again.reviewNote, isNull);
@@ -151,7 +151,7 @@ void main() {
       expect(_writes(c).reject('b25', 'no'), isA<NotAllowed>());
       expect(_byId(c, 'b25').status, BusinessStatus.waiting);
       _signInAs(c, demoStaffId);
-      expect(_writes(c).create(_good), isA<NotAllowed>());
+      expect(await _writes(c).create(_good), isA<NotAllowed>());
     });
   });
 
@@ -198,7 +198,7 @@ void main() {
     /// Yoni's service, approved by staff, then Yoni signed in again.
     Future<(ProviderContainer, String)> approved({Map<String, Object> stored = const <String, Object>{}}) async {
       final ProviderContainer c = await _asYoni(stored: stored);
-      final String id = (_writes(c).create(_good) as Succeeded).id!;
+      final String id = (await _writes(c).create(_good) as Succeeded).id!;
       _signInAs(c, demoStaffId);
       expect(_writes(c).approve(id), isA<Succeeded>());
       _signInAs(c, demoStudentId);
@@ -208,7 +208,7 @@ void main() {
     test('an edit keeps the id, so the Hub, search and bookmarks all show the new words at once', () async {
       final (ProviderContainer c, String id) = await approved();
       c.read(bookmarkedBusinessIdsProvider.notifier).toggle(id);
-      expect(_writes(c).saveEdit(id, _good.copyWith(name: 'Fold Club')), isA<Succeeded>());
+      expect(await _writes(c).saveEdit(id, _good.copyWith(name: 'Fold Club')), isA<Succeeded>());
       expect(_byId(c, id).status, BusinessStatus.available, reason: 'an approved service is not reviewed again');
       expect(c.read(browsableBusinessesProvider).singleWhere((Business b) => b.id == id).name, 'Fold Club');
       expect(c.read(serviceSearchProvider('fold club')).single.name, 'Fold Club');
@@ -220,18 +220,18 @@ void main() {
     test('another student may neither edit nor delist it, and a bad edit is refused with the field\'s sentence',
         () async {
       final ProviderContainer c = await _asYoni();
-      expect(_writes(c).saveEdit('b01', _good), isA<NotAllowed>());
-      expect(_writes(c).delist('b01'), isA<NotAllowed>());
+      expect(await _writes(c).saveEdit('b01', _good), isA<NotAllowed>());
+      expect(await _writes(c).delist('b01'), isA<NotAllowed>());
       expect(_byId(c, 'b01').name, 'Fade Street');
       final (ProviderContainer mine, String id) = await approved();
-      final Outcome bad = _writes(mine).saveEdit(id, _good.copyWith(name: ''));
+      final Outcome bad = await _writes(mine).saveEdit(id, _good.copyWith(name: ''));
       expect((bad as Invalid).problems, <String, String>{'name': 'Give the service a name.'});
     });
 
     test('delisted: off the Hub, search and the owner\'s list; covered in bookmarks for 30 days; then gone', () async {
       final (ProviderContainer c, String id) = await approved();
       c.read(bookmarkedBusinessIdsProvider.notifier).toggle(id);
-      expect(_writes(c).delist(id), isA<Succeeded>());
+      expect(await _writes(c).delist(id), isA<Succeeded>());
       final Business gone = _byId(c, id);
       expect(gone.status, BusinessStatus.unlisted);
       expect(gone.unlistedAt, testNow);
@@ -244,8 +244,8 @@ void main() {
       expect(c.read(businessByIdProvider(id))?.status, BusinessStatus.unlisted);
       expect(gone.daysLeftInBookmarks(testNow), 30);
       expect(gone.daysLeftInBookmarks(testNow.add(const Duration(days: 29, hours: 12))), 1);
-      expect(_writes(c).delist(id), isA<NotAllowed>(), reason: 'already delisted');
-      expect(_writes(c).saveEdit(id, _good), isA<NotAllowed>(), reason: 'a delisted service cannot be edited');
+      expect(await _writes(c).delist(id), isA<NotAllowed>(), reason: 'already delisted');
+      expect(await _writes(c).saveEdit(id, _good), isA<NotAllowed>(), reason: 'a delisted service cannot be edited');
 
       // The demo clock jumps 31 days: gone from bookmarks without a trace, and nothing opens it.
       c.read(demoClockOffsetProvider.notifier).jumpAhead();
@@ -259,7 +259,7 @@ void main() {
         () async {
       final (ProviderContainer c, String id) = await approved();
       expect(_ids(c.read(serviceSearchProvider('laundry'))), <String>[id]);
-      expect(_writes(c).delist(id), isA<Succeeded>());
+      expect(await _writes(c).delist(id), isA<Succeeded>());
       expect(c.read(serviceSearchProvider('laundry')), isEmpty);
     });
   });
@@ -269,13 +269,13 @@ void main() {
       final ProviderContainer c = await _asYoni();
       c.read(demoConnectionProvider.notifier).choose(DemoConnection.none);
       final List<Outcome> outcomes = <Outcome>[
-        _writes(c).create(_good),
-        _writes(c).saveEdit('b01', _good),
-        _writes(c).delist('b01'),
+        await _writes(c).create(_good),
+        await _writes(c).saveEdit('b01', _good),
+        await _writes(c).delist('b01'),
       ];
       for (final Outcome o in outcomes) {
         expect(o, isA<Failed>());
-        expect((o as Failed).sentence('Not sent'), 'Not sent: no connection. Your entries are kept — try again.');
+        expect((o as Failed).sentence('Not sent'), 'Not sent: no connection. Your entries are kept. Try again.');
       }
       _signInAs(c, demoStaffId);
       expect(_writes(c).approve('b25'), isA<Failed>());

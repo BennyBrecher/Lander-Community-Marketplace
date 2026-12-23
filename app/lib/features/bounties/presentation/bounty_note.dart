@@ -11,7 +11,9 @@ import 'package:flutter/widgets.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/corkboard/cork_painters.dart';
 import '../../../core/widgets/corkboard/paper_sheet.dart';
+import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/main_button.dart';
+import '../../../core/widgets/student_desk.dart';
 import '../../../core/widgets/whole_word_text.dart';
 import '../data/bounty.dart';
 import 'bounty_board_layout.dart';
@@ -124,7 +126,16 @@ class BountyNoteCard extends StatelessWidget {
                   const SizedBox(height: AppSpace.s8 + AppSpace.s2),
                   Text(b.budgetWords, maxLines: 1, overflow: TextOverflow.ellipsis, style: budgetStyle),
                   const SizedBox(height: AppSpace.s2),
-                  Text('${b.ownerName} · $ago', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.caption),
+                  // The age is always whole ("16h ago"); a long name gives way first.
+                  Row(
+                    key: Key('bounty-note-who-${b.id}'),
+                    children: <Widget>[
+                      Flexible(
+                        child: Text(b.ownerName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.caption),
+                      ),
+                      Text(' · $ago', maxLines: 1, softWrap: false, style: AppType.caption),
+                    ],
+                  ),
                   const SizedBox(height: AppSpace.s2),
                   const Spacer(),
                   Text(
@@ -145,10 +156,55 @@ class BountyNoteCard extends StatelessWidget {
 }
 
 /// The masthead: the white paper at the top that says what the board is. It is not a button.
+///
+/// It is as tall as its words ([heightFor]) and never cuts one: on a 375-wide iPhone its sentence had lost its last
+/// word ("Tap one you can help…", 2026-12-22), because the paper's height was a fixed budget of lines.
 class BountyMasthead extends StatelessWidget {
   const BountyMasthead({required this.rect, super.key});
 
   final Rect rect;
+
+  static const String _kicker = 'THE BOUNTY BOARD';
+  static final TextStyle _kickerStyle = AppType.kicker.copyWith(color: AppColors.brandBlue);
+  static final TextStyle _sentenceStyle = AppType.subhead.copyWith(color: AppColors.inkSecondary);
+
+  // A phone is tapped; a laptop's note is clicked.
+  static String _sentence(BuildContext context) => 'Each note is something a student is looking for. '
+      '${StudentDesk.of(context) ? 'Click' : 'Tap'} one you can help with.';
+
+  /// The title. The no-break spaces keep "Ask for it." together on the second line, so "it." is never left alone on a
+  /// line of its own (seen on the simulator); where a line [inside] wide is too narrow for the three words together
+  /// (the largest text sizes), they are ordinary spaces, or a word would be broken in two.
+  static String _title(BuildContext context, double inside) {
+    const String held = 'Ask\u00A0for\u00A0it.';
+    return _measure(context, held, AppType.title1, double.infinity).width <= inside
+        ? "Can't find it? $held"
+        : "Can't find it? Ask for it.";
+  }
+
+  static Size _measure(BuildContext context, String words, TextStyle style, double room) {
+    final TextPainter painter = TextPainter(
+      text: TextSpan(text: words, style: DefaultTextStyle.of(context).style.merge(style)),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: room);
+    final Size size = painter.size;
+    painter.dispose();
+    return size;
+  }
+
+  /// How tall the paper must be, [width] wide, to show all its words.
+  static double heightFor(BuildContext context, double width) {
+    final double inside = width - 2 * AppSpace.s20;
+    return (2 * AppSpace.s20 +
+            _measure(context, _kicker, _kickerStyle, inside).height +
+            AppSpace.s8 +
+            _measure(context, _title(context, inside), AppType.title1, inside).height +
+            AppSpace.s4 +
+            AppSpace.s2 +
+            _measure(context, _sentence(context), _sentenceStyle, inside).height)
+        .ceilToDouble();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -156,6 +212,7 @@ class BountyMasthead extends StatelessWidget {
       rect: rect,
       child: RepaintBoundary(
         child: PaperSheet(
+          key: const Key('bounty-masthead'),
           colour: AppBoard.paperWhite,
           tilt: BountyBoardMetrics.mastheadTilt,
           child: Padding(
@@ -164,31 +221,14 @@ class BountyMasthead extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: <Widget>[
-                Text(
-                  'THE BOUNTY BOARD',
-                  style: AppType.kicker.copyWith(color: AppColors.brandBlue),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                Text(_kicker, style: _kickerStyle),
                 const SizedBox(height: AppSpace.s8),
                 Semantics(
                   header: true,
-                  // The no-break spaces keep "Ask for it." together on the second line, so "it." is never left
-                  // alone on a line of its own (seen on the simulator).
-                  child: const Text(
-                    "Can't find it? Ask\u00A0for\u00A0it.",
-                    style: AppType.title1,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  child: Text(_title(context, rect.width - 2 * AppSpace.s20), style: AppType.title1),
                 ),
                 const SizedBox(height: AppSpace.s4 + AppSpace.s2),
-                Text(
-                  'Each note is something a student is looking for. Tap one you can help with.',
-                  style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                Text(_sentence(context), style: _sentenceStyle),
               ],
             ),
           ),
@@ -198,13 +238,79 @@ class BountyMasthead extends StatelessWidget {
   }
 }
 
+/// A sentence on one of the board's papers that takes as many lines as the paper has room for, and only when even
+/// those are too few ends at a whole word ([WholeWordText]), never in the middle of one.
+class RoomyText extends StatelessWidget {
+  const RoomyText(this.text, {required this.style, super.key});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints room) {
+          final TextPainter line = TextPainter(
+            text: TextSpan(text: ' ', style: DefaultTextStyle.of(context).style.merge(style)),
+            textDirection: TextDirection.ltr,
+            textScaler: MediaQuery.textScalerOf(context),
+          );
+          final double lineHeight = line.preferredLineHeight;
+          line.dispose();
+          final int lines = room.maxHeight.isFinite ? (room.maxHeight / lineHeight).floor() : 99;
+          return WholeWordText(text, style: style, maxLines: lines < 1 ? 1 : lines);
+        },
+      );
+}
+
 /// The card that posts a request (SRS 3.7, Post A Bounty: "an obvious indicator to press which will bring a popup
 /// form onscreen"): white paper held by a flame pin, a title, one sentence, and the board's one main button.
+///
+/// On a laptop's board ([desk]) the card hangs beside the masthead and its button is as wide as its words, at the
+/// start of the line, drawn for a mouse.
 class PostRequestCard extends StatelessWidget {
-  const PostRequestCard({required this.rect, required this.onPost, super.key});
+  const PostRequestCard({required this.rect, required this.onPost, this.desk = false, super.key});
 
   final Rect rect;
   final VoidCallback onPost;
+  final bool desk;
+
+  static const String _sentence =
+      "Post what you need and what you'd pay. Students who can help will message you.";
+  static const String _title = 'Looking for something?';
+  static const String _action = "Post what you're looking for";
+  static const double _buttonHeight = 52;
+
+  /// Three are needed only at 200 % on a 320-wide screen.
+  static const int _titleLines = 3;
+
+  /// How tall a phone's card [width] wide must be to show all of its words and its button, whose words take two lines
+  /// at a large text size (at 200 % on a 375-wide phone the button ran 8 points past the card, and the sentence had no
+  /// room at all: found 2026-12-21). At the usual sizes the card's own height is more than this.
+  static double heightFor(BuildContext context, double width) {
+    final TextStyle base = DefaultTextStyle.of(context).style;
+    final double inside = width - 2 * AppSpace.s20;
+    double tall(String words, TextStyle style, double room, {int? lines}) {
+      final TextPainter painter = TextPainter(
+        text: TextSpan(text: words, style: base.merge(style)),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: lines,
+      )..layout(maxWidth: room);
+      final double height = painter.height;
+      painter.dispose();
+      return height;
+    }
+
+    final double button = tall(_action, AppType.headline, inside - 2 * AppSpace.s12) + 2 * AppSpace.s12;
+    return (BountyBoardMetrics.clearBand +
+            tall(_title, AppType.title3, inside, lines: _titleLines) +
+            AppSpace.s4 +
+            tall(_sentence, AppType.subhead, inside) +
+            AppSpace.s16 +
+            (button < _buttonHeight ? _buttonHeight : button) +
+            AppSpace.s20)
+        .ceilToDouble();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -219,21 +325,39 @@ class PostRequestCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const Text('Looking for something?', style: AppType.title3, maxLines: 2, overflow: TextOverflow.ellipsis),
+              const Text(_title, style: AppType.title3, maxLines: _titleLines, overflow: TextOverflow.ellipsis),
               const SizedBox(height: AppSpace.s4),
-              Text(
-                "Post what you need and what you'd pay. Students who can help will message you.",
-                style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+              Expanded(
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: RoomyText(
+                    _sentence,
+                    style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
+                  ),
+                ),
               ),
-              const Spacer(),
-              MainButton(
-                key: const Key('bounty-post'),
-                label: "Post what you're looking for",
-                height: 52,
-                onPressed: onPost,
-              ),
+              if (desk)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: DeskButton(
+                    key: const Key('bounty-post'),
+                    label: _action,
+                    icon: AppIcons.add,
+                    kind: DeskButtonKind.filled,
+                    height: DeskButton.dialogHeight,
+                    onTap: onPost,
+                  ),
+                )
+              else
+                MainButton(
+                  key: const Key('bounty-post'),
+                  label: _action,
+                  height: _buttonHeight,
+                  // Half the usual room each side of the words, so they stay on one line on a 375-wide phone. (The
+                  // words are in the middle of a button as wide as the card, so a wider phone looks the same.)
+                  sidePadding: AppSpace.s12,
+                  onPressed: onPost,
+                ),
             ],
           ),
         ),

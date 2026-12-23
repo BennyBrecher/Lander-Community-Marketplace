@@ -159,7 +159,7 @@ void main() {
       await tester.pump(messageSendLatency);
       final Outcome failed = await first.outcome;
       expect(failed, isA<Failed>());
-      expect((failed as Failed).sentence('Not sent'), 'Not sent: no connection. Your entries are kept — try again.');
+      expect((failed as Failed).sentence('Not sent'), 'Not sent: no connection. Your entries are kept. Try again.');
       final ChatMessage kept = _copy(c, demoStudentId, first.conversationId!)!.messages.single;
       expect(kept.status, MessageStatus.failed);
       expect(kept.failure, FailureReason.noConnection);
@@ -317,6 +317,37 @@ void main() {
       final Conversation fresh = _copy(c, demoStudentId, id)!;
       expect(fresh.messages.map((ChatMessage m) => m.text), <String>['Me again']);
       expect(_copy(c, 's1', id)!.messages, hasLength(2));
+    });
+  });
+
+  // Found 2026-12-17: sent with the connection off ("Not sent"), then the same words sent again from "Message seller"
+  // once it was back: the chat held the words twice, and Try again on the first sent them a second time.
+  group('the same words sent again while a not-sent copy waits', () {
+    testRules('the waiting copy is the one sent: one bubble, Sent', (
+      WidgetTester tester,
+      ProviderContainer c,
+      _,
+    ) async {
+      c.read(simulatedStudentsProvider.notifier).set(on: false);
+      c.read(demoConnectionProvider.notifier).choose(DemoConnection.none);
+      expect(await _sendToMoshe(tester, c, 'Is it still for sale?'), isA<Failed>());
+      c.read(demoConnectionProvider.notifier).choose(DemoConnection.normal);
+      final SendAttempt again =
+          _writes(c).send(peerId: 's1', peerName: 'Moshe Kaplowitz', subject: _lamp, text: '  Is it still for sale? ');
+      await tester.pump(messageSendLatency);
+      final String id = ((await again.outcome) as Succeeded).id!;
+      final List<ChatMessage> mine = _copy(c, demoStudentId, id)!.messages;
+      expect(mine.map((ChatMessage m) => m.text), <String>['Is it still for sale?']);
+      expect(mine.single.status, MessageStatus.sent);
+      expect(_copy(c, 's1', id)!.messages, hasLength(1), reason: 'Moshe got it once');
+
+      // Other words are a new message, as before.
+      c.read(demoConnectionProvider.notifier).choose(DemoConnection.none);
+      expect(await _sendToMoshe(tester, c, 'Hello?'), isA<Failed>());
+      c.read(demoConnectionProvider.notifier).choose(DemoConnection.normal);
+      expect(await _sendToMoshe(tester, c, 'Hello??'), isA<Succeeded>());
+      expect(_copy(c, demoStudentId, id)!.messages.map((ChatMessage m) => m.status),
+          <MessageStatus>[MessageStatus.sent, MessageStatus.failed, MessageStatus.sent]);
     });
   });
 

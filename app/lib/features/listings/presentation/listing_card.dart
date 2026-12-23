@@ -12,14 +12,22 @@
 // An auction's picture carries a tag naming the format and the time left, "Auction · 2h 14m" (SRS 4.1.2: a result
 // shows its price or sale format). A listing its seller deleted only ever shows in bookmarks, and there its picture
 // is covered by a veil reading "Item No Longer Available" (SRS 3.2).
+//
+// In the students' laptop frame a card is as wide as its column of the grid, and its picture grows with it, keeping
+// its shape ([ListingCard.width] with [ListingCard.tileHeight]); the mouse over a card shows the pointing hand. There
+// the title always takes its two lines' room, so the prices of a line of cards sit on one level, and a book cover
+// stands at the start of its column, as tall as the other cards' pictures ([ListingCard.deskTileHeight]).
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/util/words.dart' show spokenJoin;
 import '../../../core/widgets/badge.dart';
+import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/price_tag.dart';
+import '../../../core/widgets/student_desk.dart';
 import '../../../core/widgets/whole_word_text.dart';
 import '../data/category_catalog.dart';
 import '../data/category_providers.dart';
@@ -40,6 +48,7 @@ class ListingCard extends ConsumerWidget {
     this.stockIndex,
     this.showCategory = true,
     this.width,
+    this.tileHeight,
     this.priceWords,
     this.showSave = true,
     super.key,
@@ -47,6 +56,11 @@ class ListingCard extends ConsumerWidget {
 
   final Listing listing;
   final CardShape shape;
+
+  /// How tall to draw the picture. Null = the shape's own height. A laptop's grid, whose cards are as wide as their
+  /// column, passes [tileHeightAt] so the picture keeps its shape. (A ticket's picture is its fixed square: it
+  /// takes no height.)
+  final double? tileHeight;
 
   /// Words to show where the price goes, in grey, when there is no price yet. Only the post form's preview
   /// uses it ("Price"), so an unfinished listing is not shown as "Free".
@@ -86,19 +100,44 @@ class ListingCard extends ConsumerWidget {
   /// whole number of points: at 130 % a 25-point line is 32.5 by arithmetic but takes 33, so a card added up
   /// without rounding came out 0.8 short and its price overflowed (found by the SRS slice-1 tab-label test,
   /// 2026-10-25). At 100 % and 200 % every line is already whole, so nothing moves there.
-  static double heightOf(CardShape shape, TextScaler scaler) {
+  ///
+  /// [tileHeight] is the picture's height when it is not the shape's own ([ListingCard.tileHeight]).
+  static double heightOf(CardShape shape, TextScaler scaler, {double? tileHeight}) {
     double text(double points) => scaler.scale(points);
     double line(double points) => scaler.scale(points).ceilToDouble();
+    final double tile = tileHeight ?? ownTileHeight(shape);
     return switch (shape) {
-      CardShape.feature =>
-        AppCards.featureTileHeight + AppCards.tileToText + text(14) + 4 + 2 * line(25) + 4 + line(24),
-      CardShape.standard =>
-        AppCards.standardTileHeight + AppCards.tileToText + text(14) + 2 + 2 * line(20) + 4 + line(22),
-      CardShape.grid => AppCards.gridTileHeight + AppCards.tileToText + text(14) + 2 + 2 * line(20) + 4 + line(22),
+      CardShape.feature => tile + AppCards.tileToText + text(14) + 4 + 2 * line(25) + 4 + line(24),
+      CardShape.standard => tile + AppCards.tileToText + text(14) + 2 + 2 * line(20) + 4 + line(22),
+      CardShape.grid => tile + AppCards.tileToText + text(14) + 2 + 2 * line(20) + 4 + line(22),
       CardShape.ticket => _ticketHeight(scaler),
-      CardShape.shelf => AppCards.shelfCoverHeight + AppCards.tileToText + text(14) + 2 + line(22) + line(18),
+      CardShape.shelf => tile + AppCards.tileToText + text(14) + 2 + line(22) + line(18),
     };
   }
+
+  /// How tall the picture of a card of [shape] is at the shape's own width.
+  static double ownTileHeight(CardShape shape) => switch (shape) {
+    CardShape.feature => AppCards.featureTileHeight,
+    CardShape.standard => AppCards.standardTileHeight,
+    CardShape.grid => AppCards.gridTileHeight,
+    CardShape.ticket => AppCards.ticketHeight,
+    CardShape.shelf => AppCards.shelfCoverHeight,
+  };
+
+  /// How tall the picture of a card of [shape] is when the card is [width] wide, keeping the picture's shape.
+  /// (A whole number of points, so a card's parts still add up exactly.)
+  static double tileHeightAt(CardShape shape, double width) =>
+      (ownTileHeight(shape) * width / widthOf(shape)).floorToDouble();
+
+  /// THE LAPTOP'S ONE CARD SIZE. How tall the picture of any card [width] wide is in the students' laptop frame:
+  /// the grid card's shape, whatever the row. Home's sections, the search results, a row opened in full and
+  /// Bookmarks all lay their cards out in the same columns ([ListingGrid.deskLeastWidth]) with pictures this tall,
+  /// so a card is one size on every page. (A ticket is not a picture card: it keeps its own shape.)
+  static double deskTileHeight(double width) => tileHeightAt(CardShape.grid, width);
+
+  /// How wide a book cover [height] tall stands (the shelf's own shape).
+  static double shelfCoverWidthAt(double height) =>
+      (AppCards.shelfWidth * height / AppCards.shelfCoverHeight).floorToDouble();
 
   static double _ticketHeight(TextScaler scaler) {
     final double words = scaler.scale(14) + scaler.scale(28) + 4 + scaler.scale(20) + 2 + scaler.scale(18);
@@ -122,10 +161,20 @@ class ListingCard extends ConsumerWidget {
 
     final Widget body = switch (shape) {
       CardShape.ticket => _Ticket(listing: listing, stock: _stock, source: source, now: now, left: left),
-      CardShape.shelf => _Shelf(listing: listing, source: source, live: live, left: left),
+      CardShape.shelf => _Shelf(
+        listing: listing,
+        source: source,
+        live: live,
+        left: left,
+        coverHeight: tileHeight ?? AppCards.shelfCoverHeight,
+        // In a laptop's column the cover keeps a book's shape and stands at the start of the column; on the phone
+        // the card is exactly as wide as its cover.
+        coverWidth: StudentDesk.of(context) && tileHeight != null ? shelfCoverWidthAt(tileHeight!) : null,
+      ),
       CardShape.feature || CardShape.standard || CardShape.grid => _Stacked(
         listing: listing,
         shape: shape,
+        tileHeight: tileHeight ?? ownTileHeight(shape),
         stock: _stock,
         source: source,
         showCategory: showCategory,
@@ -140,7 +189,7 @@ class ListingCard extends ConsumerWidget {
     return SizedBox(
       key: Key('card-$source-${listing.id}'),
       width: width ?? widthOf(shape),
-      height: heightOf(shape, scaler),
+      height: heightOf(shape, scaler, tileHeight: tileHeight),
       child: Stack(
         children: <Widget>[
           Positioned.fill(
@@ -167,7 +216,11 @@ class ListingCard extends ConsumerWidget {
       // ticket's top-right corner instead, on the white.
       CardShape.ticket => Positioned(top: inset, right: inset, child: disc),
       // A book cover is lettered right up to its corner, so the disc sits beside the words under it.
-      CardShape.shelf => Positioned(right: 0, top: AppCards.shelfCoverHeight + AppCards.tileToText, child: disc),
+      CardShape.shelf => Positioned(
+        right: 0,
+        top: (tileHeight ?? AppCards.shelfCoverHeight) + AppCards.tileToText,
+        child: disc,
+      ),
       CardShape.feature || CardShape.standard || CardShape.grid => Positioned(top: inset, right: inset, child: disc),
     };
   }
@@ -190,7 +243,8 @@ class ListingCard extends ConsumerWidget {
         price,
       '${catalog.shownNameOf(listing.categorySlug)}, ${listing.condition.label}',
     ];
-    return '${parts.join('. ')}.';
+    // No "." added after a part that already ends a sentence (round 4 R14).
+    return spokenJoin(parts, closed: true);
   }
 }
 
@@ -216,31 +270,35 @@ class _PressableState extends State<_Pressable> {
   @override
   Widget build(BuildContext context) {
     final bool still = MediaQuery.disableAnimationsOf(context);
+    final Widget card = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onTap,
+      onTapDown: (_) => _set(true),
+      onTapUp: (_) => _set(false),
+      onTapCancel: () => _set(false),
+      child: AnimatedScale(
+        scale: _down && !still ? 0.97 : 1,
+        duration: AppMotion.press,
+        curve: AppMotion.pressCurve,
+        // A stop for the Tab key, opened by Enter and Space, with the ring round the card while the keyboard is on
+        // it (2026-12-17: cards answered taps only). Nothing shows without a keyboard.
+        child: KeyboardReach(onPressed: widget.onTap, ringRadius: AppRadius.tile, child: widget.child),
+      ),
+    );
     return Semantics(
       button: true,
       label: widget.label,
       excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        onTapDown: (_) => _set(true),
-        onTapUp: (_) => _set(false),
-        onTapCancel: () => _set(false),
-        child: AnimatedScale(
-          scale: _down && !still ? 0.97 : 1,
-          duration: AppMotion.press,
-          curve: AppMotion.pressCurve,
-          child: widget.child,
-        ),
-      ),
+      // In the laptop's frame the mouse shows the pointing hand over a card, as over anything that opens.
+      child: StudentDesk.of(context) ? MouseRegion(cursor: SystemMouseCursors.click, child: card) : card,
     );
   }
 }
 
 /// The small line of capitals on a card: "ELECTRONICS · LIKE NEW". When that is too long for the card it is
 /// NOT cut: the card shows the next shorter choice in [choices] that fits whole. Only when not even the shortest
-/// fits (a long category name on a narrow card: "TEXTBOOKS & COURSE MATERIALS") does it end in "…", so it never
-/// stops in the middle of a letter at the card's edge.
+/// fits (a long category name on a narrow card: "TEXTBOOKS & COURSE MATERIALS") does it end in "…", after a whole
+/// word, so it never stops in the middle of a word at the card's edge.
 class _FittedKicker extends StatelessWidget {
   const _FittedKicker({required this.choices});
 
@@ -269,6 +327,17 @@ class _FittedKicker extends StatelessWidget {
             whole = true;
             break;
           }
+        }
+        // Nothing fits whole: the shortest choice ends after its last whole word that fits, with "…" ("TEXTBOOKS &
+        // COURSE…"), never inside a word ("TEXTBOOKS & COURSE MAT…").
+        if (!whole) {
+          shown = WholeWordText.fit(
+            shown,
+            style: style,
+            maxLines: 1,
+            maxWidth: constraints.maxWidth,
+            textScaler: scaler,
+          );
         }
         return Text(
           shown,
@@ -306,6 +375,7 @@ class _Stacked extends StatelessWidget {
   const _Stacked({
     required this.listing,
     required this.shape,
+    required this.tileHeight,
     required this.stock,
     required this.source,
     required this.showCategory,
@@ -318,6 +388,7 @@ class _Stacked extends StatelessWidget {
 
   final Listing listing;
   final CardShape shape;
+  final double tileHeight;
   final int stock;
   final String source;
   final bool showCategory;
@@ -331,11 +402,6 @@ class _Stacked extends StatelessWidget {
   Widget build(BuildContext context) {
     final TextScaler scaler = MediaQuery.textScalerOf(context);
     final bool feature = shape == CardShape.feature;
-    final double tileHeight = switch (shape) {
-      CardShape.feature => AppCards.featureTileHeight,
-      CardShape.grid => AppCards.gridTileHeight,
-      _ => AppCards.standardTileHeight,
-    };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -378,8 +444,22 @@ class _Stacked extends StatelessWidget {
         ),
         SizedBox(height: feature ? 4 : 2),
         // The title takes one line or two; the price follows straight after it. (The card keeps room for two
-        // lines, so every card in a row is the same height.)
-        WholeWordText(cardTitle(listing), maxLines: 2, style: feature ? AppType.title3 : AppType.subheadStrong),
+        // lines, so every card in a row is the same height.) In the laptop's frame the title always takes the two
+        // lines' room, so the prices of a line of cards sit on one level.
+        if (StudentDesk.of(context))
+          SizedBox(
+            height: 2 * scaler.scale(feature ? 25 : 20).ceilToDouble(),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: WholeWordText(
+                cardTitle(listing),
+                maxLines: 2,
+                style: feature ? AppType.title3 : AppType.subheadStrong,
+              ),
+            ),
+          )
+        else
+          WholeWordText(cardTitle(listing), maxLines: 2, style: feature ? AppType.title3 : AppType.subheadStrong),
         const SizedBox(height: 4),
         if (priceWords != null)
           Text(
@@ -520,12 +600,23 @@ class TimeBar extends StatelessWidget {
 
 /// The shelf: a textbook's cover standing on its own, with its course code, price and condition under it.
 class _Shelf extends StatelessWidget {
-  const _Shelf({required this.listing, required this.source, required this.live, required this.left});
+  const _Shelf({
+    required this.listing,
+    required this.source,
+    required this.live,
+    required this.left,
+    required this.coverHeight,
+    this.coverWidth,
+  });
 
   final Listing listing;
   final String source;
   final bool live;
   final Duration left;
+  final double coverHeight;
+
+  /// How wide the cover stands, at the start of the card. Null = as wide as the card.
+  final double? coverWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -535,7 +626,8 @@ class _Shelf extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         SizedBox(
-          height: AppCards.shelfCoverHeight,
+          height: coverHeight,
+          width: coverWidth,
           child: Stack(
             children: <Widget>[
               Positioned.fill(

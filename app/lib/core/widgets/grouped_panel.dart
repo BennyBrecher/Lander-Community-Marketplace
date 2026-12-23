@@ -1,5 +1,7 @@
 // A "grouped panel": a small label in capitals, then a white rounded box holding related rows. It is how every
 // form and settings-style page in LCM is laid out (the post form, Account, Settings). Spec 4.7.
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import '../theme/app_tokens.dart';
@@ -84,12 +86,28 @@ class PanelDivider extends StatelessWidget {
 ///
 /// At large text sizes (above [AppType.stackRowsAbove]) the value moves under its label, so a long value such as
 /// an email address gets the row's whole width instead of being broken into short pieces down one side.
+///
+/// With [wholeLines] each line of the value (its lines are split by "\n"; a no-break space holds a line's words
+/// together) keeps to one line: the label gives way, down to the room the value's widest line leaves it.
 class FactRow extends StatelessWidget {
-  const FactRow({required this.label, required this.value, this.icon, super.key});
+  const FactRow({required this.label, required this.value, this.icon, this.wholeLines = false, super.key});
 
   final String label;
   final String value;
   final IconData? icon;
+  final bool wholeLines;
+
+  /// How wide the widest line of [value] is drawn.
+  double _widestLine(BuildContext context) {
+    final TextPainter painter = TextPainter(
+      text: TextSpan(text: value, style: DefaultTextStyle.of(context).style.merge(AppType.subheadStrong)),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final double widest = painter.width.ceilToDouble();
+    painter.dispose();
+    return widest;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -109,7 +127,14 @@ class FactRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 // The label keeps its own width, but never more than half the row, so the value always has room.
-                ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth / 2), child: labelText),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: wholeLines
+                        ? math.max(0, math.min(box.maxWidth / 2, box.maxWidth - AppSpace.s16 - _widestLine(context)))
+                        : box.maxWidth / 2,
+                  ),
+                  child: labelText,
+                ),
                 const SizedBox(width: AppSpace.s16),
                 Expanded(child: Text(value, textAlign: TextAlign.end, style: AppType.subheadStrong)),
               ],

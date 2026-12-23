@@ -13,6 +13,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../theme/app_tokens.dart';
+import 'dashboard/dashboard_desktop_parts.dart';
 import 'haptics.dart';
 
 class BookmarkDisc extends ConsumerStatefulWidget {
@@ -99,15 +100,20 @@ class _BookmarkDiscState extends ConsumerState<BookmarkDisc> with SingleTickerPr
           child: Center(
             child: ScaleTransition(
               scale: _popScale.animate(_pop),
-              child: AnimatedContainer(
-                duration: AppMotion.press,
-                width: widget.size,
-                height: widget.size,
-                decoration: ShapeDecoration(color: fill, shape: const CircleBorder()),
-                child: Icon(
-                  on ? AppIcons.savedOn : AppIcons.savedOff,
-                  size: AppMetrics.discIcon,
-                  color: on ? AppColors.brandBlueDeep : AppColors.ink,
+              // A stop for the Tab key, pressed by Enter and Space, with the ring round the disc while the keyboard
+              // is on it (2026-12-17: it answered taps only). Nothing shows without a keyboard.
+              child: KeyboardReach(
+                onPressed: _tap,
+                child: AnimatedContainer(
+                  duration: AppMotion.press,
+                  width: widget.size,
+                  height: widget.size,
+                  decoration: ShapeDecoration(color: fill, shape: const CircleBorder()),
+                  child: Icon(
+                    on ? AppIcons.savedOn : AppIcons.savedOff,
+                    size: AppMetrics.discIcon,
+                    color: on ? AppColors.brandBlueDeep : AppColors.ink,
+                  ),
                 ),
               ),
             ),

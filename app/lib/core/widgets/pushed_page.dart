@@ -1,5 +1,10 @@
 // The frame for a page that slides in OVER the tabs (Account, Settings, and later a listing's own page or the
 // post form): a back button top-left, the title in a glass pill, no tab bar. Spec 4.0.
+//
+// Inside the students' laptop frame (a laptop-width window, beside the rail: core/router/student_frame.dart) the same
+// page is drawn as a desk page instead (student_desk.dart): a back control and the title on a bar at the top of the
+// room, and the same slivers under it, no wider than [deskWidth] and in the middle. A screen built on PushedPage
+// needs no change to be in the frame.
 import 'package:flutter/widgets.dart';
 
 import '../glass/glass.dart';
@@ -7,6 +12,8 @@ import '../glass/lcm_glass.dart';
 import '../router/leave_page.dart';
 import '../theme/app_tokens.dart';
 import 'chrome_backing.dart';
+import 'dashboard/dashboard_layout.dart';
+import 'student_desk.dart';
 
 class PushedPage extends StatelessWidget {
   const PushedPage({
@@ -16,10 +23,34 @@ class PushedPage extends StatelessWidget {
     this.leading,
     this.scheme = GlassScheme.light,
     this.controller,
+    this.deskWidth = AppDesk.maxContent,
+    this.deskTitle,
+    this.deskActions,
+    this.deskInset = true,
+    this.laptopWidth,
     super.key,
   });
 
   final String title;
+
+  /// In the students' laptop frame only: the widest the content grows. A page of reading (a list of settings, a
+  /// form) passes [AppDesk.readingWidth], or its own.
+  final double deskWidth;
+
+  /// In the students' laptop frame only: the title on the bar, when the phone's is shortened to fit its pill.
+  final String? deskTitle;
+
+  /// In the students' laptop frame only: what goes at the bar's right end in place of [trailing], drawn for a mouse.
+  final List<Widget>? deskActions;
+
+  /// In the students' laptop frame only: false when the slivers are laid out for the laptop and bring no phone
+  /// margin of their own (see [StudentDeskPage.inset]).
+  final bool deskInset;
+
+  /// Outside the students' frame (an admin's pages), in a window as wide as a laptop's: the widest the content grows,
+  /// in the middle under the title, so a phone page is not stretched across the window with its switches far from
+  /// their words (2026-12-17). Null: the content runs the window's width, as on a phone.
+  final double? laptopWidth;
 
   /// The page's content, as slivers (see [TabPage.slivers]).
   final List<Widget> slivers;
@@ -39,8 +70,25 @@ class PushedPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (StudentDesk.of(context)) {
+      final Widget? trailing = this.trailing;
+      return StudentDeskPage(
+        title: deskTitle ?? title,
+        back: true,
+        lead: leading,
+        actions: deskActions ?? <Widget>[?trailing],
+        slivers: slivers,
+        maxWidth: deskWidth,
+        inset: deskInset,
+        scheme: scheme,
+        controller: controller,
+      );
+    }
     final EdgeInsets safe = MediaQuery.paddingOf(context);
     final bool light = scheme == GlassScheme.light;
+    final double? most = laptopWidth;
+    final double width = MediaQuery.sizeOf(context).width;
+    final double side = most != null && isDesktopWidth(context) && width > most ? (width - most) / 2 : 0;
     return GlassSchemeScope(
       scheme: scheme,
       child: GlassScaffold(
@@ -73,7 +121,8 @@ class PushedPage extends StatelessWidget {
           slivers: <Widget>[
             // Content starts just past the soft edge, so at rest nothing is dimmed: 138 on the reference phone.
             SliverPadding(padding: EdgeInsets.only(top: headerBottom(context) + AppMetrics.chromeFade)),
-            ...slivers,
+            for (final Widget sliver in slivers)
+              if (side > 0) SliverPadding(padding: EdgeInsets.symmetric(horizontal: side), sliver: sliver) else sliver,
             SliverPadding(padding: EdgeInsets.only(bottom: safe.bottom + AppSpace.s40)),
           ],
         ),

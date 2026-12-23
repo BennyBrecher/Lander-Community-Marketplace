@@ -19,6 +19,7 @@ import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/dashboard/dashboard_parts.dart';
 import '../../../core/widgets/dashboard/dashboard_sheets.dart';
+import '../../../core/widgets/discard_changes.dart';
 import '../../../core/widgets/error_line.dart';
 import '../../../core/widgets/form_parts.dart';
 import '../../../core/widgets/haptics.dart';
@@ -52,8 +53,8 @@ Future<bool> showRateSellerSheet(
       ? await showDeskDialog<bool>(context, builder: sheet)
       : await showLcmGlassSheet<bool>(
           context: context,
-          // At about its content's height, measured before it opens.
-          halfHeight: RateSellerSheet.restingHeight(context, sellerName: sellerName, mine: mine),
+          // At its content's height, measured before it opens, ending one margin under Cancel as the confirm sheets do.
+          panelHeight: RateSellerSheet.fittedHeight(context, sellerName: sellerName, mine: mine),
           maxWidth: dashSheetMaxOuterWidth,
           // Up to its full height while the keyboard is up, so the box and the buttons have room above it.
           riseWithKeyboard: true,
@@ -73,9 +74,10 @@ class RateSellerSheet extends ConsumerStatefulWidget {
   static String titleFor(String sellerName, {required bool replaces}) =>
       replaces ? 'Change your rating of $sellerName' : 'Rate $sellerName';
 
-  /// The height the sheet rests at on a phone: its content's height, part by part ([SheetMeasure]), as [build] lays
-  /// it out when it opens, with the buyer's earlier words in the box when they rated this seller before.
-  static double restingHeight(BuildContext context, {required String sellerName, MyRatingOfSeller? mine}) {
+  /// The height of the sheet's panel on a phone: its content's height, part by part ([SheetMeasure]), as [build] lays
+  /// it out when it opens, with the buyer's earlier words in the box when they rated this seller before, ending one
+  /// margin under "Cancel" as the confirm sheets do.
+  static double fittedHeight(BuildContext context, {required String sellerName, MyRatingOfSeller? mine}) {
     final bool replaces = mine != null;
     final SheetMeasure m =
         SheetMeasure(context, maxOuterWidth: dashSheetMaxOuterWidth, maxWordsWidth: dashSheetMaxWidth);
@@ -99,7 +101,7 @@ class RateSellerSheet extends ConsumerStatefulWidget {
         AppSpace.s16 +
         m.buttons +
         AppSpace.s24;
-    return m.restingHeight(content);
+    return m.fittedHeight(content);
   }
 
   /// How many lines tall the box is before anything is typed.
@@ -135,6 +137,14 @@ class _RateSellerSheetState extends ConsumerState<RateSellerSheet> {
   void dispose() {
     _text.dispose();
     super.dispose();
+  }
+
+  /// "Cancel": with words typed that differ from what the box opened with, asks "Discard changes?" first, as the
+  /// forms do (core/widgets/discard_changes.dart); stars alone close without a question.
+  Future<void> _cancel() async {
+    final bool typed = _text.text.trim() != (widget.mine?.body ?? '').trim();
+    if (typed && !await askDiscardChanges(context)) return;
+    if (mounted) Navigator.of(context).pop(false);
   }
 
   int get _length => ratingTextLength(_text.text);
@@ -301,7 +311,7 @@ class _RateSellerSheetState extends ConsumerState<RateSellerSheet> {
                 label: _waiting ? 'Saving…' : (problem != null && _canRetry ? 'Try again' : 'Save'),
                 onPressed: _ready ? () => unawaited(_save()) : null,
                 cancelKey: const Key('seller-rate-cancel'),
-                onCancel: () => Navigator.of(context).pop(false),
+                onCancel: () => unawaited(_cancel()),
               ),
             ],
           ),

@@ -9,6 +9,7 @@ import 'package:lcm/features/listings/data/photo_picker.dart';
 import 'package:lcm/features/listings/presentation/filters_sheet.dart';
 
 import '../../support/pump_app.dart';
+import '../../support/real_font.dart';
 import 'listing_photo_test.dart' show FakePhotoPicker, testPhotoBytes;
 import 'post_listing_test.dart' show openForm;
 
@@ -43,37 +44,6 @@ void main() {
     }
   });
 
-  testOnPhone('the preview stays one line once there is a title and a photo, so the first screen does not change', (
-    WidgetTester tester,
-  ) async {
-    final FakePhotoPicker picker = FakePhotoPicker(ListingPhoto(testPhotoBytes, name: 'IMG_0007.png'));
-    await pumpApp(tester, signedIn: true, overrides: [photoPickerProvider.overrideWithValue(picker)]);
-    await tester.tap(find.byKey(const Key('shell-account')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('account-post')));
-    await tester.pumpAndSettle();
-    final Finder preview = find.byKey(const Key('post-preview'));
-    expect(tester.getSize(preview).height, lessThan(AppCards.standardTileHeight));
-    expect(find.descendant(of: preview, matching: find.text('Your title')), findsOneWidget);
-    // Where the Title box and the first Condition chip sit before anything is filled in.
-    final double titleTop = tester.getRect(find.byKey(const Key('post-title'))).top;
-    final double conditionTop = tester.getRect(find.byKey(const Key('post-condition-newItem'))).top;
-
-    await tester.enterText(find.byKey(const Key('post-title')), 'Desk lamp');
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('post-photo-add')));
-    await tester.pumpAndSettle();
-    // Still one line (review round 3: it used to grow into the full card and push Condition under the Post bar),
-    // now with the title typed, the photo, and Change and Remove in place of Photo.
-    expect(tester.getSize(preview).height, lessThan(AppCards.standardTileHeight));
-    expect(find.descendant(of: preview, matching: find.text('Desk lamp')), findsOneWidget);
-    expect(find.byKey(const Key('post-photo-change')), findsOneWidget);
-    expect(find.byKey(const Key('post-photo-remove')), findsOneWidget);
-    // Nothing below the preview moved: the form's first screen is the same with a photo as without one.
-    expect(tester.getRect(find.byKey(const Key('post-title'))).top, titleTop);
-    expect(tester.getRect(find.byKey(const Key('post-condition-newItem'))).top, conditionTop);
-  });
-
   testOnPhone('the filters sheet rests with every heading on show above one whole row, and nothing half-hidden', (
     WidgetTester tester,
   ) async {
@@ -106,5 +76,42 @@ void main() {
     // Best match, and the price section its two boxes; the sheet now rests after the Category chips, and Price and
     // Format are one short scroll away.)
     expect(headingsOnShow, greaterThanOrEqualTo(2));
+  });
+
+  // Last, in Roboto (support/real_font.dart): which line the photo buttons take depends on how wide their words are,
+  // and the stand-in letters are twice as wide as a phone's. (The tests above count rows in the stand-in font.)
+  group('in a real font', () {
+    setUpAll(loadRealFontOnPhone);
+
+    testOnPhone('the preview stays one line once there is a title and a photo, so the first screen does not change', (
+      WidgetTester tester,
+    ) async {
+      final FakePhotoPicker picker = FakePhotoPicker(ListingPhoto(testPhotoBytes, name: 'IMG_0007.png'));
+      await pumpApp(tester, signedIn: true, overrides: [photoPickerProvider.overrideWithValue(picker)]);
+      await tester.tap(find.byKey(const Key('shell-account')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('account-post')));
+      await tester.pumpAndSettle();
+      final Finder preview = find.byKey(const Key('post-preview'));
+      expect(tester.getSize(preview).height, lessThan(AppCards.standardTileHeight));
+      expect(find.descendant(of: preview, matching: find.text('Your title')), findsOneWidget);
+      // Where the Title box and the first Condition chip sit before anything is filled in.
+      final double titleTop = tester.getRect(find.byKey(const Key('post-title'))).top;
+      final double conditionTop = tester.getRect(find.byKey(const Key('post-condition-newItem'))).top;
+
+      await tester.enterText(find.byKey(const Key('post-title')), 'Desk lamp');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('post-photo-add')));
+      await tester.pumpAndSettle();
+      // Still one line (review round 3: it used to grow into the full card and push Condition under the Post bar),
+      // now with the title typed, the photo, and Change and Remove in place of Photo.
+      expect(tester.getSize(preview).height, lessThan(AppCards.standardTileHeight));
+      expect(find.descendant(of: preview, matching: find.text('Desk lamp')), findsOneWidget);
+      expect(find.byKey(const Key('post-photo-change')), findsOneWidget);
+      expect(find.byKey(const Key('post-photo-remove')), findsOneWidget);
+      // Nothing below the preview moved: the form's first screen is the same with a photo as without one.
+      expect(tester.getRect(find.byKey(const Key('post-title'))).top, titleTop);
+      expect(tester.getRect(find.byKey(const Key('post-condition-newItem'))).top, conditionTop);
+    });
   });
 }

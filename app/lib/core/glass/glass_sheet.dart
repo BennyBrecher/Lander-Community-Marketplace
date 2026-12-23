@@ -6,8 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../theme/app_tokens.dart';
+import '../widgets/keep_in_view.dart';
 import 'glass.dart';
 import 'lcm_glass.dart';
+
+/// How far above the bottom of the screen a sheet floats.
+const double lcmSheetFloat = AppSpace.s8;
 
 /// The place a sheet grows out of. A screen never makes one: [LcmGlassSheetOrigin] hands it to its builder.
 typedef LcmSheetOrigin = GlassMorphAnchor;
@@ -51,12 +55,18 @@ class LcmGlassSheetOrigin extends StatelessWidget {
 /// Dragged back down while the keyboard is up, it closes the keyboard, so it rests with everything in view. (A solid
 /// sheet always rides above the keyboard.)
 ///
+/// [panelHeight] is for a sheet that ends right under its last button (a question with two buttons): the height of
+/// the panel itself, in points, used in place of [halfHeight]. A glass sheet counts its resting height from the
+/// bottom of the screen and floats [lcmSheetFloat] above it, so its panel is that much shorter than the height it is
+/// given: the float is added for it here, and the panel is [panelHeight] tall drawn either way.
+///
 /// What goes INSIDE a sheet is never glass (spec 3.4): use flat widgets there.
 Future<T?> showLcmGlassSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   GlassScheme? scheme,
   double halfHeight = 0.64,
+  double? panelHeight,
   GlassMorphAnchor? morphFrom,
   double? maxWidth,
   bool riseWithKeyboard = false,
@@ -80,7 +90,7 @@ Future<T?> showLcmGlassSheet<T>({
       elevation: 0,
       builder: (BuildContext sheetContext) => _SolidSheet(
         scheme: room,
-        halfHeight: halfHeight,
+        halfHeight: panelHeight ?? halfHeight,
         child: GlassSchemeScope(scheme: room, child: builder(sheetContext)),
       ),
     );
@@ -110,11 +120,11 @@ Future<T?> showLcmGlassSheet<T>({
     controller: controller,
     useRootNavigator: true, // above the tab bar: see the note on the solid sheet above
     detents: const <GlassSheetDetent>{GlassSheetDetent.medium, GlassSheetDetent.large},
-    halfSize: halfHeight,
+    halfSize: panelHeight == null ? halfHeight : panelHeight + lcmSheetFloat,
     topBorderRadius: AppRadius.sheet,
     bottomBorderRadius: AppRadius.sheet,
     horizontalMargin: sideMargin,
-    bottomMargin: AppSpace.s8,
+    bottomMargin: lcmSheetFloat,
     barrierColor: AppColors.scrim,
     settings: lcmGlass(GlassTier.sheet, room, mode),
     quality: lcmGlassQuality(mode),
@@ -190,6 +200,18 @@ class _ClearOfTheScreenEdgeState extends State<_ClearOfTheScreenEdge> with Widge
         }
       });
 
+  /// True once the sheet has got all the way up to its full height (it goes there for the keyboard, or when a box
+  /// inside it takes the keyboard's place).
+  bool _arrived = false;
+
+  /// Up at last with the keyboard up: what is kept in view above the keyboard ([KeepInView]) is placed again, from
+  /// where the sheet now is. The keyboard's own report came while the sheet was still on its way up.
+  void _placeAgainOnArrival() {
+    final bool up = widget.controller.currentState == GlassSheetState.full && widget.controller.progress >= 1;
+    if (up && !_arrived && _keyboardUp()) KeepInView.lookAgain();
+    _arrived = up;
+  }
+
   /// A sheet the keyboard took up, dragged back down to its resting height while the keyboard is still up, would
   /// rest there cramped (its buttons under the keyboard): the keyboard goes too, so it rests with everything in view.
   void _closeTheKeyboardIfDraggedDown() {
@@ -220,6 +242,7 @@ class _ClearOfTheScreenEdgeState extends State<_ClearOfTheScreenEdge> with Widge
         // Remembers where it rests while no keyboard is up, so the keyboard going takes it back there.
         if (widget.riseWithKeyboard && !_raised && !_keyboardUp()) _restedAt = widget.controller.currentState;
         if (widget.riseWithKeyboard) _closeTheKeyboardIfDraggedDown();
+        if (moving != null) _placeAgainOnArrival();
         return Padding(
           padding: EdgeInsets.only(bottom: widget.sink * widget.controller.progress),
           child: content,

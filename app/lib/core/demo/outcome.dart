@@ -71,9 +71,17 @@ final class Failed extends Outcome {
   /// The sentence to show. [notDone] says what did not happen, at the start of a sentence: "Not posted",
   /// "Not saved", "Bid not placed".
   String sentence(String notDone) => switch (reason) {
-        FailureReason.noConnection => '$notDone: no connection. Your entries are kept — try again.',
+        FailureReason.noConnection => '$notDone: no connection. Your entries are kept. Try again.',
         FailureReason.filtered => "LCM looks blocked by this network's filter. Try mobile data, then try again.",
-        FailureReason.serviceDown => '$notDone: LCM did not answer. Your entries are kept — try again.',
+        FailureReason.serviceDown => '$notDone: LCM did not answer. Your entries are kept. Try again.',
         FailureReason.tooManyRequests => '$notDone: too many requests. Try again in a minute.',
+      };
+
+  /// The sentence for a question answered with one button (delete, unlist, take down, sign out), where nothing was
+  /// typed: what did not happen, and to try again. ([sentence] speaks of the entries a form keeps.)
+  String confirmSentence(String notDone) => switch (reason) {
+        FailureReason.noConnection => '$notDone: no connection. Try again.',
+        FailureReason.serviceDown => '$notDone: LCM did not answer. Try again.',
+        FailureReason.filtered || FailureReason.tooManyRequests => sentence(notDone),
       };
 }

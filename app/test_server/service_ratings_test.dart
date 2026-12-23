@@ -2,8 +2,8 @@
 // endpoint: a service's ratings (features/businesses/data/serverpod_service_ratings.dart), the ratings about the
 // signed-in student (features/auth/data/serverpod_ratings_about_me.dart), each answer's translation, the refusals in
 // the app's plain words, and where a person's rating comes from on the screens (the number a server answer carries
-// for them, and nothing where none does). Services are not connected to the live site yet, so the service calls are
-// tested here without a screen. Run with the command in README.md.
+// for them, and nothing where none does). The service calls are tested here without a screen; a service's page is
+// opened in connected_pages_test.dart. Run with the command in README.md.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';

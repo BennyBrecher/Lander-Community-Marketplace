@@ -2,9 +2,8 @@
 // getServiceRatings`, `rateService` and `reportRating`), and the translation between Serverpod's shapes and the app's
 // own (service_ratings.dart). Server build only.
 //
-// SERVICES ARE NOT CONNECTED TO THE LIVE SITE YET (core/router/server_gate.dart sends /service/ Home), so nothing
-// calls this today. It is written and tested now (test_server/service_ratings_test.dart, with a fake endpoint) so it
-// is ready the day services connect, like serverpod_my_business.dart.
+// A service's page in the server build reads its ratings here. Tested with a fake endpoint in
+// test_server/service_ratings_test.dart.
 //
 // A refusal to rate comes back with the rule that said no (`refusal`); the app says it in its own words for that rule
 // ([rateRefusalWords]), so both builds say the same thing. A refusal with no rule named is the server's sentence.

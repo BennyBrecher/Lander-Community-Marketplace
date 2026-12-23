@@ -1,9 +1,11 @@
 // The RATINGS part of a service's own page (the flyer). Folded, it is one row: the service's own rating in words
-// ("4.6 from 5 students", or "No ratings yet.") and, at its right, "Ratings" with a chevron. Pressing the row opens the
+// ("4.6 from 5 students"; "2 ratings" while it has too few for its average to show, ShownServiceRating; or "No
+// ratings yet.") and, at its right, "Ratings" with a chevron. Pressing the row opens the
 // rest in place under it (pressing again folds it): "Rate this service" in whichever state it is in for the student
 // looking, then the ratings students gave it, newest first, with no names (rules approved 2026-12-14). Each shows its
 // stars in words and the month it was given; only the student's own rating says when it was changed. (Folded by
-// default since 2026-12-14: everything at once made the flyer look clogged.)
+// default since 2026-12-14: everything at once made the flyer look clogged.) While the average is hidden, the opened
+// part starts with one quiet line saying why, for students only: "An average shows once a service has 3 ratings."
 //
 // "Rate this service", by state:
 //   - may rate:        a quiet button of its own width (the flyer's one solid button is Message);
@@ -20,7 +22,10 @@
 // names what opening the row shows: "Rate it", "How to rate" or "Your rating". With nothing to show inside (no
 // ratings and nothing to say about rating), the row is not a button.
 // While the ratings load, the row holds a quiet grey bar where the words go, so nothing moves when they come. On a
-// laptop-width window the section keeps to a reading width, and opens in place there too.
+// laptop-width window the section keeps to a reading width, and opens in place there too. (In the students' laptop
+// frame the flyer itself is that wide, so the row runs as wide as the words above it: business_flyer.dart.) Under
+// that width (a phone, a tablet) the row runs to the paper's right margin, as every line above it does: "Ratings"
+// and its chevron end where the words above them end.
 //
 // The flyer can change to another service under it (its address changed, or Back or Forward), so everything here
 // starts again when the service does, folded.
@@ -32,6 +37,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/util/words.dart';
 import '../../../core/widgets/confirm_sheet.dart';
+import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/dashboard/dashboard_parts.dart';
 import '../../../core/widgets/error_line.dart';
@@ -48,9 +54,12 @@ import 'rate_service_sheet.dart';
 /// What the section says before anyone rated the service (once: there is no list under it then).
 const String noRatingsYetWords = 'No ratings yet.';
 
-/// The sentence for a student who must message the owner first, naming the owner.
-String chatFirstWords(String ownerName) =>
-    'To rate it, message $ownerName first with the button above. You can rate it once you have both\u00A0written.';
+/// The sentence for a student who must message the owner first, naming the owner. It points at the flyer's Message
+/// button: [above] the ratings on a phone; in the students' laptop frame the button is on the sheet beside the flyer,
+/// so there the sentence names it instead.
+String chatFirstWords(String ownerName, {bool above = true}) => above
+    ? 'To rate it, message $ownerName first with the button above. You can rate it once you have both\u00A0written.'
+    : 'To rate it, message $ownerName first with the Message button. You can rate it once you have both\u00A0written.';
 
 /// The word beside the chevron at the right of the folded row: what pressing it opens. With ratings to list it is
 /// "Ratings"; on a service no one rated yet it names what is inside instead ([foldWordsFor]).
@@ -93,11 +102,15 @@ class ServiceRatingsSection extends ConsumerStatefulWidget {
     required this.canRate,
     this.openSheet = false,
     this.startOpen = false,
-    this.endInset = 0,
+    this.messageAbove = true,
     super.key,
   });
 
   final Business business;
+
+  /// True when the flyer's Message button is above this section (the phone's flyer, and an admin's). False in the
+  /// students' laptop frame, where it is on the sheet beside the flyer: the "message first" sentence follows.
+  final bool messageAbove;
 
   /// False for the owner and for an admin: "Rate this service" is not shown at all.
   final bool canRate;
@@ -109,13 +122,16 @@ class ServiceRatingsSection extends ConsumerStatefulWidget {
   /// True starts the section open without the sheet: the page was reached from a notification about its ratings.
   final bool startOpen;
 
-  /// Room kept clear at the right of the folded row, so "Ratings" and its chevron never pass under something pinned
-  /// at the paper's edge (the flyer's bookmark) as the paper scrolls.
-  final double endInset;
-
   @override
   ConsumerState<ServiceRatingsSection> createState() => _ServiceRatingsSectionState();
 }
+
+/// The asks to rate already used on each page (the route a flyer is on): the ids of the services whose rating sheet
+/// the address ("?rate=1") opened there. Kept with the page and not with the section, because the section can be
+/// built afresh while its page stays (in a laptop window it is built again as the page leaves), and a fresh section
+/// would open the sheet again: after Save it came back as "Change your rating..." and stayed on top of the Service
+/// Hub (browser runs of 2026-12-17). An Expando forgets a page once the page itself is gone.
+final Expando<Set<String>> _asksUsed = Expando<Set<String>>('rating asks used');
 
 class _ServiceRatingsSectionState extends ConsumerState<ServiceRatingsSection> with SingleTickerProviderStateMixin {
   ServiceRatingsAnswer? _answer;
@@ -145,6 +161,16 @@ class _ServiceRatingsSectionState extends ConsumerState<ServiceRatingsSection> w
 
   /// True once the sheet was opened by itself, so it opens at most once.
   bool _openedSheet = false;
+
+  /// The page this section is on, as the navigator knows it ([_asksUsed]).
+  Route<Object?>? get _page => ModalRoute.of(context);
+
+  /// True when the address's ask already opened the sheet on this page, or the page is leaving or covered: then it
+  /// does not open again ([_asksUsed]).
+  bool get _askUsedHere {
+    final Route<Object?>? page = _page;
+    return page != null && (!page.isCurrent || (_asksUsed[page]?.contains(widget.business.id) ?? false));
+  }
 
   /// Counts the loads, so an older answer arriving late is dropped.
   int _asked = 0;
@@ -187,6 +213,9 @@ class _ServiceRatingsSectionState extends ConsumerState<ServiceRatingsSection> w
           _fold.value = _open ? 1 : 0;
         }
         _openedSheet = false;
+        // A new ask on the same page (the address gained "?rate=1" again) may open the sheet once more.
+        final Route<Object?>? page = _page;
+        if (page != null) _asksUsed[page]?.remove(widget.business.id);
       });
       if (!another) _setOpen(true);
       unawaited(_load());
@@ -222,8 +251,10 @@ class _ServiceRatingsSectionState extends ConsumerState<ServiceRatingsSection> w
       _nextCursor = answer.pageOrNull?.nextCursor;
     });
     final ServiceRatingsPage? page = answer.pageOrNull;
-    if (widget.openSheet && !_openedSheet && page != null && page.mayRate && widget.canRate) {
+    if (widget.openSheet && !_openedSheet && !_askUsedHere && page != null && page.mayRate && widget.canRate) {
       _openedSheet = true;
+      final Route<Object?>? here = _page;
+      if (here != null) (_asksUsed[here] ??= <String>{}).add(widget.business.id);
       unawaited(_rate(page));
     }
   }
@@ -313,6 +344,13 @@ class _ServiceRatingsSectionState extends ConsumerState<ServiceRatingsSection> w
     // A rating given, reported or decided by staff elsewhere on this phone reads the page again.
     ref.listen<Object?>(serviceRatingsChangedProvider, (_, _) => unawaited(_load()));
     final ServiceRatingsAnswer? answer = _answer;
+    // The service's own rating as students see it: its average only once it has enough ratings (the spotlight's
+    // rule), below that how many ("2 ratings"); each rating is still listed when the row is opened.
+    final ShownServiceRating? shown = switch (answer) {
+      ServiceRatingsLoaded(:final ServiceRatingsPage page) =>
+        ShownServiceRating.of(page.summary, least: ref.watch(spotlightMinRatingsProvider)),
+      _ => null,
+    };
     // What opening the row shows; empty while loading, and when there is nothing to show at all.
     final List<Widget> inside = switch (answer) {
       null => const <Widget>[],
@@ -320,13 +358,14 @@ class _ServiceRatingsSectionState extends ConsumerState<ServiceRatingsSection> w
           ErrorLine(problem.sentence, key: const Key('flyer-ratings-problem')),
           if (problem.canRetry) _link('flyer-ratings-retry', 'Try again', () => unawaited(_load())),
         ],
-      ServiceRatingsLoaded(:final ServiceRatingsPage page) => _inside(page),
+      ServiceRatingsLoaded(:final ServiceRatingsPage page) => _inside(page, shown),
     };
-    // On a laptop-width window the paper is wide; the ratings keep to a width a line can be read at.
+    // On a laptop-width window the paper is wide; the ratings keep to a width a line can be read at. Narrower, they
+    // run as wide as the paper's other words.
     return Align(
       alignment: Alignment.centerLeft,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppDesk.readingWidth),
+        constraints: BoxConstraints(maxWidth: isDesktopWidth(context) ? AppDesk.readingWidth : double.infinity),
         child: Column(
           key: const Key('flyer-ratings'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -335,8 +374,7 @@ class _ServiceRatingsSectionState extends ConsumerState<ServiceRatingsSection> w
               spoken: switch (answer) {
                 null => 'Ratings, loading',
                 ServiceRatingsNotLoaded() => 'Ratings, they did not load',
-                ServiceRatingsLoaded(:final ServiceRatingsPage page) =>
-                  'Ratings, ${page.summary?.spoken ?? 'no ratings yet'}',
+                ServiceRatingsLoaded() => 'Ratings, ${shown?.spoken ?? 'no ratings yet'}',
               },
               canOpen: inside.isNotEmpty,
               words: switch (answer) {
@@ -345,7 +383,6 @@ class _ServiceRatingsSectionState extends ConsumerState<ServiceRatingsSection> w
               },
               open: _open,
               turns: _chevronTurns,
-              endInset: widget.endInset,
               onTap: _toggle,
               child: switch (answer) {
                 null => const _LoadingBar(key: Key('flyer-ratings-loading')),
@@ -354,12 +391,12 @@ class _ServiceRatingsSectionState extends ConsumerState<ServiceRatingsSection> w
                     key: const Key('flyer-ratings-failed'),
                     style: AppType.body.copyWith(color: AppColors.inkSecondary),
                   ),
-                ServiceRatingsLoaded(:final ServiceRatingsPage page) => KeyedSubtree(
+                ServiceRatingsLoaded() => KeyedSubtree(
                     // The service's own rating, in words.
                     key: const Key('flyer-rating'),
-                    child: page.summary == null
+                    child: shown == null
                         ? Text(noRatingsYetWords, style: AppType.body.copyWith(color: AppColors.inkSecondary))
-                        : RatingLine(words: page.summary!.words, spoken: page.summary!.spoken, style: AppType.body),
+                        : RatingLine(words: shown.words, spoken: shown.spoken, style: AppType.body),
                   ),
               },
             ),
@@ -384,7 +421,7 @@ class _ServiceRatingsSectionState extends ConsumerState<ServiceRatingsSection> w
     );
   }
 
-  List<Widget> _inside(ServiceRatingsPage page) {
+  List<Widget> _inside(ServiceRatingsPage page, ShownServiceRating? shown) {
     // The student's own rating is in the box above the list, so the list leaves it out.
     final String? mineId = widget.canRate ? page.mine?.id : null;
     final List<ServiceRating> all = <ServiceRating>[
@@ -393,7 +430,14 @@ class _ServiceRatingsSectionState extends ConsumerState<ServiceRatingsSection> w
     ];
     final bool rateBlock = widget.canRate && _RateBlock.showsAnything(page);
     if (!rateBlock && all.isEmpty && _moreProblem == null && _nextCursor == null) return const <Widget>[];
+    // Why the row shows a count and no average, quietly, to students only (the owner and staff know the rule).
+    final String? why = widget.canRate ? shown?.whyNoAverage : null;
     return <Widget>[
+      if (why != null)
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpace.s4),
+          child: Text(why, key: const Key('flyer-ratings-why-no-average'), style: AppType.caption),
+        ),
       // The student's own state first.
       if (rateBlock) ...<Widget>[
         const SizedBox(height: AppSpace.s4),
@@ -401,6 +445,7 @@ class _ServiceRatingsSectionState extends ConsumerState<ServiceRatingsSection> w
           key: _mineKey,
           page: page,
           ownerName: widget.business.ownerName,
+          messageAbove: widget.messageAbove,
           onRate: () => unawaited(_rate(page)),
         ),
       ],
@@ -424,15 +469,19 @@ class _ServiceRatingsSectionState extends ConsumerState<ServiceRatingsSection> w
         button: true,
         label: label,
         excludeSemantics: true,
-        child: GestureDetector(
-          key: Key(key),
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(label, style: AppType.subheadStrong.copyWith(color: AppColors.brandBlueBright)),
+        child: KeyboardReach(
+          onPressed: onTap,
+          ringRadius: AppRadius.thumb,
+          child: GestureDetector(
+            key: Key(key),
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(label, style: AppType.subheadStrong.copyWith(color: AppColors.brandBlueBright)),
+              ),
             ),
           ),
         ),
@@ -441,10 +490,17 @@ class _ServiceRatingsSectionState extends ConsumerState<ServiceRatingsSection> w
 
 /// "Rate this service" in the state it is in for the student looking.
 class _RateBlock extends StatelessWidget {
-  const _RateBlock({required this.page, required this.ownerName, required this.onRate, super.key});
+  const _RateBlock({
+    required this.page,
+    required this.ownerName,
+    required this.onRate,
+    this.messageAbove = true,
+    super.key,
+  });
 
   final ServiceRatingsPage page;
   final String ownerName;
+  final bool messageAbove;
   final VoidCallback onRate;
 
   /// False when the block draws nothing for this student (their own service, or nothing to say), so the section can
@@ -510,7 +566,7 @@ class _RateBlock extends StatelessWidget {
   }
 
   String _refusalWords(RateRefusal refusal) => switch (refusal) {
-        RateRefusal.chatFirst => chatFirstWords(ownerName),
+        RateRefusal.chatFirst => chatFirstWords(ownerName, above: messageAbove),
         RateRefusal.removed => removedRatingWords(page.removedReason),
         _ => rateRefusalWords(refusal),
       };
@@ -526,7 +582,6 @@ class _FoldRow extends StatelessWidget {
     required this.words,
     required this.open,
     required this.turns,
-    required this.endInset,
     required this.onTap,
     required this.child,
   });
@@ -538,7 +593,6 @@ class _FoldRow extends StatelessWidget {
   final String words;
   final bool open;
   final Animation<double> turns;
-  final double endInset;
   final VoidCallback onTap;
   final Widget child;
 
@@ -563,7 +617,6 @@ class _FoldRow extends StatelessWidget {
               child: const Icon(AppIcons.chevron, size: AppSpace.s20, color: AppColors.brandBlueBright),
             ),
           ],
-          SizedBox(width: endInset),
         ],
       ),
     );
@@ -588,7 +641,12 @@ class _FoldRow extends StatelessWidget {
         key: const Key('flyer-ratings-fold'),
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: row,
+        child: KeyboardReach(
+          // A stop for the Tab key, opened and folded by Enter and Space, with the ring while the keyboard is on it.
+          onPressed: onTap,
+          ringRadius: AppRadius.thumb,
+          child: row,
+        ),
       ),
     );
   }
@@ -620,22 +678,25 @@ class _QuietButton extends StatelessWidget {
         button: true,
         label: label,
         excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s20, vertical: AppSpace.s8),
-            decoration: const ShapeDecoration(color: AppColors.quietFill, shape: StadiumBorder()),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                const Icon(AppIcons.ratingOff, size: AppSpace.s16, color: AppColors.brandBlueBright),
-                const SizedBox(width: AppSpace.s8),
-                Flexible(
-                  child: Text(label, style: AppType.subheadStrong.copyWith(color: AppColors.brandBlueBright)),
-                ),
-              ],
+        child: KeyboardReach(
+          onPressed: onTap,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.s20, vertical: AppSpace.s8),
+              decoration: const ShapeDecoration(color: AppColors.quietFill, shape: StadiumBorder()),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const Icon(AppIcons.ratingOff, size: AppSpace.s16, color: AppColors.brandBlueBright),
+                  const SizedBox(width: AppSpace.s8),
+                  Flexible(
+                    child: Text(label, style: AppType.subheadStrong.copyWith(color: AppColors.brandBlueBright)),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -708,14 +769,18 @@ class _Pressable extends StatelessWidget {
         button: true,
         label: label,
         excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(label, style: AppType.subheadStrong.copyWith(color: AppColors.brandBlueBright)),
+        child: KeyboardReach(
+          onPressed: onTap,
+          ringRadius: AppRadius.thumb,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(label, style: AppType.subheadStrong.copyWith(color: AppColors.brandBlueBright)),
+              ),
             ),
           ),
         ),

@@ -32,6 +32,44 @@ const String signInAgainKey = 'lcm.auth.sign_in_again';
 /// How long that note counts. Older than this, it is forgotten: nobody is waiting for it any more.
 const Duration signInAgainLife = Duration(minutes: 5);
 
+/// Where the page a signed-out student asked for is kept while they sign in, as `milliseconds|address` (a link to
+/// "/bookmarks", pasted before signing in). In a browser the sign-in leaves LCM for Keycloak and the app starts afresh
+/// on the way back, so the router's own memory of it is gone; this note outlives that. It is an address inside LCM,
+/// never a token or a password, and it is used once ([takeWantedPage]).
+const String wantedPageKey = 'lcm.auth.wanted_page';
+
+/// How long that note counts: long enough to make a new account at Keycloak and confirm its email. Older than this,
+/// nobody is waiting for it any more.
+const Duration wantedPageLife = Duration(minutes: 30);
+
+/// True for an address that is a page of THIS app: a path starting with one "/", with no scheme ("https:") and no
+/// other site's name in it. Anything else is never followed, whoever wrote it into the browser's storage.
+bool isAddressInsideApp(String address) {
+  if (!address.startsWith('/') || address.startsWith('//') || address.contains(r'\')) return false;
+  final Uri? uri = Uri.tryParse(address);
+  return uri != null && !uri.hasScheme && !uri.hasAuthority;
+}
+
+/// Keeps [address] as the page to open after the sign-in now starting ([wantedPageKey]).
+void noteWantedPage(SharedPreferences prefs, String address, DateTime now) {
+  if (!isAddressInsideApp(address)) return;
+  prefs.setString(wantedPageKey, '${now.millisecondsSinceEpoch}|$address').ignore();
+}
+
+/// The page kept by [noteWantedPage], or null when there is none, it is too old, or it is not a page of this app. The
+/// note is removed either way, so it is used once.
+String? takeWantedPage(SharedPreferences prefs, DateTime now) {
+  final String? note = prefs.getString(wantedPageKey);
+  if (note == null) return null;
+  prefs.remove(wantedPageKey).ignore();
+  final int bar = note.indexOf('|');
+  final int? written = bar < 0 ? null : int.tryParse(note.substring(0, bar));
+  if (written == null) return null;
+  if (now.difference(DateTime.fromMillisecondsSinceEpoch(written)).abs() > wantedPageLife) return null;
+  final String address = note.substring(bar + 1);
+  return isAddressInsideApp(address) ? address : null;
+}
+
 /// What Serverpod answered when asked "who is this, to LCM?".
 sealed class ProfileAnswer {
   const ProfileAnswer();

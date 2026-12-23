@@ -739,6 +739,14 @@ class ServerMessagesWrites implements MessagesWrites {
     if (refused != null) return SendAttempt.refused(refused);
     final Account me = _me!;
     if (peerId == me.id) return SendAttempt.refused(const NotAllowed('This is yours, so there is nobody to message.'));
+    // The same words already wait as "Not sent" in a chat about this with them (one the server has, or one that exists
+    // only here because its first message did not get through): that copy is the one sent, with its own request id,
+    // so the chat keeps one bubble ([unsentCopyOf]).
+    for (final Conversation c in _ref.read(messagesStoreProvider)) {
+      if (c.ownerId != me.id || c.peerId != peerId || !c.subject.sameAs(subject)) continue;
+      final ChatMessage? unsent = unsentCopyOf(c, me.id, words);
+      if (unsent != null) return _chat.sendAgain(me.id, c.id, unsent, words);
+    }
     for (final Conversation c in _ref.read(messagesStoreProvider)) {
       if (c.ownerId == me.id && c.peerId == peerId && c.subject.sameAs(subject) && !isProvisionalConversation(c.id)) {
         return _chat.sendNew(c, words);
@@ -765,6 +773,9 @@ class ServerMessagesWrites implements MessagesWrites {
     if (refused != null) return SendAttempt.refused(refused);
     final Conversation? copy = _store.copyOf(_me!.id, conversationId);
     if (copy == null) return SendAttempt.refused(_gone);
+    // The same words already wait in this chat as "Not sent": that copy is the one sent ([unsentCopyOf]).
+    final ChatMessage? unsent = unsentCopyOf(copy, copy.ownerId, words);
+    if (unsent != null) return _chat.sendAgain(copy.ownerId, conversationId, unsent, words);
     if (isProvisionalConversation(conversationId)) {
       return SendAttempt.refused(
         const NotAllowed('Your first message here has not been sent yet. Send it again before writing another.'),

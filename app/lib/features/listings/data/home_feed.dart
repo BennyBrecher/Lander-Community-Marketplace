@@ -140,6 +140,22 @@ List<Listing> newestListings(List<Listing> all, {required String ownSellerId, in
       now: DateTime(0),
     ).take(limit).toList();
 
+/// Row 1's listings: what [recommendFromHistory] finds, or the newest listings when it finds nothing (no history
+/// yet, or everything viewed has since gone). Home and its "See all" page both call this, so they cannot disagree.
+/// The second value says which of the two it is.
+(List<Listing>, bool) historyRowListings(
+  List<Listing> all,
+  List<String> historyIds, {
+  required String ownSellerId,
+  required CategoryCatalog catalog,
+  int limit = recommendationLimit,
+}) {
+  final List<Listing> fromHistory =
+      recommendFromHistory(all, historyIds, ownSellerId: ownSellerId, catalog: catalog, limit: limit);
+  if (fromHistory.isNotEmpty) return (fromHistory, true);
+  return (newestListings(all, ownSellerId: ownSellerId, limit: limit), false);
+}
+
 /// Home's rows, top to bottom. A row with nothing in it is left out, so the screen can number what is left
 /// 01, 02, 03 with no gaps.
 ///
@@ -155,9 +171,8 @@ List<HomeRow> buildHomeRows({
   required DateTime now,
   required CategoryCatalog catalog,
 }) {
-  final List<Listing> fromHistory = recommendFromHistory(all, historyIds, ownSellerId: ownSellerId, catalog: catalog);
-  // Row 1 shows these until there is some history to go on.
-  final List<Listing> firstRow = fromHistory.isNotEmpty ? fromHistory : newestListings(all, ownSellerId: ownSellerId);
+  final (List<Listing> firstRow, bool fromHistory) =
+      historyRowListings(all, historyIds, ownSellerId: ownSellerId, catalog: catalog);
   final List<Listing> forMajor = recommendForMajor(
     all,
     major,
@@ -183,7 +198,7 @@ List<HomeRow> buildHomeRows({
       id: 'history',
       kind: HomeRowKind.history,
       title: 'Recommended based on history',
-      kickerWords: fromHistory.isNotEmpty ? 'From what you viewed' : 'Newest, until you browse',
+      kickerWords: fromHistory ? 'From what you viewed' : 'Newest, until you browse',
       listings: firstRow,
     ),
     HomeRow(

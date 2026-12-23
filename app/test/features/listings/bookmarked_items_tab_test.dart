@@ -40,7 +40,7 @@ void main() {
     await openSaved(tester, const <String>[]);
     expect(find.byKey(const Key('saved-empty')), findsOneWidget);
     expect(find.text('No bookmarks yet'), findsOneWidget);
-    expect(find.text('Tap the bookmark on any listing to keep it here.'), findsOneWidget);
+    expect(find.text('Use the bookmark on any listing to keep it here.'), findsOneWidget);
     // The empty state is clear of the header and the tab bar.
     final Rect empty = tester.getRect(find.byKey(const Key('saved-empty')));
     expect(empty.top, greaterThan(phoneSafeTop + AppMetrics.headerHeight));

@@ -2,16 +2,21 @@
 // approving or turning down (the admins', SRS 2.3 C). Each one answers with an Outcome (SRS 4.4, "Request
 // outcomes"): Succeeded, Invalid (a sentence per field), NotAllowed, or Failed.
 //
-// It plays the part of the server the app does not have yet, in the order a server would work:
+// [ServiceWrites] is the interface the screens know; each method that travels answers LATER (a Future), because a real
+// request goes to a server and back. Two classes fill it in: [DemoServiceWrites] here, the practice copy's pretend
+// server, and ServerServiceWrites (server_services.dart), which sends each one to Serverpod. Approving and turning down
+// are the practice copy's own: in the server build staff review on the dashboard, and those two refuse.
+//
+// The practice copy plays the part of the server, in the order a server would work:
 //   1. the request has to get through: the demo connection (Settings → Demo controls) can stop it;
 //   2. the person asking has to be allowed (SRS 5.2): only the owner changes a service, only a student creates one,
 //      only an admin of that college reviews one;
 //   3. the service has to exist and be in a state where the change makes sense;
 //   4. what was typed must pass the same rules the form checks (service_draft.dart);
 //   5. only then does the store change.
-// When the AWS backend arrives, each method becomes a call to it, and the screens keep reading the same outcomes.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/backend/backend.dart';
 import '../../../core/demo/demo_clock.dart';
 import '../../../core/demo/demo_network.dart';
 import '../../../core/demo/outcome.dart';
@@ -24,13 +29,37 @@ import '../../notifications/data/simulated_interest.dart';
 import '../../settings/data/notification_settings.dart';
 import 'business.dart';
 import 'businesses_providers.dart';
+import 'server_services.dart';
 import 'service_draft.dart';
 
 /// The field name the reject outcome uses for its one sentence ("Say why ...").
 const String reviewReasonField = 'reason';
 
-class ServiceWrites {
-  ServiceWrites(this._ref);
+/// [problems] (from the form's own rules) as the Invalid outcome the form reads: one sentence per field, under the
+/// field's name.
+Invalid invalidServiceOutcome(Map<ServiceField, String> problems) =>
+    Invalid(<String, String>{for (final MapEntry<ServiceField, String> p in problems.entries) p.key.name: p.value});
+
+abstract interface class ServiceWrites {
+  /// Sends [draft] as a new service by the signed-in student, in their college. It waits for review before it goes
+  /// on the Service Hub (SRS 3.4). Succeeded carries the new id.
+  Future<Outcome> create(ServiceDraft draft);
+
+  /// Saves [draft] over the service [id] (SRS 3.4, Editing A Service). Only its owner may.
+  Future<Outcome> saveEdit(String id, ServiceDraft draft);
+
+  /// Delists the service [id]: Unlisted, off the hub at once, openable from bookmarks for its days. Only its owner may.
+  Future<Outcome> delist(String id);
+
+  /// Approves the waiting service [id] (college staff of its college, or a developer). Practice copy only.
+  Outcome approve(String id);
+
+  /// Turns down the waiting service [id] with [reason]. Practice copy only.
+  Outcome reject(String id, String reason);
+}
+
+class DemoServiceWrites implements ServiceWrites {
+  DemoServiceWrites(this._ref);
 
   final Ref _ref;
 
@@ -56,13 +85,14 @@ class ServiceWrites {
     return b != null && b.tenantId == _me?.tenantId ? b : null;
   }
 
-  static Invalid _invalid(Map<ServiceField, String> problems) =>
-      Invalid(<String, String>{for (final MapEntry<ServiceField, String> p in problems.entries) p.key.name: p.value});
+  static Invalid _invalid(Map<ServiceField, String> problems) => invalidServiceOutcome(problems);
 
   /// Sends [draft] as a new service by the signed-in student, in their college. It does not go on the Service Hub
   /// yet: it waits in the review queue until college staff (or a developer) approve it (SRS 3.4). Succeeded carries
-  /// the new id.
-  Outcome create(ServiceDraft draft) {
+  /// the new id. Everything happens at once, in memory; the answer is already there when the method returns (the
+  /// `async` word only wraps it in the Future the interface asks for).
+  @override
+  Future<Outcome> create(ServiceDraft draft) async {
     final Failed? down = _networkFailure;
     if (down != null) return down;
     final Account? me = _me;
@@ -96,7 +126,8 @@ class ServiceWrites {
   /// Saves [draft] over the service [id]: the same id, so the change shows at once everywhere it appears — the
   /// Service Hub, search and bookmarks (SRS 3.4, Editing A Service: "only up to date true info"). Only its owner
   /// may. A service an admin turned down goes back into the review queue with the changes.
-  Outcome saveEdit(String id, ServiceDraft draft) {
+  @override
+  Future<Outcome> saveEdit(String id, ServiceDraft draft) async {
     final Failed? down = _networkFailure;
     if (down != null) return down;
     final Business? before = _findInMyCollege(id);
@@ -125,7 +156,8 @@ class ServiceWrites {
   /// Delists the service [id] the way SRS 3.4 says: it is not wiped, it turns Unlisted and is stamped with the
   /// time, so it leaves the Service Hub and search at once but stays openable from bookmarks for 30 days. Only its
   /// owner may.
-  Outcome delist(String id) {
+  @override
+  Future<Outcome> delist(String id) async {
     final Failed? down = _networkFailure;
     if (down != null) return down;
     final Business? b = _findInMyCollege(id);
@@ -138,6 +170,7 @@ class ServiceWrites {
   /// Approves the waiting service [id]: it goes on its college's Service Hub at once, and its owner is a Business
   /// Owner from then on (SRS 3.4). Only college staff of that college, or a developer, may. The owner is told
   /// (slice 4, plan 2.8: "Approvals of my services").
+  @override
   Outcome approve(String id) {
     final Failed? down = _networkFailure;
     if (down != null) return down;
@@ -166,6 +199,7 @@ class ServiceWrites {
 
   /// Turns down the waiting service [id] with [reason], which its owner sees on Account; editing it sends it back
   /// for review. The reason must say something (Invalid under "reason" otherwise).
+  @override
   Outcome reject(String id, String reason) {
     final Failed? down = _networkFailure;
     if (down != null) return down;
@@ -202,5 +236,8 @@ class ServiceWrites {
   }
 }
 
-/// The one [ServiceWrites]. Screens call `ref.read(serviceWritesProvider).create(draft)` and so on.
-final Provider<ServiceWrites> serviceWritesProvider = Provider<ServiceWrites>(ServiceWrites.new);
+/// The one [ServiceWrites]: the practice copy's pretend server, or in the server build the one that calls Serverpod.
+/// Screens call `await ref.read(serviceWritesProvider).create(draft)` and so on.
+final Provider<ServiceWrites> serviceWritesProvider = Provider<ServiceWrites>(
+  (Ref ref) => usesServer ? ServerServiceWrites(ref) : DemoServiceWrites(ref),
+);

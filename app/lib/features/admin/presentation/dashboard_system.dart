@@ -93,8 +93,29 @@ List<Widget> healthDatabaseFacts(SystemHealth h) => <Widget>[
   if (h.databaseVersion != null) DashFact(label: 'Database version', value: 'PostgreSQL ${h.databaseVersion}'),
   if (h.databaseSizeBytes != null) DashFact(label: 'Database size', value: bytesWords(h.databaseSizeBytes!)),
   // A "table change" is a migration: a dated change to the database's tables. This is the newest one applied.
-  if (h.migrationVersion != null) DashFact(label: 'Newest table change', value: h.migrationVersion!),
+  if (h.migrationVersion != null)
+    DashFact(
+      key: const Key('dash-health-table-change'),
+      label: 'Newest table change',
+      value: _tableChangeWords(h.migrationVersion!),
+      phoneValue: _tableChangeWords(h.migrationVersion!, phone: true),
+    ),
 ];
+
+/// A table change's name is the moment it was made, in UTC to the thousandth of a second ("20261130065632039"):
+/// the name, and that moment in words beside it ("20261130065632039 (30 Nov 2026, 6:56 AM UTC)"; 2026-12-17: the bare
+/// number said nothing). A name that is not such a moment is shown as it is. On a [phone] the moment goes on a line of
+/// its own under the name, held together, so neither is broken.
+String _tableChangeWords(String name, {bool phone = false}) {
+  final RegExpMatch? m = RegExp(r'^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{3})$').firstMatch(name);
+  if (m == null) return name;
+  final List<int> p = <int>[for (int i = 1; i <= 7; i++) int.parse(m.group(i)!)];
+  final DateTime at = DateTime.utc(p[0], p[1], p[2], p[3], p[4], p[5], p[6]);
+  // A month 13 or an hour 25 is no moment: DateTime would roll it over into the next.
+  if (at.month != p[1] || at.day != p[2] || at.hour != p[3] || at.minute != p[4] || at.second != p[5]) return name;
+  if (phone) return '$name\n(${'${exactTime(at)} UTC'.replaceAll(' ', '\u00A0')})';
+  return '$name (${exactTime(at)} UTC)';
+}
 
 /// The sign-in server, and the certificate that makes the site's address start with https.
 List<Widget> healthSignInFacts(SystemHealth h, DateTime now) {

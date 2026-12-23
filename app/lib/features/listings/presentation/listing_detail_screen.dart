@@ -18,19 +18,39 @@
 // page then opens with a banner saying it is no longer available, in words for whoever is looking (its seller, a
 // student who bookmarked it, its buyer, a chat partner), and has no action bar at all: no message, bid or offer (SRS
 // 4.1.2, "Unavailable saved content").
+//
+// IN THE STUDENTS' LAPTOP FRAME the page is two columns under a bar with Back and the bookmark button:
+//   left:   the picture at a sensible size, then "About this item" and the facts;
+//   right:  the banner of a deleted listing, the title and price, the auction panel, the actions as buttons as wide
+//           as their words right under the price (the phone's floating capsule), the seller, the buyer's banner
+//           and the safety line.
+// The same panels, banners, words and buttons as the phone ([_DeskListing]); the message and the bid or offer open
+// as dialogs. What differs for WHO IS LOOKING:
+//   - the student who posted it gets, where a buyer's buttons would be, "This is your listing" and "Edit listing"
+//     (the edit form holds Delete and "Did it sell?"), and none of what is only for a buyer: no Bookmark button, no
+//     safety line. (The phone shows the seller the line alone, and its edit is on Account; it is left as it is.)
+//   - the student who bought it gets no Bookmark button and no safety line either: there is nothing left to buy.
+// And the small things two columns bring out: "Posted 2h ago" is said once (beside the title, not again in the
+// facts), the message button reads "Message seller" on an auction too, and words that belong together stay on one
+// line ("Class of 2029", "Jan–Jun").
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/backend/backend.dart';
+import '../../../core/backend/server_bookmarks.dart';
 import '../../../core/glass/glass.dart';
 import '../../../core/glass/lcm_glass.dart';
 import '../../../core/router/leave_page.dart';
+import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/util/words.dart' show unbroken;
 import '../../../core/widgets/account_avatar.dart';
 import '../../../core/widgets/badge.dart';
 import '../../../core/widgets/chrome_backing.dart';
+import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/grouped_panel.dart';
 import '../../../core/widgets/haptics.dart';
@@ -38,6 +58,7 @@ import '../../../core/widgets/main_button.dart';
 import '../../../core/widgets/price_tag.dart';
 import '../../../core/widgets/pushed_page.dart';
 import '../../../core/widgets/rating_line.dart';
+import '../../../core/widgets/student_desk.dart';
 import '../../auth/data/ratings.dart';
 import '../../auth/data/seller_ratings.dart';
 import '../../auth/presentation/seller_rating_banner.dart';
@@ -49,10 +70,17 @@ import '../data/listing_chat.dart';
 import '../data/listing_words.dart';
 import '../data/listings_providers.dart';
 import '../data/server_listings.dart';
+import '../data/server_saved_listings.dart';
 import 'amount_sheet.dart';
 import 'listing_card.dart';
+import 'save_disc.dart';
 import 'tiles/listing_tile.dart';
 import 'tiles/tile_look.dart';
+
+/// What the page says where a listing has no description: to its seller, that they added none; to anyone else, that
+/// the seller did not.
+String noDescriptionWords({required bool own}) =>
+    own ? 'You did not add a description.' : 'The seller did not add a description.';
 
 class ListingDetailScreen extends ConsumerStatefulWidget {
   const ListingDetailScreen({required this.listingId, this.source, this.stockIndex, super.key});
@@ -120,6 +148,13 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Server build: a bookmark change the server refused has already been put back; say why, once (save_disc.dart).
+    if (usesServer) {
+      ref.listen<BookmarkTrouble?>(
+        savedListingTroubleProvider,
+        (_, BookmarkTrouble? trouble) => sayBookmarkTrouble(context, trouble),
+      );
+    }
     final Listing? listing = ref.watch(listingByIdProvider(widget.listingId));
     if (listing == null) {
       return const PushedPage(
@@ -137,6 +172,8 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     }
 
     final TileLook look = TileLook.forId(listing.id, stockIndex: widget.stockIndex);
+    // The laptop's two columns (see the top of this file).
+    if (StudentDesk.of(context)) return _DeskListing(listing: listing, stockIndex: look.stockIndex);
     final EdgeInsets safe = MediaQuery.paddingOf(context);
 
     return GlassSchemeScope(
@@ -240,6 +277,293 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
   }
 }
 
+/// The page in the students' laptop frame: two columns under a bar. See the top of this file.
+class _DeskListing extends ConsumerStatefulWidget {
+  const _DeskListing({required this.listing, required this.stockIndex});
+
+  final Listing listing;
+  final int stockIndex;
+
+  /// The widest the two columns grow together, and the gap between them.
+  static const double width = 1120;
+  static const double gap = AppSpace.s32;
+
+  /// The picture's shape (4 to 3) and the tallest it is drawn.
+  static const double pictureShape = 4 / 3;
+  static const double pictureMost = 480;
+
+  @override
+  ConsumerState<_DeskListing> createState() => _DeskListingState();
+}
+
+class _DeskListingState extends ConsumerState<_DeskListing> {
+  /// True when the student looking is the buyer the seller named (or the auction's winner); null until LCM has said.
+  /// Only asked about a listing that can have a buyer, and never about the student's own.
+  bool? _buyer;
+
+  /// The listing [_buyer] was asked about, and whether it could have a buyer then.
+  String? _askedFor;
+  bool _askedWhenSold = false;
+
+  Future<void> _askWhetherBuyer() async {
+    final String id = widget.listing.id;
+    final SellerRatingAnswer answer = await ref.read(sellerRatingsApiProvider).status(id);
+    if (!mounted || id != widget.listing.id) return;
+    setState(() => _buyer = switch (answer) {
+          SellerRatingLoaded(:final SellerRatingStatus status) => status.isBuyer,
+          SellerRatingNotLoaded() => false,
+        });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Listing listing = widget.listing;
+    final int stockIndex = widget.stockIndex;
+    const double pictureShape = _DeskListing.pictureShape;
+    const double pictureMost = _DeskListing.pictureMost;
+    final DateTime now = ref.watch(listingsNowProvider);
+    final Auction? auction = listing.auction;
+    final CategoryCatalog catalog = ref.watch(categoryCatalogProvider);
+    final bool perMonth = pricedPerMonth(catalog, listing.categorySlug);
+    final bool own = listing.seller.id == ref.watch(currentStudentProvider).id;
+    // A listing has a buyer only once it is taken down or its auction has closed; then LCM is asked whether that
+    // is the student looking (again when the listing changes, or a sale or rating is said elsewhere).
+    final bool sold = !own && _mayHaveBuyer(listing, now);
+    ref.listen<Object?>(sellerRatingsChangedProvider, (_, _) {
+      if (_askedWhenSold) unawaited(_askWhetherBuyer());
+    });
+    if (_askedFor != listing.id || _askedWhenSold != sold) {
+      _askedFor = listing.id;
+      _askedWhenSold = sold;
+      _buyer = sold ? null : false;
+      // Asked once this build is over: nothing is read from LCM while the page is still being drawn.
+      if (sold) unawaited(Future<void>.microtask(_askWhetherBuyer));
+    }
+    // What is only for a student who might buy it: the Bookmark button and the safety line. Not the seller's, not
+    // the buyer's; and while LCM has not yet said who the buyer is, neither shows, so nothing flashes and goes.
+    final bool mightBuy = !own && _buyer == false;
+    // Everything that is not a panel is set in as far as a panel sets its own box in, so the picture, the words
+    // and the panels share their left and right edges.
+    const EdgeInsets inPanelLine = EdgeInsets.symmetric(horizontal: AppSpace.chromeInset);
+
+    final Widget left = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: inPanelLine,
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints room) {
+              final double tall = room.maxWidth / pictureShape;
+              return SizedBox(
+                height: tall > pictureMost ? pictureMost : tall,
+                child: ListingTile(
+                  key: const Key('detail-tile'),
+                  listing: listing,
+                  stockIndex: stockIndex,
+                  corners: const BorderRadius.all(Radius.circular(AppRadius.feature)),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: AppSpace.groupGap),
+        Padding(
+          padding: inPanelLine + const EdgeInsets.symmetric(horizontal: AppSpace.s4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Semantics(header: true, child: const Text('ABOUT THIS ITEM', style: AppType.kicker)),
+              const SizedBox(height: AppSpace.s8),
+              Text(
+                listing.description.isEmpty ? noDescriptionWords(own: own) : listing.description,
+                style: AppType.bodyReading,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpace.groupGap),
+        // "Posted 2h ago" is beside the title, in view with these facts: it is not said a second time here.
+        _FactsPanel(listing: listing, now: now, catalog: catalog, perMonth: perMonth, showPosted: false),
+      ],
+    );
+
+    final Widget right = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (!listing.isAvailable) ...<Widget>[
+          _UnavailableBanner(listing: listing, daysLeft: listing.daysLeftInBookmarks(now)),
+          const SizedBox(height: AppSpace.s20),
+        ],
+        Padding(
+          padding: inPanelLine + const EdgeInsets.symmetric(horizontal: AppSpace.s4),
+          // In the narrow column a long category would run into "Posted 5h ago": a gap keeps them apart.
+          child: _TitleAndPrice(
+            listing: listing,
+            now: now,
+            catalog: catalog,
+            perMonth: perMonth,
+            gap: AppSpace.s12,
+            keepRanges: true,
+          ),
+        ),
+        if (auction != null && listing.isAvailable) ...<Widget>[
+          const SizedBox(height: AppSpace.s16),
+          _AuctionPanel(listing: listing, now: now),
+        ],
+        // The actions sit right under the price they act on. A deleted listing has none.
+        if (listing.isAvailable) ...<Widget>[
+          const SizedBox(height: AppSpace.s20),
+          Padding(
+            padding: inPanelLine + const EdgeInsets.symmetric(horizontal: AppSpace.s4),
+            child: _DeskActions(listing: listing),
+          ),
+        ],
+        const SizedBox(height: AppSpace.s24),
+        _SellerPanel(seller: listing.seller, keepPairs: true),
+        if (sold)
+          SellerRatingBanner(
+            listingId: listing.id,
+            keyPrefix: 'detail-bought',
+            padding: const EdgeInsets.fromLTRB(AppSpace.chromeInset, AppSpace.s12, AppSpace.chromeInset, 0),
+          ),
+        if (mightBuy)
+          Padding(
+            padding: inPanelLine + const EdgeInsets.fromLTRB(AppSpace.s4, AppSpace.s16, AppSpace.s4, 0),
+            child: const Text(_safetyWords, key: Key('detail-safety'), style: AppType.footnote),
+          ),
+      ],
+    );
+
+    return StudentDeskPage(
+      title: 'Listing',
+      back: true,
+      maxWidth: _DeskListing.width,
+      actions: <Widget>[if (mightBuy) _DeskSaveButton(listing: listing)],
+      slivers: <Widget>[
+        SliverToBoxAdapter(
+          child: Padding(
+            // The panels set themselves in by 16; 4 more makes the page's 20.
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter - AppSpace.chromeInset),
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints room) {
+                // The right column: about two fifths of the room, never so narrow that a price and its buttons
+                // are squeezed, never so wide that the picture is small.
+                final double side = (room.maxWidth * 0.42).clamp(360.0, 440.0);
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Expanded(child: left),
+                    const SizedBox(width: _DeskListing.gap - 2 * AppSpace.chromeInset),
+                    SizedBox(width: side, child: right),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The bookmark button on the laptop's bar: the same bookmark as every card, with its word.
+class _DeskSaveButton extends ConsumerWidget {
+  const _DeskSaveButton({required this.listing});
+
+  final Listing listing;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bool saved = ref.watch(
+      savedListingIdsProvider.select((Set<String> ids) => ids.contains(listing.id)),
+    );
+    return DeskButton(
+      key: const Key('detail-save'),
+      label: saved ? 'Bookmarked' : 'Bookmark',
+      semantics: saved ? 'Remove ${listing.title} from Bookmarks' : 'Bookmark ${listing.title}',
+      icon: saved ? AppIcons.savedOn : AppIcons.savedOff,
+      colour: AppColors.ink,
+      onTap: () {
+        playHaptic(ref, Haptic.light);
+        ref.read(savedListingIdsProvider.notifier).toggle(listing.id);
+      },
+    );
+  }
+}
+
+/// The actions in the laptop's layout: the phone's capsule as buttons as wide as their words, the solid blue one
+/// first. The same rules as [_ActionBar] decide which show, with two differences the laptop's room allows: the
+/// message button always says who it writes to ("Message seller", on an auction too), and the student who posted the
+/// listing gets, under "This is your listing", the way to its edit form (which also holds Delete and "Did it sell?").
+class _DeskActions extends ConsumerWidget {
+  const _DeskActions({required this.listing});
+
+  final Listing listing;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final DateTime now = ref.watch(listingsNowProvider);
+    final bool own = listing.seller.id == ref.watch(currentStudentProvider).id;
+    final bool liveAuction = listing.auction?.isLiveAt(now) ?? false;
+    final bool canOffer = listing.auction == null && !listing.isFree;
+
+    void message() => unawaited(
+          showMessageSheetTo(
+            context,
+            peerId: listing.seller.id,
+            peerName: listing.seller.name,
+            subject: listingChatSubject(listing),
+          ),
+        );
+    void amount() => unawaited(showAmountSheet(context, listing: listing));
+
+    Widget button(String key, String label, VoidCallback onTap, {bool solid = false, IconData? icon}) => DeskButton(
+          key: Key(key),
+          label: label,
+          icon: icon,
+          kind: solid ? DeskButtonKind.filled : DeskButtonKind.soft,
+          colour: solid ? AppColors.brandBlueBright : AppColors.ink,
+          height: DeskButton.dialogHeight,
+          onTap: onTap,
+        );
+    if (own) {
+      return Column(
+        key: const Key('detail-action-bar'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          const Text('This is your listing', style: AppType.headline),
+          const SizedBox(height: AppSpace.s12),
+          button(
+            'detail-edit',
+            'Edit listing',
+            () => unawaited(context.push(RoutePaths.editListing(listing.id))),
+            solid: true,
+            icon: AppIcons.edit,
+          ),
+        ],
+      );
+    }
+    return Wrap(
+      key: const Key('detail-action-bar'),
+      spacing: AppSpace.s12,
+      runSpacing: AppSpace.s8,
+      children: <Widget>[
+        if (liveAuction) ...<Widget>[
+          button('detail-bid', 'Place bid', amount, solid: true),
+          button('detail-message', 'Message seller', message),
+        ] else ...<Widget>[
+          button('detail-message', 'Message seller', message, solid: true),
+          if (canOffer) button('detail-offer', 'Make offer', amount),
+        ],
+      ],
+    );
+  }
+}
+
+/// The line under everything on a listing's page.
+const String _safetyWords = 'Meet somewhere public on campus. Never pay before you have seen the item.';
+
 /// How much tint the two buttons on the picture carry: `sheet`, a white frost thick enough that the button is
 /// the same near-white disc on every picture. The clearest glass (`clear`, 45 % white) took on the picture's own
 /// colour: over a deep-blue picture it turned a loud periwinkle, and over a yellow one a cream.
@@ -293,8 +617,6 @@ class _GlassSaveButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Server build: bookmarks are not connected to the server yet (see save_disc.dart).
-    if (usesServer) return const SizedBox.shrink();
     final bool saved = ref.watch(
       savedListingIdsProvider.select((Set<String> ids) => ids.contains(listing.id)),
     );
@@ -336,6 +658,7 @@ class _Panel extends ConsumerWidget {
     final Auction? auction = listing.auction;
     final CategoryCatalog catalog = ref.watch(categoryCatalogProvider);
     final bool perMonth = pricedPerMonth(catalog, listing.categorySlug);
+    final bool own = listing.seller.id == ref.watch(currentStudentProvider).id;
 
     return DecoratedBox(
       decoration: const ShapeDecoration(
@@ -353,48 +676,7 @@ class _Panel extends ConsumerWidget {
           ],
           Padding(
             padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s24, AppSpace.gutter, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        kickerChoices(listing, catalog, showCategory: true).first,
-                        style: AppType.kicker,
-                      ),
-                    ),
-                    Text(postedAgo(listing.postedAt, now), style: AppType.footnote),
-                  ],
-                ),
-                const SizedBox(height: AppSpace.s8),
-                Semantics(
-                  header: true,
-                  child: Text(listing.title, key: const Key('detail-title'), style: AppType.title1),
-                ),
-                const SizedBox(height: AppSpace.s12),
-                // A Wrap, not a Row: at a huge text size "top bid" moves under the price instead of running off
-                // the edge.
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.end,
-                  spacing: AppSpace.s8,
-                  children: <Widget>[
-                    PriceTag(
-                      key: const Key('detail-price'),
-                      amount: listing.currentPrice.toDouble(),
-                      size: PriceSize.display,
-                      perMonth: perMonth,
-                    ),
-                    if (auction != null)
-                      Padding(
-                        // Sits on the price's baseline, near enough: the display size's descent is 7.
-                        padding: const EdgeInsets.only(bottom: AppSpace.s4 + AppSpace.s2),
-                        child: Text(auction.bidCount == 0 ? 'starting bid' : 'top bid', style: AppType.subhead),
-                      ),
-                  ],
-                ),
-              ],
-            ),
+            child: _TitleAndPrice(listing: listing, now: now, catalog: catalog, perMonth: perMonth),
           ),
           if (auction != null && listing.isAvailable) ...<Widget>[
             const SizedBox(height: AppSpace.s16),
@@ -418,42 +700,197 @@ class _Panel extends ConsumerWidget {
                 Semantics(header: true, child: const Text('ABOUT THIS ITEM', style: AppType.kicker)),
                 const SizedBox(height: AppSpace.s8),
                 Text(
-                  listing.description.isEmpty ? 'The seller did not add a description.' : listing.description,
+                  listing.description.isEmpty ? noDescriptionWords(own: own) : listing.description,
                   style: AppType.bodyReading,
                 ),
               ],
             ),
           ),
           const SizedBox(height: AppSpace.groupGap),
-          GroupedPanel(
-            label: 'The facts',
-            dividers: true,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
-            children: <Widget>[
-              FactRow(label: 'Category', value: catalog.shownNameOf(listing.categorySlug)),
-              if (!perMonth) FactRow(label: 'Condition', value: listing.condition.label),
-              if (listing.course != null) FactRow(label: 'Course', value: listing.course!),
-              if (listing.majors.isNotEmpty) FactRow(label: 'Useful for', value: listing.majors.join(', ')),
-              // A listing from the server has no pickup spot (the design's listing table has no column for one).
-              if (listing.pickupSpot.isNotEmpty)
-                FactRow(
-                  key: const Key('detail-pickup'),
-                  label: 'Pickup spot',
-                  value: listing.pickupSpot,
-                  icon: AppIcons.pickup,
-                ),
-              FactRow(label: 'Posted', value: postedAgo(listing.postedAt, now).replaceFirst('Posted ', '')),
-            ],
-          ),
+          _FactsPanel(listing: listing, now: now, catalog: catalog, perMonth: perMonth),
           const Padding(
             padding: EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s16, AppSpace.gutter, 0),
-            child: Text(
-              'Meet somewhere public on campus. Never pay before you have seen the item.',
-              style: AppType.footnote,
-            ),
+            child: Text(_safetyWords, style: AppType.footnote),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The small line (category and condition, and when it was posted), the title and the price. Shared by the phone's
+/// panel and the laptop's right column.
+class _TitleAndPrice extends StatelessWidget {
+  const _TitleAndPrice({
+    required this.listing,
+    required this.now,
+    required this.catalog,
+    required this.perMonth,
+    this.gap = 0,
+    this.keepRanges = false,
+  });
+
+  final Listing listing;
+  final DateTime now;
+  final CategoryCatalog catalog;
+  final bool perMonth;
+
+  /// The least room between the small line and "Posted ..." at its end (the laptop's column asks for some).
+  final double gap;
+
+  /// True (the laptop's column) keeps a range written with a dash on one line of the title: "Jan–Jun" goes down to
+  /// the next line whole instead of leaving "Jun" there alone.
+  final bool keepRanges;
+
+  @override
+  Widget build(BuildContext context) {
+    final Auction? auction = listing.auction;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                kickerChoices(listing, catalog, showCategory: true).first,
+                style: AppType.kicker,
+              ),
+            ),
+            if (gap > 0) SizedBox(width: gap),
+            Text(postedAgo(listing.postedAt, now), key: const Key('detail-posted'), style: AppType.footnote),
+          ],
+        ),
+        const SizedBox(height: AppSpace.s8),
+        Semantics(
+          header: true,
+          child: keepRanges
+              ? _RangesKeptTitle(listing.title)
+              : Text(listing.title, key: const Key('detail-title'), style: AppType.title1),
+        ),
+        const SizedBox(height: AppSpace.s12),
+        // A Wrap, not a Row: at a huge text size "top bid" moves under the price instead of running off
+        // the edge.
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.end,
+          spacing: AppSpace.s8,
+          children: <Widget>[
+            PriceTag(
+              key: const Key('detail-price'),
+              amount: listing.currentPrice.toDouble(),
+              size: PriceSize.display,
+              perMonth: perMonth,
+            ),
+            if (auction != null)
+              Padding(
+                // Sits on the price's baseline, near enough: the display size's descent is 7.
+                padding: const EdgeInsets.only(bottom: AppSpace.s4 + AppSpace.s2),
+                child: Text(auction.bidCount == 0 ? 'starting bid' : 'top bid', style: AppType.subhead),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The listing's title where a range written with a dash never ends a line in its middle. The browser's font has no
+/// character that forbids a line break after a dash, so the title is measured (as [WholeWordText] measures): when
+/// the words would wrap inside "Jan–Jun", the line is broken before it instead. A screen reader gets the title as
+/// it was written.
+class _RangesKeptTitle extends StatelessWidget {
+  const _RangesKeptTitle(this.title);
+
+  final String title;
+
+  /// Letters or digits either side of a long dash, with whatever is joined on to them: "Jan–Jun", "9–5,".
+  static final RegExp _range = RegExp(r'\S*[A-Za-z0-9][–—][A-Za-z0-9]\S*');
+
+  /// [title] with a line break put before each range that [maxWidth] would otherwise split. A plain function so a
+  /// test can check it without drawing anything.
+  static String fit(String title, {required TextStyle style, required double maxWidth, required TextScaler scaler}) {
+    String shown = title;
+    // Each pass moves one range down; a title holds one or two at most.
+    for (int pass = 0; pass < 4; pass++) {
+      final TextPainter painter = TextPainter(
+        text: TextSpan(text: shown, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout(maxWidth: maxWidth);
+      int? breakAt;
+      for (final RegExpMatch range in _range.allMatches(shown)) {
+        final TextRange firstLine = painter.getLineBoundary(TextPosition(offset: range.start));
+        final TextRange lastLine = painter.getLineBoundary(TextPosition(offset: range.end - 1));
+        // Split over two lines, and not already at the start of one (then it is simply too long for a line).
+        if (firstLine != lastLine && firstLine.start < range.start) {
+          breakAt = range.start;
+          break;
+        }
+      }
+      painter.dispose();
+      if (breakAt == null) break;
+      shown = '${shown.substring(0, breakAt).trimRight()}\n${shown.substring(breakAt)}';
+    }
+    return shown;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints room) {
+        final String shown = room.maxWidth.isFinite && _range.hasMatch(title)
+            ? fit(
+                title,
+                style: DefaultTextStyle.of(context).style.merge(AppType.title1),
+                maxWidth: room.maxWidth,
+                scaler: MediaQuery.textScalerOf(context),
+              )
+            : title;
+        return Text(shown, key: const Key('detail-title'), semanticsLabel: title, style: AppType.title1);
+      },
+    );
+  }
+}
+
+/// "The facts": category, condition, course, majors, pickup spot, when it was posted. Shared by the phone's panel and
+/// the laptop's left column.
+class _FactsPanel extends StatelessWidget {
+  const _FactsPanel({
+    required this.listing,
+    required this.now,
+    required this.catalog,
+    required this.perMonth,
+    this.showPosted = true,
+  });
+
+  final Listing listing;
+  final DateTime now;
+  final CategoryCatalog catalog;
+  final bool perMonth;
+
+  /// False leaves "Posted" out: the laptop's two columns show it beside the title, in view at the same time.
+  final bool showPosted;
+
+  @override
+  Widget build(BuildContext context) {
+    return GroupedPanel(
+      label: 'The facts',
+      dividers: true,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
+      children: <Widget>[
+        FactRow(label: 'Category', value: catalog.shownNameOf(listing.categorySlug)),
+        if (!perMonth) FactRow(label: 'Condition', value: listing.condition.label),
+        if (listing.course != null) FactRow(label: 'Course', value: listing.course!),
+        if (listing.majors.isNotEmpty) FactRow(label: 'Useful for', value: listing.majors.join(', ')),
+        // A listing from the server has no pickup spot (the design's listing table has no column for one).
+        if (listing.pickupSpot.isNotEmpty)
+          FactRow(
+            key: const Key('detail-pickup'),
+            label: 'Pickup spot',
+            value: listing.pickupSpot,
+            icon: AppIcons.pickup,
+          ),
+        if (showPosted) FactRow(label: 'Posted', value: postedAgo(listing.postedAt, now).replaceFirst('Posted ', '')),
+      ],
     );
   }
 }
@@ -649,13 +1086,18 @@ class _UnavailableBannerState extends ConsumerState<_UnavailableBanner> {
 /// slice 5, their rating from settled Looking For posts (SRS 3.7), when anyone has rated them. In the server build it
 /// is the number the listing's own answer carries for the seller.
 class _SellerPanel extends ConsumerWidget {
-  const _SellerPanel({required this.seller});
+  const _SellerPanel({required this.seller, this.keepPairs = false});
 
   final Seller seller;
+
+  /// True (the laptop's narrow column) keeps "Class of 2029" on one line: when the major and the year do not fit
+  /// together the whole of it goes down, never the year alone.
+  final bool keepPairs;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final RatingSummary? rating = seller.rating ?? ref.watch(ratingSummaryProvider(seller.id));
+    final String classOf = keepPairs ? unbroken('Class of ${seller.classYear}') : 'Class of ${seller.classYear}';
     return GroupedPanel(
       key: const Key('detail-seller'),
       children: <Widget>[
@@ -674,7 +1116,7 @@ class _SellerPanel extends ConsumerWidget {
                     // The major is left out too when it is not known (the server names a seller by username only).
                     if (seller.major.isNotEmpty)
                       Text(
-                        seller.classYear == null ? seller.major : '${seller.major} · Class of ${seller.classYear}',
+                        seller.classYear == null ? seller.major : '${seller.major} · $classOf',
                         style: AppType.footnote,
                       ),
                     if (rating != null)

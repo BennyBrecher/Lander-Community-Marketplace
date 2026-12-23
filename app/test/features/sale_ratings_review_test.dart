@@ -349,13 +349,17 @@ void main() {
           'changed.',
         );
         expect(keyed('account-sale-change-$demoRatedSaleListingId'), findsNothing);
-        // One word for one act: the rows' chip says Deleted.
-        for (final String id in <String>[demoShelfListingId, demoRatedSaleListingId]) {
+        // The rows' chip says what became of the listing, as the laptop's State column does (P18, 2026-12-20): the
+        // jacket sold to Shmuel and the bookshelf just said sold both say "Sold".
+        for (final (String id, String word) in <(String, String)>[
+          (demoShelfListingId, 'Sold'),
+          (demoRatedSaleListingId, 'Sold'),
+        ]) {
           expect(
             find.descendant(of: keyed('account-down-$id'), matching: find.byType(LcmBadge)).evaluate().map(
                   (Element e) => (e.widget as LcmBadge).label,
                 ),
-            <String>['Deleted'],
+            <String>[word],
           );
         }
         expect(find.text('Taken down', skipOffstage: false), findsNothing);

@@ -178,6 +178,10 @@ class ServerListings extends Notifier<ServerListingsState> {
   final Map<String, Listing> _full = <String, Listing>{};
   List<Listing> _rows = const <Listing>[];
 
+  /// Short rows the app came across elsewhere: the student's bookmarked listings (server_saved_listings.dart), which
+  /// can be older than Home's newest, or taken down. Home's rows and full copies win over them.
+  final Map<String, Listing> _held = <String, Listing>{};
+
   /// The student's own taken-down listings, as the last fetch of them answered.
   List<TakenDownListing> _takenDown = const <TakenDownListing>[];
 
@@ -185,10 +189,16 @@ class ServerListings extends Notifier<ServerListingsState> {
   int _takenDownReads = 0;
   Timer? _poll;
 
+  /// Raised each time this is built afresh (another student signed in, or nobody): an answer to a request made
+  /// before that is the earlier student's, and is dropped. (A Notifier stays "mounted" when it is built again.)
+  int _round = 0;
+
   @override
   ServerListingsState build() {
+    _round += 1;
     ref.onDispose(() => _poll?.cancel());
     _full.clear();
+    _held.clear();
     _rows = const <Listing>[];
     _takenDown = const <TakenDownListing>[];
     _takenDownReads += 1;
@@ -213,8 +223,9 @@ class ServerListings extends Notifier<ServerListingsState> {
     if (!ref.mounted) return;
     if (usesServer) unawaited(ref.read(serverCategoriesProvider.notifier).refresh());
     unawaited(refreshTakenDown());
+    final int round = _round;
     final List<Listing>? rows = await _api.newest(tenantId: _tenant);
-    if (!ref.mounted) return;
+    if (!ref.mounted || round != _round) return;
     if (rows == null) {
       state = ServerListingsState(
         listings: state.listings,
@@ -242,8 +253,9 @@ class ServerListings extends Notifier<ServerListingsState> {
 
   /// Fetches the listing [id] in full: its page was opened, or it was just posted or changed.
   Future<ListingAnswer> load(String id) async {
+    final int round = _round;
     final ListingAnswer answer = await _api.detail(id, tenantId: _tenant);
-    if (!ref.mounted) return answer;
+    if (!ref.mounted || round != _round) return answer;
     final Listing? listing = answer.listing;
     if (listing != null) {
       _full[id] = listing;
@@ -251,6 +263,7 @@ class ServerListings extends Notifier<ServerListingsState> {
     } else if (answer.failure == null) {
       // Gone for good: it leaves the app's copy too, and the search results if it was found there.
       _full.remove(id);
+      _held.remove(id);
       _rows = <Listing>[
         for (final Listing l in _rows)
           if (l.id != id) l,
@@ -259,6 +272,17 @@ class ServerListings extends Notifier<ServerListingsState> {
       ref.read(serverSearchProvider.notifier).forget(id);
     }
     return answer;
+  }
+
+  /// Keeps [rows] (bookmarked listings as the server's bookmark list has them), so their pages open at once and the
+  /// Items tab of Bookmarks can show them. A row already held replaces the one before; Home's own rows, full copies
+  /// and the student's taken-down listings still win.
+  void hold(List<Listing> rows) {
+    if (!ref.mounted || rows.isEmpty) return;
+    for (final Listing row in rows) {
+      _held[row.id] = row;
+    }
+    _publish(keepStatus: true);
   }
 
   /// [keepStatus]: leave Home's loading and failure as they are (only the taken-down listings were fetched).
@@ -279,6 +303,9 @@ class ServerListings extends Notifier<ServerListingsState> {
       // Opened or posted listings the list does not (or no longer) show: a deleted one still opens from its page.
       for (final Listing full in _full.values)
         if (!listed.contains(full.id)) full,
+      // Bookmarked listings held from the bookmark list and found nowhere else.
+      for (final Listing row in _held.values)
+        if (!listed.contains(row.id) && !_full.containsKey(row.id)) row,
     ]..sort((Listing a, Listing b) => b.postedAt.compareTo(a.postedAt));
     state = ServerListingsState(
       listings: List<Listing>.unmodifiable(all),

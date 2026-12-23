@@ -14,16 +14,20 @@ import '../../../core/backend/backend.dart';
 import '../../../core/demo/demo_simulation.dart';
 import '../../../core/demo/outcome.dart';
 import '../../../core/router/route_paths.dart';
+import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/message_sheet.dart';
 import '../../auth/data/people.dart';
 import '../data/conversation.dart';
 import '../data/messages_repository.dart';
 
 /// The quiet line on the message sheet that says what the demo does with the message. Plan 2.7: the sheet stops
-/// saying "nothing was sent", because now something is, in the phone's memory.
-String demoPeerNote(String peerId, String peerName, {required bool repliesOn}) {
+/// saying "nothing was sent", because now something is, in the phone's memory. [laptop] is true in a laptop-width
+/// window, where the message is written in a dialog and the device is not called a phone.
+String demoPeerNote(String peerId, String peerName, {required bool repliesOn, bool laptop = false}) {
   if (!isSimulatedPerson(peerId)) {
-    return 'Demo: messages stay on this phone. Sign in as $peerName to read it and answer.';
+    return laptop
+        ? 'Demo: messages stay on this device. Sign in as $peerName to read it and answer.'
+        : 'Demo: messages stay on this phone. Sign in as $peerName to read it and answer.';
   }
   return repliesOn
       ? 'Demo: $peerName is a simulated student and answers by themselves.'
@@ -73,7 +77,12 @@ Future<void> showMessageSheetTo(
     // The server build sends to a real student, so the line says what really happens.
     note: usesServer
         ? '$peerName gets your message on LCM. Their answer shows in your Chats.'
-        : demoPeerNote(peerId, peerName, repliesOn: container.read(simulatedStudentsProvider)),
+        : demoPeerNote(
+            peerId,
+            peerName,
+            repliesOn: container.read(simulatedStudentsProvider),
+            laptop: isDesktopWidth(context),
+          ),
     onSend: send,
     onOpenChat: (String id) => unawaited(router.push(RoutePaths.chat(id))),
     heading: bounty ? 'Claim Bounty' : null,

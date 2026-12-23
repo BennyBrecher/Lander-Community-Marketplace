@@ -5,6 +5,11 @@
 // an Outcome. So the services (slice 3) and the chats (slice 4) can use the same sheet. When the work fails, the
 // sheet stays open, says why in red, and the button becomes "Try again" (SRS 4.1.1, request feedback).
 //
+// On a phone the sheet is as tall as what it holds: it ends one bottom margin (24 points) under its last button, on
+// every phone, with no empty panel under it ([ConfirmSheet.fittedHeight]). A sheet's height is set as it opens and
+// cannot grow afterwards, so a red sentence takes the grey sentence's place and keeps its room: the two buttons stay
+// where they were, and nothing is pushed under the sheet's edge.
+//
 // Nothing on it is glass: it sits ON glass (spec 3.4).
 //
 // Opened from a dashboard's DESKTOP layout (a student's business dashboard, in a laptop's browser) the same question
@@ -35,8 +40,10 @@ import 'sheet_measure.dart';
 /// tests. [asDialog] true opens it as a dashboard's desktop dialog, false as the sheet; left out, it is a dialog
 /// exactly when it is opened from inside a dashboard's desktop layout. [quoteLine] and [quoteText] say which thing
 /// the question is about, between the question and [message] (a rating's "4 stars, Very good" line and its text), in a
-/// quiet tinted box; the sheet then rests at its content's height, so they show without scrolling and nothing is left
-/// empty under the buttons.
+/// quiet tinted box. The sheet is as tall as what it holds, so all of it shows without scrolling and nothing is left
+/// empty under the buttons. [safeFirst] (true unless a caller says otherwise) opens the dialog with the keyboard just
+/// before [cancelLabel]'s button, so the first Tab lands on the safe choice and Enter keeps the thing ("Keep editing",
+/// "Keep it"; 2026-12-17: every confirm dialog, not only "Discard changes?").
 Future<bool> showConfirmSheet(
   BuildContext context, {
   required String title,
@@ -50,6 +57,7 @@ Future<bool> showConfirmSheet(
   bool? asDialog,
   String? quoteLine,
   String? quoteText,
+  bool safeFirst = true,
 }) async {
   Widget sheet(BuildContext sheetContext) => ConfirmSheet(
         title: title,
@@ -62,6 +70,7 @@ Future<bool> showConfirmSheet(
         onConfirm: onConfirm,
         confirmKey: confirmKey,
         cancelKey: cancelKey,
+        safeFirst: safeFirst,
       );
   // A dialog when it is asked from inside a dashboard's desktop layout, or when the page that asks says so (a page
   // that stands above its own desktop layout cannot be found inside it).
@@ -69,17 +78,15 @@ Future<bool> showConfirmSheet(
       ? await showDeskDialog<bool>(context, builder: sheet)
       : await showLcmGlassSheet<bool>(
           context: context,
-          // Without a quote, a fixed height in points, so the two buttons sit at the same place on every phone. With
-          // one, the height of what it holds (the quote may be a line or a paragraph).
-          halfHeight: quoteLine == null && quoteText == null
-              ? 360
-              : ConfirmSheet.restingHeight(
-                  context,
-                  title: title,
-                  message: message,
-                  quoteLine: quoteLine,
-                  quoteText: quoteText,
-                ),
+          // As tall as what it holds at this phone's width and text size, whatever the question's length. (It was a
+          // fixed 360 points, which left up to 130 points of empty panel under the last button.)
+          panelHeight: ConfirmSheet.fittedHeight(
+            context,
+            title: title,
+            message: message,
+            quoteLine: quoteLine,
+            quoteText: quoteText,
+          ),
           builder: sheet,
         );
   return done ?? false;
@@ -97,6 +104,7 @@ class ConfirmSheet extends ConsumerStatefulWidget {
     this.cancelKey,
     this.quoteLine,
     this.quoteText,
+    this.safeFirst = true,
     super.key,
   });
 
@@ -114,8 +122,13 @@ class ConfirmSheet extends ConsumerStatefulWidget {
   final Key? confirmKey;
   final Key? cancelKey;
 
-  /// The height the sheet rests at on a phone when it carries a quote: its content's height ([SheetMeasure]).
-  static double restingHeight(
+  /// True opens the dialog with the keyboard just before the cancel button (see [showConfirmSheet]).
+  final bool safeFirst;
+
+  /// The height of the sheet's panel on a phone: what it holds, part by part as [build] lays it out, at this phone's
+  /// width and text size ([SheetMeasure]), ending with the 24-point margin under its last button. Also for a sheet
+  /// laid out the same way with words of its own (the Account page's "Sign out of LCM?").
+  static double fittedHeight(
     BuildContext context, {
     required String title,
     required String message,
@@ -123,17 +136,17 @@ class ConfirmSheet extends ConsumerStatefulWidget {
     String? quoteText,
   }) {
     final SheetMeasure m = SheetMeasure(context);
+    final bool quoted = quoteLine != null || quoteText != null;
     final double content = AppSpace.s20 +
         AppSpace.s16 +
         m.text(title, AppType.title3) +
         AppSpace.s8 +
-        QuoteBox.heightIn(m, line: quoteLine, text: quoteText) +
-        AppSpace.s8 +
+        (quoted ? QuoteBox.heightIn(m, line: quoteLine, text: quoteText) + AppSpace.s8 : 0) +
         m.text(message, AppType.subhead) +
         AppSpace.s24 +
         m.buttons +
         AppSpace.s24;
-    return m.restingHeight(content);
+    return m.fittedHeight(content);
   }
 
   @override
@@ -149,6 +162,21 @@ class _ConfirmSheetState extends ConsumerState<ConfirmSheet> {
 
   /// True between pressing Confirm and the answer, so a second press does not send the request twice.
   bool _waiting = false;
+
+  /// The phone sheet's own scroll: a red sentence longer than the grey one it replaces makes the sheet's content a
+  /// little taller than the sheet, and the buttons are then brought back into view.
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// After a red sentence showed: scrolls to the buttons if they no longer fit. (In the dialog nothing listens.)
+  void _keepButtonsInView() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      });
 
   Future<void> _confirm() async {
     if (_waiting) return;
@@ -168,16 +196,19 @@ class _ConfirmSheetState extends ConsumerState<ConfirmSheet> {
         Navigator.of(context).pop(true);
       case final Failed failed:
         playHaptic(ref, Haptic.error);
-        setState(() => _problem = failed.sentence(widget.notDone));
+        setState(() => _problem = failed.confirmSentence(widget.notDone));
+        _keepButtonsInView();
       case NotAllowed(:final String reason):
         playHaptic(ref, Haptic.error);
         setState(() {
           _problem = reason;
           _canRetry = false;
         });
+        _keepButtonsInView();
       case Invalid(:final Map<String, String> problems):
         playHaptic(ref, Haptic.error);
         setState(() => _problem = problems.values.first);
+        _keepButtonsInView();
     }
   }
 
@@ -218,12 +249,16 @@ class _ConfirmSheetState extends ConsumerState<ConfirmSheet> {
             cancelKey: widget.cancelKey,
             cancelLabel: widget.cancelLabel,
             onCancel: () => Navigator.of(context).pop(false),
+            cancelFirst: widget.safeFirst,
           ),
         ],
       );
     }
-    // Scrolls, so at large text sizes the buttons are still reachable inside the sheet's fixed height.
+    final Widget message = Text(widget.message, style: AppType.subhead.copyWith(color: AppColors.inkSecondary));
+    // Scrolls, so at the largest text sizes (where the sheet stops at its share of the screen) the buttons are still
+    // reachable.
     return SingleChildScrollView(
+      controller: _scroll,
       // The top 20 points of a sheet hold its drag handle.
       padding: const EdgeInsets.fromLTRB(AppSpace.s24, AppSpace.s20 + AppSpace.s16, AppSpace.s24, AppSpace.s24),
       child: Column(
@@ -233,12 +268,24 @@ class _ConfirmSheetState extends ConsumerState<ConfirmSheet> {
           Semantics(header: true, child: Text(widget.title, style: AppType.title3)),
           const SizedBox(height: AppSpace.s8),
           ..._quote(),
-          Text(widget.message, style: AppType.subhead.copyWith(color: AppColors.inkSecondary)),
+          if (problem == null)
+            message
+          else
+            // The red sentence in the grey one's place. The grey one is still laid out (not drawn, not read out), so
+            // the place is at least as tall as it was and the buttons do not move.
+            Stack(
+              children: <Widget>[
+                Visibility(
+                  visible: false,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: message,
+                ),
+                ErrorLine(problem, key: const Key('confirm-problem')),
+              ],
+            ),
           const SizedBox(height: AppSpace.s24),
-          if (problem != null) ...<Widget>[
-            Center(child: ErrorLine(problem, key: const Key('confirm-problem'), centred: true)),
-            const SizedBox(height: AppSpace.s12),
-          ],
           MainButton(
             key: widget.confirmKey,
             label: confirmWords,

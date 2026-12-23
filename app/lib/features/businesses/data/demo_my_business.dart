@@ -113,7 +113,7 @@ class DemoMyBusinessApi implements MyBusinessApi {
 
   @override
   Future<MyBusinessProblem?> delist(String serviceId) async {
-    return switch (_ref.read(serviceWritesProvider).delist(serviceId)) {
+    return switch (await _ref.read(serviceWritesProvider).delist(serviceId)) {
       Succeeded() => null,
       NotAllowed(:final String reason) => MyBusinessProblem(MyBusinessProblemKind.refused, reason),
       Invalid(:final Map<String, String> problems) => MyBusinessProblem(

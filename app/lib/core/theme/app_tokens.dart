@@ -150,6 +150,21 @@ abstract final class AppColors {
   /// A red button while the mouse is over it: [danger], one step deeper. White words on it read at 12.47.
   static const Color dangerDeep = Color(0xFF6E0408);
 
+  // The students' laptop frame (core/router/student_frame.dart), added 2026-12-15.
+
+  /// A line of the students' rail the mouse is over while the rail is in the board's deep blue (Services, Bounties):
+  /// white at 12 %. (On a light page it is [quietFill], as on the dashboards' rail.) White words on it read at 12.9.
+  static const Color railHoverOnBoard = Color(0x1FFFFFFF);
+
+  /// The grip set into the students' rail's edge, which hides the rail. On the white rail it is [surfaceSunken], on the
+  /// board's rail white at 14 %. With the rail hidden it stands alone on the page and is a touch stronger: a deeper
+  /// grey, or white at 22 %. Then its three dots, on a light page and on the board.
+  static const Color railGripOnBoard = Color(0x24FFFFFF);
+  static const Color railGripAlone = Color(0xFFDDE2EC);
+  static const Color railGripAloneOnBoard = Color(0x38FFFFFF);
+  static const Color railGripDot = Color(0xFF8E97AA);
+  static const Color railGripDotOnBoard = Color(0xBFFFFFFF);
+
   /// A rating's star and a chosen star when rating someone (SRS slice 5): the flame pin's own dark gold, so it reads
   /// as gold and still stands out from white paper and the pale page (4.6 to 1 on white). A star is never alone: the
   /// number and the words ("4.6 from 5 students") always sit beside it (spec 7).
@@ -515,7 +530,8 @@ abstract final class AppType {
     color: AppColors.inkSecondary,
   );
 
-  /// Tab labels. Nothing in the app is smaller than 11.
+  /// Tab labels. Nothing in the app is smaller than 11, with one exception: these, on a phone (see
+  /// [tabLabelSmallest]).
   static const TextStyle tabLabel = TextStyle(
     fontSize: 11,
     letterSpacing: _track11,
@@ -523,6 +539,13 @@ abstract final class AppType {
     height: 13 / 11,
     color: AppColors.ink,
   );
+
+  /// The smallest the tab labels are ever drawn, in points on the screen. Five words share the tab bar and the
+  /// longest, "Looking For", is 65 wide at 11: on a phone it does not fit its pill at that size, so all five share a
+  /// smaller one (about 10.5 on the 440-wide reference phone, 8.7 on a 393-wide iPhone, 8.1 on the 375-wide one;
+  /// `fitTabLabels` in core/glass/glass_bar.dart). 6 is what a 320-wide screen needs (an iPhone SE with Display Zoom),
+  /// so that no word is squeezed alone there. Below this they stop shrinking and the room around them does.
+  static const double tabLabelSmallest = 6;
 
   // Numbers use "tabular figures": every digit is the same width, so a price or a countdown does not wobble.
   static const TextStyle price = TextStyle(
@@ -651,6 +674,14 @@ abstract final class AppMetrics {
   static const double titlePillMinWidth = 96;
   static const double titlePillSidePadding = 20;
 
+  /// The least room each side of a title in its pill, where the bar leaves a long title too little for the usual 20.
+  /// (12 until the simulator review of 2026-12-17: 8 keeps every tab's title whole 8 points from the bell at 375.)
+  static const double titlePillTightSidePadding = 8;
+
+  /// The least room between a title's pill and the round buttons beside it, once the title has too little room for
+  /// its usual sides (a 375-wide phone left "Bounty Board" touching the bell).
+  static const double titlePillButtonGap = 8;
+
   /// The blue disc inside the account button.
   static const double avatarDisc = 36;
 
@@ -668,6 +699,20 @@ abstract final class AppMetrics {
   /// the bottom that, in a fifth of the bar, it cut the foot of the "B" in "Bookmarks" (simulator capture
   /// srs-s1/11, 2026-10-25); at 22 the pill still reads as a pill and the longest label sits inside it.
   static const double tabIndicatorRadius = 22;
+
+  /// How far the selected tab's pill stops short of the edges of its fifth of the bar (the glass package's own
+  /// number; the solid stand-in draws the same).
+  static const double tabPillInset = 4;
+
+  /// The least room on each side of the longest tab label inside the selected tab's pill. The labels are drawn at
+  /// the largest size that leaves it (the reference phone leaves 5.1 at the normal 11 points).
+  static const double tabLabelPillAir = 5;
+
+  /// The least distance between an end of the bar and the first or last label. The bar's ends are round, and at
+  /// the labels' height the glass has already curved about 6 points in, so a label nearer than this touches the rim.
+  /// It matters on Home, where the Post button narrows the bar: there the labels are set clear of both ends and of
+  /// the selected tab's pill (`tabLabelShifts` in core/glass/glass_bar.dart).
+  static const double tabBarEndAir = 8;
 
   /// How far the tab bar's bottom edge floats above the bottom of the screen.
   static const double tabBarBottomGap = 20;
@@ -692,6 +737,14 @@ abstract final class AppMetrics {
 
   /// The smallest tap area allowed (spec 7): 44 x 44, even when the thing drawn is smaller.
   static const double minTapTarget = 44;
+
+  /// The turning logo beside words that say what is loading ("Opening LCM…"): the picture has clear space
+  /// around its arrows, so at 22 they look the size of the plain spinner it replaced (iOS's, 20 across).
+  static const double spinnerInline = 22;
+
+  /// The turning logo alone in the middle of an empty page (web/index.html draws it at this size too, while the
+  /// app downloads).
+  static const double spinnerPage = 96;
 }
 
 /// Spec 4.3, 4.5 and 4.6: the sizes of the listing cards and of the pages they open.
@@ -871,6 +924,20 @@ abstract final class AppDesk {
   /// The widest a column of reading runs on a page that is not a dashboard (a service's ratings, a text box to write
   /// a rating in), so a line stays short enough to read in a laptop's window.
   static const double readingWidth = 640;
+
+  /// The logo at the top of the rail: this tall. The whole banner when the rail shows its words (about 166 wide),
+  /// the arrow cycle alone, this square, when the rail is icons only.
+  static const double logo = 32;
+
+  /// The grip set into the students' rail's right edge that hides the rail and shows it again; the radius of its two
+  /// rounded corners; and the square its arrow is drawn in, under the mouse or the keyboard.
+  static const Size railGrip = Size(10, 64);
+  static const double railGripRadius = 5;
+  static const double railGripArrow = 12;
+
+  /// The phone's glass tab bar, drawn at the bottom of a laptop's window while the students' rail is hidden: the
+  /// width of the reference phone it was made for, so it looks as it does there.
+  static const double glassBarWidth = 440;
 }
 
 /// Spec 4.1: the sign-in gate. Deep blue at the top shading to Lander blue, with three drawn pictures drifting
@@ -1035,6 +1102,11 @@ abstract final class AppMotion {
 
   /// What every movement becomes when the iPhone's "Reduce Motion" is on: a plain 200 ms cross-fade.
   static const Duration reduced = Duration(milliseconds: 200);
+
+  /// The loading logo's movement, over and over: one smooth full turn, then a short rest. brand_spinner.dart draws
+  /// it; web/index.html moves it the same way while the app downloads.
+  static const Duration spin = Duration(milliseconds: 1700);
+  static const Cubic spinCurve = Cubic(.6, 0, .3, 1);
 
   /// How far a new tab page rises as it fades in.
   static const double tabRise = 8;

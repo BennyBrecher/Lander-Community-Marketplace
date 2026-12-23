@@ -9,6 +9,11 @@
 //
 // It imports neither listings nor businesses (AGENTS.md rule 7): the cork, pins, tape and paper are the shared
 // drawing in core/widgets/corkboard/ (moved out of the Service Hub in slice 5 for this).
+//
+// IN THE STUDENTS' LAPTOP FRAME (core/router/student_frame.dart) the page is laid out for the room beside the rail,
+// as the Service Hub is: the three chips are a line of their own under the page's name, drawn for a mouse; the board
+// fills the room and hangs as many columns of notes as fit, with the masthead and the "post a request" card side by
+// side at its top (bounty_board_layout.dart), the card's button as wide as its words. The same chips, notes and taps.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -18,9 +23,11 @@ import 'package:go_router/go_router.dart';
 import '../../../core/glass/lcm_glass.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/corkboard/board_desk.dart';
 import '../../../core/widgets/corkboard/cork_painters.dart';
 import '../../../core/widgets/corkboard/cork_pieces.dart';
 import '../../../core/widgets/haptics.dart';
+import '../../../core/widgets/student_desk.dart';
 import '../../../core/widgets/tab_page.dart';
 import '../../auth/data/session.dart';
 import '../data/bounties_providers.dart';
@@ -55,12 +62,17 @@ class _BountyBoardScreenState extends State<BountyBoardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // The laptop's layout (see the top of this file).
+    final bool desk = StudentDesk.of(context);
     return TabPage(
       scheme: GlassScheme.board,
       controller: _scroll,
       groundsAt: _groundsAt,
       secondRow: const BountyFilterStrip(),
-      slivers: const <Widget>[SliverToBoxAdapter(child: BountyCorkboard())],
+      // The laptop's line under the page's name: the same chips. The board brings no phone margin there.
+      deskUnder: desk ? const BountyFilterStrip() : null,
+      deskInset: !desk,
+      slivers: <Widget>[SliverToBoxAdapter(child: BountyCorkboard(desk: desk))],
     );
   }
 }
@@ -77,6 +89,27 @@ class BountyFilterStrip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final BountyFilter chosen = ref.watch(bountyFilterProvider);
+    void choose(BountyFilter filter) {
+      playHaptic(ref, Haptic.selection);
+      ref.read(bountyFilterProvider.notifier).choose(filter);
+    }
+
+    // The laptop's bar: the same three chips with the same keys, each drawn for a mouse.
+    if (StudentDesk.of(context)) {
+      return BoardDeskChips(
+        key: const Key('bounty-filter-bar'),
+        children: <BoardDeskChip>[
+          for (final BountyFilter filter in BountyFilter.values)
+            BoardDeskChip(
+              key: Key('bounty-chip-${filter.name}'),
+              label: filter.label,
+              icon: _iconOf(filter),
+              selected: filter == chosen,
+              onTap: () => choose(filter),
+            ),
+        ],
+      );
+    }
     return Center(
       child: LcmGlassSurface(
         tier: GlassTier.field,
@@ -85,31 +118,35 @@ class BountyFilterStrip extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: AppType.chromeMaxTextScale,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              for (final BountyFilter filter in BountyFilter.values)
-                _Chip(
-                  key: Key('bounty-chip-${filter.name}'),
-                  label: filter.label,
-                  icon: switch (filter) {
-                    BountyFilter.all => null,
-                    BountyFilter.items => AppIcons.items,
-                    BountyFilter.services => AppIcons.services,
-                  },
-                  selected: filter == chosen,
-                  height: chipHeight,
-                  onTap: () {
-                    playHaptic(ref, Haptic.selection);
-                    ref.read(bountyFilterProvider.notifier).choose(filter);
-                  },
-                ),
-            ],
+          // At a large text size on a narrow phone the chips may be wider than it: the strip then scrolls sideways.
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                for (final BountyFilter filter in BountyFilter.values)
+                  _Chip(
+                    key: Key('bounty-chip-${filter.name}'),
+                    label: filter.label,
+                    icon: _iconOf(filter),
+                    selected: filter == chosen,
+                    height: chipHeight,
+                    onTap: () => choose(filter),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  /// A chip's small icon: none for All.
+  static IconData? _iconOf(BountyFilter filter) => switch (filter) {
+        BountyFilter.all => null,
+        BountyFilter.items => AppIcons.items,
+        BountyFilter.services => AppIcons.services,
+      };
 }
 
 /// A flat chip inside the strip. Off: white words on the glass. On: a solid white pill, blue words, a tick.
@@ -173,7 +210,10 @@ class _Chip extends StatelessWidget {
 /// The board: worked out by [BountyBoardLayout], drawn as a stack of positioned paper and painters, in the Service
 /// Hub's layers: the frame and the cork; the paper; the tape; the strings' shadows and the strings; the pins.
 class BountyCorkboard extends ConsumerWidget {
-  const BountyCorkboard({super.key});
+  const BountyCorkboard({this.desk = false, super.key});
+
+  /// True in the students' laptop frame: columns by the room's width, and no phone margin round the board.
+  final bool desk;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -184,12 +224,14 @@ class BountyCorkboard extends ConsumerWidget {
     final double textScale = MediaQuery.textScalerOf(context).scale(1);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        CorkMetrics.boardSideInset,
-        CorkMetrics.boardTopGap,
-        CorkMetrics.boardSideInset,
-        0,
-      ),
+      padding: desk
+          ? EdgeInsets.zero
+          : const EdgeInsets.fromLTRB(
+              CorkMetrics.boardSideInset,
+              CorkMetrics.boardTopGap,
+              CorkMetrics.boardSideInset,
+              0,
+            ),
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
           final BountyBoardLayout layout = BountyBoardLayout.compute(
@@ -202,7 +244,10 @@ class BountyCorkboard extends ConsumerWidget {
               context: context,
               status: BountyNoteCard.statusWords(b, mine: b.ownerId == me),
             ),
+            mastheadHeight: (double width) => BountyMasthead.heightFor(context, width),
+            postHeight: desk ? null : (double width) => PostRequestCard.heightFor(context, width),
             mineId: me,
+            desk: desk,
           );
           return SizedBox(
             key: const Key('bounty-board'),
@@ -220,6 +265,7 @@ class BountyCorkboard extends ConsumerWidget {
                 BountyMasthead(rect: layout.masthead),
                 PostRequestCard(
                   rect: layout.postCard,
+                  desk: desk,
                   onPost: () {
                     playHaptic(ref, Haptic.medium);
                     unawaited(context.push(RoutePaths.newBounty));

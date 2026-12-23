@@ -31,7 +31,7 @@ enum GlassTier {
   /// The tab bar, the title pill, the action bar. Labels and icons only, never a sentence.
   chrome,
 
-  /// The search field, floating chips, the jump strip, the toast.
+  /// The search field, floating chips, the jump strip.
   field,
 
   /// The sign-in card: a sheet's words on a slightly clearer pane (the spec's own sheet floor, 88 %), so the
@@ -39,7 +39,7 @@ enum GlassTier {
   /// ever behind its words, never a page of text.
   card,
 
-  /// Sheets. The most tint: whole paragraphs sit on it, over a page full of words.
+  /// Sheets, and the toast. The most tint: whole paragraphs sit on it, over a page full of words.
   sheet,
 }
 

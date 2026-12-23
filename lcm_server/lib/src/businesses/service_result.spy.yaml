@@ -1,0 +1,8 @@
+# The answer of getService and updateMyService, or null service when the call was refused.
+class: ServiceResult
+fields:
+  outcome: Outcome
+  service: ServiceDetail?
+  # The rule ratings.spotlight_min_ratings as it stands now (see ServiceSearchResult), so a service's page opened
+  # by its address alone hides its average by the same rule. Null on a refused call.
+  spotlightMinRatings: int?

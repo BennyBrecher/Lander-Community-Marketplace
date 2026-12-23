@@ -4,9 +4,9 @@
 // chats, so a tab still running on made-up data would pass that data off as real. Until its server part exists, such
 // a tab says so plainly, here. Each one goes away as its feature is wired.
 //
-// The two corkboard tabs (Services, Bounties) say it ON their board: the wall, the frame and the cork are the
-// design, not data, so they stay, with nothing pinned up but one note ([NotConnectedBoard]). Every other page says it
-// on a plain page ([NotConnectedTab], [NotConnectedPage]); the cork belongs to those two tabs only.
+// Two are left. The Bounty Board says it ON its board: the wall, the frame and the cork are the design, not data, so
+// they stay, with nothing pinned up but one note ([NotConnectedBoard]). The bell's list says it on a plain page
+// ([NotConnectedPage]). [NotConnectedTab] is the plain whole-tab version, kept for the next tab that needs it.
 import 'package:flutter/widgets.dart';
 
 import '../theme/app_tokens.dart';
@@ -29,15 +29,15 @@ String notConnectedNote(String what) =>
 /// The title on a corkboard's note. The line of capitals above it names the board.
 const String notConnectedNoteTitle = 'Not connected yet';
 
-/// A whole CORKBOARD tab (Services, Bounties): the tab's own wall, frame and cork, bare, with one pinned note that
+/// A whole CORKBOARD tab (the Bounty Board): the tab's own wall, frame and cork, bare, with one pinned note that
 /// says the board is not connected yet. No chips, no masthead and nothing made up: this widget reads no data at all.
 class NotConnectedBoard extends StatelessWidget {
   const NotConnectedBoard({required this.board, required this.what, super.key});
 
-  /// The board's name as its masthead writes it, in capitals: "THE SERVICES BOARD".
+  /// The board's name as its masthead writes it, in capitals: "THE BOUNTY BOARD".
   final String board;
 
-  /// What the sentence names: "student services", "Looking For requests".
+  /// What the sentence names: "Looking For requests".
   final String what;
 
   @override
@@ -45,7 +45,7 @@ class NotConnectedBoard extends StatelessWidget {
       EmptyCorkboardTab(kicker: board, title: notConnectedNoteTitle, message: notConnectedNote(what));
 }
 
-/// A whole tab: "Bookmarks are not connected yet".
+/// A whole tab, on a plain page.
 class NotConnectedTab extends StatelessWidget {
   const NotConnectedTab({required this.title, required this.what, required this.icon, super.key});
 
@@ -81,7 +81,13 @@ class NotConnectedPage extends StatelessWidget {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.only(top: AppSpace.s56),
-              child: EmptyState(icon: icon, title: title, message: notConnectedMessage(what)),
+              // In a laptop's window the sentence keeps to a width it reads well at.
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: AppDesk.dialogWidth),
+                  child: EmptyState(icon: icon, title: title, message: notConnectedMessage(what)),
+                ),
+              ),
             ),
           ),
         ],

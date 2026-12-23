@@ -5,13 +5,20 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/backend/backend.dart';
 import 'listing.dart';
 import 'listings_providers.dart';
+import 'server_saved_listings.dart';
 
 /// The saved listings, in the order they were saved (oldest first). A listing its seller deleted stays here for its
 /// 30-day window, marked as no longer available (SRS 3.2); after that, or when the id belongs to no listing of the
 /// student's college, it is skipped without a trace.
+///
+/// The server build: the server's list of the student's bookmarked listings (listMyBookmarks; server_saved_listings
+/// .dart), a taken-down one inside its days included, cut to the bookmarks the student has now, so a removal shows at
+/// once. Watching this is what fetches that list.
 final Provider<List<Listing>> savedListingsProvider = Provider<List<Listing>>((Ref ref) {
+  if (usesServer) ref.watch(serverSavedListingsProvider);
   final Set<String> ids = ref.watch(savedListingIdsProvider);
   final List<Listing> all = ref.watch(openableListingsProvider);
   final Map<String, Listing> byId = <String, Listing>{for (final Listing l in all) l.id: l};

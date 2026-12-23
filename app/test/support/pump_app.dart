@@ -113,8 +113,11 @@ Future<void> pumpFor(WidgetTester tester, Duration time) async {
 /// of the same word.
 Finder titlePill(String title) => find.descendant(of: find.byKey(const Key('title-pill')), matching: find.text(title));
 
-/// Finds one tab of the tab bar by its name.
-Finder tab(String label) => find.byKey(Key('tab-${label.toLowerCase()}'));
+/// Finds one tab of the tab bar by its word. (Its key keeps the tab's own name: "Looking For" is `tab-bounties`.)
+Finder tab(String label) => find.byKey(Key('tab-${tabName(label)}'));
+
+/// The name in the keys of the tab whose word is [label].
+String tabName(String label) => label == 'Looking For' ? 'bounties' : label.toLowerCase();
 
 /// The Riverpod container the running app keeps its values in, so a test can read a provider directly.
 ProviderContainer containerOf(WidgetTester tester) =>

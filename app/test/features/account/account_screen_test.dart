@@ -97,6 +97,43 @@ void main() {
     expect(find.byType(MyItemsSection), findsOneWidget);
   });
 
+  // Browser run of 2026-12-17: "1 Listings" and "1 Bookmarked items".
+  testOnPhone('a count of one takes the word for one: "1 Listing", "1 Bookmarked item"', (WidgetTester tester) async {
+    final StoredAccount sara = testAccount(username: 'sara_k');
+    await openAccount(
+      tester,
+      sessionId: sara.account.id,
+      stored: <String, Object>{
+        ...storedAccounts(<StoredAccount>[sara]),
+        savedListingIdsKeyFor(sara.account.id): <String>['t3'],
+      },
+    );
+    final ProviderContainer c = containerOf(tester);
+    final Listing any = c.read(allListingsProvider).first;
+    c.read(postedListingsProvider.notifier).add(
+          Listing(
+            id: 'new-1',
+            title: any.title,
+            price: any.price,
+            categorySlug: any.categorySlug,
+            condition: any.condition,
+            description: '',
+            seller: c.read(currentStudentProvider),
+            pickupSpot: any.pickupSpot,
+            postedAt: any.postedAt,
+            photoCount: 0,
+          ),
+        );
+    await tester.pumpAndSettle();
+    List<String> words(String key) {
+      final Finder texts = find.descendant(of: find.byKey(Key(key)), matching: find.byType(Text));
+      return <String>[for (final Text t in tester.widgetList<Text>(texts)) t.data ?? ''];
+    }
+
+    expect(words('account-stat-listings'), <String>['1', 'Listing']);
+    expect(words('account-stat-saved'), <String>['1', 'Bookmarked item']);
+  });
+
   testOnPhone('the three numbers are counted from the data', (WidgetTester tester) async {
     await openAccount(tester, stored: <String, Object>{savedListingIdsKeyFor(demoStudentId): <String>['t3', 'e1']});
     final ProviderContainer c = containerOf(tester);

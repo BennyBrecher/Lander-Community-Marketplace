@@ -1,7 +1,8 @@
 // Where businesses come from. Its own repository, separate from listings, so the two kinds of data never mix.
 //
-// A "repository" is the one object that knows where data lives. Today it is the demo list in memory; later an
-// AWS version will fetch from the backend without the screens changing, because they only know this interface.
+// A "repository" is the one object that knows where data lives: the practice copy's made-up list in memory (here), or
+// in the server build the services fetched from Serverpod (FetchedBusinessesRepository in server_services.dart). The
+// screens only know this interface, so they are the same in both builds.
 import 'business.dart';
 import 'demo_businesses.dart';
 import 'demo_owner_businesses.dart';
@@ -36,17 +37,4 @@ class DemoBusinessesRepository implements BusinessesRepository {
     }
     return null;
   }
-}
-
-/// The server build's stand-in until services have a server half: no services at all, so the demo's made-up ones
-/// never reach the live app (the Services tab shows its "Not connected yet" note). businesses_providers.dart picks
-/// it through the compile-time usesServer, so the compiler leaves the demo businesses out of that build.
-class NotConnectedBusinessesRepository implements BusinessesRepository {
-  const NotConnectedBusinessesRepository();
-
-  @override
-  List<Business> all() => const <Business>[];
-
-  @override
-  Business? byId(String id) => null;
 }

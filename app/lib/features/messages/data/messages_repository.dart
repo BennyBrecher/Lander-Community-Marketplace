@@ -51,6 +51,17 @@ const Invalid _emptyMessage = Invalid(<String, String>{messageTextField: 'Write 
 /// The answer about a conversation the student has deleted (or never had).
 const NotAllowed _notInArchive = NotAllowed('This conversation is no longer in your Chat Archives.');
 
+/// The not-sent copy of [words] that [me] already has in [copy] ("Not sent ... Try again"), or null. Sending exactly
+/// those words again sends THAT copy (the same message, the same request id) instead of adding a second bubble: a
+/// student who sent, lost the connection, and pressed "Message seller" again with the same words in the box used to
+/// end up with the words twice, and Try again on the first sent them a second time (found 2026-12-17). Both builds.
+ChatMessage? unsentCopyOf(Conversation copy, String me, String words) {
+  for (final ChatMessage m in copy.messages.reversed) {
+    if (m.senderId == me && m.status == MessageStatus.failed && m.text.trim() == words) return m;
+  }
+  return null;
+}
+
 /// One press of Send: where the message went (so it can be tried again), and the answer, which arrives once LCM
 /// accepted or refused it. A refusal before anything was written (an empty box, messaging yourself) has no ids.
 @immutable
@@ -296,6 +307,9 @@ class DemoMessagesWrites implements MessagesWrites {
     final String words = text.trim();
     if (words.isEmpty) return SendAttempt.refused(_emptyMessage);
     final Conversation copy = _store._openFor(me, peerId, peerName, subject);
+    // The same words already wait in the chat as "Not sent": that copy is the one sent ([unsentCopyOf]).
+    final ChatMessage? unsent = unsentCopyOf(copy, me.id, words);
+    if (unsent != null) return retry(copy.id, unsent.id, text: words);
     final ChatMessage message = ChatMessage(
       id: _store._newMessageId(),
       senderId: me.id,

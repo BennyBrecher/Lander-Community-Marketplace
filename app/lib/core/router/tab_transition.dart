@@ -1,5 +1,9 @@
 // How one tab gives way to another: the old page fades out while the new one fades in and rises 8 points.
-// Spec 6, "Changing tab". All three tab pages stay alive underneath, so each keeps its scroll position.
+// Spec 6, "Changing tab". Every tab's page stays alive underneath, so each keeps its scroll position.
+//
+// A tab that is not showing is out of sight, out of reach of a finger or the mouse, AND out of reach of the keyboard:
+// without the last, Tab walked on through the buttons of the four hidden tabs, showing no focus ring anywhere, and
+// Enter pressed one of them (a reviewer opened a conversation from Home that way, 2026-12-15).
 import 'package:flutter/widgets.dart';
 
 import '../theme/app_tokens.dart';
@@ -99,31 +103,35 @@ class _TabLayer extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool current = role == _Role.arriving;
     // Offstage: keep the page alive but do not draw it. TickerMode(false): pause its animations while hidden.
-    // IgnorePointer: a page that is fading out must not catch taps.
+    // IgnorePointer: a page that is fading out must not catch taps. ExcludeFocus: nor may the keyboard land on it;
+    // whatever in it had the keyboard gives it up when another tab is chosen.
     return Offstage(
       offstage: role == _Role.hidden,
       child: TickerMode(
         enabled: role != _Role.hidden,
         child: IgnorePointer(
           ignoring: !current,
-          child: AnimatedBuilder(
-            animation: progress,
-            builder: (BuildContext context, Widget? page) {
-              final double t = progress.value;
-              final double opacity = switch (role) {
-                _Role.arriving => t,
-                _Role.leaving => 1 - t,
-                _Role.hidden => 0,
-              };
-              return Opacity(
-                opacity: opacity.clamp(0, 1),
-                child: Transform.translate(
-                  offset: Offset(0, current ? rise * (1 - t) : 0),
-                  child: page,
-                ),
-              );
-            },
-            child: child,
+          child: ExcludeFocus(
+            excluding: !current,
+            child: AnimatedBuilder(
+              animation: progress,
+              builder: (BuildContext context, Widget? page) {
+                final double t = progress.value;
+                final double opacity = switch (role) {
+                  _Role.arriving => t,
+                  _Role.leaving => 1 - t,
+                  _Role.hidden => 0,
+                };
+                return Opacity(
+                  opacity: opacity.clamp(0, 1),
+                  child: Transform.translate(
+                    offset: Offset(0, current ? rise * (1 - t) : 0),
+                    child: page,
+                  ),
+                );
+              },
+              child: child,
+            ),
           ),
         ),
       ),

@@ -185,6 +185,11 @@ class _DashDesktopShellState extends ConsumerState<DashDesktopShell> {
       rail: DeskRail(
         title: widget.kind.title,
         wide: wideRail,
+        // The logo: Home for a developer (a student too); for staff, who see only the dashboard, its first page.
+        onLogo: _forDevelopers
+            ? () => context.go(RoutePaths.home)
+            : () => _open(sections.isEmpty ? DeskSection.forStaff.first : sections.first),
+        logoName: _forDevelopers ? 'Home' : 'Review queue',
         who: access == null ? null : DashWhoIsLooking(kind: widget.kind, access: access, inOneLine: false),
         pages: <DeskRailEntry>[
           for (final DeskSection section in sections)

@@ -10,6 +10,11 @@
 // notes side by side in the same row; nothing ties the masthead or the post card. Notes are sticky yellow paper (SRS
 // 2.2: "in the format of a sticky note"), turned a little by a seed from the post's id. A note's pin is blue, or
 // flame when the post is the student's own.
+//
+// ON A LAPTOP (the students' laptop frame, `desk: true`) the board is as wide as the room beside the rail, so it
+// hangs as many columns of notes as fit comfortably (CorkDeskMetrics, three to five) and nothing is stretched into
+// a banner: the masthead and the "post a request" card share the top row, half of it each, and the card that says
+// there is nothing to pin up is two columns wide. Without `desk` nothing here differs from the phone's board.
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect, Size;
 
@@ -132,19 +137,47 @@ class BountyBoardLayout {
   /// Works the whole board out. [bounties] are the notes, in the order they hang (newest first). [width] is the
   /// board's width, frame included. [textScale] is the phone's text size. [noteHeight] says how tall a note must be to
   /// show all its words at [noteWidth] (the screen measures them); a note is never smaller than the smallest size.
-  /// [mineId] is the signed-in student, whose own notes get a flame pin.
+  /// [postHeight] says the same of the card that posts a request, and [mastheadHeight] of the masthead, each at the
+  /// width it is given.
+  /// [mineId] is the signed-in student, whose own notes get a flame pin. [desk] true lays the board out for a laptop
+  /// (see the top of this file).
   static BountyBoardLayout compute({
     required List<Bounty> bounties,
     required double width,
     double textScale = 1,
     double Function(Bounty bounty, double noteWidth)? noteHeight,
+    double Function(double cardWidth)? postHeight,
+    double Function(double cardWidth)? mastheadHeight,
     String? mineId,
+    bool desk = false,
   }) {
     final double s = textScale;
     final double contentLeft = CorkMetrics.frame + CorkMetrics.corkPadding;
     final double contentWidth = width - 2 * contentLeft;
-    final int columns = s > BountyBoardMetrics.oneColumnAbove ? 1 : 2;
-    final double noteWidth = columns == 1 ? contentWidth : (contentWidth - BountyBoardMetrics.columnGap) / 2;
+    final int columns = desk
+        ? CorkDeskMetrics.columns(contentWidth, textScale: s)
+        : s > BountyBoardMetrics.oneColumnAbove
+            ? 1
+            : 2;
+    final double columnGap = desk ? CorkDeskMetrics.columnGap : BountyBoardMetrics.columnGap;
+    final double noteWidth = (contentWidth - (columns - 1) * columnGap) / columns;
+    // The width of [n] columns side by side, gaps included.
+    double across(int n) => n * noteWidth + (n - 1) * columnGap;
+    // On a laptop the masthead and the card that posts a request share the top row, half of it each: both carry a
+    // sentence that needs the room (a third of a narrow board would cut it short). With four columns each lines up
+    // with the two columns under it.
+    final bool sideBySide = desk && columns > 1;
+    final double half = (contentWidth - columnGap) / 2;
+    final double mastheadTall = math.max(
+      BountyBoardMetrics.mastheadFixedHeight + BountyBoardMetrics.mastheadTextHeight * s,
+      mastheadHeight == null ? 0 : mastheadHeight(sideBySide ? half : contentWidth),
+    );
+    final double postCardHeight = math.max(
+      BountyBoardMetrics.postFixedHeight + BountyBoardMetrics.postTextHeight * s,
+      postHeight == null ? 0 : postHeight(sideBySide ? half : contentWidth),
+    );
+    // Side by side, the two are one height, so the notes under them start level.
+    final double topRowHeight = math.max(mastheadTall, postCardHeight);
     final double smallestNote = BountyBoardMetrics.noteFixedHeight + BountyBoardMetrics.noteTextHeight * s;
     double heightOf(Bounty b) => math.max(smallestNote, noteHeight == null ? 0 : noteHeight(b, noteWidth));
 
@@ -162,18 +195,15 @@ class BountyBoardLayout {
     final Rect masthead = Rect.fromLTWH(
       contentLeft,
       CorkMetrics.frame + BountyBoardMetrics.mastheadTopGap,
-      contentWidth,
-      BountyBoardMetrics.mastheadFixedHeight + BountyBoardMetrics.mastheadTextHeight * s,
+      sideBySide ? half : contentWidth,
+      sideBySide ? topRowHeight : mastheadTall,
     );
     pins.add(pinAtTop(masthead, BountyBoardMetrics.mastheadTilt, PinKind.flame, BountyPiece.masthead));
 
     // The card that posts a request (SRS 3.7: "an obvious indicator to press").
-    final Rect postCard = Rect.fromLTWH(
-      contentLeft,
-      masthead.bottom + BountyBoardMetrics.postTopGap,
-      contentWidth,
-      BountyBoardMetrics.postFixedHeight + BountyBoardMetrics.postTextHeight * s,
-    );
+    final Rect postCard = sideBySide
+        ? Rect.fromLTWH(masthead.right + columnGap, masthead.top, half, topRowHeight)
+        : Rect.fromLTWH(contentLeft, masthead.bottom + BountyBoardMetrics.postTopGap, contentWidth, postCardHeight);
     pins.add(pinAtTop(postCard, BountyBoardMetrics.postTilt, PinKind.flame, BountyPiece.post));
     double cursor = postCard.bottom;
 
@@ -191,16 +221,15 @@ class BountyBoardLayout {
         BountyBoardMetrics.noteTiltsDegrees[seed % BountyBoardMetrics.noteTiltsDegrees.length],
       );
       if (column == 0) rowTop = nextRowTop;
+      // Every second note of a row hangs a little lower (the right-hand one, on a phone's two columns).
+      final double drop = column.isOdd ? BountyBoardMetrics.rightDrop : 0;
       final Rect rect = Rect.fromLTWH(
-        contentLeft + column * (noteWidth + BountyBoardMetrics.columnGap),
-        rowTop + (column == 1 ? BountyBoardMetrics.rightDrop : 0),
+        contentLeft + column * (noteWidth + columnGap),
+        rowTop + drop,
         noteWidth,
         heightOf(b),
       );
-      nextRowTop = math.max(
-        nextRowTop,
-        rect.bottom - (column == 1 ? BountyBoardMetrics.rightDrop : 0) + BountyBoardMetrics.rowGap,
-      );
+      nextRowTop = math.max(nextRowTop, rect.bottom - drop + BountyBoardMetrics.rowGap);
       final BoardPin pin = pinAtTop(
         rect,
         tilt,
@@ -213,8 +242,9 @@ class BountyBoardLayout {
       if (column > 0 && leftNeighbour != null) threads.add(ThreadSpan.across(leftNeighbour, pin));
       leftNeighbour = column == columns - 1 ? null : pin;
       if (taped) {
-        // White tape over the note's outer top corner, inside its clear band, like a card on the Service Hub.
-        final bool leftCorner = columns == 2 && column == 0;
+        // White tape over the note's outer top corner, inside its clear band, like a card on the Service Hub. (With
+        // more columns, on a laptop: the first note's left corner, every other note's right.)
+        final bool leftCorner = columns >= 2 && column == 0;
         tapes.add(
           BoardTape(
             centre: turnedAbout(
@@ -241,7 +271,7 @@ class BountyBoardLayout {
       emptyCard = Rect.fromLTWH(
         contentLeft,
         cursor + BountyBoardMetrics.notesTopGap,
-        contentWidth,
+        desk ? across(math.min(2, columns)) : contentWidth,
         BountyBoardMetrics.emptyCardFixedHeight + BountyBoardMetrics.emptyCardTextHeight * s,
       );
       pins.add(pinAtTop(emptyCard, BountyBoardMetrics.mastheadTilt, PinKind.flame, BountyPiece.empty));

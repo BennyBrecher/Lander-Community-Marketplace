@@ -61,11 +61,15 @@ class MyService {
     this.hours,
     this.area,
     this.contactNote,
+    this.categoryId,
   });
 
   final String id;
   final String name;
   final String categoryName;
+
+  /// The server's id for its category (server build only; null in the practice copy, which files by kind).
+  final String? categoryId;
   final BusinessStatus status;
 
   /// Why college staff turned it down; null unless they did.

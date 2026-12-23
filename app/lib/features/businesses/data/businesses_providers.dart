@@ -9,12 +9,19 @@
 //   - a student can still OPEN a delisted service of their college for 30 days, through a bookmark;
 //   - an owner sees all their own services, whatever the status, on Account;
 //   - college staff see their own college's services in the admin dashboard, a developer every college's.
+//
+// THE TWO BUILDS. The practice copy works all of this out on the phone, from its made-up services. The server build
+// asks Serverpod (server_services.dart): the Service Hub is the server's browse, with the server's spotlight; one
+// service's page is the server's getService (which also decides who may open it); the student's own services come
+// from their business dashboard's answer (getMyBusiness); bookmarks are the server's (server_service_bookmarks.dart).
+// The providers below keep their names and shapes in both builds, so the screens are the same.
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/backend/backend.dart';
+import '../../../core/backend/server_bookmarks.dart';
 import '../../../core/demo/demo_clock.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/storage/preferences.dart';
@@ -25,6 +32,10 @@ import '../../auth/data/tenants.dart';
 import '../../notifications/data/notifications_repository.dart';
 import 'business.dart';
 import 'businesses_repository.dart';
+import 'my_business.dart';
+import 'my_business_providers.dart';
+import 'server_service_bookmarks.dart';
+import 'server_services.dart';
 import 'service_ratings_providers.dart';
 
 // ─── The catalogue ────────────────────────────────────────────────────────────
@@ -35,12 +46,23 @@ import 'service_ratings_providers.dart';
 /// their own; the two worlds never share one.)
 final Provider<DateTime> servicesLaunchTimeProvider = Provider<DateTime>((Ref ref) => ref.read(wallClockProvider)());
 
-/// Where businesses come from: the demo data, or in the server build nothing yet (services have no server half),
-/// so no made-up service reaches the live app. Later the AWS-backed repository replaces the server side.
+/// Where businesses come from: the demo data, or in the server build the services fetched from Serverpod
+/// (server_services.dart). No made-up service reaches the live app.
 final Provider<BusinessesRepository> businessesRepositoryProvider = Provider<BusinessesRepository>(
   (Ref ref) => usesServer
-      ? const NotConnectedBusinessesRepository()
+      ? FetchedBusinessesRepository(
+          hub: ref.watch(serverHubBusinessesProvider),
+          byId: ref.watch(serverBusinessesByIdProvider),
+        )
       : DemoBusinessesRepository(launchedAt: ref.watch(servicesLaunchTimeProvider)),
+);
+
+/// The kinds of service the chips, the board and the service form offer: the practice copy's seven, or in the server
+/// build the server's service categories that are not retired, in the server's order (empty until they come).
+final Provider<List<BusinessCategory>> serviceCategoriesProvider = Provider<List<BusinessCategory>>(
+  (Ref ref) => usesServer
+      ? offeredServiceCategories(ref.watch(serverServiceCategoriesProvider))
+      : BusinessCategory.values,
 );
 
 /// Services written from this phone since the app started, newest first: the ones created here, and a copy of every
@@ -70,8 +92,10 @@ final NotifierProvider<ServiceStore, List<Business>> serviceStoreProvider =
 
 /// Every business of every college in every status: the ones written on this phone first, then the repository's.
 /// A business written here (edited, reviewed, delisted) is kept under its own id, so this copy wins.
+///
+/// The server build never builds the practice copy's store: nothing is written on the phone there.
 final Provider<List<Business>> allBusinessesProvider = Provider<List<Business>>((Ref ref) {
-  final List<Business> written = ref.watch(serviceStoreProvider);
+  final List<Business> written = usesServer ? const <Business>[] : ref.watch(serviceStoreProvider);
   final Set<String> writtenIds = <String>{for (final Business b in written) b.id};
   return List<Business>.unmodifiable(<Business>[
     ...written,
@@ -86,7 +110,8 @@ final Provider<List<Business>> allBusinessesProvider = Provider<List<Business>>(
 /// demo), after every write (so a service delisted a moment ago never counts from an older "now"), and once a
 /// minute. Only the pages that count days (Bookmarks' Services tab, the admin dashboard) watch it.
 final Provider<DateTime> servicesNowProvider = Provider<DateTime>((Ref ref) {
-  ref.watch(serviceStoreProvider);
+  // The practice copy's writes; the server build never builds that store (its writes change no date here).
+  if (!usesServer) ref.watch(serviceStoreProvider);
   final DateTime now = ref.watch(demoClockProvider)();
   // invalidateSelf throws this value away, so the next read works it out afresh.
   final Timer tick = Timer(const Duration(minutes: 1), ref.invalidateSelf);
@@ -101,7 +126,10 @@ final Provider<String> serviceTenantIdProvider =
 /// The services a student can BROWSE (the Service Hub, search): Available ones of their own college. A service
 /// waiting for review, turned down or delisted, and every other college's, never shows (SRS 4.1.3: "an unavailable
 /// service shall not appear in the hub at all").
+///
+/// The server build: the hub's services as the server answered them (it chose them by the same rule).
 final Provider<List<Business>> browsableBusinessesProvider = Provider<List<Business>>((Ref ref) {
+  if (usesServer) return ref.watch(serverHubBusinessesProvider);
   final String tenant = ref.watch(serviceTenantIdProvider);
   return List<Business>.unmodifiable(
     ref.watch(allBusinessesProvider).where((Business b) => b.tenantId == tenant && b.isAvailable),
@@ -125,7 +153,17 @@ final Provider<List<Business>> openableBusinessesProvider = Provider<List<Busine
 /// One service by id, for its flyer, or null when the signed-in person may not see it: what a student can open
 /// (above), plus their OWN services whatever the status (so an owner can look at one waiting for review), and, for
 /// an admin, any service of a college they administer. A service delisted more than 30 days ago is gone for all.
-final businessByIdProvider = Provider.family<Business?, String>((Ref ref, String id) {
+///
+/// The server build: the service as the app holds it (a card first, then its whole page), and watching it OPENS the
+/// service: getService is asked once while something watches (serviceOpeningProvider), and it is the server that
+/// decides who may see what. It is "autoDispose": once nothing watches it (the page was closed) it is thrown away, so
+/// the next opening asks again, and a redraw of an open page never does.
+final businessByIdProvider = Provider.autoDispose.family<Business?, String>((Ref ref, String id) {
+  if (usesServer) {
+    ref.watch(serviceOpeningProvider(id));
+    final Business? held = ref.watch(serverBusinessesByIdProvider.select((Map<String, Business> all) => all[id]));
+    return held == null || held.isPurgedAt(ref.watch(servicesNowProvider)) ? null : held;
+  }
   Business? found;
   for (final Business b in ref.watch(allBusinessesProvider)) {
     if (b.id == id) {
@@ -135,6 +173,8 @@ final businessByIdProvider = Provider.family<Business?, String>((Ref ref, String
   }
   if (found == null || found.isPurgedAt(ref.watch(servicesNowProvider))) return null;
   final Account? me = ref.watch(currentAccountProvider);
+  // Staff and developers see every service of the colleges they manage, waiting and turned-down ones too (a preview
+  // from the review queue). A developer's own college's services are among those.
   if (me != null && me.role.isAdmin) return me.administers(found.tenantId) ? found : null;
   if (found.tenantId != ref.watch(serviceTenantIdProvider)) return null;
   if (found.isAvailable || found.status == BusinessStatus.unlisted) return found;
@@ -157,25 +197,32 @@ class BusinessCategoryFilter extends Notifier<BusinessCategory?> {
 final NotifierProvider<BusinessCategoryFilter, BusinessCategory?> businessCategoryFilterProvider =
     NotifierProvider<BusinessCategoryFilter, BusinessCategory?>(BusinessCategoryFilter.new);
 
-/// The businesses the corkboard shows under the current category filter, most-vouched first.
+/// The businesses the corkboard shows under the current category filter, most-vouched first. The server build keeps
+/// the server's own order (most ratings first, then newest).
 final Provider<List<Business>> visibleBusinessesProvider = Provider<List<Business>>((Ref ref) {
   final BusinessCategory? category = ref.watch(businessCategoryFilterProvider);
   final List<Business> shown = ref
       .watch(browsableBusinessesProvider)
       .where((Business b) => category == null || b.category == category)
       .toList();
-  shown.sort((Business a, Business b) => b.vouchCount.compareTo(a.vouchCount));
+  if (!usesServer) shown.sort((Business a, Business b) => b.vouchCount.compareTo(a.vouchCount));
   return shown;
 });
 
-/// Whether the corkboard shows only the businesses the student bookmarked. Off by default.
+/// Whether the corkboard shows only the businesses the student bookmarked. Off by default, and off again whenever
+/// the signed-in student changes: the bookmarks are one student's, so the next student to sign in on the same phone
+/// or browser must not open the hub on a board cut down to bookmarks they do not have.
 ///
 /// It is a separate switch from the category filter: "Bookmarked" is a chip on the same strip as the categories,
 /// so choosing a category turns this off, and choosing Bookmarked clears the category (services_screen.dart does
 /// both taps in one place).
 class BookmarkedOnlyFilter extends Notifier<bool> {
   @override
-  bool build() => false;
+  bool build() {
+    // Watched only so that a change of student builds this again, back to off.
+    ref.watch(signedInStudentIdProvider);
+    return false;
+  }
 
   void set({required bool bookmarkedOnly}) => state = bookmarkedOnly;
 }
@@ -219,7 +266,17 @@ bool ranksAboveForSpotlight(Business a, RatingSummary ra, Business b, RatingSumm
 /// A filter applies to the featured card too: with "Barbers" chosen, a sandwich business must not sit at the
 /// top of the board. So while a category (or Bookmarked) is on, the featured business shows only if the filter
 /// lets it through.
+///
+/// The server build shows the server's own spotlight (the first page of its browse carries it), chosen by the same
+/// rule with the server's copy of the Rules page; the filter applies to it the same way.
 final Provider<Business?> featuredBusinessProvider = Provider<Business?>((Ref ref) {
+  if (usesServer) {
+    final String? id = ref.watch(serverServicesProvider.select((ServerServicesState s) => s.spotlightId));
+    final Business? spotlight = id == null ? null : ref.watch(serverBusinessesByIdProvider)[id];
+    if (spotlight == null || !spotlight.isAvailable) return null;
+    final bool filtered = ref.watch(businessCategoryFilterProvider) != null || ref.watch(bookmarkedOnlyProvider);
+    return filtered && !ref.watch(boardBusinessesProvider).contains(spotlight) ? null : spotlight;
+  }
   final int least = ref.watch(spotlightMinRatingsProvider);
   Business? best;
   RatingSummary? bestRating;
@@ -253,9 +310,20 @@ const String retiredPinnedBusinessIdsKey = 'lcm.businesses.pinned_ids';
 /// The services the signed-in student bookmarked (SRS 3.3 "Bookmarking An Item Listing Or A Service": kept in "the
 /// user's archive collection"), in the order they were bookmarked, remembered on the phone across restarts, one list
 /// per student. Empty while nobody (or an admin) is signed in.
+///
+/// The server build keeps them on the server instead (server_service_bookmarks.dart): they are fetched when the
+/// student signs in, and a tap shows at once, then goes back with a message if the server refuses it or cannot be
+/// reached (serviceBookmarkTroubleProvider). The server tells the owner itself.
 class BookmarkedBusinessIds extends Notifier<Set<String>> {
+  /// The server build's half: the fetch and the sends (core/backend/server_bookmarks.dart).
+  final BookmarkSync _sync = BookmarkSync(BookmarkKind.service);
+
   @override
   Set<String> build() {
+    if (usesServer) {
+      final String? student = ref.watch(signedInStudentIdProvider);
+      return _sync.start(ref, student, onIds: (Set<String> ids) => state = ids);
+    }
     final SharedPreferences prefs = ref.watch(sharedPreferencesProvider);
     final String? student = ref.watch(signedInStudentIdProvider);
     if (student == null) return const <String>{};
@@ -282,6 +350,17 @@ class BookmarkedBusinessIds extends Notifier<Set<String>> {
     final bool adding = !state.contains(businessId);
     final Set<String> next = adding ? <String>{...state, businessId} : (Set<String>.of(state)..remove(businessId));
     state = Set<String>.unmodifiable(next);
+    if (usesServer) {
+      _sync.send(
+        ref,
+        businessId,
+        on: adding,
+        read: () => state,
+        write: (Set<String> ids) => state = ids,
+        onTrouble: ref.read(serviceBookmarkTroubleProvider.notifier).report,
+      );
+      return;
+    }
     unawaited(ref.read(sharedPreferencesProvider).setStringList(bookmarkedBusinessIdsKeyFor(student), next.toList()));
     final Account? me = ref.read(currentAccountProvider);
     final Business? service = ref.read(businessByIdProvider(businessId));
@@ -304,7 +383,11 @@ final NotifierProvider<BookmarkedBusinessIds, Set<String>> bookmarkedBusinessIds
 /// The bookmarked services that can still be opened, oldest bookmark first. A delisted one stays for its 30 days
 /// (covered, "Service No Longer Available"); after that, or when it belongs to no service of the student's college,
 /// it is skipped without a trace.
+///
+/// The server build: the server's list of the student's bookmarked services (listMyBookmarks), a delisted one inside
+/// its days included, cut to the bookmarks the student has now, so a removal shows at once.
 final Provider<List<Business>> bookmarkedBusinessesProvider = Provider<List<Business>>((Ref ref) {
+  if (usesServer) return ref.watch(serverBookmarkedBusinessesProvider);
   final Map<String, Business> byId = <String, Business>{
     for (final Business b in ref.watch(openableBusinessesProvider)) b.id: b,
   };
@@ -317,9 +400,22 @@ final Provider<List<Business>> bookmarkedBusinessesProvider = Provider<List<Busi
 
 /// The signed-in student's services that have not been delisted, newest first (SRS 4.1.4, owner management: each
 /// with its status). A delisted one leaves this list at once; other students' bookmarks keep it for 30 days.
+///
+/// The server build: the services of the student's business dashboard answer (getMyBusiness), which lists every one
+/// of theirs with its status, in the server's order (newest first).
 final Provider<List<Business>> myServicesProvider = Provider<List<Business>>((Ref ref) {
   final Account? me = ref.watch(currentAccountProvider);
   if (me == null) return const <Business>[];
+  if (usesServer) {
+    final MyBusiness? mine = ref.watch(myBusinessProvider)?.businessOrNull;
+    if (mine == null) return const <Business>[];
+    return myServerServices(
+      mine: mine,
+      held: ref.watch(serverBusinessesByIdProvider),
+      categories: ref.watch(serverServiceCategoriesProvider),
+      me: me,
+    );
+  }
   final List<Business> mine = ref
       .watch(allBusinessesProvider)
       .where((Business b) => b.ownerId == me.id && b.tenantId == me.tenantId && b.status != BusinessStatus.unlisted)

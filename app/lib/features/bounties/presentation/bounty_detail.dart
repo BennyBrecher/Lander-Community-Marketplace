@@ -10,6 +10,18 @@
 //   - a student who already claimed it: "Open chat" (their claim is in the Chat Archives);
 //   - its owner: who has claimed it, and "Settle Bounty" once someone has (SRS 3.7, Settle A Bounty);
 //   - anyone, once it is settled or taken down: a box saying so, and nothing to press.
+//
+// IN THE STUDENTS' LAPTOP FRAME (core/router/student_frame.dart) the page is TWO pieces of paper side by side over
+// the dimmed board, in the middle of the room beside the rail:
+//   - the note, no wider than a note reads well at: what is wanted, its status, the details, and the most they would
+//     pay beside when it was posted;
+//   - a white sheet beside it: who asked (with their rating), the claims, and the one action that fits who is
+//     looking, as a button as wide as its words. Its OWNER gets more there (added 2026-12-15): each student who
+//     claimed it, with "Open chat" beside them when a chat with them about it exists, and, above them and always
+//     in the same place, the controls Account's My Looking For posts offers: Settle Bounty (greyed until someone
+//     claims it), then Edit and Take down, which asks first exactly as Account does. The phone's note is as it was.
+// The same words, keys and actions as the phone's one note.
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
@@ -23,11 +35,15 @@ import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/account_avatar.dart';
 import '../../../core/widgets/badge.dart';
+import '../../../core/widgets/corkboard/board_desk.dart';
 import '../../../core/widgets/corkboard/cork_painters.dart';
 import '../../../core/widgets/corkboard/cork_pieces.dart';
+import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
+import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/main_button.dart';
 import '../../../core/widgets/rating_line.dart';
+import '../../../core/widgets/student_desk.dart';
 import '../../auth/data/account.dart';
 import '../../auth/data/ratings.dart';
 import '../../auth/data/session.dart';
@@ -39,12 +55,17 @@ import '../data/bounty.dart';
 import '../data/bounty_chat.dart';
 import '../data/bounty_writes.dart';
 import 'bounty_note.dart';
+import 'my_bounties_section.dart' show showTakeDownSheet;
 
 /// The page the router shows at `/bounty/<id>`. See-through, so the blurred board shows behind the note.
 class BountyDetailPage extends Page<void> {
-  const BountyDetailPage({required this.bountyId, super.key, super.name});
+  const BountyDetailPage({required this.bountyId, this.frame, super.key, super.name});
 
   final String bountyId;
+
+  /// Puts the post in the students' laptop frame (the router hands it in: core/router/student_frame.dart). In a
+  /// laptop-width window the rail then stays beside the dimmed board; on a phone it changes nothing.
+  final Widget Function(Widget note)? frame;
 
   @override
   Route<void> createRoute(BuildContext context) => _BountyRoute(this);
@@ -77,8 +98,10 @@ class _BountyRoute extends PageRoute<void> {
   Duration get transitionDuration => AppMotion.travel;
 
   @override
-  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) =>
-      BountyDetail(bountyId: _page.bountyId);
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
+    final Widget note = BountyDetail(bountyId: _page.bountyId);
+    return _page.frame?.call(note) ?? note;
+  }
 
   @override
   Widget buildTransitions(
@@ -88,7 +111,10 @@ class _BountyRoute extends PageRoute<void> {
     Widget child,
   ) {
     final CurvedAnimation eased = CurvedAnimation(parent: animation, curve: AppMotion.travelCurve);
-    if (MediaQuery.disableAnimationsOf(context)) return FadeTransition(opacity: eased, child: child);
+    // In a laptop-width window the page holds the rail too, which must stay still: it only fades.
+    if (MediaQuery.disableAnimationsOf(context) || (_page.frame != null && isDesktopWidth(context))) {
+      return FadeTransition(opacity: eased, child: child);
+    }
     // The note grows the last few percent into place as it fades in: it "expands to take over the screen".
     return FadeTransition(
       opacity: eased,
@@ -117,6 +143,12 @@ class BountyDetail extends ConsumerWidget {
     );
   }
 
+  /// The requester opens the chat a student's claim began, [id].
+  void _openClaimChat(BuildContext context, WidgetRef ref, String id) {
+    playHaptic(ref, Haptic.light);
+    unawaited(context.push(RoutePaths.chat(id)));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final EdgeInsets safe = MediaQuery.paddingOf(context);
@@ -128,62 +160,113 @@ class BountyDetail extends ConsumerWidget {
         : ref.watch(chatArchiveProvider).all.where(
               (Conversation c) => c.subject.kind == ChatSubjectKind.lookingFor && c.subject.id == b.id,
             ).firstOrNull;
+    // The chat a student's claim began, to open from beside their name: the requester's chat with that student about
+    // this post, when there is one.
+    final List<Conversation> chats = ref.watch(chatArchiveProvider).all;
+    String? claimChat(BountyClaim c, Bounty b) => chats
+        .where(
+          (Conversation x) =>
+              x.subject.kind == ChatSubjectKind.lookingFor && x.subject.id == b.id && x.peerId == c.claimantId,
+        )
+        .firstOrNull
+        ?.id;
+    // The laptop's two pieces of paper (see the top of this file).
+    final bool desk = StudentDesk.of(context);
+    final double gutter = desk ? deskGutter(context) : AppSpace.chromeInset;
 
-    return Stack(
-      children: <Widget>[
-        // The board, blurred and dimmed. Tapping it closes the post.
-        Positioned.fill(
-          child: Semantics(
-            button: true,
-            label: 'Close',
-            excludeSemantics: true,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => leavePage(context, orElse: RoutePaths.bounties),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                child: const ColoredBox(color: AppBoard.flyerDim),
+    Widget note(Bounty b, _NotePart part) => _BigNote(
+          bounty: b,
+          part: part,
+          mine: me != null && b.ownerId == me.id,
+          claimedByMe: me != null && b.claimedBy(me.id),
+          settledWithMe: me != null && b.settledWithId == me.id,
+          myChat: myChat,
+          now: ref.watch(bountiesNowProvider),
+          onClaim: () => _claim(context, ref, b),
+          onOpenChat: myChat == null ? null : () => context.push(RoutePaths.chat(myChat.id)),
+          onSettle: () {
+            playHaptic(ref, Haptic.medium);
+            context.push(RoutePaths.settleBounty(b.id));
+          },
+          onOpenClaimChat: (String id) => _openClaimChat(context, ref, id),
+          chatWith: (BountyClaim c) => claimChat(c, b),
+          onEdit: () {
+            playHaptic(ref, Haptic.selection);
+            unawaited(context.push(RoutePaths.editBounty(b.id)));
+          },
+          onTakeDown: () => unawaited(showTakeDownSheet(context, ref, b)),
+        );
+    // Escape closes the post, as the close button does.
+    return ClosesOnEscape(
+      onClose: () => leavePage(context, orElse: RoutePaths.bounties),
+      child: Stack(
+        children: <Widget>[
+          // The board, blurred and dimmed. Tapping it closes the post.
+          Positioned.fill(
+            child: Semantics(
+              button: true,
+              label: 'Close',
+              excludeSemantics: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => leavePage(context, orElse: RoutePaths.bounties),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                  child: const ColoredBox(color: AppBoard.flyerDim),
+                ),
               ),
             ),
           ),
-        ),
-        Positioned(
-          left: AppSpace.chromeInset,
-          right: AppSpace.chromeInset,
-          top: safe.top + AppMetrics.headerHeight + AppSpace.s16,
-          bottom: safe.bottom + AppSpace.chromeInset,
-          child: Align(
-            alignment: Alignment.center,
-            child: b == null
-                ? const _GoneNote()
-                : _BigNote(
-                    bounty: b,
-                    mine: me != null && b.ownerId == me.id,
-                    claimedByMe: me != null && b.claimedBy(me.id),
-                    settledWithMe: me != null && b.settledWithId == me.id,
-                    myChat: myChat,
-                    now: ref.watch(bountiesNowProvider),
-                    onClaim: () => _claim(context, ref, b),
-                    onOpenChat: myChat == null ? null : () => context.push(RoutePaths.chat(myChat.id)),
-                    onSettle: () {
-                      playHaptic(ref, Haptic.medium);
-                      context.push(RoutePaths.settleBounty(b.id));
-                    },
-                  ),
+          Positioned(
+            left: gutter,
+            right: gutter,
+            top: safe.top + AppMetrics.headerHeight + AppSpace.s16,
+            bottom: safe.bottom + gutter,
+            child: Align(
+              // The laptop's two papers hang from the top of the room, as a service's do: centred, a sheet that grows
+              // (a claim arriving) would move everything on both papers under the pointer.
+              alignment: desk && b != null ? Alignment.topCenter : Alignment.center,
+              child: b == null
+                  ? (desk
+                      ? ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: AppDesk.dialogWidth),
+                          child: const _GoneNote(),
+                        )
+                      : const _GoneNote())
+                  : desk
+                      // Their widths come from the room they are given (never from the window: the rail has taken
+                      // part of it). Top edges level; the note scrolls inside itself if it is taller than the room.
+                      ? LayoutBuilder(
+                          builder: (BuildContext context, BoxConstraints room) {
+                            final BoardPairWidths widths =
+                                BoardPairWidths.forRoom(room.maxWidth, mainMost: _BigNote.deskMost);
+                            return Row(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                SizedBox(width: widths.main, child: note(b, _NotePart.note)),
+                                const SizedBox(width: BoardPairWidths.gap),
+                                SizedBox(width: widths.side, child: note(b, _NotePart.side)),
+                              ],
+                            );
+                          },
+                        )
+                      : note(b, _NotePart.whole),
+            ),
           ),
-        ),
-        Positioned(
-          top: safe.top + AppSpace.s2,
-          right: AppSpace.chromeInset,
-          child: LcmGlassIconButton(
-            key: const Key('bounty-close'),
-            label: 'Close',
-            icon: AppIcons.close,
-            scheme: GlassScheme.board,
-            onPressed: () => leavePage(context, orElse: RoutePaths.bounties),
+          Positioned(
+            top: safe.top + (desk ? AppSpace.s12 : AppSpace.s2),
+            right: gutter,
+            child: LcmGlassIconButton(
+              key: const Key('bounty-close'),
+              label: 'Close',
+              icon: AppIcons.close,
+              scheme: GlassScheme.board,
+              onPressed: () => leavePage(context, orElse: RoutePaths.bounties),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -220,11 +303,27 @@ class _GoneNote extends StatelessWidget {
   }
 }
 
+/// Which piece of paper a [_BigNote] draws.
+enum _NotePart {
+  /// The phone's one note: everything.
+  whole,
+
+  /// The laptop's note: the request itself.
+  note,
+
+  /// The laptop's white sheet beside the note: who asked, the claims and the action.
+  side,
+}
+
 /// The note itself, big: what is wanted, its status, the details, the most they would pay, who asked, and the one
 /// action that fits who is looking. It scrolls inside if it is taller than the screen.
+///
+/// On a laptop it is drawn as two pieces ([part]): the request on the note, and who asked, the claims and the action
+/// on a white sheet beside it.
 class _BigNote extends ConsumerWidget {
   const _BigNote({
     required this.bounty,
+    required this.part,
     required this.mine,
     required this.claimedByMe,
     required this.settledWithMe,
@@ -233,9 +332,14 @@ class _BigNote extends ConsumerWidget {
     required this.onClaim,
     required this.onOpenChat,
     required this.onSettle,
+    required this.onOpenClaimChat,
+    required this.chatWith,
+    required this.onEdit,
+    required this.onTakeDown,
   });
 
   final Bounty bounty;
+  final _NotePart part;
   final bool mine;
   final bool claimedByMe;
   final bool settledWithMe;
@@ -245,12 +349,69 @@ class _BigNote extends ConsumerWidget {
   final VoidCallback? onOpenChat;
   final VoidCallback onSettle;
 
+  /// Opens the chat with this id: one a student's claim began.
+  final ValueChanged<String> onOpenClaimChat;
+
+  /// The chat a student's claim began, or null when there is none to open.
+  final String? Function(BountyClaim claim) chatWith;
+
+  /// The owner's Edit and Take down, on the laptop's sheet: the same as on Account (Take down asks first).
+  final VoidCallback onEdit;
+  final VoidCallback onTakeDown;
+
   static const Size tapeSize = Size(72, 22);
+
+  /// The widest the laptop's note is: a sticky note, not a poster.
+  static const double deskMost = 600;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final Bounty b = bounty;
     final RatingSummary? ownerRating = ref.watch(ratingSummaryProvider(b.ownerId));
+    final bool desk = part != _NotePart.whole;
+    // Who asked: their initials, their name, and their rating once they have one.
+    final List<Widget> askedBy = <Widget>[
+      const Text('ASKED BY', style: AppType.kicker),
+      const SizedBox(height: AppSpace.s8),
+      Row(
+        children: <Widget>[
+          ExcludeSemantics(child: AccountAvatar(initials: initialsFromName(b.ownerName), size: 40)),
+          const SizedBox(width: AppSpace.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(mine ? '${b.ownerName} (you)' : b.ownerName, style: AppType.body),
+                if (ownerRating != null)
+                  RatingLine(
+                    key: const Key('bounty-detail-owner-rating'),
+                    words: ownerRating.words,
+                    spoken: ownerRating.spoken,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ];
+    // The student who posted it reads their own request: "you", not "they".
+    final Widget budget = _Fact(
+      label: mine ? "Most you'd pay" : "Most they'd pay",
+      value: b.budgetWords,
+      valueKey: const Key('bounty-detail-budget'),
+    );
+    final Widget posted =
+        _Fact(label: 'Posted', value: postedAgo(b.postedAt, now), valueKey: const Key('bounty-detail-posted'));
+    if (part == _NotePart.side) {
+      return BoardSidePaper(
+        key: const Key('bounty-side'),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[...askedBy, const SizedBox(height: AppSpace.s24), ..._actions(desk: true)],
+        ),
+      );
+    }
     return Stack(
       clipBehavior: Clip.none,
       children: <Widget>[
@@ -307,39 +468,25 @@ class _BigNote extends ConsumerWidget {
                 const SizedBox(height: AppSpace.s16),
                 const DottedRule(),
                 const SizedBox(height: AppSpace.s16),
-                // The student who posted it reads their own request: "you", not "they".
-                _Fact(
-                  label: mine ? "Most you'd pay" : "Most they'd pay",
-                  value: b.budgetWords,
-                  valueKey: const Key('bounty-detail-budget'),
-                ),
-                const SizedBox(height: AppSpace.s12),
-                _Fact(label: 'Posted', value: postedAgo(b.postedAt, now), valueKey: const Key('bounty-detail-posted')),
-                const SizedBox(height: AppSpace.s12),
-                const Text('ASKED BY', style: AppType.kicker),
-                const SizedBox(height: AppSpace.s8),
-                Row(
-                  children: <Widget>[
-                    ExcludeSemantics(child: AccountAvatar(initials: initialsFromName(b.ownerName), size: 40)),
-                    const SizedBox(width: AppSpace.s12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(mine ? '${b.ownerName} (you)' : b.ownerName, style: AppType.body),
-                          if (ownerRating != null)
-                            RatingLine(
-                              key: const Key('bounty-detail-owner-rating'),
-                              words: ownerRating.words,
-                              spoken: ownerRating.spoken,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpace.s24),
-                ..._actions(),
+                if (desk)
+                  // The laptop: the two facts side by side; who asked and the action are on the sheet beside.
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Expanded(child: budget),
+                      const SizedBox(width: AppSpace.s24),
+                      Expanded(child: posted),
+                    ],
+                  )
+                else ...<Widget>[
+                  budget,
+                  const SizedBox(height: AppSpace.s12),
+                  posted,
+                  const SizedBox(height: AppSpace.s12),
+                  ...askedBy,
+                  const SizedBox(height: AppSpace.s24),
+                  ..._actions(),
+                ],
               ],
             ),
           ),
@@ -350,9 +497,14 @@ class _BigNote extends ConsumerWidget {
     );
   }
 
-  /// The one thing to do here, by who is looking and where the post stands.
-  List<Widget> _actions() {
+  /// The one thing to do here, by who is looking and where the post stands. [desk]: on the laptop's white sheet, so
+  /// a box is tinted (white on white would not show) and a button is the sheet's own, drawn for a mouse.
+  List<Widget> _actions({bool desk = false}) {
     final Bounty b = bounty;
+    // The laptop's button is as wide as its words, at the start of the sheet's line.
+    Widget button(String key, String label, VoidCallback? onTap) => desk
+        ? BoardSideActions(children: <Widget>[BoardPaperButton(key: Key(key), label: label, onTap: onTap)])
+        : MainButton(key: Key(key), label: label, height: 52, onPressed: onTap);
     if (!b.isOpen) {
       final String detail = switch (b.status) {
         BountyStatus.settled when mine => b.stars == null
@@ -371,16 +523,79 @@ class _BigNote extends ConsumerWidget {
           key: const Key('bounty-detail-closed'),
           title: b.status == BountyStatus.settled ? 'Settled' : 'Taken down',
           detail: detail,
+          tinted: desk,
         ),
+      ];
+    }
+    if (mine && desk) {
+      // The laptop's sheet: the owner's controls first, as on Account and always in the same place, so a claim
+      // arriving never moves them under the pointer: Settle Bounty (greyed until someone claims it), then Edit and
+      // Take down. Under them, who claimed it, each with a way to their chat when there is one.
+      return <Widget>[
+        BoardSideActions(
+          stacked: true,
+          children: <Widget>[
+            BoardPaperButton(
+              key: const Key('bounty-settle'),
+              label: 'Settle Bounty',
+              semantics: b.claims.isNotEmpty ? null : 'Settle Bounty. Opens once someone claims it',
+              onTap: b.claims.isNotEmpty ? onSettle : null,
+            ),
+            DeskRowActions(
+              soft: <Widget>[
+                DeskButton(
+                  key: const Key('bounty-edit'),
+                  label: 'Edit',
+                  semantics: 'Edit ${b.title}',
+                  height: AppDesk.rowControl,
+                  onTap: onEdit,
+                ),
+              ],
+              danger: DeskButton(
+                key: const Key('bounty-take-down'),
+                label: 'Take down',
+                semantics: 'Take down ${b.title}',
+                colour: AppColors.danger,
+                height: AppDesk.rowControl,
+                onTap: onTakeDown,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpace.s20),
+        if (b.claims.isEmpty)
+          _Box(
+            key: const Key('bounty-detail-no-claims'),
+            title: 'No claims yet',
+            detail: 'When a student claims it, you are told, and their message is in your Chat Archives.',
+            tinted: desk,
+          )
+        else ...<Widget>[
+          Text(
+            b.claims.length == 1 ? 'One student claimed it.' : '${b.claims.length} students claimed it.',
+            key: const Key('bounty-detail-claimants'),
+            style: AppType.subhead,
+          ),
+          const SizedBox(height: AppSpace.s8),
+          for (final BountyClaim c in b.claims)
+            _ClaimerRow(
+              claim: c,
+              onOpenChat: switch (chatWith(c)) {
+                final String id => () => onOpenClaimChat(id),
+                null => null,
+              },
+            ),
+        ],
       ];
     }
     if (mine) {
       if (b.claims.isEmpty) {
-        return const <Widget>[
+        return <Widget>[
           _Box(
-            key: Key('bounty-detail-no-claims'),
+            key: const Key('bounty-detail-no-claims'),
             title: 'No claims yet',
             detail: 'When a student claims it, you are told, and their message is in your Chat Archives.',
+            tinted: desk,
           ),
         ];
       }
@@ -391,25 +606,24 @@ class _BigNote extends ConsumerWidget {
           style: AppType.subhead,
         ),
         const SizedBox(height: AppSpace.s12),
-        MainButton(key: const Key('bounty-settle'), label: 'Settle Bounty', height: 52, onPressed: onSettle),
+        button('bounty-settle', 'Settle Bounty', onSettle),
       ];
     }
     if (claimedByMe) {
       return <Widget>[
-        const _Box(
-          key: Key('bounty-detail-claimed'),
+        _Box(
+          key: const Key('bounty-detail-claimed'),
           title: 'You claimed this',
           detail: 'Your message is in your Chat Archives. Keep talking there to sort out the details.',
+          tinted: desk,
         ),
         if (onOpenChat != null) ...<Widget>[
           const SizedBox(height: AppSpace.s12),
-          MainButton(key: const Key('bounty-open-chat'), label: 'Open chat', height: 52, onPressed: onOpenChat),
+          button('bounty-open-chat', 'Open chat', onOpenChat),
         ],
       ];
     }
-    return <Widget>[
-      MainButton(key: const Key('bounty-claim'), label: 'Claim Bounty', height: 52, onPressed: onClaim),
-    ];
+    return <Widget>[button('bounty-claim', 'Claim Bounty', onClaim)];
   }
 
   Widget _tape(double degrees) => IgnorePointer(
@@ -422,21 +636,62 @@ class _BigNote extends ConsumerWidget {
       );
 }
 
-/// A soft white box on the note: a title in bold and one sentence.
+/// The laptop's sheet: one student who claimed the requester's request, with "Open chat" to the conversation their
+/// claim began, a quiet button as wide as its words.
+class _ClaimerRow extends StatelessWidget {
+  const _ClaimerRow({required this.claim, required this.onOpenChat});
+
+  final BountyClaim claim;
+
+  /// Null leaves the way to the chat out: there is no chat to open.
+  final VoidCallback? onOpenChat;
+
+  @override
+  Widget build(BuildContext context) {
+    final String said = 'Open chat with ${claim.claimantName}';
+    return ConstrainedBox(
+      key: Key('bounty-claimer-${claim.claimantId}'),
+      constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget),
+      child: Row(
+        children: <Widget>[
+          ExcludeSemantics(child: AccountAvatar(initials: initialsFromName(claim.claimantName), size: 32)),
+          const SizedBox(width: AppSpace.s12),
+          Expanded(
+            child: Text(claim.claimantName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.body),
+          ),
+          const SizedBox(width: AppSpace.s8),
+          if (onOpenChat != null)
+            DeskButton(
+              key: Key('bounty-claimer-chat-${claim.claimantId}'),
+              label: 'Open chat',
+              icon: AppIcons.message,
+              semantics: said,
+              height: AppDesk.rowControl,
+              onTap: onOpenChat,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A soft white box on the note: a title in bold and one sentence. [tinted]: on the laptop's white sheet, where it
+/// is the page's pale colour instead.
 class _Box extends StatelessWidget {
-  const _Box({required this.title, required this.detail, super.key});
+  const _Box({required this.title, required this.detail, this.tinted = false, super.key});
 
   final String title;
   final String detail;
+  final bool tinted;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpace.s12),
-      decoration: const ShapeDecoration(
-        color: AppColors.surface,
-        shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(AppRadius.panel))),
+      decoration: ShapeDecoration(
+        color: tinted ? AppColors.canvas : AppColors.surface,
+        shape: const RoundedSuperellipseBorder(borderRadius: BorderRadius.all(Radius.circular(AppRadius.panel))),
       ),
       child: MergeSemantics(
         child: Column(

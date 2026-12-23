@@ -137,7 +137,7 @@ class AdminServicesSection extends ConsumerWidget {
           const SizedBox(height: AppSpace.groupGap),
           GroupedPanel(
             key: const Key('admin-services-delisted'),
-            label: 'Delisted, still in bookmarks',
+            label: 'Unlisted, still in bookmarks',
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
             dividers: true,
             children: <Widget>[

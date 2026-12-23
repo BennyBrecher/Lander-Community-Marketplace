@@ -8,21 +8,100 @@
 // openable from bookmarks for 30 days before it is gone for good.
 import 'package:flutter/foundation.dart';
 
-/// The kinds of business the proposal names (barbers, tailoring and sewing, sandwiches and food, tech repair,
-/// book binding), plus two more that are clearly businesses: tutoring, and sukkah building (the one service the
-/// WhatsApp group actually asked for; a sukkah is the temporary hut built for the Sukkot holiday).
-enum BusinessCategory {
-  barbers('Barbers'),
-  tailoring('Tailoring & sewing'),
-  food('Sandwiches & food'),
-  techRepair('Tech repair'),
-  bookBinding('Book binding'),
-  tutoring('Tutoring'),
-  sukkahBuilding('Sukkah building');
+/// A kind of business: what the Service Hub's chips, its label strips and the service form offer.
+///
+/// The PRACTICE copy has seven of its own, fixed in code: the kinds the proposal names (barbers, tailoring and
+/// sewing, sandwiches and food, tech repair, book binding), plus two more that are clearly businesses: tutoring, and
+/// sukkah building (the one service the WhatsApp group actually asked for; a sukkah is the temporary hut built for
+/// the Sukkot holiday). They are [values], in that order.
+///
+/// The SERVER build has none of its own: its kinds are the server's categories of kind "service", which a developer
+/// can rename, reorder, add or retire on the dashboard (server_services.dart fetches them; serviceCategoriesProvider
+/// in businesses_providers.dart hands out whichever list the build uses). The same way the listings stopped using
+/// built-in buckets, but in this world's own code (AGENTS.md rule 7).
+///
+/// It was an enum until the server build connected services (2026-12-15); it is a value now so that a category can
+/// come from the server. Two categories with the same parts are equal.
+@immutable
+class BusinessCategory {
+  const BusinessCategory._(this.name, this.label, this.order) : serverId = null;
 
-  const BusinessCategory(this.label);
+  /// One of the server's service categories: [name] is its slug ("barber-grooming"), which never changes; [label]
+  /// its name as students see it; [order] its place among the others.
+  const BusinessCategory.fromServer({
+    required int id,
+    required this.name,
+    required this.label,
+    required this.order,
+  }) : serverId = id;
 
+  static const BusinessCategory barbers = BusinessCategory._('barbers', 'Barbers', 0);
+  static const BusinessCategory tailoring = BusinessCategory._('tailoring', 'Tailoring & sewing', 1);
+  static const BusinessCategory food = BusinessCategory._('food', 'Sandwiches & food', 2);
+  static const BusinessCategory techRepair = BusinessCategory._('techRepair', 'Tech repair', 3);
+  static const BusinessCategory bookBinding = BusinessCategory._('bookBinding', 'Book binding', 4);
+  static const BusinessCategory tutoring = BusinessCategory._('tutoring', 'Tutoring', 5);
+  static const BusinessCategory sukkahBuilding = BusinessCategory._('sukkahBuilding', 'Sukkah building', 6);
+
+  /// The practice copy's seven, in their order.
+  static const List<BusinessCategory> values = <BusinessCategory>[
+    barbers,
+    tailoring,
+    food,
+    techRepair,
+    bookBinding,
+    tutoring,
+    sukkahBuilding,
+  ];
+
+  /// The fixed name the code uses: the practice category's own name, or the server category's slug.
+  final String name;
+
+  /// What students see ("Barbers").
   final String label;
+
+  /// Where it goes among the others: smaller first.
+  final int order;
+
+  /// The server's id for it, which the service form sends; null for a practice category.
+  final int? serverId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is BusinessCategory &&
+      other.name == name &&
+      other.label == label &&
+      other.order == order &&
+      other.serverId == serverId;
+
+  @override
+  int get hashCode => Object.hash(name, label, order, serverId);
+
+  @override
+  String toString() => 'BusinessCategory($name)';
+}
+
+/// The categories [businesses] are filed under, each once, in the categories' own order. The Service Hub groups its
+/// cards by these, so an empty category is left out.
+List<BusinessCategory> categoriesOf(Iterable<Business> businesses) {
+  final List<BusinessCategory> found = <BusinessCategory>[];
+  for (final Business b in businesses) {
+    if (!found.contains(b.category)) found.add(b.category);
+  }
+  return categoriesInOrder(found);
+}
+
+/// [categories] by their place; two with the same place keep the order they came in.
+List<BusinessCategory> categoriesInOrder(List<BusinessCategory> categories) {
+  final List<(int, BusinessCategory)> numbered = <(int, BusinessCategory)>[
+    for (int i = 0; i < categories.length; i++) (i, categories[i]),
+  ]..sort(((int, BusinessCategory) a, (int, BusinessCategory) b) {
+      final int byPlace = a.$2.order.compareTo(b.$2.order);
+      return byPlace != 0 ? byPlace : a.$1.compareTo(b.$1);
+    });
+  return List<BusinessCategory>.unmodifiable(<BusinessCategory>[
+    for (final (int, BusinessCategory) n in numbered) n.$2,
+  ]);
 }
 
 /// Where a service is in its life (SRS 3.4). Only an Available service is on the Service Hub and in search.
@@ -106,7 +185,9 @@ class Business {
   final String area;
 
   /// How many students vouched for it (said "they did a good job"): the WhatsApp research found that asking for
-  /// a recommendation and vouching is how services are found today.
+  /// a recommendation and vouching is how services are found today. No screen shows the number; it only orders the
+  /// practice board (most-vouched first). The server has no vouches: there it is the service's rating count, the
+  /// students who chatted with the owner and then rated it, which is also what the server orders the hub by.
   final int vouchCount;
 
   /// Waiting for review, Available, Not approved or Unlisted. The demo businesses are all Available, except one

@@ -42,14 +42,28 @@ import 'package:lcm_client/src/protocol/admin/logins_result.dart' as _id4t4mvr;
 import 'package:lcm_client/src/protocol/admin/purge_report.dart' as _ih5cdbgt;
 import 'package:lcm_client/src/protocol/admin/review_queue_result.dart'
     as _it0x008w;
+import 'package:lcm_client/src/protocol/bookmarks/bookmark_ids_result.dart'
+    as _io5xhpfy;
+import 'package:lcm_client/src/protocol/bookmarks/bookmark_target_kind.dart'
+    as _izs46d0v;
+import 'package:lcm_client/src/protocol/bookmarks/my_bookmarks_result.dart'
+    as _inaz1w80;
 import 'package:lcm_client/src/protocol/businesses/looking_for_status.dart'
     as _i69w2nfk;
 import 'package:lcm_client/src/protocol/businesses/my_business_history_result.dart'
     as _ikdt0m65;
 import 'package:lcm_client/src/protocol/businesses/my_business_result.dart'
     as _id6lz1dc;
+import 'package:lcm_client/src/protocol/businesses/service_draft.dart'
+    as _i8rphcb3;
+import 'package:lcm_client/src/protocol/businesses/service_result.dart'
+    as _i3blnr8w;
+import 'package:lcm_client/src/protocol/businesses/service_search_result.dart'
+    as _ixxr7pge;
 import 'package:lcm_client/src/protocol/businesses/service_status.dart'
     as _i7cdc0tf;
+import 'package:lcm_client/src/protocol/businesses/submit_service_result.dart'
+    as _ib5b5bo1;
 import 'package:lcm_client/src/protocol/demo/demo_status_result.dart'
     as _i29w9bvj;
 import 'package:lcm_client/src/protocol/listings/categories_result.dart'
@@ -731,11 +745,122 @@ class EndpointAdmin extends _isc.EndpointRef {
 }
 
 /// {@category Endpoint}
+class EndpointBookmarks extends _isc.EndpointRef {
+  EndpointBookmarks(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'bookmarks';
+
+  /// Turns the caller's bookmark on [kind] [targetId] on or off. On when already on, or off when already off,
+  /// succeeds and changes nothing, so a retry is safe without a request ID. Turning on needs onboarding and an
+  /// available listing or service of the caller's college; it tells the owner the first time this student
+  /// bookmarks it. Turning off is always allowed.
+  _ida.Future<_ifehwmhh.ActionResult> setBookmark(
+    _izs46d0v.BookmarkTargetKind kind,
+    int targetId,
+    bool on,
+  ) => caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+    'bookmarks',
+    'setBookmark',
+    {
+      'kind': kind,
+      'targetId': targetId,
+      'on': on,
+    },
+  );
+
+  /// The ids of everything the caller has bookmarked, as two lists, newest bookmark first: enough for the app to
+  /// draw each card's bookmark mark filled or empty.
+  _ida.Future<_io5xhpfy.BookmarkIdsResult> getMyBookmarkIds() =>
+      caller.callServerEndpoint<_io5xhpfy.BookmarkIdsResult>(
+        'bookmarks',
+        'getMyBookmarkIds',
+        {},
+      );
+
+  /// One page of the caller's bookmarks of [kind], newest bookmark first, as full cards: a listing as the
+  /// listings' search shows it, a service as searchServices shows it. One taken down but still kept comes with
+  /// available = false; one that no longer exists is left out. At most 50 a page.
+  _ida.Future<_inaz1w80.MyBookmarksResult> listMyBookmarks(
+    _izs46d0v.BookmarkTargetKind kind, {
+    String? cursor,
+    required int pageSize,
+  }) => caller.callServerEndpoint<_inaz1w80.MyBookmarksResult>(
+    'bookmarks',
+    'listMyBookmarks',
+    {
+      'kind': kind,
+      'cursor': cursor,
+      'pageSize': pageSize,
+    },
+  );
+}
+
+/// {@category Endpoint}
 class EndpointBusiness extends _isc.EndpointRef {
   EndpointBusiness(_isc.EndpointCaller caller) : super(caller);
 
   @override
   String get name => 'business';
+
+  /// A page of the Service Hub: the available services of the caller's college. With [query], the services that
+  /// hold every word, best match first; without, most ratings first, then newest. [categoryId] narrows to one
+  /// category. At most 50 a page. The first page of a browse with no words and no category also carries the
+  /// spotlight. At most 60 searches a minute per student, shared with the listings' search.
+  _ida.Future<_ixxr7pge.ServiceSearchResult> searchServices({
+    String? query,
+    int? categoryId,
+    String? cursor,
+    required int pageSize,
+  }) => caller.callServerEndpoint<_ixxr7pge.ServiceSearchResult>(
+    'business',
+    'searchServices',
+    {
+      'query': query,
+      'categoryId': categoryId,
+      'cursor': cursor,
+      'pageSize': pageSize,
+    },
+  );
+
+  /// One service's page. An available service opens for any onboarded student of its college; any other state
+  /// for its owner and staff only; an unlisted one also for a student who bookmarked it, until it is deleted.
+  /// Everyone else is refused in the same words as for a service that does not exist.
+  _ida.Future<_i3blnr8w.ServiceResult> getService(int serviceId) =>
+      caller.callServerEndpoint<_i3blnr8w.ServiceResult>(
+        'business',
+        'getService',
+        {'serviceId': serviceId},
+      );
+
+  /// Creates a service; it waits for staff review before it shows on the hub. Needs onboarding, and only a
+  /// plain student may create one. A retry with the same request ID returns the first answer and saves nothing
+  /// twice.
+  _ida.Future<_ib5b5bo1.SubmitServiceResult> submitService(
+    _i8rphcb3.ServiceDraft draft,
+    String requestId,
+  ) => caller.callServerEndpoint<_ib5b5bo1.SubmitServiceResult>(
+    'business',
+    'submitService',
+    {
+      'draft': draft,
+      'requestId': requestId,
+    },
+  );
+
+  /// Changes the caller's own service. An unlisted service cannot be changed; a turned-down one goes back to
+  /// review. Another student's service and one that does not exist are refused in the same words.
+  _ida.Future<_i3blnr8w.ServiceResult> updateMyService(
+    int serviceId,
+    _i8rphcb3.ServiceDraft draft,
+  ) => caller.callServerEndpoint<_i3blnr8w.ServiceResult>(
+    'business',
+    'updateMyService',
+    {
+      'serviceId': serviceId,
+      'draft': draft,
+    },
+  );
 
   /// Everything the caller's own services show their owner: the services with their views, bookmarks and chats
   /// (in all, in the last 14 days, and per day), the latest chats and notifications about them, the caller's
@@ -1267,6 +1392,7 @@ class Client extends _isc.ServerpodClientShared {
        ) {
     account = EndpointAccount(this);
     admin = EndpointAdmin(this);
+    bookmarks = EndpointBookmarks(this);
     business = EndpointBusiness(this);
     listings = EndpointListings(this);
     chat = EndpointChat(this);
@@ -1278,6 +1404,8 @@ class Client extends _isc.ServerpodClientShared {
   late final EndpointAccount account;
 
   late final EndpointAdmin admin;
+
+  late final EndpointBookmarks bookmarks;
 
   late final EndpointBusiness business;
 
@@ -1295,6 +1423,7 @@ class Client extends _isc.ServerpodClientShared {
   Map<String, _isc.EndpointRef> get endpointRefLookup => {
     'account': account,
     'admin': admin,
+    'bookmarks': bookmarks,
     'business': business,
     'listings': listings,
     'chat': chat,

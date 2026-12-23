@@ -8,11 +8,17 @@
 // was for (the Looking For post, by its title), the text, and Report, which asks once ("Reported" once sent, on a
 // line of the same height). A long list comes a page at a time, with "Show more".
 //
-// On a laptop-width window it is laid out like the app's other desktop pages: the ratings as a table, within the
-// dashboards' content width, with their rating in a panel beside it where the window has room for both (from
-// [_sideBySideFrom]) and above it in a narrower one. The table's For column holds what kind of thing it was and its
-// title, in quotes (Sale of “Mini fridge”). In a window narrower than a laptop's layout (but wider than a phone) the
-// phone's column keeps to a width a line can be read at, in the middle.
+// On a laptop-width window the ratings are a table, with the student's rating in a box beside it where the window
+// has room for both (from [_sideBySideFrom]) and above it in a narrower one. Both are drawn as the Account page's
+// boxes are, so the student pages have ONE table style: a name in small capitals over a white box (DeskGroup), and
+// in the box the shared table's line of headings and its rows (core/widgets/desk_group_table.dart: the same row
+// height, margins and headings as My listings, My services and My Looking For posts). The table's For column holds
+// what kind of thing it was and its title, in quotes (Sale of “Mini fridge”); Report is the button at the row's end,
+// where those tables keep theirs. In a window narrower than a laptop's layout (but wider than a phone) the phone's
+// column keeps to a width a line can be read at, in the middle.
+//
+// Since the students' laptop frame (core/router/student_frame.dart) the page sits beside the rail: its bar (Back
+// and the title) and its margins are the frame's, and the boxes start and end where the Account page's do.
 //
 // It shows a PERSON's ratings only, so it imports neither listings nor businesses (AGENTS.md rule 7).
 import 'dart:async';
@@ -26,12 +32,14 @@ import '../../../core/widgets/confirm_sheet.dart';
 import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/dashboard/dashboard_parts.dart';
+import '../../../core/widgets/desk_group_table.dart';
 import '../../../core/widgets/error_line.dart';
 import '../../../core/widgets/grouped_panel.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/pushed_page.dart';
 import '../../../core/widgets/rating_line.dart';
 import '../../../core/widgets/star_picker.dart';
+import '../../../core/widgets/student_desk.dart';
 import '../../../core/widgets/toast.dart';
 import '../../auth/data/ratings.dart';
 import '../../auth/data/ratings_about_me.dart';
@@ -215,36 +223,82 @@ class _RatingsAboutMeScreenState extends ConsumerState<RatingsAboutMeScreen> {
     );
   }
 
-  /// The laptop layout, as the dashboards' desktop pages are drawn: a panel with the student's rating and where
-  /// ratings come from, beside or above a table of the ratings (stars, the request it was for, what they wrote, the
-  /// date, Report), within the dashboards' widest content.
+  /// The laptop layout: a box with the student's rating and where ratings come from, beside or above a table of the
+  /// ratings (stars, what it was for, what they wrote, the date, and Report at the row's end). See the top of this
+  /// file.
   Widget _desk(RatingsAboutMePage page) {
     final RatingSummary? summary = page.summary;
     final List<RatingAboutMe> all = <RatingAboutMe>[...page.items, ..._more];
-    final Widget yours = DeskPanel(
-      title: 'Your rating',
+    final Widget yours = DeskGroup(
+      label: 'Your rating',
       note: myRatingsNoteWords,
       children: <Widget>[
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.s16),
+          padding: const EdgeInsets.symmetric(horizontal: AppDesk.tableSide, vertical: AppSpace.s16),
           child: _summary(summary, AppType.title3),
         ),
       ],
     );
-    final Widget table = KeyedSubtree(
-      key: const Key('my-ratings-table'),
-      child: DeskTable<RatingAboutMe>(
-        fill: false,
-        top: true,
-        rows: all,
-        rowKey: (RatingAboutMe r) => Key('my-rating-${r.id}'),
-        above: DeskToolbar(
-          count: summary == null ? null : plural(summary.count, 'rating'),
-          children: <Widget>[Text(myRatingsListTitle, style: AppType.subheadStrong)],
-        ),
-        below: _nextCursor == null
-            ? null
-            : Padding(
+    final Widget table = DeskGroup(
+      label: myRatingsListTitle,
+      // How many in all, at the end of the name's line and on a line as tall as the name's, so this box and "Your
+      // rating" beside it start at the same height.
+      trailing: summary == null
+          ? null
+          : Text(
+              plural(summary.count, 'rating'),
+              key: const Key('my-ratings-count'),
+              style: AppType.footnote.copyWith(height: _labelLine / AppType.footnote.fontSize!),
+            ),
+      children: <Widget>[
+        // One child, so its edges are the box's: the line of headings, then a row a rating with a line between.
+        Column(
+          key: const Key('my-ratings-table'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const DeskGroupTableHead(columns: _columns, actionsWidth: _reportWidth),
+            for (final RatingAboutMe r in all) ...<Widget>[
+              const PanelDivider(),
+              DeskGroupTableRow(
+                key: Key('my-rating-${r.id}'),
+                columns: _columns,
+                actionsWidth: _reportWidth,
+                // What they wrote runs to several lines: the stars and the date stay at its first line.
+                top: true,
+                cells: <Widget>[
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      StarRow(stars: r.stars, size: AppSpace.s12 + AppSpace.s2),
+                      const SizedBox(height: AppSpace.s2),
+                      DeskClip(starsInWords(r.stars), style: DeskClip.strong),
+                    ],
+                  ),
+                  // The heading says it is what it was for, so the cell holds the kind of thing and its title, in
+                  // quotes.
+                  KeyedSubtree(
+                    key: Key('my-rating-for-${r.id}'),
+                    child: DeskClip(basisTitleWords(r.basis, r.basisTitle), style: DeskClip.plain, maxLines: 3),
+                  ),
+                  Text(keepLastTwo(r.body ?? 'Stars only, no words.'), style: AppType.footnote),
+                  DeskClip(dateWords(r.updatedAt), style: DeskClip.plain),
+                ],
+                actions: r.reported || _reported.contains(r.id)
+                    ? DashChip('Reported', key: Key('my-rating-reported-${r.id}'), tone: DashTone.waiting)
+                    : DeskButton(
+                        key: Key('my-rating-report-${r.id}'),
+                        label: 'Report',
+                        semantics: 'Report the rating of ${starsInWords(r.stars)} from ${dateWords(r.updatedAt)}',
+                        height: AppDesk.rowControl,
+                        onTap: () => unawaited(_report(r)),
+                      ),
+              ),
+            ],
+            if (_nextCursor != null) ...<Widget>[
+              const PanelDivider(),
+              Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppDesk.tableSide, vertical: AppSpace.s12),
                 child: Align(
                   alignment: Alignment.centerRight,
@@ -256,71 +310,32 @@ class _RatingsAboutMeScreenState extends ConsumerState<RatingsAboutMeScreen> {
                   ),
                 ),
               ),
-        columns: <DeskColumn<RatingAboutMe>>[
-          DeskColumn<RatingAboutMe>(
-            label: 'Stars',
-            width: 132,
-            cell: (_, RatingAboutMe r) => Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                StarRow(stars: r.stars, size: AppSpace.s12 + AppSpace.s2),
-                const SizedBox(height: AppSpace.s2),
-                DeskClip(starsInWords(r.stars), style: DeskClip.strong),
-              ],
-            ),
-          ),
-          // The heading says it is what it was for, so the cell holds the kind of thing and its title, in quotes.
-          DeskColumn<RatingAboutMe>(
-            label: 'For',
-            flex: 2,
-            cell: (_, RatingAboutMe r) => KeyedSubtree(
-              key: Key('my-rating-for-${r.id}'),
-              child: DeskClip(basisTitleWords(r.basis, r.basisTitle), style: DeskClip.plain, maxLines: 3),
-            ),
-          ),
-          DeskColumn<RatingAboutMe>(
-            label: 'What they wrote',
-            flex: 3,
-            cell: (_, RatingAboutMe r) =>
-                Text(keepLastTwo(r.body ?? 'Stars only, no words.'), style: AppType.footnote),
-          ),
-          // As wide as "12 Dec 2026" needs.
-          DeskColumn<RatingAboutMe>(
-            label: 'Date',
-            width: 84,
-            cell: (_, RatingAboutMe r) => DeskClip(dateWords(r.updatedAt), style: DeskClip.plain),
-          ),
-          DeskColumn<RatingAboutMe>(
-            label: 'Report',
-            width: 112,
-            end: true,
-            cell: (_, RatingAboutMe r) => r.reported || _reported.contains(r.id)
-                ? DashChip('Reported', key: Key('my-rating-reported-${r.id}'), tone: DashTone.waiting)
-                : DeskButton(
-                    key: Key('my-rating-report-${r.id}'),
-                    label: 'Report',
-                    semantics: 'Report the rating of ${starsInWords(r.stars)} from ${dateWords(r.updatedAt)}',
-                    height: AppDesk.rowControl,
-                    onTap: () => unawaited(_report(r)),
-                  ),
-          ),
-        ],
-      ),
+            ],
+          ],
+        ),
+      ],
     );
     final bool sideBySide = MediaQuery.sizeOf(context).width >= _sideBySideFrom;
+    // Inside the students' frame the margins are the frame's own, less what each box sets itself in by (as on the
+    // Account page: "the boxes set themselves in by 16; 4 more makes the page's 20").
+    final bool framed = StudentDesk.of(context);
     return DashDesktop(
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: AppDesk.maxContent),
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: deskGutter(context), vertical: AppSpace.s16),
+            padding: framed
+                ? const EdgeInsets.symmetric(horizontal: AppSpace.gutter - AppSpace.chromeInset)
+                : EdgeInsets.symmetric(
+                    horizontal: deskGutter(context) - AppSpace.chromeInset,
+                    vertical: AppSpace.s16,
+                  ),
             child: sideBySide
                 ? Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      SizedBox(width: _deskSideWidth, child: yours),
-                      const SizedBox(width: AppSpace.s16),
+                      // No gap of its own between the two: each box is set in by 16, which makes 32.
+                      SizedBox(width: _deskSideWidth + 2 * AppSpace.chromeInset, child: yours),
                       Expanded(child: all.isEmpty ? const SizedBox.shrink() : table),
                     ],
                   )
@@ -328,7 +343,7 @@ class _RatingsAboutMeScreenState extends ConsumerState<RatingsAboutMeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
                       yours,
-                      if (all.isNotEmpty) ...<Widget>[const SizedBox(height: AppSpace.s16), table],
+                      if (all.isNotEmpty) ...<Widget>[const SizedBox(height: AppSpace.groupGap), table],
                     ],
                   ),
           ),
@@ -337,11 +352,26 @@ class _RatingsAboutMeScreenState extends ConsumerState<RatingsAboutMeScreen> {
     );
   }
 
-  /// The width of the panel with the student's rating, beside the table.
-  static const double _deskSideWidth = 280;
+  /// The table's columns: the stars as wide as five of them and their word need, the date as wide as "12 Dec 2026"
+  /// needs, and what it was for and what they wrote sharing the rest.
+  static const List<DeskGroupColumn> _columns = <DeskGroupColumn>[
+    DeskGroupColumn('Stars', width: 132),
+    DeskGroupColumn('For'),
+    DeskGroupColumn('What they wrote'),
+    DeskGroupColumn('Date', width: 84),
+  ];
 
-  /// From this window width up the panel sits beside the table; below it, above. (At 1200 the dashboards' rail
-  /// widens and takes back the room, so the panel waits for the wider margin, as the staff's ratings table does.)
+  /// The room at a row's end for Report (or the "Reported" chip).
+  static const double _reportWidth = 88;
+
+  /// The height of a box's name line (the small capitals' own line).
+  static const double _labelLine = 14;
+
+  /// The width of the box with the student's rating, beside the table.
+  static const double _deskSideWidth = 240;
+
+  /// From this window width up the box sits beside the table; below it, above. (At 1200 the rail widens and takes
+  /// back the room, so the box waits for the wider margin, as the staff's ratings table does.)
   static const double _sideBySideFrom = AppDesk.gutterRoomyFrom;
 }
 

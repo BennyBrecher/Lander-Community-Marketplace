@@ -7,12 +7,19 @@
 // bar. It also lays the soft backing (chrome_backing.dart) between the page and the glass: over the content,
 // under the second row, so the content fades into the page before it reaches the header, the second row or the
 // tab bar, while the second row's own glass stays crisp on top of it.
+//
+// Inside the students' laptop frame (a laptop-width window, beside the rail: core/router/student_frame.dart) there is
+// no header and no tab bar to leave room for. The same page is drawn as a desk page (student_desk.dart): the tab's
+// name on a bar at the top of the room, the second row under it, and the same slivers below, no wider than
+// [AppDesk.maxContent]. A screen laid out for the laptop hands in its own bar ([TabPage.deskMiddle],
+// [TabPage.deskActions], [TabPage.deskUnder]); one that is not yet keeps its second row, at a width it reads well at.
 import 'package:flutter/widgets.dart';
 
 import '../glass/glass.dart';
 import '../glass/lcm_glass.dart';
 import '../theme/app_tokens.dart';
 import 'chrome_backing.dart';
+import 'student_desk.dart';
 
 /// What lies under the top and bottom edges of a page whose ground changes as it scrolls (Services: the wall
 /// above the board, then the cork), and how wide the solid side columns are. Null = the page colour.
@@ -25,8 +32,24 @@ class TabPage extends StatelessWidget {
     this.scheme = GlassScheme.light,
     this.controller,
     this.groundsAt,
+    this.deskMiddle,
+    this.deskActions = const <Widget>[],
+    this.deskUnder,
+    this.deskInset = true,
     super.key,
   });
+
+  /// In the students' laptop frame only: the page's own controls on the bar, after the tab's name (Home's search
+  /// box), and what the page is for at the bar's right end ("Post a listing").
+  final Widget? deskMiddle;
+  final List<Widget> deskActions;
+
+  /// In the students' laptop frame only: the line under the bar, in place of [secondRow].
+  final Widget? deskUnder;
+
+  /// In the students' laptop frame only: false when the slivers are laid out for the laptop and bring no phone
+  /// margin of their own (see [StudentDeskPage.inset]).
+  final bool deskInset;
 
   /// The page's content, as "slivers": pieces of a scrolling area (a list, a grid, a single box). Wrap an
   /// ordinary widget in `SliverToBoxAdapter` to use it here.
@@ -66,6 +89,33 @@ class TabPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (StudentDesk.of(context)) {
+      final Widget? row = secondRow;
+      return StudentDeskPage(
+        title: DeskTabTitle.of(context),
+        middle: deskMiddle,
+        actions: deskActions,
+        // A second row not yet laid out for the laptop is a strip of glass made for a phone's width: it keeps to a
+        // width it reads well at, at the start of the line.
+        under: deskUnder ??
+            (row == null
+                ? null
+                : Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: AppDesk.readingWidth),
+                      child: SizedBox(
+                        height: AppMetrics.controlSize,
+                        child: GlassSchemeScope(scheme: scheme, child: row),
+                      ),
+                    ),
+                  )),
+        slivers: slivers,
+        inset: deskInset,
+        scheme: scheme,
+        controller: controller,
+      );
+    }
     final double safeTop = MediaQuery.paddingOf(context).top;
     return GlassSchemeScope(
       scheme: scheme,
@@ -134,6 +184,18 @@ class TabPageCentre extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // In the students' laptop frame the message sits in the middle of the room the bar leaves.
+    // With the rail hidden that room ends above the glass tab bar (2026-12-21: at 1024 by 640 the button of an empty
+    // Bookmarks page faded out behind the bar's edge).
+    if (StudentDesk.of(context)) {
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: DeskFloatingBar.of(context)?.bottomRoom ?? 0),
+          child: Center(child: child),
+        ),
+      );
+    }
     final double top = TabPage.contentTop(context, hasSecondRow: hasSecondRow);
     final double bottomRoom = TabPage.contentBottom(context);
     final double box = MediaQuery.sizeOf(context).height - top - bottomRoom;

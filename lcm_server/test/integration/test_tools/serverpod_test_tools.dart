@@ -43,14 +43,28 @@ import 'package:lcm_server/src/generated/admin/logins_result.dart' as _iyb544v3;
 import 'package:lcm_server/src/generated/admin/purge_report.dart' as _i4qgudjh;
 import 'package:lcm_server/src/generated/admin/review_queue_result.dart'
     as _i7cm7y3n;
+import 'package:lcm_server/src/generated/bookmarks/bookmark_ids_result.dart'
+    as _iub3lu9n;
+import 'package:lcm_server/src/generated/bookmarks/bookmark_target_kind.dart'
+    as _ism17ql2;
+import 'package:lcm_server/src/generated/bookmarks/my_bookmarks_result.dart'
+    as _ifzqiomy;
 import 'package:lcm_server/src/generated/businesses/looking_for_status.dart'
     as _ijvceb73;
 import 'package:lcm_server/src/generated/businesses/my_business_history_result.dart'
     as _i6sbdw8w;
 import 'package:lcm_server/src/generated/businesses/my_business_result.dart'
     as _i4an0znl;
+import 'package:lcm_server/src/generated/businesses/service_draft.dart'
+    as _im2ttwur;
+import 'package:lcm_server/src/generated/businesses/service_result.dart'
+    as _i2080nv9;
+import 'package:lcm_server/src/generated/businesses/service_search_result.dart'
+    as _i0aj5uyt;
 import 'package:lcm_server/src/generated/businesses/service_status.dart'
     as _icbohq8i;
+import 'package:lcm_server/src/generated/businesses/submit_service_result.dart'
+    as _i7427q5b;
 import 'package:lcm_server/src/generated/demo/demo_status_result.dart'
     as _iabu5b4e;
 import 'package:lcm_server/src/generated/listings/categories_result.dart'
@@ -261,6 +275,8 @@ class TestEndpoints {
 
   late final _AdminEndpoint admin;
 
+  late final _BookmarksEndpoint bookmarks;
+
   late final _BusinessEndpoint business;
 
   late final _ListingsEndpoint listings;
@@ -286,6 +302,10 @@ class _InternalTestEndpoints extends TestEndpoints
       serializationManager,
     );
     admin = _AdminEndpoint(
+      endpoints,
+      serializationManager,
+    );
+    bookmarks = _BookmarksEndpoint(
       endpoints,
       serializationManager,
     );
@@ -2148,6 +2168,121 @@ class _AdminEndpoint {
   }
 }
 
+class _BookmarksEndpoint {
+  _BookmarksEndpoint(
+    this._endpointDispatch,
+    this._serializationManager,
+  );
+
+  final _is.EndpointDispatch _endpointDispatch;
+
+  final _is.SerializationManager _serializationManager;
+
+  _ida.Future<_ihi9dx0t.ActionResult> setBookmark(
+    _ist.TestSessionBuilder sessionBuilder,
+    _ism17ql2.BookmarkTargetKind kind,
+    int targetId,
+    bool on,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'bookmarks',
+            method: 'setBookmark',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'bookmarks',
+          methodName: 'setBookmark',
+          parameters: _ist.testObjectToJson({
+            'kind': kind,
+            'targetId': targetId,
+            'on': on,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_ihi9dx0t.ActionResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_iub3lu9n.BookmarkIdsResult> getMyBookmarkIds(
+    _ist.TestSessionBuilder sessionBuilder,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'bookmarks',
+            method: 'getMyBookmarkIds',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'bookmarks',
+          methodName: 'getMyBookmarkIds',
+          parameters: _ist.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_iub3lu9n.BookmarkIdsResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_ifzqiomy.MyBookmarksResult> listMyBookmarks(
+    _ist.TestSessionBuilder sessionBuilder,
+    _ism17ql2.BookmarkTargetKind kind, {
+    String? cursor,
+    required int pageSize,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'bookmarks',
+            method: 'listMyBookmarks',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'bookmarks',
+          methodName: 'listMyBookmarks',
+          parameters: _ist.testObjectToJson({
+            'kind': kind,
+            'cursor': cursor,
+            'pageSize': pageSize,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_ifzqiomy.MyBookmarksResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+}
+
 class _BusinessEndpoint {
   _BusinessEndpoint(
     this._endpointDispatch,
@@ -2157,6 +2292,146 @@ class _BusinessEndpoint {
   final _is.EndpointDispatch _endpointDispatch;
 
   final _is.SerializationManager _serializationManager;
+
+  _ida.Future<_i0aj5uyt.ServiceSearchResult> searchServices(
+    _ist.TestSessionBuilder sessionBuilder, {
+    String? query,
+    int? categoryId,
+    String? cursor,
+    required int pageSize,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'business',
+            method: 'searchServices',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'business',
+          methodName: 'searchServices',
+          parameters: _ist.testObjectToJson({
+            'query': query,
+            'categoryId': categoryId,
+            'cursor': cursor,
+            'pageSize': pageSize,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i0aj5uyt.ServiceSearchResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_i2080nv9.ServiceResult> getService(
+    _ist.TestSessionBuilder sessionBuilder,
+    int serviceId,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'business',
+            method: 'getService',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'business',
+          methodName: 'getService',
+          parameters: _ist.testObjectToJson({'serviceId': serviceId}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i2080nv9.ServiceResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_i7427q5b.SubmitServiceResult> submitService(
+    _ist.TestSessionBuilder sessionBuilder,
+    _im2ttwur.ServiceDraft draft,
+    String requestId,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'business',
+            method: 'submitService',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'business',
+          methodName: 'submitService',
+          parameters: _ist.testObjectToJson({
+            'draft': draft,
+            'requestId': requestId,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i7427q5b.SubmitServiceResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_i2080nv9.ServiceResult> updateMyService(
+    _ist.TestSessionBuilder sessionBuilder,
+    int serviceId,
+    _im2ttwur.ServiceDraft draft,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'business',
+            method: 'updateMyService',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'business',
+          methodName: 'updateMyService',
+          parameters: _ist.testObjectToJson({
+            'serviceId': serviceId,
+            'draft': draft,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i2080nv9.ServiceResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
 
   _ida.Future<_i4an0znl.MyBusinessResult> getMyBusiness(
     _ist.TestSessionBuilder sessionBuilder,

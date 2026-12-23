@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../theme/app_tokens.dart';
 import '../widgets/count_badge.dart';
+import '../widgets/dashboard/dashboard_desktop_parts.dart' show KeyboardReach;
 import 'glass.dart';
 import 'lcm_glass.dart';
 
@@ -100,8 +101,15 @@ class LcmGlassIconButton extends ConsumerWidget {
       );
     }
 
-    if (onLongPress == null) return button;
-    return GestureDetector(onLongPress: onLongPress, child: button);
+    // The keyboard's half (2026-12-17): a stop for Tab, pressed by Enter and Space, with the app's focus ring, in
+    // the bright blue on light glass and the flame on board glass. The press itself stays the button's own.
+    final Widget reached = KeyboardReach(
+      onPressed: onPressed,
+      ringColour: amount > 0.5 ? AppColors.brandFlame : AppColors.brandBlueBright,
+      child: button,
+    );
+    if (onLongPress == null) return reached;
+    return GestureDetector(onLongPress: onLongPress, child: reached);
   }
 }
 
@@ -138,8 +146,15 @@ class LcmGlassTextButton extends ConsumerWidget {
     // The pill is [height] tall but its tap area is never under 44 (spec 7).
     final double tapHeight = height < AppMetrics.minTapTarget ? AppMetrics.minTapTarget : height;
 
+    // The keyboard's half, as on the icon button above.
+    Widget reached(Widget button) => KeyboardReach(
+          onPressed: onPressed,
+          ringColour: room == GlassScheme.board ? AppColors.brandFlame : AppColors.brandBlueBright,
+          child: button,
+        );
+
     if (mode == GlassMode.solid) {
-      return _SolidPressable(
+      final Widget solid = _SolidPressable(
         label: label,
         onPressed: onPressed,
         child: SizedBox(
@@ -161,9 +176,10 @@ class LcmGlassTextButton extends ConsumerWidget {
           ),
         ),
       );
+      return reached(solid);
     }
 
-    return SizedBox(
+    final Widget glass = SizedBox(
       height: tapHeight,
       child: Center(
         widthFactor: 1,
@@ -180,6 +196,7 @@ class LcmGlassTextButton extends ConsumerWidget {
         ),
       ),
     );
+    return reached(glass);
   }
 }
 

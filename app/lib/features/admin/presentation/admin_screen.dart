@@ -95,6 +95,8 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
 
     return PushedPage(
       title: 'Admin',
+      // In a laptop's window: a column in the middle, not the phone's page stretched across it.
+      laptopWidth: AppDesk.readingWidth + 2 * AppSpace.gutter,
       // Nothing to go back to: the dashboard is an admin's home. The gear opens Settings (and its demo controls).
       leading: LcmGlassIconButton(
         key: const Key('admin-settings'),

@@ -1,6 +1,6 @@
 // What a chat needs to know about a student business or a Looking For post. Besides this, the Student businesses
-// and Looking For module has its tables and the owner's dashboard (business_endpoint.dart); the endpoints that
-// create services and posts (submitService, createRequest and the rest) are not built.
+// and Looking For module has its tables and the business endpoints (business_endpoint.dart); the endpoints that
+// create Looking For posts (createRequest and the rest) are not built.
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';

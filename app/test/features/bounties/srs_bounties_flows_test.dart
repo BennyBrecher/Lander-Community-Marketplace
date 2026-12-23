@@ -62,7 +62,7 @@ Future<void> _fill(WidgetTester tester, {required String title, required String 
 
 /// The Bounty Board tab, scrolled to its top.
 Future<void> _openBoard(WidgetTester tester) async {
-  await tester.tap(tab('Bounties'));
+  await tester.tap(tab('Looking For'));
   await tester.pumpAndSettle();
 }
 

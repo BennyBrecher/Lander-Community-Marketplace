@@ -16,9 +16,26 @@
 // its seller ("You bought this. Rate <seller>."), and shows their rating after (features/auth/presentation/
 // seller_rating_banner.dart). It shows nothing to anyone else. The ask to rate a seller opens the chat with the
 // rating sheet ([ConversationScreen.rateSellerOf]).
+//
+// IN THE STUDENTS' LAPTOP FRAME the conversation is the right-hand pane of Chats' two panes (chats_desk.dart), with
+// Chat Archives' list still on screen beside it. Top to bottom of the pane: a header with the other student (their
+// disc, name and rating) and what the chat is about, as a link that opens it; the buyer's banner, when there is one;
+// the messages, their bubbles kept to a width a line reads well at; and at the pane's foot the text box with a Send
+// button as wide as its word. With a keyboard, Enter sends and Shift+Enter starts a new line. Sending, a failed
+// message's "Try again", the statuses and every sentence are the phone's own code.
+//
+// Two things the pane does its own way. The buyer's banner is only as wide as its sentence and its "Rate" (or
+// "Change"), against the pane's left edge under the header, so the link stands right after the words and not at the
+// far end of a line the width of the pane. And the line between messages says the DAY: the first message of each
+// day is always given its line, with the day before the time ("Today, 2:05 PM", "Yesterday, 9:40 AM", "Mon 30 Nov,
+// 2:05 AM"; [chatDayAndTime]), and the lines after it that day are the time alone. A chat is read back days later on
+// a laptop, and "2:05 AM" alone does not say which night.
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -27,15 +44,20 @@ import '../../../core/demo/outcome.dart';
 import '../../../core/glass/glass.dart';
 import '../../../core/glass/lcm_glass.dart';
 import '../../../core/router/leave_page.dart';
+import '../../../core/router/open_route.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/util/words.dart';
+import '../../../core/widgets/account_avatar.dart';
 import '../../../core/widgets/badge.dart';
 import '../../../core/widgets/chrome_backing.dart';
+import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_line.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/pushed_page.dart';
 import '../../../core/widgets/rating_line.dart';
+import '../../../core/widgets/student_desk.dart';
 import '../../../core/widgets/toast.dart';
 import '../../auth/data/people.dart';
 import '../../auth/data/ratings.dart';
@@ -44,6 +66,7 @@ import '../data/chat_message.dart';
 import '../data/conversation.dart';
 import '../data/messages_repository.dart';
 import '../data/server_chat.dart';
+import 'chats_desk.dart';
 import 'message_someone.dart';
 
 class ConversationScreen extends ConsumerStatefulWidget {
@@ -98,6 +121,23 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     // Marking read changes the store, which a page may not do while it is being built: so just after.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(messagesWritesProvider).markRead(widget.conversationId);
+    });
+  }
+
+  /// The laptop's two panes only: another conversation was opened in this page's place (a click in the list beside
+  /// it). The page is now about that one: it is the one being read, and nothing typed for the other is kept.
+  @override
+  void didUpdateWidget(ConversationScreen old) {
+    super.didUpdateWidget(old);
+    if (old.conversationId == widget.conversationId) return;
+    _store.viewing = widget.conversationId;
+    _text.clear();
+    _bannerHeight = 0;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(messagesWritesProvider).markRead(widget.conversationId);
+      // The keyboard goes from the list's row to the text box, as it does when a conversation's page first opens.
+      if (_laptopKeyboard) _focus.requestFocus();
     });
   }
 
@@ -157,6 +197,19 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     // second is always false.
     ref.watch(conversationLiveProvider(widget.conversationId));
     final bool reconnecting = ref.watch(conversationReconnectingProvider(widget.conversationId));
+    // The laptop's two panes: the list stays, and this page fills the pane beside it.
+    final bool desk = StudentDesk.of(context);
+    if (chat == null && desk) {
+      return ChatsDesk(
+        openId: widget.conversationId,
+        pane: const ChatsDeskMessage(
+          key: Key('chat-gone'),
+          icon: AppIcons.chatsOff,
+          title: 'This chat is not in your archive',
+          message: 'You deleted it. The other student keeps their copy until they delete it too.',
+        ),
+      );
+    }
     if (chat == null) {
       return const PushedPage(
         title: 'Chat',
@@ -185,13 +238,135 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     final bool repliesOn = ref.watch(simulatedStudentsProvider);
     final RatingSummary? peerRating = ref.watch(ratingSummaryProvider(chat.peerId));
     final bool aboutItem = chat.subject.kind == ChatSubjectKind.item;
-    if (aboutItem) _measureBanner();
+    if (aboutItem || desk) _measureBanner();
 
     // The list is built bottom first (a "reversed" list), so it opens at the newest message and stays there as
     // new ones arrive. Item 0 is the newest message; the last item is the line at the top of the chat.
     final List<ChatMessage> newestFirst = chat.messages.reversed.toList();
     final ChatMessage? lastMine =
         chat.messages.lastWhereOrNull((ChatMessage m) => m.senderId == chat.ownerId);
+
+    /// The messages, newest at the bottom. [bubble] is the widest a bubble grows and [side] the margin each side of
+    /// the column (null: the phone's own). [top] is the room kept above the first line of the chat. The other
+    /// student's rating is that first line on the phone; the laptop's pane has it in its header ([ratingOnTop]).
+    Widget messages({required double top, double? bubble, double? side, bool ratingOnTop = true}) => CustomScrollView(
+          key: const Key('chat-messages'),
+          reverse: true,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: <Widget>[
+            const SliverPadding(padding: EdgeInsets.only(bottom: AppSpace.s12)),
+            // The list is upside down, so this is the line just above the message box.
+            if (reconnecting) const SliverToBoxAdapter(child: _ReconnectingLine()),
+            SliverList.builder(
+              itemCount: newestFirst.length,
+              itemBuilder: (BuildContext context, int i) {
+                final ChatMessage m = newestFirst[i];
+                // The message written before this one (it sits above it), for the time line between them.
+                final ChatMessage? above = i + 1 < newestFirst.length ? newestFirst[i + 1] : null;
+                return _MessageItem(
+                  key: Key('chat-message-${m.id}'),
+                  message: m,
+                  mine: m.senderId == chat.ownerId,
+                  // After a gap; and in the laptop's pane, whose line says the day, wherever the day changes.
+                  showTime: above == null ||
+                      m.at.difference(above.at) > chatTimeGap ||
+                      (bubble != null && !_sameDay(m.at, above.at)),
+                  showDay: bubble != null && (above == null || !_sameDay(m.at, above.at)),
+                  showStatus: m.id == lastMine?.id,
+                  now: now,
+                  onRetry: () => _retry(m),
+                  maxWidth: bubble,
+                  side: side,
+                );
+              },
+            ),
+            if (simulated)
+              SliverToBoxAdapter(
+                child: _SimulatedNote(name: chat.peerName, repliesOn: repliesOn),
+              ),
+            // The list is upside down, so this sits above the demo note: the first line of the chat.
+            if (peerRating != null && ratingOnTop)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s8, AppSpace.gutter, 0),
+                  child: Center(
+                    child: RatingLine(
+                      key: const Key('chat-peer-rating'),
+                      words: '${chat.peerName} · ${peerRating.words}',
+                      spoken: '${chat.peerName}. ${peerRating.spoken}',
+                    ),
+                  ),
+                ),
+              ),
+            SliverPadding(padding: EdgeInsets.only(top: top)),
+          ],
+        );
+
+    if (desk) {
+      final double gutter = deskGutter(context);
+      return ChatsDesk(
+        openId: chat.id,
+        // Keyed by the conversation: going to another one starts the pane afresh (its place in the messages, the
+        // buyer's banner), while the list beside it stays as it is.
+        pane: Column(
+          key: ValueKey<String>('chat-pane-${chat.id}'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            _DeskHeader(chat: chat, rating: peerRating),
+            const SizedBox(height: 1, child: ColoredBox(color: AppColors.separator)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  // The buyer's banner stays in the pane, over the messages: nothing for anyone who did not buy the
+                  // item.
+                  if (aboutItem)
+                    KeyedSubtree(
+                      key: _bannerBox,
+                      // As wide as its sentence and its link, no wider (and never wider than the pane, where the
+                      // sentence takes a second line): the banner puts its link at its own right end, so a banner
+                      // the width of the pane left "Rate" hundreds of points from the words it belongs to.
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: IntrinsicWidth(
+                          child: SellerRatingBanner(
+                            listingId: chat.subject.id,
+                            keyPrefix: 'chat-seller-rating',
+                            openRating: widget.rateSellerOf == chat.subject.id,
+                            padding: const EdgeInsets.fromLTRB(AppSpace.s20, AppSpace.s12, AppSpace.s20, 0),
+                            // Its toast floats a little above the message box at the pane's foot.
+                            toastGap: _composerHeight + gutter + AppSpace.s8,
+                          ),
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (BuildContext context, BoxConstraints room) => messages(
+                        top: AppSpace.s8,
+                        ratingOnTop: false,
+                        // A bubble: most of the pane, but never a line too long to read.
+                        bubble: math.min(room.maxWidth * _DeskPane.bubbleShare, _DeskPane.bubbleMost),
+                        // In a very wide pane the two sides of the chat stay within reach of each other.
+                        side: math.max(AppSpace.s20, (room.maxWidth - _DeskPane.columnMost) / 2),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 1, child: ColoredBox(color: AppColors.separator)),
+            _DeskComposer(
+              key: _composerBox,
+              controller: _text,
+              focus: _focus,
+              onChanged: () => setState(() {}),
+              onSend: _send,
+            ),
+          ],
+        ),
+      );
+    }
 
     return GlassSchemeScope(
       scheme: GlassScheme.light,
@@ -252,54 +427,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         ),
         body: Column(
           children: <Widget>[
-            Expanded(
-              child: CustomScrollView(
-                key: const Key('chat-messages'),
-                reverse: true,
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                slivers: <Widget>[
-                  const SliverPadding(padding: EdgeInsets.only(bottom: AppSpace.s12)),
-                  // The list is upside down, so this is the line just above the message box.
-                  if (reconnecting) const SliverToBoxAdapter(child: _ReconnectingLine()),
-                  SliverList.builder(
-                    itemCount: newestFirst.length,
-                    itemBuilder: (BuildContext context, int i) {
-                      final ChatMessage m = newestFirst[i];
-                      // The message written before this one (it sits above it), for the time line between them.
-                      final ChatMessage? above = i + 1 < newestFirst.length ? newestFirst[i + 1] : null;
-                      return _MessageItem(
-                        key: Key('chat-message-${m.id}'),
-                        message: m,
-                        mine: m.senderId == chat.ownerId,
-                        showTime: above == null || m.at.difference(above.at) > chatTimeGap,
-                        showStatus: m.id == lastMine?.id,
-                        now: now,
-                        onRetry: () => _retry(m),
-                      );
-                    },
-                  ),
-                  if (simulated)
-                    SliverToBoxAdapter(
-                      child: _SimulatedNote(name: chat.peerName, repliesOn: repliesOn),
-                    ),
-                  // The list is upside down, so this sits above the demo note: the first line of the chat.
-                  if (peerRating != null)
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s8, AppSpace.gutter, 0),
-                        child: Center(
-                          child: RatingLine(
-                            key: const Key('chat-peer-rating'),
-                            words: '${chat.peerName} · ${peerRating.words}',
-                            spoken: '${chat.peerName}. ${peerRating.spoken}',
-                          ),
-                        ),
-                      ),
-                    ),
-                  SliverPadding(padding: EdgeInsets.only(top: subjectRowBottom + _bannerHeight + AppSpace.s8)),
-                ],
-              ),
-            ),
+            Expanded(child: messages(top: subjectRowBottom + _bannerHeight + AppSpace.s8)),
             _Composer(
               key: _composerBox,
               controller: _text,
@@ -325,6 +453,22 @@ String chatClockTime(DateTime at) {
   return '$hour:$minutes ${at.hour < 12 ? 'AM' : 'PM'}';
 }
 
+/// The day and the time of [at], seen from [now], for the line over a day's first message in the laptop's pane:
+/// "Today, 2:05 PM", "Yesterday, 9:40 AM", then the day with its weekday ("Mon 30 Nov, 2:05 AM"), and with its year
+/// once that is not this year ("Mon 30 Nov 2025, 2:05 AM").
+String chatDayAndTime(DateTime at, DateTime now) {
+  final String time = chatClockTime(at);
+  final int daysAgo = DateTime(now.year, now.month, now.day).difference(DateTime(at.year, at.month, at.day)).inDays;
+  if (daysAgo == 0) return 'Today, $time';
+  if (daysAgo == 1) return 'Yesterday, $time';
+  const List<String> weekdays = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  final String day = '${weekdays[at.weekday - 1]} ${shortDay(at)}';
+  return at.year == now.year ? '$day, $time' : '$day ${at.year}, $time';
+}
+
+/// True when [a] and [b] are moments of the same day.
+bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
+
 /// The glass chip under the header: what the conversation is about. Tapping it opens the item or service.
 class _SubjectChip extends StatelessWidget {
   const _SubjectChip({required this.subject});
@@ -345,7 +489,7 @@ class _SubjectChip extends StatelessWidget {
       child: GestureDetector(
         key: const Key('chat-subject'),
         behavior: HitTestBehavior.opaque,
-        onTap: () => unawaited(context.push(subject.route)),
+        onTap: () => openRoute(GoRouter.of(context), subject.route),
         child: LcmGlassSurface(
           tier: GlassTier.chrome,
           radius: lcmPillRadius,
@@ -439,12 +583,24 @@ class _MessageItem extends StatelessWidget {
     required this.showStatus,
     required this.now,
     required this.onRetry,
+    this.showDay = false,
+    this.maxWidth,
+    this.side,
     super.key,
   });
 
   final ChatMessage message;
   final bool mine;
   final bool showTime;
+
+  /// The laptop's pane only: true for the first message of its day, whose line says the day before the time.
+  final bool showDay;
+
+  /// The widest the bubble grows. Null: the phone's share of the screen's width.
+  final double? maxWidth;
+
+  /// The margin each side of the message. Null: the phone's.
+  final double? side;
 
   /// True for the student's own latest message, the one whose "Sending…" or "Sent" is shown.
   final bool showStatus;
@@ -455,7 +611,11 @@ class _MessageItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final ChatMessage m = message;
     final bool failed = m.status == MessageStatus.failed;
-    final double maxWidth = MediaQuery.sizeOf(context).width * AppCards.bubbleMaxShare;
+    // The laptop's pane says how wide a bubble may be; the phone's is a share of the screen.
+    final bool pane = this.maxWidth != null;
+    final double maxWidth = this.maxWidth ?? MediaQuery.sizeOf(context).width * AppCards.bubbleMaxShare;
+    // In the pane the words are set a size smaller, as the rest of that pane is.
+    final TextStyle words = pane ? AppType.subhead.copyWith(color: AppColors.ink) : AppType.body;
     final String status = switch (m.status) {
       MessageStatus.sending => 'Sending…',
       MessageStatus.sent => 'Sent',
@@ -466,7 +626,9 @@ class _MessageItem extends StatelessWidget {
       constraints: BoxConstraints(maxWidth: maxWidth),
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.s12, vertical: AppSpace.s8),
       decoration: ShapeDecoration(
-        color: mine ? AppColors.bubbleMine : AppColors.bubbleTheirs,
+        // The pane is white, where the phone's white bubble would not show: there the other student's is the page's
+        // pale colour (still with its hairline).
+        color: mine ? AppColors.bubbleMine : (pane ? AppColors.canvas : AppColors.bubbleTheirs),
         shape: RoundedSuperellipseBorder(
           borderRadius: const BorderRadius.all(Radius.circular(AppCards.bubbleRadius)),
           // A white bubble needs a hairline to stand off the pale page; a failed one is outlined in red.
@@ -485,39 +647,70 @@ class _MessageItem extends StatelessWidget {
             const LcmBadge(label: 'Bounty', tone: BadgeTone.pending),
             const SizedBox(height: AppSpace.s4),
           ],
-          Text(m.text, style: AppType.body),
+          Text(m.text, style: words),
         ],
       ),
     );
 
-    return Semantics(
-      label: '${mine ? 'You' : 'They'} wrote: ${m.text}. ${chatTimeSpoken(m.at, now)}.'
-          '${mine && (showStatus || failed) ? ' $status.' : ''}',
-      excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter, vertical: AppSpace.s2),
-        child: Column(
-          crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-          children: <Widget>[
-            if (showTime)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpace.s12, bottom: AppSpace.s8),
-                child: Center(child: Text(chatClockTime(m.at), style: AppType.footnote)),
-              ),
-            bubble,
-            if (failed) ...<Widget>[
-              const SizedBox(height: AppSpace.s4),
-              ErrorLine(
-                Failed(m.failure ?? FailureReason.noConnection).sentence('Not sent'),
-                key: Key('chat-failed-${m.id}'),
-              ),
-              Semantics(
-                button: true,
-                label: 'Try again',
-                child: GestureDetector(
-                  key: Key('chat-retry-${m.id}'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: onRetry,
+    // The message is read as one sentence; a failed one's reason and its "Try again" are read after it, on their own
+    // (2026-12-17: they were inside the sentence's group, so a screen reader never reached "Try again").
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: side ?? AppSpace.gutter, vertical: AppSpace.s2),
+      child: Column(
+        crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        children: <Widget>[
+          Semantics(
+            // No "." added after a message that already ends a sentence (round 4 R14).
+            label: spokenJoin(
+              <String>[
+                '${mine ? 'You' : 'They'} wrote: ${m.text}',
+                chatTimeSpoken(m.at, now),
+                if (mine && (showStatus || failed)) status,
+              ],
+              closed: true,
+            ),
+            excludeSemantics: true,
+            child: Column(
+              crossAxisAlignment: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+              children: <Widget>[
+                if (showTime)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.s12, bottom: AppSpace.s8),
+                    child: Center(
+                      child: Text(
+                        // In the laptop's pane a day's first line says the day too; the phone's line is the time
+                        // alone, as it was.
+                        showDay ? chatDayAndTime(m.at, now) : chatClockTime(m.at),
+                        key: Key('chat-time-${m.id}'),
+                        style: AppType.footnote,
+                      ),
+                    ),
+                  ),
+                bubble,
+              ],
+            ),
+          ),
+          if (failed) ...<Widget>[
+            const SizedBox(height: AppSpace.s4),
+            ErrorLine(
+              Failed(m.failure ?? FailureReason.noConnection).sentence('Not sent'),
+              key: Key('chat-failed-${m.id}'),
+            ),
+            Semantics(
+              container: true,
+              button: true,
+              label: 'Try again',
+              // The press itself, so a screen reader's double tap sends it again (the words under it are left out).
+              onTap: onRetry,
+              excludeSemantics: true,
+              child: GestureDetector(
+                key: Key('chat-retry-${m.id}'),
+                behavior: HitTestBehavior.opaque,
+                onTap: onRetry,
+                // A stop for the Tab key, pressed by Enter and Space, with the ring while the keyboard is on it.
+                child: KeyboardReach(
+                  onPressed: onRetry,
+                  ringRadius: AppRadius.thumb,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget),
                     child: Row(
@@ -531,13 +724,16 @@ class _MessageItem extends StatelessWidget {
                   ),
                 ),
               ),
-            ] else if (mine && showStatus)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpace.s2),
+            ),
+          ] else if (mine && showStatus)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.s2),
+              // Said already, at the end of the message's sentence.
+              child: ExcludeSemantics(
                 child: Text(status, key: Key('chat-status-${m.id}'), style: AppType.caption),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
@@ -628,6 +824,256 @@ class _Composer extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// True on a computer with a keyboard of its own (a Mac, Windows, Linux), false on a phone or a tablet. There the
+/// laptop's text box takes the keyboard by itself; on a tablet it waits to be touched, so the on-screen keyboard
+/// does not jump up over the chat.
+bool get _laptopKeyboard => switch (defaultTargetPlatform) {
+      TargetPlatform.macOS || TargetPlatform.windows || TargetPlatform.linux => true,
+      TargetPlatform.iOS || TargetPlatform.android || TargetPlatform.fuchsia => false,
+    };
+
+/// The sizes of the laptop's pane.
+abstract final class _DeskPane {
+  /// A bubble takes at most this share of the pane's width, and never more than [bubbleMost] points.
+  static const double bubbleShare = 0.72;
+  static const double bubbleMost = 520;
+
+  /// The widest the column of messages (and the text box under it) runs, in the middle of a very wide pane.
+  static const double columnMost = 880;
+
+  /// The other student's disc in the header.
+  static const double avatar = 40;
+
+  /// The text box: one line tall at rest, growing to this many as more is typed.
+  static const int boxLines = 6;
+}
+
+/// The head of the laptop's pane: who the conversation is with (their disc, name and rating) and, under the name,
+/// what it is about, as a link that opens it.
+class _DeskHeader extends StatelessWidget {
+  const _DeskHeader({required this.chat, required this.rating});
+
+  final Conversation chat;
+  final RatingSummary? rating;
+
+  @override
+  Widget build(BuildContext context) {
+    final RatingSummary? rating = this.rating;
+    final ChatSubject subject = chat.subject;
+    final IconData icon = switch (subject.kind) {
+      ChatSubjectKind.item => AppIcons.items,
+      ChatSubjectKind.service => AppIcons.services,
+      ChatSubjectKind.lookingFor => AppIcons.bountiesOff,
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AppSpace.s20, AppSpace.s12, AppSpace.s20, AppSpace.s12),
+      child: Row(
+        children: <Widget>[
+          ExcludeSemantics(
+            child: AccountAvatar(initials: initialsFromName(chat.peerName), size: _DeskPane.avatar),
+          ),
+          const SizedBox(width: AppSpace.s12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                // Wrap, not Row: in a narrow pane a long name keeps its line and the rating drops under it.
+                Wrap(
+                  spacing: AppSpace.s12,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    Semantics(
+                      header: true,
+                      child: Text(chat.peerName, key: const Key('chat-peer-name'), style: AppType.headline),
+                    ),
+                    if (rating != null)
+                      RatingLine(key: const Key('chat-peer-rating'), words: rating.words, spoken: rating.spoken),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.s2),
+                // What the conversation is about (SRS 4.1.3): the phone's chip, here a link under the name. Set
+                // back by its own inner margin, so its words start under the name.
+                Transform.translate(
+                  offset: const Offset(-AppSpace.s8, 0),
+                  child: DeskPressable(
+                    key: const Key('chat-subject'),
+                    onTap: () => openRoute(GoRouter.of(context), subject.route),
+                    semantics: 'About ${subjectLine(subject)}. Opens it.',
+                    ringRadius: AppRadius.tag,
+                    builder: (BuildContext context, DeskStates s) => Container(
+                      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8, vertical: AppSpace.s2),
+                      decoration: ShapeDecoration(
+                        color: s.pressed
+                            ? AppColors.surfaceSunken
+                            : (s.hovered ? AppColors.quietFill : AppColors.transparent),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(AppRadius.tag)),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(icon, size: AppSpace.s16, color: AppColors.brandBlueBright),
+                          const SizedBox(width: AppSpace.s4 + AppSpace.s2),
+                          Flexible(
+                            child: Text(
+                              subjectLine(subject),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppType.footnoteStrong.copyWith(color: AppColors.brandBlueBright),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpace.s2),
+                          const Icon(AppIcons.chevron, size: AppSpace.s16, color: AppColors.brandBlueBright),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The text box and "Send" at the foot of the laptop's pane. The box is one line tall and grows as more is typed;
+/// its outline darkens under the mouse and turns bright blue while it is being typed in, as the dashboards' boxes do.
+///
+/// With a keyboard: ENTER SENDS, and Shift+Enter starts a new line (the phone's Return key starts a new line, and its
+/// round button sends). Enter is left alone while a keyboard for another script is still putting a word together.
+/// On a laptop the box takes the keyboard as soon as the conversation opens, so an answer can be typed at once; on a
+/// tablet it waits to be touched, so the on-screen keyboard does not jump up over the chat.
+class _DeskComposer extends StatefulWidget {
+  const _DeskComposer({
+    required this.controller,
+    required this.focus,
+    required this.onChanged,
+    required this.onSend,
+    super.key,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focus;
+  final VoidCallback onChanged;
+  final VoidCallback onSend;
+
+  @override
+  State<_DeskComposer> createState() => _DeskComposerState();
+}
+
+class _DeskComposerState extends State<_DeskComposer> {
+  bool _hovered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.focus.addListener(_redraw);
+  }
+
+  @override
+  void dispose() {
+    widget.focus.removeListener(_redraw);
+    super.dispose();
+  }
+
+  void _redraw() {
+    if (mounted) setState(() {});
+  }
+
+  KeyEventResult _key(FocusNode node, KeyEvent event) {
+    final bool enter =
+        event.logicalKey == LogicalKeyboardKey.enter || event.logicalKey == LogicalKeyboardKey.numpadEnter;
+    if (event is! KeyDownEvent || !enter) return KeyEventResult.ignored;
+    // Shift+Enter is the box's own: a new line. So is Enter while a word is still being put together.
+    if (HardwareKeyboard.instance.isShiftPressed || widget.controller.value.composing.isValid) {
+      return KeyEventResult.ignored;
+    }
+    // Enter with nothing typed does nothing, and adds no empty line either.
+    if (widget.controller.text.trim().isNotEmpty) widget.onSend();
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool empty = widget.controller.text.trim().isEmpty;
+    final bool typing = widget.focus.hasFocus;
+    final BorderSide outline = typing
+        ? const BorderSide(color: AppColors.brandBlueBright, width: AppDesk.focusRing)
+        : BorderSide(color: _hovered ? AppColors.inkSecondary : AppColors.fieldBorder);
+    return ColoredBox(
+      color: AppColors.surface,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.s20, vertical: AppSpace.s12),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _DeskPane.columnMost),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: <Widget>[
+                Expanded(
+                  child: MouseRegion(
+                    onEnter: (_) => setState(() => _hovered = true),
+                    onExit: (_) => setState(() => _hovered = false),
+                    child: DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: AppColors.surface,
+                        shape: RoundedSuperellipseBorder(
+                          borderRadius: const BorderRadius.all(Radius.circular(AppRadius.field)),
+                          side: outline,
+                        ),
+                      ),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: DeskButton.dialogHeight),
+                        child: Focus(
+                          // Hears the keys before the box does, so Enter can send instead of starting a line.
+                          canRequestFocus: false,
+                          skipTraversal: true,
+                          onKeyEvent: _key,
+                          child: CupertinoTextField(
+                            key: const Key('chat-box'),
+                            controller: widget.controller,
+                            focusNode: widget.focus,
+                            autofocus: _laptopKeyboard,
+                            onChanged: (_) => widget.onChanged(),
+                            placeholder: 'Message',
+                            placeholderStyle: AppType.subhead.copyWith(color: AppColors.inkTertiary),
+                            style: AppType.subhead.copyWith(color: AppColors.ink),
+                            cursorColor: AppColors.brandBlue,
+                            minLines: 1,
+                            maxLines: _DeskPane.boxLines,
+                            textCapitalization: TextCapitalization.sentences,
+                            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16, vertical: AppSpace.s12),
+                            // No box of its own: the white box around it is the box.
+                            decoration: null,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpace.s12),
+                // The pane's one main action: solid Lander blue (spec 2.4), greyed while the box is empty.
+                DeskButton(
+                  key: const Key('chat-send'),
+                  label: 'Send',
+                  kind: DeskButtonKind.filled,
+                  height: DeskButton.dialogHeight,
+                  tooltip: 'Enter sends. Shift+Enter starts a new line.',
+                  onTap: empty ? null : widget.onSend,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

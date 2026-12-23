@@ -6,19 +6,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/glass/lcm_glass.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/account_avatar.dart';
+import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
+import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/haptics.dart';
 import '../data/demo_accounts.dart';
 import '../data/session.dart';
 
 /// Opens the sheet. Choosing an entry closes it and signs in; the router then swaps the login screen for Home.
 Future<void> showDemoAccountsSheet(BuildContext context, WidgetRef ref) async {
-  final String? chosen = await showLcmGlassSheet<String>(
-    context: context,
-    halfHeight: 0.58,
-    builder: (BuildContext sheetContext) => _DemoAccountsSheet(
-      onChoose: (String accountId) => Navigator.of(sheetContext).pop(accountId),
-    ),
-  );
+  Widget sheet(BuildContext sheetContext) => _DemoAccountsSheet(
+        onChoose: (String accountId) => Navigator.of(sheetContext).pop(accountId),
+      );
+  // In a laptop-width window: a dialog in the middle of it.
+  final String? chosen = isDesktopWidth(context)
+      ? await showDeskDialog<String>(context, builder: sheet)
+      : await showLcmGlassSheet<String>(context: context, halfHeight: 0.58, builder: sheet);
   if (chosen == null || !context.mounted) return;
   if (ref.read(sessionProvider.notifier).signInAs(chosen)) playHaptic(ref, Haptic.success);
 }
@@ -54,27 +56,32 @@ class _DemoAccountsSheet extends StatelessWidget {
                 key: Key('demo-sign-in-${entry.accountId}'),
                 behavior: HitTestBehavior.opaque,
                 onTap: () => onChoose(entry.accountId),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: AppCards.formRow),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
-                    child: Row(
-                      children: <Widget>[
-                        AccountAvatar(initials: initialsFromName(entry.title)),
-                        const SizedBox(width: AppSpace.s12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              Text(entry.title, style: AppType.subheadStrong),
-                              const SizedBox(height: AppSpace.s2),
-                              Text(entry.detail, style: AppType.footnote),
-                            ],
+                child: KeyboardReach(
+                  // A stop for the Tab key, chosen by Enter and Space, with the ring while the keyboard is on it.
+                  onPressed: () => onChoose(entry.accountId),
+                  ringRadius: AppRadius.thumb,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: AppCards.formRow),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
+                      child: Row(
+                        children: <Widget>[
+                          AccountAvatar(initials: initialsFromName(entry.title)),
+                          const SizedBox(width: AppSpace.s12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Text(entry.title, style: AppType.subheadStrong),
+                                const SizedBox(height: AppSpace.s2),
+                                Text(entry.detail, style: AppType.footnote),
+                              ],
+                            ),
                           ),
-                        ),
-                        const Icon(AppIcons.chevron, size: AppSpace.s24, color: AppColors.inkTertiary),
-                      ],
+                          const Icon(AppIcons.chevron, size: AppSpace.s24, color: AppColors.inkTertiary),
+                        ],
+                      ),
                     ),
                   ),
                 ),

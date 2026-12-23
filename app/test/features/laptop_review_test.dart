@@ -1,7 +1,9 @@
 // The fixes from the sale ratings' laptop review (windows 1024 x 768, 1280 x 800 and 1440 x 900):
 //   L2  "Delete this listing?" is a dialog in a laptop's window, as "Did it sell?" after it is;
-//   L3  every toast in a laptop's window is the dashboards' toast: narrow, in the middle, low (above the tab bar on a
-//       page that has one); the phone's is as it was;
+//   L3  every toast in a laptop's window is the dashboards' toast: narrow and low; the phone's is as it was. (Updated
+//       2026-12-15 to the frame's one rule, toast.dart: ONE low resting place on every page, the tab bar's offset no
+//       longer applies, and the middle is the page's room beside the rail, not the window's; it is as wide as its
+//       words, at most toastDeskWidth. Until then this pinned "just above the bar" and the window's middle.)
 //   L4  a deleted listing's page keeps no empty band where the action bar would be, and its buyer's banner shows;
 //   L5  the service page's folded ratings row ends where what it opens ends;
 //   L6  "Ratings about you" says the kind of thing in the For column: Sale of “…”, Looking For post “…”;
@@ -9,7 +11,8 @@
 //   L8  "It sold" with nobody to name is recorded as "Sold. No buyer named.";
 //   L9  "Did it sell?" names the listing, and is asked after the Edit page has gone;
 //   L10 "Did it sell?" in My listings sits where Change goes, in the same style;
-//   L11 saving a service rating does not move the page, and the paper's scrolling top fades;
+//   L11 saving a service rating does not move the page (and, since 2026-12-15, the laptop's paper does not scroll
+//       inside itself at all: the page does, so it has no scrolling top to fade);
 //   L12 the rating dialogs keep still while their box fills;
 //   L13 "Pick a star", and "not shown with them";
 //   L14 the deleted page's grey box lines up with the panels; the bell's sale ask has no full stop; a rating's last
@@ -27,7 +30,6 @@ import 'package:lcm/core/widgets/chrome_backing.dart';
 import 'package:lcm/core/widgets/confirm_sheet.dart';
 import 'package:lcm/core/widgets/dashboard/dashboard_desktop_parts.dart';
 import 'package:lcm/core/widgets/dashboard/dashboard_layout.dart';
-import 'package:lcm/core/widgets/fade_mask.dart';
 import 'package:lcm/core/widgets/star_picker.dart';
 import 'package:lcm/core/widgets/toast.dart';
 import 'package:lcm/features/admin/presentation/dashboard_desktop.dart';
@@ -114,10 +116,12 @@ Future<void> askToDelete(WidgetTester tester, String id, {bool openAccount = tru
 }
 
 /// The open service page's paper: how far it has scrolled.
-double paperScrolled(WidgetTester tester) => tester
-    .state<ScrollableState>(find.descendant(of: keyed('flyer-paper-fade'), matching: find.byType(Scrollable)).first)
-    .position
-    .pixels;
+double paperScrolled(WidgetTester tester) {
+  // In the students' laptop frame the paper never scrolls inside itself: the whole page does (2026-12-15).
+  final Finder paper = find.descendant(of: keyed('flyer-paper-fade'), matching: find.byType(Scrollable));
+  final Finder page = find.descendant(of: keyed('flyer-page-scroll'), matching: find.byType(Scrollable), matchRoot: true);
+  return tester.state<ScrollableState>((paper.evaluate().isNotEmpty ? paper : page).first).position.pixels;
+}
 
 /// Opens the service b01 as the demo business owner (who may rate it) in a [size] window, with its ratings open.
 Future<void> openRatableService(WidgetTester tester, Size size) async {
@@ -129,6 +133,10 @@ Future<void> openRatableService(WidgetTester tester, Size size) async {
   await tester.tap(keyed('flyer-ratings-fold'));
   await tester.pumpAndSettle();
 }
+
+/// The middle of the page's room, beside the students' rail: where a toast in a laptop's window centres.
+double roomMiddle(WidgetTester tester, Size size) =>
+    (tester.getRect(find.byKey(const Key('student-rail')).last).right + size.width) / 2;
 
 Future<void> tapVisible(WidgetTester tester, String key) async {
   await tester.ensureVisible(keyed(key));
@@ -166,30 +174,32 @@ void main() {
             findsOneWidget);
         await click(tester, rowKeys(tester).first);
         await click(tester, 'sale-save');
-        // L3: the toast after it, on Account (no tab bar): the dashboards' toast.
+        // L3: the toast after it, on Account: the dashboards' toast, in the middle of the page's room.
         final Rect toast = tester.getRect(keyed('toast'));
         expect(toast.width, lessThanOrEqualTo(toastDeskWidth));
-        expect(toast.center.dx, closeTo(size.width / 2, 1));
+        expect(toast.center.dx, closeTo(roomMiddle(tester, size), 1));
         expect(size.height - toast.bottom, closeTo(toastDeskGap, 1));
         await toastGone(tester);
       });
 
-      testOnDesktop('L3 a toast from any page: narrow and in the middle; low on a page with no tab bar, just above '
-          'the bar on a page with one', (WidgetTester tester) async {
+      testOnDesktop('L3 a toast from any page: narrow, in the middle of the page\'s room, and low in one place, '
+          'whether or not the page has a tab bar on a phone', (WidgetTester tester) async {
         await pumpApp(tester, signedIn: true);
         await useWindow(tester, size);
         final BuildContext home = tester.element(find.byType(HomeScreen));
         showLcmToast(home, message: 'Removed from Bookmarks');
         await tester.pumpAndSettle();
         Rect toast = tester.getRect(keyed('toast'));
-        expect(toast.width, toastDeskWidth);
-        expect(toast.center.dx, closeTo(size.width / 2, 1));
-        expect(size.height - toast.bottom, closeTo(AppMetrics.contentBottomAllowance, 1));
+        expect(toast.width, lessThanOrEqualTo(toastDeskWidth));
+        expect(toast.center.dx, closeTo(roomMiddle(tester, size), 1));
+        // Was AppMetrics.contentBottomAllowance (above a phone's tab bar) until 2026-12-15: one place now.
+        expect(size.height - toast.bottom, closeTo(toastDeskGap, 1));
         await toastGone(tester);
         showLcmToast(home, message: 'Saved.', bottomGap: toastGapWithoutTabBar);
         await tester.pumpAndSettle();
         toast = tester.getRect(keyed('toast'));
-        expect(toast.width, toastDeskWidth);
+        expect(toast.width, lessThanOrEqualTo(toastDeskWidth));
+        expect(toast.center.dx, closeTo(roomMiddle(tester, size), 1));
         expect(size.height - toast.bottom, closeTo(toastDeskGap, 1));
         await toastGone(tester);
       });
@@ -224,10 +234,11 @@ void main() {
       testOnDesktop('L5 L11 the ratings row ends where what it opens ends; saving a rating does not move the page',
           (WidgetTester tester) async {
         await openRatableService(tester, size);
-        // L11: the paper's scrolling top fades out, as the app's other scrolling surfaces do.
-        final FadeMask fade = tester.widget<FadeMask>(keyed('flyer-paper-fade'));
-        expect(fade.start, isTrue);
-        expect(fade.end, isFalse);
+        // L11: words never scroll under the paper's top edge here. Since 2026-12-15 the laptop's flyer is as tall as
+        // its words and the whole page scrolls as one (a paper scrolling inside itself cut its ratings and its tear-off
+        // strip), so the paper has no scrolling top to fade. (The phone's paper still scrolls inside and fades.)
+        expect(keyed('flyer-paper-fade'), findsNothing);
+        expect(find.descendant(of: keyed('flyer-paper'), matching: find.byType(Scrollable)), findsNothing);
         await tapVisible(tester, 'flyer-rate');
         expect(find.byType(RateServiceSheet), findsOneWidget);
         final double before = paperScrolled(tester);
@@ -343,14 +354,18 @@ void main() {
       await askToDelete(tester, demoShelfListingId);
       await click(tester, 'delete-confirm');
       final List<String> choices = rowKeys(tester);
-      expect(choices, hasLength(4), reason: 'two students, someone else, did not sell');
+      expect(
+        choices,
+        hasLength(4),
+        reason: 'two students who asked about it, someone else, did not sell',
+      );
       final List<String> all = <String>[...choices, 'sale-not-now', 'sale-save'];
       // Save is grey until a choice is made, so Tab passes it by for now: through the choices to "Not now".
       final List<String> first = await tabThrough(tester, all, 'sale-not-now');
       expect(first, <String>[...choices, 'sale-not-now']);
       // Back to the second student, with the ring the buttons show.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-      for (int i = 0; i < 3; i++) {
+      for (int i = 0; i < choices.length - 1; i++) {
         await press(tester, LogicalKeyboardKey.tab);
       }
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);

@@ -77,6 +77,21 @@
         <p id="oidc-error-uri" hidden></p>
     </main>
 
+    <!--
+        LCM's first addition (the second is at the foot of this page). The script below writes Keycloak's answer on a
+        list in this browser's storage, and stops dead when that list cannot be read. So any of the package's lists
+        ("oidc.keys.…") that is not a list is taken away first; the script then starts a new one.
+    -->
+    <script type="text/javascript">
+        try {
+            Object.keys(localStorage).forEach(function (name) {
+                if (name.indexOf('oidc.keys.') !== 0) return;
+                var list = null;
+                try { list = JSON.parse(localStorage.getItem(name)); } catch (e) { /* not a list */ }
+                if (!Array.isArray(list)) localStorage.removeItem(name);
+            });
+        } catch (e) { /* no storage: the script below says what it can */ }
+    </script>
     <script type="text/javascript">
         (function () {
             'use strict';
@@ -351,8 +366,8 @@
         })();
     </script>
     <!--
-        LCM's one addition to the page above (everything else is the oidc package's own file, copied unchanged from
-        oidc 5.0.2's example; re-copy it and put this block back when the package is upgraded).
+        LCM's second addition to this page (but for the two, it is the oidc package's own file, copied unchanged from
+        oidc 5.0.2's example; re-copy it and put both blocks back when the package is upgraded).
 
         The script above finishes a sign-in only in the browser that started it, because that browser's storage
         holds the note of where the student was. A link opened somewhere else lands here with nothing to finish:

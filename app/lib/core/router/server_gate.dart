@@ -15,19 +15,15 @@
 import '../../features/auth/data/server_session.dart';
 import 'route_paths.dart';
 
-/// True for a page the server build does not open because nothing on the server answers for it yet: services,
-/// the Bounty Board's pages and the admin dashboard. Their demo-build screens run on made-up data, and showing
-/// that beside real listings would pass it off as real. (The Services, Bounties and Bookmarks TABS stay in the tab
-/// bar and say "not connected yet"; these are the pages that slide in over the tabs.)
+/// True for a page the server build does not open because nothing on the server answers for it yet: the Bounty
+/// Board's pages and the practice admin dashboard. Their demo-build screens run on made-up data, and showing that
+/// beside real listings would pass it off as real. (The Bounties TAB stays in the tab bar and says "not connected
+/// yet"; these are the pages that slide in over the tabs.)
 ///
-/// A student's business dashboard ([RoutePaths.business]) is one of them: the server answers for it already, but
-/// the pages it leads to (a service's own page, the service form) are not connected, and Account has no services
-/// section to reach it from. It opens the day services do.
-bool isNotConnectedYet(String at) =>
-    at.startsWith('/service/') ||
-    at.startsWith('/bounty/') ||
-    at == RoutePaths.admin ||
-    at == RoutePaths.business;
+/// Services and a student's business dashboard ([RoutePaths.business]) opened once the server answered for every page
+/// they lead to: a service's own page, the service form, the hub and bookmarks. The staff and developer dashboards are
+/// the server build's own ([RoutePaths.staff], [RoutePaths.dev]); [RoutePaths.admin] is the practice copy's.
+bool isNotConnectedYet(String at) => at.startsWith('/bounty/') || at == RoutePaths.admin;
 
 /// Where to send someone who asked for [at], or null to let them through.
 ///
@@ -54,7 +50,9 @@ String? serverRedirect({
       return inWizard ? null : resume;
     case SignInStep.ready:
       if (atSignIn || inWizard) {
+        // Only a page of this app, and never the sign-in screen, the wizard or a page that is not connected.
         final bool usable = wanted != null &&
+            isAddressInsideApp(wanted) &&
             wanted != RoutePaths.login &&
             !wanted.startsWith(RoutePaths.onboardingPrefix) &&
             !isNotConnectedYet(wanted);

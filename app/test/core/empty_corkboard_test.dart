@@ -269,7 +269,7 @@ void main() {
       signedIn: true,
       overrides: [boardBountiesProvider.overrideWithValue(const <Bounty>[])],
     );
-    await tester.tap(tab('Bounties'));
+    await tester.tap(tab('Looking For'));
     await tester.pumpAndSettle();
     final Rect cork = tester.getRect(find.byKey(const Key('bounty-board'))).deflate(CorkMetrics.frame);
     final Rect card = tester.getRect(find.byKey(const Key('bounties-empty')));

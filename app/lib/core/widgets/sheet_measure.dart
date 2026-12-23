@@ -4,17 +4,17 @@
 // A sheet's resting height is handed to it as it opens (core/glass/glass_sheet.dart), before anything inside it is
 // laid out, so it cannot be read off the drawn content. Instead the sheet adds up its own parts: the fixed heights
 // of its buttons and boxes, and the height of each line of words at this phone's width and text size, measured
-// with the same font the words are drawn in. Then [restingHeight] leaves the same room under the last button that
-// the app's other sheets leave (the sign-out sheet, "Is it already on LCM?"), and never more than a tall sheet's
-// share of the screen; anything taller scrolls inside the sheet.
+// with the same font the words are drawn in. Then [restingHeight] leaves room under the last button for a failure's
+// sentence, or [fittedHeight] ends one margin under it (the confirm and rating sheets, "Is it already on
+// LCM?"), and never more than a tall sheet's share of the screen; anything taller scrolls inside the sheet.
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
 import '../theme/app_tokens.dart';
 
-/// The room left under a sheet's last button ("Cancel"), on top of the sheet's own 24-point bottom margin: what the
-/// sign-out sheet and "Is it already on LCM?" leave there, 80 to 110 points in all.
+/// The room left under a sheet's last button ("Cancel"), on top of the sheet's own 24-point bottom margin, where a
+/// failure's red sentence fits (the filters and "Did it sell?" sheets): 80 points in all.
 const double sheetRoomUnderButtons = AppSpace.s56;
 
 /// The most of the screen's height a sheet rests at (the same share as a dashboard sheet with a box to type in).
@@ -108,4 +108,9 @@ class SheetMeasure {
   /// more than [sheetMostOfScreen] of the screen.
   double restingHeight(double content) =>
       math.min(content + sheetRoomUnderButtons, sheetMostOfScreen * _screen.height);
+
+  /// The height of the panel of a sheet that ends right under its last button (a question with two buttons, which
+  /// holds no box to type in): [content], which already ends with the sheet's own 24-point bottom margin, and nothing
+  /// more; never more than [sheetMostOfScreen] of the screen. Hand it to the sheet as its `panelHeight`.
+  double fittedHeight(double content) => math.min(content, sheetMostOfScreen * _screen.height);
 }

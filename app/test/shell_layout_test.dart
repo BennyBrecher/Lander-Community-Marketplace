@@ -29,7 +29,7 @@ void main() {
   test('the shell lists the five tabs in the SRS plan\'s order, each with its page title and icons', () {
     expect(
       <String>[for (final ShellTab t in shellTabs) t.label],
-      <String>['Services', 'Bounties', 'Home', 'Chats', 'Bookmarks'],
+      <String>['Services', 'Looking For', 'Home', 'Chats', 'Bookmarks'],
     );
     expect(
       <String>[for (final ShellTab t in shellTabs) t.title],
@@ -144,7 +144,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await pumpApp(tester, signedIn: true);
-    for (final String name in <String>['Home', 'Services', 'Bounties', 'Chats', 'Bookmarks', 'Home']) {
+    for (final String name in <String>['Home', 'Services', 'Looking For', 'Chats', 'Bookmarks', 'Home']) {
       await tester.tap(tab(name));
       await tester.pumpAndSettle();
       final double left = tester.getRect(tab('Services')).left;
@@ -196,7 +196,7 @@ void main() {
           for (final ShellTab t in shellTabs)
             tester
                 .widget<Text>(
-                  find.descendant(of: find.byKey(Key('tab-label-${t.label.toLowerCase()}')), matching: find.byType(Text)),
+                  find.descendant(of: find.byKey(Key('tab-label-${tabName(t.label)}')), matching: find.byType(Text)),
                 )
                 .style
                 ?.fontSize,
@@ -204,33 +204,35 @@ void main() {
         expect(sizes, hasLength(1), reason: 'label sizes on $page: $sizes');
         labelSizes.add(sizes.single);
         for (final ShellTab t in shellTabs) {
-          final Finder label = find.byKey(Key('tab-label-${t.label.toLowerCase()}'));
+          final Finder label = find.byKey(Key('tab-label-${tabName(t.label)}'));
           final RenderParagraph words =
               tester.renderObject<RenderParagraph>(find.descendant(of: label, matching: find.text(t.label)));
           // Whole: the words were given all the width they need, so nothing was clipped or turned into "...".
           expect(words.didExceedMaxLines, isFalse, reason: '${t.label} on $page');
           expect(words.size.width, greaterThanOrEqualTo(words.getMaxIntrinsicWidth(double.infinity) - 0.01),
               reason: '${t.label} on $page');
-          // Inside its own slot: when a label is wider than its fifth, it is shrunk to fit, never cut.
+          // Over its own slot, and inside the bar: on Home the labels beside it stand clear of its pill, so one may
+          // reach a little past its fifth, but never into another label (shell_tab_bar_fit_test.dart).
           final Rect slot = tester.getRect(tab(t.label));
           final Rect drawn = tester.getRect(label);
-          expect(drawn.left, greaterThanOrEqualTo(slot.left - 0.01), reason: '${t.label} on $page');
-          expect(drawn.right, lessThanOrEqualTo(slot.right + 0.01), reason: '${t.label} on $page');
+          expect(drawn.center.dx, inInclusiveRange(slot.left, slot.right), reason: '${t.label} on $page');
+          expect(drawn.left, greaterThanOrEqualTo(tester.getRect(tab('Services')).left), reason: '${t.label} on $page');
+          expect(drawn.right, lessThanOrEqualTo(tester.getRect(tab('Bookmarks')).right), reason: '${t.label} on $page');
         }
       }
       expect(labelSizes.toSet(), hasLength(1), reason: 'the labels change size between tabs: $labelSizes');
     });
   }
 
-  test('with the iPhone\'s own font, the labels keep their normal 11 points at 100 % text; at 130 % they share one '
-      'size that fits the narrowest fifth, never under 11 points on the screen', () {
+  test('with the iPhone\'s own font, on the reference phone the labels share one size that fits, a little over 10 '
+      'points on the screen, at 100 % text and at 130 %', () {
     // A widget test draws text in a stand-in font whose letters are all 1 em wide, so "Bookmarks" looks far wider
     // than it is. These are the real widths of each label in the iPhone's system font (SF Pro, semibold, 11
     // points), measured on the Mac with NSFont.systemFont(ofSize: 11, weight: .semibold) on 2026-10-25, plus the
     // tab label's 0.06-point letter spacing. (In the simulator capture srs-s1/11, "Bookmarks" draws about 60 wide.)
     const Map<String, double> widthAt11 = <String, double>{
       'Services': 47.1,
-      'Bounties': 48.0,
+      'Looking For': 64.0,
       'Home': 31.9,
       'Chats': 31.8,
       'Bookmarks': 60.9,
@@ -240,26 +242,33 @@ void main() {
       expect(widthAt11.containsKey(t.label), isTrue, reason: 'measure "${t.label}" in the iPhone font');
     }
     final double widest = shellTabs.map((ShellTab t) => width(t.label)).reduce((double a, double b) => a > b ? a : b);
-    // The room the shell gives a label on the reference phone: the pill beside the Post button, less the row's
-    // padding, shared five ways, less a point on each side.
-    final double pill =
-        phoneSize.width - 2 * AppMetrics.tabBarSideInset - AppCards.postButton - AppCards.postButtonGap;
-    final double room = (pill - 2 * AppMetrics.tabBarRowPadding) / shellTabs.length - AppSpace.s2;
+    // The room the shell gives a label on the reference phone (`_tabLabelRoom` in app_shell.dart; changed
+    // 2026-12-16, and checked on every phone width in shell_tab_bar_fit_test.dart): the smaller of what the selected
+    // tab's pill leaves (a fifth of the full-width bar, less the 4 the pill stops short on each side and 5 of air
+    // on each side) and what Home's narrower bar leaves (a fifth of it once 8 is kept clear at both ends).
+    final double bar = phoneSize.width - 2 * AppMetrics.tabBarSideInset;
+    final double inPill = bar / shellTabs.length - 2 * AppMetrics.tabPillInset - 2 * AppMetrics.tabLabelPillAir;
+    final double onHome =
+        (bar - AppCards.postButton - AppCards.postButtonGap - 2 * AppMetrics.tabBarEndAir) / shellTabs.length;
+    final double room = inPill < onHome ? inPill : onHome;
 
-    // 100 %: everything fits at the normal size.
-    expect(widest, lessThanOrEqualTo(room));
-    expect(tabLabelFontSize(widestScaled: widest, room: room, textScale: 1), AppType.tabLabel.fontSize);
+    // 100 %: "Looking For" (since 2026-12-21; before it "Bookmarks" was the longest, and fitted at 11) is 2.7 points
+    // too wide at the normal size, so all five share a smaller one that fits.
+    expect(widest, greaterThan(room));
+    final double usual = tabLabelFontSize(widestScaled: widest, room: room, textScale: 1);
+    expect(usual, closeTo(10.5, 0.1));
+    expect(widest * usual / AppType.tabLabel.fontSize!, lessThanOrEqualTo(room + 0.01));
 
-    // 130 %: "Bookmarks" would not fit, so all five labels share a smaller size that does, still at least 11 on
-    // the screen.
+    // 130 %: the same size on the screen.
     const double big = AppType.chromeMaxTextScale;
     final double size = tabLabelFontSize(widestScaled: widest * big, room: room, textScale: big);
     expect(size, lessThan(AppType.tabLabel.fontSize!));
-    expect(size * big, greaterThanOrEqualTo(AppType.tabLabel.fontSize!));
+    expect(size * big, closeTo(usual, 0.01));
     expect(widest * big * size / AppType.tabLabel.fontSize!, lessThanOrEqualTo(room + 0.01));
 
-    // On a phone too narrow even for 100 %, the size stops at the floor instead of going under 11.
-    expect(tabLabelFontSize(widestScaled: 80, room: 40, textScale: 1), AppType.tabLabel.fontSize);
+    // On a screen too narrow even for the smallest size, the size stops at that floor. (Until 2026-12-16 the floor
+    // was the normal 11 itself, which is why "Bookmarks" did not fit on any phone narrower than the reference one.)
+    expect(tabLabelFontSize(widestScaled: 80, room: 40, textScale: 1), AppType.tabLabelSmallest);
   });
 
   testOnPhone('every control in the shell is at least 44 x 44', (WidgetTester tester) async {
@@ -268,7 +277,7 @@ void main() {
       find.byKey(const Key('shell-account')),
       find.byKey(const Key('shell-settings')),
       tab('Services'),
-      tab('Bounties'),
+      tab('Looking For'),
       tab('Home'),
       tab('Chats'),
       tab('Bookmarks'),
@@ -290,7 +299,7 @@ void main() {
       'that control', (WidgetTester tester) async {
     await pumpApp(tester, signedIn: true);
     // Home has a second row (its search row): the search field ends at 168 (clock 62 + header 52 + 6 + 48), the
-    // soft edge runs 16 past it, and the first row starts at 184.
+    // soft edge runs 16 past it, and Home's content starts at 184.
     const double searchBottom =
         phoneSafeTop + AppMetrics.headerHeight + AppMetrics.secondRowTopGap + AppMetrics.controlSize;
     expect(tester.getRect(find.byKey(const Key('home-search-field'))).bottom, searchBottom);

@@ -4,14 +4,21 @@
 //
 // Moved here from the post-a-listing form in slice 3, unchanged, so the service form (and later the Looking For
 // form) behave the same way without importing the listings world.
+//
+// In the students' laptop frame the bar at the bottom is one line: the sentence at the left and the button at the
+// right, as wide as its words ([FormSubmitBar] draws itself that way there; a form hands it to
+// StudentDeskPage.foot).
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_tokens.dart';
+import 'dashboard/dashboard_desktop_parts.dart';
+import 'dashboard/dashboard_layout.dart';
 import 'error_line.dart';
 import 'main_button.dart';
+import 'student_desk.dart';
 
 /// The small word above a box or a set of chips. [required] adds "Required" after it, so the student knows
 /// before pressing the button which fields must be filled (SRS 4.1.1).
@@ -38,8 +45,10 @@ class FormFieldLabel extends StatelessWidget {
 }
 
 /// A box to type in: solid white with an outline, 56 tall (taller when it holds several lines). The outline turns
-/// red and thicker while [error] is true; the words inside stay where they are (they do not re-wrap).
-class FormTextBox extends StatelessWidget {
+/// red and thicker while [error] is true; the words inside stay where they are (they do not re-wrap). In a laptop-width
+/// window the outline is the chat box's two points of bright blue while the box is being typed in (2026-12-17: only
+/// the caret showed which box had the keyboard); a phone's box is as it was.
+class FormTextBox extends StatefulWidget {
   const FormTextBox({
     required this.controller,
     required this.placeholder,
@@ -81,7 +90,17 @@ class FormTextBox extends StatelessWidget {
   static const double insideBelowText = AppSpace.s16 + 1;
 
   @override
+  State<FormTextBox> createState() => _FormTextBoxState();
+}
+
+class _FormTextBoxState extends State<FormTextBox> {
+  /// True while the box has the keyboard.
+  bool _typing = false;
+
+  @override
   Widget build(BuildContext context) {
+    final bool error = widget.error;
+    final bool ring = _typing && !error && isDesktopWidth(context);
     // DecoratedBox and a fixed 1-point inset, not a Container: a Container moves its content in by the outline's
     // width, so the typed words would re-wrap when the outline thickens.
     return ConstrainedBox(
@@ -91,39 +110,52 @@ class FormTextBox extends StatelessWidget {
           color: AppColors.surface,
           shape: RoundedSuperellipseBorder(
             borderRadius: const BorderRadius.all(Radius.circular(AppRadius.field)),
-            side: BorderSide(
-              color: error ? AppColors.danger : AppColors.fieldBorder,
-              width: error ? AppGate.errorOutline : 1,
-            ),
+            side: error
+                ? const BorderSide(color: AppColors.danger, width: AppGate.errorOutline)
+                : ring
+                ? const BorderSide(color: AppColors.brandBlueBright, width: AppDesk.focusRing)
+                : const BorderSide(color: AppColors.fieldBorder),
           ),
         ),
-        child: Padding(padding: const EdgeInsets.all(1), child: _field()),
+        child: Padding(
+          padding: const EdgeInsets.all(1),
+          // Hears the box take and give up the keyboard; it is no stop of its own.
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onFocusChange: (bool on) => setState(() => _typing = on),
+            child: _field(),
+          ),
+        ),
       ),
     );
   }
 
   Widget _field() {
+    final FormTextBox widget = this.widget;
+    final String? prefix = widget.prefix;
+    final int lines = widget.lines;
     return CupertinoTextField(
-      controller: controller,
-      onChanged: onChanged,
-      placeholder: placeholder,
+      controller: widget.controller,
+      onChanged: widget.onChanged,
+      placeholder: widget.placeholder,
       placeholderStyle: AppType.body.copyWith(color: AppColors.inkTertiary),
       style: AppType.body,
       cursorColor: AppColors.brandBlue,
-      keyboardType: keyboard,
-      inputFormatters: formatters,
-      textCapitalization: capitalization,
-      maxLength: maxLength,
+      keyboardType: widget.keyboard,
+      inputFormatters: widget.formatters,
+      textCapitalization: widget.capitalization,
+      maxLength: widget.maxLength,
       minLines: lines,
-      maxLines: growTo ?? lines,
+      maxLines: widget.growTo ?? lines,
       textAlignVertical: lines > 1 ? TextAlignVertical.top : TextAlignVertical.center,
       // Keeps the box being typed in clear of the button pinned at the bottom of the page.
-      scrollPadding: EdgeInsets.only(bottom: roomUnderCaret ?? FormSubmitBar.baseHeight + AppSpace.s40),
+      scrollPadding: EdgeInsets.only(bottom: widget.roomUnderCaret ?? FormSubmitBar.baseHeight + AppSpace.s40),
       prefix: prefix == null
           ? null
           : Padding(
               padding: const EdgeInsets.only(left: AppSpace.s16),
-              child: Text(prefix!, style: AppType.body.copyWith(color: AppColors.inkSecondary)),
+              child: Text(prefix, style: AppType.body.copyWith(color: AppColors.inkSecondary)),
             ),
       padding: EdgeInsets.fromLTRB(
         prefix == null ? AppSpace.s16 : AppSpace.s4,
@@ -136,6 +168,10 @@ class FormTextBox extends StatelessWidget {
     );
   }
 }
+
+/// The line above an edit form's button while nothing differs from what is saved (the listing, service and Looking
+/// For edit forms).
+const String nothingChangedYetWords = 'Nothing changed yet.';
 
 /// The bottom of a form: one line (what is still needed, what to fix, or in red what failed) and the one main
 /// button. It is solid, not glass, and it stays put while the form scrolls under it.
@@ -202,6 +238,26 @@ class FormSubmitBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final double safeBottom = MediaQuery.paddingOf(context).bottom;
     final String? problem = failure;
+    // The laptop's foot: the sentence, then the button at the right, as wide as its words. The same keys.
+    if (StudentDesk.of(context)) {
+      return Row(
+        children: <Widget>[
+          Expanded(
+            child: problem != null
+                ? ErrorLine(problem, key: Key('$keyPrefix-failure'))
+                : Text(line ?? '', key: Key('$keyPrefix-missing'), maxLines: 2, style: AppType.footnote),
+          ),
+          const SizedBox(width: AppSpace.s16),
+          DeskButton(
+            key: Key('$keyPrefix-submit'),
+            label: label,
+            kind: DeskButtonKind.filled,
+            height: DeskButton.dialogHeight,
+            onTap: onPost,
+          ),
+        ],
+      );
+    }
     // No line along the top: the form dissolves into this bar through the soft backing above it.
     return ColoredBox(
       color: AppColors.canvas,

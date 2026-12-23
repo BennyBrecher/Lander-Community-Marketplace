@@ -1347,14 +1347,17 @@ class RatingsService {
   // The Service Hub's spotlight
   // ---------------------------------------------------------------------------------------------------------
 
+  /// The Rules page's "Ratings for the spotlight" as it stands now: the fewest ratings a service needs before it
+  /// can be the spotlight, and before students see its average. The Service Hub's answers and a service's page
+  /// carry it, so the app hides an average by the same rule.
+  Future<int> spotlightMinRatings(Session session) =>
+      _settings.wholeNumber(session, SettingKeys.spotlightMinRatings);
+
   /// The available service of [collegeId] with the highest average among those with at least the Rules page's
   /// "Ratings for the spotlight" ratings; a tie goes to more ratings, then to the older service. Null when none
   /// qualifies.
   Future<Service?> spotlight(Session session, int collegeId) async {
-    final least = await _settings.wholeNumber(
-      session,
-      SettingKeys.spotlightMinRatings,
-    );
+    final least = await spotlightMinRatings(session);
     // The averages are compared as sum_a * count_b against sum_b * count_a: whole numbers, so two equal averages
     // are always a tie, which a division into decimals cannot promise.
     final rows = await session.db.unsafeQuery(

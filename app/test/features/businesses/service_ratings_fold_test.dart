@@ -5,7 +5,7 @@
 // with no ratings still opens if there is something to say about rating it; with nothing at all, the row is plain
 // words. While loading the row holds a quiet bar; when loading failed it says so, and opening it says why with Try
 // again. Pumped at the six laptop widths and on phones of two sizes, folded and open, nothing cut and nothing under
-// the pinned bookmark or the category's stamp.
+// the category's stamp (and, on a phone, ending at the paper's margin under the bookmark's white disc).
 //
 // The words are drawn in Roboto (support/real_font.dart), so "cut" means what a reader would see.
 import 'dart:async';
@@ -367,8 +367,10 @@ void main() {
 
   // ─── Both layouts, folded and open ─────────────────────────────────────────────────────────────────────────────
 
-  /// Checks the section lays out whole: no overflow, no cut words, the row within the reading width, and "Ratings"
-  /// with its chevron clear of the bookmark pinned at the paper's edge and of the category's stamp.
+  /// Checks the section lays out whole: no overflow, no cut words, the row within the reading width, "Ratings" with
+  /// its chevron clear of the category's stamp, and of the bookmark: beside it on a laptop; on a phone it ends at the
+  /// paper's right margin, as the words above it do (review item P1, 2026-12-15), and the bookmark pinned in the
+  /// corner stands on a disc of the paper's white, so the row scrolling up under it is covered, never seen through it.
   void laysOutWhole(WidgetTester tester, String where) {
     expect(tester.takeException(), isNull, reason: where);
     expect(cutIn(keyed('flyer-ratings')), isEmpty, reason: where);
@@ -377,8 +379,14 @@ void main() {
     final Rect chevron = tester.getRect(keyed('flyer-ratings-chevron'));
     final Rect bookmark = tester.getRect(keyed('flyer-bookmark'));
     expect(chevron.right, lessThanOrEqualTo(paper.right), reason: where);
-    // Side by side across the paper, so however far it scrolls the chevron never passes under the bookmark.
-    expect(chevron.right, lessThanOrEqualTo(bookmark.left), reason: where);
+    final Finder ground = keyed('flyer-bookmark-ground');
+    if (ground.evaluate().isEmpty) {
+      // The laptop: the bookmark is on the sheet beside the flyer.
+      expect(chevron.right, lessThanOrEqualTo(bookmark.left), reason: where);
+    } else {
+      expect(chevron.right, closeTo(paper.right - 24, 0.5), reason: where);
+      expect(tester.getRect(ground).center, bookmark.center, reason: where);
+    }
     final Rect row = tester.getRect(keyed('flyer-ratings-row'));
     expect(row.overlaps(tester.getRect(keyed('flyer-stamp'))), isFalse, reason: where);
     if (isOpen()) {

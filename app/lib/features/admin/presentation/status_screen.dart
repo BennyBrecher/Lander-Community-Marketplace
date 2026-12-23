@@ -435,6 +435,8 @@ class _StatusScreenState extends ConsumerState<StatusScreen> {
         desktop: desktop,
         lines: <String>[
           if (_wasDown) 'The database is answering again.' else 'The server and its database both answer.',
+          // The practice copy has no server of its own (2026-12-17: the page said so nowhere).
+          if (appIsDemo) 'This practice copy has no server, so these answers are made up.',
           if (!signedIn) 'You can sign in now.',
         ],
       ),

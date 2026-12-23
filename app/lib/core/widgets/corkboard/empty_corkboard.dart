@@ -11,8 +11,8 @@
 // - EmptyCorkboardTab: a whole tab on the blue wall, the board filling the screen between the header and the tab bar.
 //
 // It sits beside the other shared cork pieces and imports no feature (AGENTS.md rule 7), so it knows nothing about
-// services or requests: whoever shows it hands it the words. Its first use is the server build, whose Services and
-// Bounties tabs are not connected to the server yet (core/widgets/not_connected.dart). ONLY the two corkboard tabs
+// services or requests: whoever shows it hands it the words. Its one use is the server build, whose Bounties
+// tab is not connected to the server yet (core/widgets/not_connected.dart). ONLY the two corkboard tabs
 // may use it: every other page has its own plain empty state (core/widgets/empty_state.dart).
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -21,6 +21,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../glass/lcm_glass.dart';
 import '../../theme/app_tokens.dart';
+import '../student_desk.dart';
 import '../tab_page.dart';
 import 'cork_painters.dart';
 import 'cork_pieces.dart';
@@ -120,13 +121,10 @@ class EmptyCorkboard extends StatelessWidget {
   Widget build(BuildContext context) {
     // The frame and the bare cork inside it, on each side of the note: where every board's content starts.
     const double side = CorkMetrics.frame + CorkMetrics.corkPadding;
+    // In the students' laptop frame the page brings the margins, so the board starts at the title's own left edge.
+    final double margin = StudentDesk.of(context) ? 0 : CorkMetrics.boardSideInset;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        CorkMetrics.boardSideInset,
-        CorkMetrics.boardTopGap,
-        CorkMetrics.boardSideInset,
-        0,
-      ),
+      padding: EdgeInsets.fromLTRB(margin, CorkMetrics.boardTopGap, margin, 0),
       child: ConstrainedBox(
         key: const Key('corkboard-empty'),
         constraints: BoxConstraints(minHeight: minHeight),
@@ -208,6 +206,7 @@ class EmptyCorkboardTab extends StatelessWidget {
       // The board scheme: this page sits on the Lander-blue wall, so its glass is blue and its labels are white.
       scheme: GlassScheme.board,
       groundsAt: _wall,
+      deskInset: !StudentDesk.of(context),
       slivers: <Widget>[
         SliverToBoxAdapter(
           child: EmptyCorkboard(

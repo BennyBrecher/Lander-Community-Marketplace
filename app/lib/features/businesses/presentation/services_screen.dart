@@ -9,23 +9,44 @@
 // per category), then the board: a framed cork wall with the masthead, the featured business, and every
 // business pinned up under its category's label strip. Tapping a card opens its flyer (business_flyer.dart), where
 // the student can bookmark it (SRS 3.3; the "Pin to my board" button until slice 3).
+//
+// IN THE STUDENTS' LAPTOP FRAME (core/router/student_frame.dart) the page is laid out for the room beside the rail:
+// the chips are a line of their own under the page's name, every one showing at once (they wrap in a narrow window);
+// the board fills the room and hangs as many columns of cards as fit, with the masthead and the spotlight card side
+// by side at its top (board_layout.dart). The same chips, the same cards, the same taps. A chip there brings its
+// group up under the bar when the page can scroll that far, and otherwise leaves the page at its top (it never stops
+// part of the way, with the masthead cut in half under the bar). A card answers the mouse.
+//
+// The server build: when the hub's services did not load, a quiet note above the board says so, with "Try again"
+// ([ServicesNotLoadedNote]). A bookmark change the server refused is said in a toast (service_bookmark_trouble.dart).
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/backend/backend.dart';
+import '../../../core/backend/server_bookmarks.dart';
+import '../../../core/demo/outcome.dart';
 import '../../../core/glass/lcm_glass.dart';
+import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/corkboard/board_desk.dart';
 import '../../../core/widgets/corkboard/cork_painters.dart';
+import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/fade_mask.dart';
 import '../../../core/widgets/haptics.dart';
+import '../../../core/widgets/student_desk.dart';
 import '../../../core/widgets/tab_page.dart';
-import '../../auth/data/ratings.dart';
 import '../data/business.dart';
 import '../data/business_category_icons.dart';
 import '../data/businesses_providers.dart';
+import '../data/server_service_bookmarks.dart';
+import '../data/server_services.dart';
 import '../data/service_ratings_providers.dart';
 import 'board_layout.dart';
 import 'business_card.dart';
 import 'business_flyer.dart';
+import 'service_bookmark_trouble.dart';
 
 /// The board sits this far in from each side of the screen (spec 4.8: x 10 to 430). Shared with the Bounty Board.
 const double boardSideInset = CorkMetrics.boardSideInset;
@@ -44,6 +65,10 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
   /// The page's own scroll position, so a chip can walk the board to its group.
   final ScrollController _board = ScrollController();
 
+  /// The laptop's board as it was last laid out (the board hands it over each time), so a chip can find its group
+  /// on it. The phone works its own out again, as it always did.
+  BoardLayout? _deskLayout;
+
   @override
   void dispose() {
     _board.dispose();
@@ -61,7 +86,17 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
       if (!mounted || !_board.hasClients) return;
       final bool showingAll = ref.read(businessCategoryFilterProvider) == null && !ref.read(bookmarkedOnlyProvider);
       double target = 0;
-      if (!showingAll) {
+      final BoardLayout? deskLayout = StudentDesk.at(context) ? _deskLayout : null;
+      if (!showingAll && deskLayout != null) {
+        // The laptop: the board was laid out again in this frame, with the filter on. Its group's strip goes just
+        // under the bar's soft edge, when the page can scroll that far. A filtered board is often too short for
+        // that: all of it, or all but its last few points, shows from the top of the page. Then the page stays at
+        // (or goes back to) its top, masthead and all. (It used to go down as far as it could, some 60 points, which
+        // brought nothing up and left the masthead cut in half under the chips.) A board with nothing on it has its
+        // one card beside the masthead: the top again.
+        final double strip = deskLayout.groups.isEmpty ? 0 : deskLayout.groups.first.labelTopLeft.dy;
+        target = strip > _board.position.maxScrollExtent ? 0 : strip;
+      } else if (!showingAll) {
         final BoardLayout layout = BoardLayout.compute(
           businesses: ref.read(boardBusinessesProvider),
           featured: ref.read(featuredBusinessProvider),
@@ -71,8 +106,10 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
             b,
             cardWidth: cardWidth,
             context: context,
-            rating: ref.read(serviceRatingSummaryProvider(b.id)),
+            rating: ref.read(shownServiceRatingProvider(b.id)),
           ),
+          featuredHeight: (Business b, double cardWidth) =>
+              FeaturedBusinessCard.heightFor(b, cardWidth: cardWidth, context: context),
         );
         // Scroll offset 0 puts the page's top at the top of the screen; the board starts boardTopGap (12) into
         // the page, so an offset equal to a strip's y on the board leaves 12 of air above the strip.
@@ -98,13 +135,125 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // A bookmark change the server refused: the mark has gone back already, and the sentence says why.
+    ref.listen<BookmarkTrouble?>(
+      serviceBookmarkTroubleProvider,
+      (_, BookmarkTrouble? trouble) => sayServiceBookmarkTrouble(context, trouble, page: RoutePaths.services),
+    );
+    // The server build: why the hub's last fetch did not get through, or null. (The practice copy fetches nothing.)
+    final Failed? failure =
+        usesServer ? ref.watch(serverServicesProvider.select((ServerServicesState s) => s.failure)) : null;
+    void tryAgain() {
+      playHaptic(ref, Haptic.selection);
+      unawaited(ref.read(serverServicesProvider.notifier).refresh());
+    }
+
+    // The laptop's layout (see the top of this file).
+    final bool desk = StudentDesk.of(context);
     return TabPage(
       // The board scheme: this page sits on the Lander-blue wall, so its glass is blue and its labels are white.
       scheme: GlassScheme.board,
       controller: _board,
       groundsAt: _groundsAt,
       secondRow: BoardFilterStrip(onChosen: _showResult),
-      slivers: const <Widget>[SliverToBoxAdapter(child: Corkboard())],
+      // The laptop's line under the page's name: the same chips, all showing. The board brings no phone margin there.
+      deskUnder: desk ? BoardFilterStrip(onChosen: _showResult) : null,
+      deskInset: !desk,
+      slivers: <Widget>[
+        if (failure != null)
+          SliverToBoxAdapter(child: ServicesNotLoadedNote(failure: failure, onRetry: tryAgain, desk: desk)),
+        SliverToBoxAdapter(
+          child: desk
+              ? Corkboard(desk: true, onLaidOut: (BoardLayout layout) => _deskLayout = layout)
+              : const Corkboard(),
+        ),
+      ],
+    );
+  }
+}
+
+/// The server build's note when the Service Hub's services did not load: what happened, in a plain sentence, and
+/// "Try again", which asks the server once more. White paper on the wall above the board, quiet: whatever the app
+/// already holds stays pinned up under it.
+class ServicesNotLoadedNote extends StatelessWidget {
+  const ServicesNotLoadedNote({required this.failure, required this.onRetry, this.desk = false, super.key});
+
+  final Failed failure;
+  final VoidCallback onRetry;
+
+  /// True in the students' laptop frame: no phone margin of its own, and a button for a mouse.
+  final bool desk;
+
+  /// The note's title.
+  static const String title = 'The Service Hub did not load';
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: desk
+          ? const EdgeInsets.only(bottom: AppSpace.s16)
+          : const EdgeInsets.fromLTRB(boardSideInset, boardTopGap, boardSideInset, 0),
+      child: DecoratedBox(
+        key: const Key('services-not-loaded'),
+        decoration: const BoxDecoration(
+          color: AppBoard.paperWhite,
+          borderRadius: BorderRadius.all(Radius.circular(AppRadius.paper)),
+          boxShadow: AppShadows.paper,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpace.s16, AppSpace.s8, AppSpace.s8, AppSpace.s8),
+          child: Row(
+            children: <Widget>[
+              const Icon(AppIcons.connection, size: AppMetrics.discIcon, color: AppColors.inkSecondary),
+              const SizedBox(width: AppSpace.s12),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: AppSpace.s4),
+                  child: MergeSemantics(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Semantics(liveRegion: true, child: const Text(title, style: AppType.subheadStrong)),
+                        Text(failure.plainSentence, style: AppType.footnote),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpace.s8),
+              if (desk)
+                DeskButton(key: const Key('services-retry'), label: 'Try again', onTap: onRetry)
+              else
+                Semantics(
+                  button: true,
+                  label: 'Try again',
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    key: const Key('services-retry'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onRetry,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: AppMetrics.minTapTarget,
+                        minWidth: AppMetrics.minTapTarget,
+                      ),
+                      child: Center(
+                        widthFactor: 1,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8),
+                          child: Text(
+                            'Try again',
+                            style: AppType.subheadStrong.copyWith(color: AppColors.brandBlueBright),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -145,7 +294,7 @@ class _BoardFilterStripState extends ConsumerState<BoardFilterStrip> {
   List<_Choice> get _choices => <_Choice>[
         (label: 'All', icon: null, category: null, bookmarked: false, key: 'all'),
         (label: 'Bookmarked', icon: AppIcons.savedOn, category: null, bookmarked: true, key: 'bookmarked'),
-        for (final BusinessCategory c in BusinessCategory.values)
+        for (final BusinessCategory c in ref.watch(serviceCategoriesProvider))
           (label: c.label, icon: c.icon, category: c, bookmarked: false, key: c.name),
       ];
 
@@ -167,6 +316,24 @@ class _BoardFilterStripState extends ConsumerState<BoardFilterStrip> {
     final BusinessCategory? category = ref.watch(businessCategoryFilterProvider);
     final bool bookmarkedOnly = ref.watch(bookmarkedOnlyProvider);
     final List<_Choice> choices = _choices;
+
+    // The laptop's bar: every chip at once, each drawn for a mouse. The same choices and the same keys. A category
+    // shows its word alone there (nine icons in a row read as noise); Bookmarked keeps its bookmark.
+    if (StudentDesk.of(context)) {
+      return BoardDeskChips(
+        key: const Key('board-filter-bar'),
+        children: <BoardDeskChip>[
+          for (final _Choice choice in choices)
+            BoardDeskChip(
+              key: Key('board-chip-${choice.key}'),
+              label: choice.label,
+              icon: choice.bookmarked ? choice.icon : null,
+              selected: choice.bookmarked ? bookmarkedOnly : !bookmarkedOnly && choice.category == category,
+              onTap: () => _choose(choice),
+            ),
+        ],
+      );
+    }
 
     return Center(
       child: LcmGlassSurface(
@@ -319,7 +486,17 @@ class _FilterChip extends StatelessWidget {
 /// only across a card's clear band and under a label's words, never over a word); the pins (a string is tied
 /// round a pin, under its head).
 class Corkboard extends ConsumerWidget {
-  const Corkboard({super.key});
+  const Corkboard({this.desk = false, this.onLaidOut, super.key});
+
+  /// What the empty Bookmarked board says to do: on a phone, and in the students' laptop frame.
+  static const String bookmarkHereWords = 'Open any business and tap the bookmark in its corner to keep it here.';
+  static const String bookmarkHereOnDeskWords = 'Open any business and press Bookmark to keep it here.';
+
+  /// True in the students' laptop frame: columns by the room's width, and no phone margin round the board.
+  final bool desk;
+
+  /// Handed the board's layout each time it is worked out, for a page that needs to find a group on it.
+  final ValueChanged<BoardLayout>? onLaidOut;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -327,15 +504,16 @@ class Corkboard extends ConsumerWidget {
     final Business? featured = ref.watch(featuredBusinessProvider);
     // A bookmarked business keeps the flame pushpin the pinned ones had (plan 2.6).
     final Set<String> pinnedIds = ref.watch(bookmarkedBusinessIdsProvider);
-    // Each service's own rating, shown on its card (and so measured into the card's height).
-    final Map<String, RatingSummary?> ratings = <String, RatingSummary?>{
-      for (final Business b in businesses) b.id: ref.watch(serviceRatingSummaryProvider(b.id)),
+    // Each service's own rating as students see it (its average only once it has enough ratings), shown on its card
+    // (and so measured into the card's height).
+    final Map<String, ShownServiceRating?> ratings = <String, ShownServiceRating?>{
+      for (final Business b in businesses) b.id: ref.watch(shownServiceRatingProvider(b.id)),
     };
     final bool bookmarkedOnly = ref.watch(bookmarkedOnlyProvider);
     final double textScale = MediaQuery.textScalerOf(context).scale(1);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(boardSideInset, boardTopGap, boardSideInset, 0),
+      padding: desk ? EdgeInsets.zero : const EdgeInsets.fromLTRB(boardSideInset, boardTopGap, boardSideInset, 0),
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
           final BoardLayout layout = BoardLayout.compute(
@@ -346,9 +524,14 @@ class Corkboard extends ConsumerWidget {
             // Each card is as tall as its words (measured here, where the font is known).
             cardHeight: (Business b, double cardWidth) =>
                 BusinessPaperCard.heightFor(b, cardWidth: cardWidth, context: context, rating: ratings[b.id]),
+            // The featured card is a line taller when its price needs a second line.
+            featuredHeight: (Business b, double cardWidth) =>
+                FeaturedBusinessCard.heightFor(b, cardWidth: cardWidth, context: context),
             // A pinned business shows it with its own pin, in flame.
             pinnedIds: pinnedIds,
+            desk: desk,
           );
+          onLaidOut?.call(layout);
           void open(Business business) {
             playHaptic(ref, Haptic.light);
             showBusinessFlyer(context, business);
@@ -382,7 +565,8 @@ class Corkboard extends ConsumerWidget {
                     rect: layout.emptyCard!,
                     title: bookmarkedOnly ? 'Nothing bookmarked here yet' : 'Nothing pinned here yet',
                     message: bookmarkedOnly
-                        ? 'Open any business and tap the bookmark in its corner to keep it here.'
+                        // On a laptop the bookmark is a button with its word, on the sheet beside a business's page.
+                        ? (desk ? bookmarkHereOnDeskWords : bookmarkHereWords)
                         : 'No businesses in this category yet.',
                   ),
                 for (final BoardGroup group in layout.groups) CategoryLabelStrip(group: group),

@@ -12,11 +12,11 @@ void main() {
   test('a failure says what did not happen, that the entries are kept, and to try again', () {
     expect(
       const Failed(FailureReason.noConnection).sentence('Not posted'),
-      'Not posted: no connection. Your entries are kept — try again.',
+      'Not posted: no connection. Your entries are kept. Try again.',
     );
     expect(
       const Failed(FailureReason.serviceDown).sentence('Not saved'),
-      'Not saved: LCM did not answer. Your entries are kept — try again.',
+      'Not saved: LCM did not answer. Your entries are kept. Try again.',
     );
   });
 

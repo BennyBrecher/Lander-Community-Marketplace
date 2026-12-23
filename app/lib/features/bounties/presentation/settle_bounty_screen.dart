@@ -15,6 +15,17 @@
 // staff's reason) that no rating is added, and it asks for no stars. The page says the chosen student sees the
 // rating and knows it is from the requester: a person is rated by the one student whose request they answered. On a
 // laptop-width window the text box keeps to a reading width.
+//
+// IN THE STUDENTS' LAPTOP FRAME (core/router/student_frame.dart) the two questions sit side by side under the page's
+// bar: who helped on the left, how they did on the right (one under the other where the room is too narrow for
+// both). The bar has Back (the phone's "Cancel"); the foot has the sentence and "Settle Bounty", as wide as its
+// words. The same questions, words, keys and rules.
+//
+// LEAVING ASKS FIRST, as the three forms do (core/widgets/discard_changes.dart): once a student is chosen, a star is
+// picked or words are typed, every way out (Cancel, the back swipe, the browser's Back, a line of the laptop's rail)
+// asks "Discard changes?"; an untouched page, and one whose words were deleted again with nothing chosen, leaves at
+// once; a request that was settled never asks.
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -25,6 +36,9 @@ import '../../../core/router/leave_page.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/account_avatar.dart';
 import '../../../core/widgets/chrome_backing.dart';
+import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
+import '../../../core/widgets/dashboard/dashboard_layout.dart';
+import '../../../core/widgets/discard_changes.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_line.dart';
 import '../../../core/widgets/form_parts.dart';
@@ -34,6 +48,7 @@ import '../../../core/widgets/keep_in_view.dart';
 import '../../../core/widgets/pushed_page.dart';
 import '../../../core/widgets/rating_line.dart';
 import '../../../core/widgets/star_picker.dart';
+import '../../../core/widgets/student_desk.dart';
 import '../../../core/widgets/toast.dart';
 import '../../auth/data/ratings.dart';
 import '../../auth/data/session.dart';
@@ -132,8 +147,13 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
               ? 'Settled with ${helper.claimantName}. No rating was added.'
               : 'Settled with ${helper.claimantName}. '
                   '${now == null ? '' : 'Their rating is now ${now.words}.'}',
+          // In a laptop-width window no page has a tab bar: the toast sits low, as the dashboards' do.
+          bottomGap: isDesktopWidth(context) ? toastGapWithoutTabBar : null,
         );
-        leavePage(context);
+        // Settled: the page goes without asking. In a browser the settle page's place in its history becomes the page
+        // underneath, so Back never leads to the settled form (it could only say "Already closed").
+        AsksBeforeDiscarding.release(context);
+        Router.neglect(context, () => leavePage(context));
       case Invalid(:final Map<String, String> problems):
         playHaptic(ref, Haptic.error);
         setState(() {
@@ -157,6 +177,10 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
   }
 
   bool get _tooLong => ratingTextLength(_text.text) > ratingTextMax;
+
+  /// True once the page holds an answer that leaving would lose: a chosen student, stars, or typed words. (Words
+  /// deleted again, with nothing chosen, are no change.)
+  bool get _changed => _claimantId != null || _stars != null || _text.text.trim().isNotEmpty;
 
   /// What the page says about the requester's earlier rating of the student [chosen], if there is one (one voice):
   /// that the new one replaces it, or that staff removed it (and why) so settling adds no rating.
@@ -223,8 +247,121 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
     }
     // Once drawn, the line under the text box is measured (see [_rate]).
     WidgetsBinding.instance.addPostFrameCallback((_) => _measureUnderTheBox());
+    // The laptop's layout (see the top of this file).
+    final bool desk = StudentDesk.of(context);
+    // While typing, the box and the line under it stay above what covers the bottom of the page: on a phone the bar
+    // and its fade (the bar's own height, the home bar's strip, the fade); on the laptop, where the foot is under the
+    // page and covers none of it, only the soft edge.
+    final double covered = desk ? AppMetrics.chromeFade : safe.bottom + barHeight + AppMetrics.chromeFade;
 
-    return GlassSchemeScope(
+    // The page's pieces, the same in both layouts.
+    final Widget intro = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+      child: Text(
+        '“${b.title}”: pick the student who helped you, then rate them. Your rating joins '
+        'their rating everywhere it shows.',
+        key: const Key('settle-intro'),
+        style: AppType.footnote,
+      ),
+    );
+    final List<Widget> who = <Widget>[
+      GroupedPanel(
+        label: 'Who helped you?',
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16, vertical: AppSpace.s4),
+        dividers: true,
+        children: <Widget>[
+          for (final BountyClaim c in b.claims)
+            _ClaimantRow(
+              claim: c,
+              chosen: c.claimantId == _claimantId,
+              ago: postedAgo(c.at, ref.watch(bountiesNowProvider)),
+              onTap: () {
+                playHaptic(ref, Haptic.selection);
+                setState(() {
+                  _claimantId = c.claimantId;
+                  _serverProblems = const <String, String>{};
+                });
+              },
+            ),
+        ],
+      ),
+      if (problems[settleClaimantField] != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s8, AppSpace.gutter, 0),
+          child: ErrorLine(problems[settleClaimantField]!, key: const Key('settle-error-claimant')),
+        ),
+    ];
+    final Widget rate = GroupedPanel(
+      label: helperName == null ? 'Rate them' : 'How did $helperName do?',
+      note: '${helperName ?? 'The student you choose'} will see this rating and know it is from '
+          'you. Be fair: other students go by ratings when they choose.',
+      children: <Widget>[
+        if (_claimantId case final String chosen) ..._earlier(me, chosen, helperName),
+        if (!_removedChosen) ..._rate(problems, covered: covered),
+      ],
+    );
+    final FormSubmitBar submitBar = FormSubmitBar(
+      height: barHeight,
+      line: barLine,
+      failure: _failure,
+      label: _failure != null && _canRetry ? 'Try again' : 'Settle Bounty',
+      onPost: _failure != null && !_canRetry ? null : () => _settle(b),
+      keyPrefix: 'settle',
+    );
+
+    // The questions ask before they are left once one holds an answer. (The "Already closed" page
+    // above holds nothing to lose.)
+    Widget asksFirst(Widget page) => AsksBeforeDiscarding(changed: _changed, child: page);
+
+    if (desk) {
+      final Widget page = StudentDeskPage(
+        title: 'Settle Bounty',
+        // The back control is the phone's "Cancel": it leaves the page.
+        lead: DeskIconButton(
+          key: const Key('settle-cancel'),
+          icon: AppIcons.back,
+          label: 'Cancel',
+          size: AppDesk.control,
+          onTap: () => leavePage(context),
+        ),
+        maxWidth: _deskWidth,
+        foot: submitBar,
+        slivers: <Widget>[
+          SliverToBoxAdapter(
+            child: Padding(
+              // The panels set themselves in by 16; 4 more makes the page's 20.
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter - AppSpace.chromeInset),
+              child: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints room) => Column(
+                  key: const Key('settle-form'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    intro,
+                    const SizedBox(height: AppSpace.s16),
+                    if (room.maxWidth >= _sideBySideFrom)
+                      // Who, then how: the two questions side by side, read left to right.
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Expanded(
+                            flex: 5,
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: who),
+                          ),
+                          Expanded(flex: 6, child: rate),
+                        ],
+                      )
+                    else ...<Widget>[...who, const SizedBox(height: AppSpace.groupGap), rate],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+      return asksFirst(page);
+    }
+
+    final Widget page = GlassSchemeScope(
       scheme: GlassScheme.light,
       child: GlassScaffold(
         backgroundColor: AppColors.canvas,
@@ -248,17 +385,7 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
           color: AppColors.canvas,
           child: Center(
             heightFactor: 1,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _formWidth),
-              child: FormSubmitBar(
-                height: barHeight,
-                line: barLine,
-                failure: _failure,
-                label: _failure != null && _canRetry ? 'Try again' : 'Settle Bounty',
-                onPost: _failure != null && !_canRetry ? null : () => _settle(b),
-                keyPrefix: 'settle',
-              ),
-            ),
+            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: _formWidth), child: submitBar),
           ),
         ),
         bottomBarHeight: barHeight,
@@ -278,54 +405,11 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
-                          child: Text(
-                            '“${b.title}”: pick the student who helped you, then rate them. Your rating joins '
-                            'their rating everywhere it\u00A0shows.',
-                            key: const Key('settle-intro'),
-                            style: AppType.footnote,
-                          ),
-                        ),
+                        intro,
                         const SizedBox(height: AppSpace.s16),
-                        GroupedPanel(
-                          label: 'Who helped you?',
-                          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16, vertical: AppSpace.s4),
-                          dividers: true,
-                          children: <Widget>[
-                            for (final BountyClaim c in b.claims)
-                              _ClaimantRow(
-                                claim: c,
-                                chosen: c.claimantId == _claimantId,
-                                ago: postedAgo(c.at, ref.watch(bountiesNowProvider)),
-                                onTap: () {
-                                  playHaptic(ref, Haptic.selection);
-                                  setState(() {
-                                    _claimantId = c.claimantId;
-                                    _serverProblems = const <String, String>{};
-                                  });
-                                },
-                              ),
-                          ],
-                        ),
-                        if (problems[settleClaimantField] != null)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s8, AppSpace.gutter, 0),
-                            child: ErrorLine(problems[settleClaimantField]!, key: const Key('settle-error-claimant')),
-                          ),
+                        ...who,
                         const SizedBox(height: AppSpace.groupGap),
-                        GroupedPanel(
-                          label: helperName == null ? 'Rate them' : 'How did $helperName do?',
-                          note: '${helperName ?? 'The student you choose'} will see this rating and know it is from '
-                              'you. Be fair: other students go by ratings when they\u00A0choose.',
-                          children: <Widget>[
-                            if (_claimantId case final String chosen) ..._earlier(me, chosen, helperName),
-                            // While typing, the box and the line under it stay above the bar at the bottom and
-                            // its fade (the bar's own height, the home bar's strip, the fade).
-                            if (!_removedChosen)
-                              ..._rate(problems, covered: safe.bottom + barHeight + AppMetrics.chromeFade),
-                          ],
-                        ),
+                        rate,
                       ],
                     ),
                   ),
@@ -336,7 +420,12 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
         ),
       ),
     );
+    return asksFirst(page);
   }
+
+  /// The laptop's two questions together, and the narrowest room they sit side by side in.
+  static const double _deskWidth = 1040;
+  static const double _sideBySideFrom = 840;
 
   /// The widest the form runs (its words, its panels and its button): a reading width and the panels' margins.
   static const double _formWidth = AppDesk.readingWidth + 2 * AppSpace.gutter;
@@ -448,40 +537,49 @@ class _ClaimantRow extends ConsumerWidget {
     return Semantics(
       button: true,
       selected: chosen,
+      // One of the students who claimed it, chosen or not: a radio button (a browser reads "selected" alone on a
+      // button as "current").
+      checked: chosen,
+      inMutuallyExclusiveGroup: true,
       label: '${claim.claimantName}, claimed $ago. ${rating?.spoken ?? 'No ratings yet'}.',
       excludeSemantics: true,
       child: GestureDetector(
         key: Key('settle-claimant-${claim.claimantId}'),
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppCards.formRow),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.s12),
-            child: Row(
-              children: <Widget>[
-                Icon(
-                  chosen ? AppIcons.done : AppIcons.choiceOff,
-                  size: AppSpace.s24,
-                  color: chosen ? AppColors.brandBlueBright : AppColors.inkTertiary,
-                ),
-                const SizedBox(width: AppSpace.s12),
-                AccountAvatar(initials: initialsFromName(claim.claimantName), size: 40),
-                const SizedBox(width: AppSpace.s12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(claim.claimantName, style: AppType.headline),
-                      if (rating != null)
-                        RatingLine(words: rating.words, spoken: rating.spoken)
-                      else
-                        const Text('No ratings yet', style: AppType.footnote),
-                      Text('Claimed $ago', style: AppType.footnote),
-                    ],
+        child: KeyboardReach(
+          // A stop for the Tab key, chosen by Enter and Space, with the ring while the keyboard is on it.
+          onPressed: onTap,
+          ringRadius: AppRadius.thumb,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppCards.formRow),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpace.s12),
+              child: Row(
+                children: <Widget>[
+                  Icon(
+                    chosen ? AppIcons.done : AppIcons.choiceOff,
+                    size: AppSpace.s24,
+                    color: chosen ? AppColors.brandBlueBright : AppColors.inkTertiary,
                   ),
-                ),
-              ],
+                  const SizedBox(width: AppSpace.s12),
+                  AccountAvatar(initials: initialsFromName(claim.claimantName), size: 40),
+                  const SizedBox(width: AppSpace.s12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(claim.claimantName, style: AppType.headline),
+                        if (rating != null)
+                          RatingLine(words: rating.words, spoken: rating.spoken)
+                        else
+                          const Text('No ratings yet', style: AppType.footnote),
+                        Text('Claimed $ago', style: AppType.footnote),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

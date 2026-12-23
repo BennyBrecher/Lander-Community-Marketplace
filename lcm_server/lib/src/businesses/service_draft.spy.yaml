@@ -1,0 +1,15 @@
+# What the service form sends to submitService and updateMyService. The same six boxes as the app's form, checked
+# by the same rules (the app's ServiceDraft.problems()): every box is needed, at most 40 characters for the name,
+# 240 for the description and 60 for the price, hours and area, and no phone numbers anywhere.
+class: ServiceDraft
+fields:
+  name: String
+  # A category of kind service. Null means none was picked yet.
+  categoryId: int?
+  description: String
+  # What it costs, in the owner's words ("$15 a cut", "Free", "Ask me").
+  priceNote: String
+  # When the owner works ("Sun-Thu 8-11 pm").
+  hours: String
+  # Roughly where: a campus spot, never a home address.
+  area: String

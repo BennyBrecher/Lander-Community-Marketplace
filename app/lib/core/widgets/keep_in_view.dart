@@ -5,6 +5,7 @@
 // is the same every time, wherever the caret is in the box. (A text box's own scroll keeps only its caret in view,
 // with a fixed margin, so it scrolled by a different amount on each line and could leave the count cut.)
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -17,6 +18,7 @@ class KeepInView extends StatefulWidget {
     this.coveredBelow = 0,
     this.margin = 0,
     this.keyboardCoversIt = false,
+    this.onFocus = false,
     super.key,
   });
 
@@ -33,21 +35,58 @@ class KeepInView extends StatefulWidget {
   /// sheet stays where it is when the keyboard comes up).
   final bool keyboardCoversIt;
 
+  /// True: also when a box inside takes the keyboard while it is already up (moving from one box of a form to the
+  /// next), not only when the keyboard comes up or changes height.
+  final bool onFocus;
+
+  /// Looks again, once this frame is laid out, at every part kept in view: for a sheet that has just finished going up
+  /// for the keyboard (core/glass/glass_sheet.dart). The keyboard's own report came while the sheet was still on its
+  /// way up, and the scroll worked out then would leave an empty band above the keyboard once it got there.
+  static void lookAgain() {
+    for (final _KeepInViewState part in List<_KeepInViewState>.of(_KeepInViewState._showing)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => part._keepInView(always: true, afresh: true));
+    }
+  }
+
+  /// The drawn part kept in view nearest around [context] (a box inside it), or null: a laptop page brings it into view
+  /// with the box Tab reaches (core/widgets/student_desk.dart), so what belongs under the box shows too.
+  static RenderBox? around(BuildContext context) {
+    final RenderObject? part = context.findAncestorStateOfType<_KeepInViewState>()?.context.findRenderObject();
+    return part is RenderBox && part.attached && part.hasSize ? part : null;
+  }
+
   @override
   State<KeepInView> createState() => _KeepInViewState();
 }
 
 class _KeepInViewState extends State<KeepInView> with WidgetsBindingObserver {
+  /// Every part kept in view that is on the screen now ([KeepInView.lookAgain]).
+  static final Set<_KeepInViewState> _showing = <_KeepInViewState>{};
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _showing.add(this);
+    if (widget.onFocus) FocusManager.instance.addListener(_focusMoved);
   }
 
   @override
   void dispose() {
+    if (widget.onFocus) FocusManager.instance.removeListener(_focusMoved);
+    _showing.remove(this);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  /// True while the keyboard is in this part, as last seen.
+  bool _held = false;
+
+  /// The keyboard moved: when it has just come into this part, look again once this frame is laid out.
+  void _focusMoved() {
+    final bool held = _holdsTheKeyboard();
+    if (held && !_held) WidgetsBinding.instance.addPostFrameCallback((_) => _keepInView(always: true));
+    _held = held;
   }
 
   /// This part's height when it was last looked at.
@@ -65,7 +104,9 @@ class _KeepInViewState extends State<KeepInView> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) => _keepInView(always: false));
   }
 
-  void _keepInView({required bool always}) {
+  /// [afresh]: the place is worked out again from the top of the scroll, not kept from the last one (it was worked out
+  /// while the sheet was still moving), so as much shows above this part as fits.
+  void _keepInView({required bool always, bool afresh = false}) {
     if (!mounted) return;
     final RenderObject? part = context.findRenderObject();
     if (part is! RenderBox || !part.attached || !part.hasSize) return;
@@ -80,7 +121,17 @@ class _KeepInViewState extends State<KeepInView> with WidgetsBindingObserver {
     if (scrollable == null) return;
     final ScrollPosition position = scrollable.position;
     final RenderAbstractViewport viewport = RenderAbstractViewport.of(part);
-    final double under = widget.coveredBelow + (widget.keyboardCoversIt ? keyboard : 0);
+    // A keyboard that covers the scrolling area covers only the part of it that reaches below the keyboard's top: a
+    // sheet whose area ends above the screen's bottom edge (lifted clear of the home bar) is covered by less.
+    double covered = 0;
+    if (widget.keyboardCoversIt) {
+      final RenderObject? area = scrollable.context.findRenderObject();
+      final double screen = MediaQueryData.fromView(View.of(context)).size.height;
+      final double areaBottom =
+          area is RenderBox && area.hasSize ? area.localToGlobal(Offset(0, area.size.height)).dy : screen;
+      covered = math.max(0, areaBottom - (screen - keyboard));
+    }
+    final double under = widget.coveredBelow + covered;
     // The least scroll that shows the part's bottom (and what covers it) above the keyboard, and the most that still
     // shows its top. With room for both, the scroll moves as little as it must; with room for the part but not its
     // margin, the margin goes; with room for neither, the part's top shows (the box being typed in), and the rest is
@@ -92,7 +143,9 @@ class _KeepInViewState extends State<KeepInView> with WidgetsBindingObserver {
     if (least > topShows) least = bottomShows(under);
     final double target = least > topShows
         ? topShows
-        : position.pixels.clamp(least, topShows).toDouble();
+        : afresh
+            ? least
+            : position.pixels.clamp(least, topShows).toDouble();
     final double to = target.clamp(position.minScrollExtent, position.maxScrollExtent).toDouble();
     if ((to - position.pixels).abs() < 0.5) return;
     if (MediaQuery.disableAnimationsOf(context)) {

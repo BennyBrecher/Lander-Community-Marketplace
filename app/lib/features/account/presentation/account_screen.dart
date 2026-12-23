@@ -12,6 +12,27 @@
 // section with "Create Service", and since slice 5 the Looking For requests with "Settle Bounty"), so the two kinds
 // of data never meet here (AGENTS.md rule 7). The "Business Owner" chip beside "Verified" is handed in the same way:
 // only the services world knows whether the student owns an approved service (SRS 3.4).
+//
+// IN THE STUDENTS' LAPTOP FRAME the page is TWO COLUMNS:
+//
+//   ┌───────────────────────────┬────────────────────────────────────────────────┐
+//   │ who you are               │ your things                                    │
+//   │  (disc) name, username    │  the items section   (its numbers, My listings │
+//   │  studies, rating, chips   │                       as a table, Post)        │
+//   │  DETAILS                  │  the services section                          │
+//   │  the dashboard row        │  the requests section                          │
+//   │  Sign out                 │                                                │
+//   └───────────────────────────┴────────────────────────────────────────────────┘
+//
+// The left one is as wide as a card reads well at and holds who is signed in, their rating with a button that opens
+// "Ratings about you", the details, the dashboard row when it shows, and Sign out (a button as wide as its words,
+// which asks in a dialog). The right one has the rest of the room and holds the sections, one under the other, each
+// given the column's whole width. A section keeps the phone's own panel margin (16 points each side of its boxes),
+// and so does everything this page draws, so every box in a column shares its left and right edges, whichever world
+// built it.
+//
+// The page's WORDS at laptop width never call the device a phone: the sign-out question says the account stays "on
+// this device" there (a laptop, or a tablet held sideways), and keeps "on this phone" in the phone's sheet.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -22,15 +43,22 @@ import '../../../core/backend/backend.dart';
 import '../../../core/glass/lcm_glass.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/util/words.dart';
 import '../../../core/widgets/account_avatar.dart';
+import '../../../core/widgets/confirm_sheet.dart';
+import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
+import '../../../core/widgets/dashboard/dashboard_layout.dart';
+import '../../../core/widgets/dashboard/dashboard_sheets.dart';
 import '../../../core/widgets/grouped_panel.dart';
 import '../../../core/widgets/main_button.dart';
 import '../../../core/widgets/pushed_page.dart';
 import '../../../core/widgets/rating_line.dart';
+import '../../../core/widgets/student_desk.dart';
 import '../../auth/data/account.dart';
 import '../../auth/data/ratings.dart';
 import '../../auth/data/session.dart';
 import '../../auth/data/tenants.dart';
+import 'ratings_about_me_screen.dart' show myRatingsTitle;
 
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({
@@ -65,14 +93,24 @@ class AccountScreen extends ConsumerWidget {
   final Widget? dashboardSection;
 
   Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
-    final bool? out = await showLcmGlassSheet<bool>(
-      context: context,
-      halfHeight: 0.34,
-      builder: (BuildContext sheetContext) => _SignOutSheet(
-        onSignOut: () => Navigator.of(sheetContext).pop(true),
-        onStay: () => Navigator.of(sheetContext).pop(false),
-      ),
-    );
+    Widget sheet(BuildContext sheetContext) => _SignOutSheet(
+          onSignOut: () => Navigator.of(sheetContext).pop(true),
+          onStay: () => Navigator.of(sheetContext).pop(false),
+        );
+    // In the students' laptop frame the question is a dialog in the middle of the window.
+    final bool? out = StudentDesk.at(context)
+        ? await showDeskDialog<bool>(context, builder: sheet)
+        : await showLcmGlassSheet<bool>(
+            context: context,
+            // As tall as what it holds (it is laid out as the app's confirm sheet is), so it ends right under "Stay
+            // signed in" on every phone. (It was 34 % of the screen: about 88 empty points under it on a tall one.)
+            panelHeight: ConfirmSheet.fittedHeight(
+              context,
+              title: _SignOutSheet.title,
+              message: _SignOutSheet._staysWords(laptop: isDesktopWidth(context)),
+            ),
+            builder: sheet,
+          );
     if (out != true) return;
     // The router watches the session: with nobody signed in it shows the login screen, over everything.
     ref.read(sessionProvider.notifier).signOut();
@@ -87,6 +125,94 @@ class AccountScreen extends ConsumerWidget {
     final RatingSummary? rating = ref.watch(ratingSummaryProvider(account.id));
     final int? classYear = account.classYear;
     final String studies = classYear == null ? account.major : '${account.major} · Class of $classYear';
+
+    // The laptop's two columns. See the top of this file.
+    if (StudentDesk.of(context)) {
+      final Widget who = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          DeskGroup(
+            children: <Widget>[
+              _DeskProfile(account: account, studies: studies, rating: rating, college: college, ownerChip: ownerChip),
+            ],
+          ),
+          const SizedBox(height: AppSpace.groupGap),
+          DeskGroup(
+            label: 'Details',
+            dividerInset: AppSpace.s16 + AppMetrics.discIcon + AppSpace.s12,
+            children: <Widget>[
+              _DeskFact(icon: AppIcons.username, label: 'Username', value: account.username),
+              _DeskFact(
+                key: const Key('account-college'),
+                icon: AppIcons.college,
+                label: 'College',
+                value: college?.name ?? account.tenantId,
+              ),
+              _DeskFact(
+                key: const Key('account-email'),
+                icon: AppIcons.email,
+                label: 'School email',
+                value: account.email,
+              ),
+              _DeskFact(icon: AppIcons.major, label: 'Major', value: account.major),
+              if (classYear != null) _DeskFact(icon: AppIcons.classYear, label: 'Class year', value: '$classYear'),
+            ],
+          ),
+          // It brings its own gap above, and shows nothing at all for a student.
+          ?dashboardSection,
+          const SizedBox(height: AppSpace.s20),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.chromeInset),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: DeskButton(
+                key: const Key('account-sign-out'),
+                label: 'Sign out',
+                icon: AppIcons.signOut,
+                colour: AppColors.danger,
+                height: DeskButton.dialogHeight,
+                onTap: () => unawaited(_confirmSignOut(context, ref)),
+              ),
+            ),
+          ),
+        ],
+      );
+      final Widget things = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          itemsSection,
+          if (servicesSection != null) ...<Widget>[const SizedBox(height: AppSpace.groupGap), servicesSection!],
+          if (requestsSection != null) ...<Widget>[const SizedBox(height: AppSpace.groupGap), requestsSection!],
+        ],
+      );
+      return PushedPage(
+        title: 'Account',
+        slivers: <Widget>[
+          SliverToBoxAdapter(
+            child: Padding(
+              // The boxes set themselves in by 16; 4 more makes the page's 20.
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter - AppSpace.chromeInset),
+              child: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints room) => Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    // No gap of its own between the two: each column's boxes are set in by 16, which makes 32.
+                    SizedBox(
+                      key: const Key('account-who'),
+                      width: room.maxWidth >= _whoWideFrom ? _whoWide : _whoNarrow,
+                      child: who,
+                    ),
+                    Expanded(child: KeyedSubtree(key: const Key('account-things'), child: things)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     return PushedPage(
       title: 'Account',
@@ -234,6 +360,162 @@ class AccountScreen extends ConsumerWidget {
       ],
     );
   }
+
+  /// The laptop's left column (with the 16 points each side its boxes are set in by): narrower in the narrowest
+  /// rooms, so My listings keeps the room for its table.
+  static const double _whoNarrow = 336;
+  static const double _whoWide = 368;
+  static const double _whoWideFrom = 1040;
+}
+
+/// Who is signed in, on the laptop's left column: their disc beside their name and username, what they study, their
+/// rating with a button that opens "Ratings about you", and their chips.
+class _DeskProfile extends StatelessWidget {
+  const _DeskProfile({
+    required this.account,
+    required this.studies,
+    required this.rating,
+    required this.college,
+    required this.ownerChip,
+  });
+
+  final Account account;
+  final String studies;
+  final RatingSummary? rating;
+  final Tenant? college;
+  final Widget? ownerChip;
+
+  /// The disc: smaller than the phone's, which stands alone in the middle of the screen.
+  static const double disc = 64;
+
+  @override
+  Widget build(BuildContext context) {
+    final RatingSummary? rating = this.rating;
+    final Tenant? college = this.college;
+    return Padding(
+      padding: const EdgeInsets.all(AppSpace.s20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              AccountAvatar(
+                key: const Key('account-avatar'),
+                initials: initialsFromName(account.displayName),
+                photo: account.photo,
+                size: disc,
+              ),
+              const SizedBox(width: AppSpace.s16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Semantics(
+                      header: true,
+                      child: Text(account.displayName, key: const Key('account-name'), style: AppType.title3),
+                    ),
+                    // A student with a real name also shows their username; one without already shows it above.
+                    if (account.name != null) ...<Widget>[
+                      const SizedBox(height: AppSpace.s2),
+                      Text(
+                        '@${account.username}',
+                        key: const Key('account-username'),
+                        style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.s16),
+          Text(
+            studies,
+            key: const Key('account-major'),
+            style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
+          ),
+          const SizedBox(height: AppSpace.s12),
+          // Their rating (SRS 3.7), and beside it (under it, where the column is narrow) the way to the list of the
+          // ratings about them: a button that says where it goes.
+          Wrap(
+            key: const Key('account-rating'),
+            spacing: AppSpace.s12,
+            runSpacing: AppSpace.s8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              if (rating == null)
+                Text('No ratings yet', style: AppType.subhead.copyWith(color: AppColors.inkSecondary))
+              else
+                RatingLine(words: rating.words, spoken: rating.spoken, style: AppType.subhead),
+              DeskButton(
+                key: const Key('account-rating-open'),
+                label: myRatingsTitle,
+                semantics: '${rating?.spoken ?? 'No ratings yet'}. Open the ratings about you.',
+                height: AppDesk.rowControl,
+                onTap: () => unawaited(context.push<void>(RoutePaths.myRatings)),
+              ),
+            ],
+          ),
+          if (college != null || ownerChip != null) ...<Widget>[
+            const SizedBox(height: AppSpace.s16),
+            // No gap of its own: the owner chip brings its gap with it, and drops it on a line of its own (it is
+            // the businesses world's chip, which knows where it stands), so the two chips start on the same edge
+            // whether they share a line or not. The lines start at the column's left edge: the chip counts on that.
+            Wrap(
+              runSpacing: AppSpace.s8,
+              children: <Widget>[
+                if (college != null) _VerifiedChip(college: college),
+                ?ownerChip,
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One fact on the laptop's left column: its small label over its value, so a long value (a school email) has the
+/// column's whole width and is never broken down one side of the row.
+class _DeskFact extends StatelessWidget {
+  const _DeskFact({required this.icon, required this.label, required this.value, super.key});
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    // MergeSemantics: a screen reader says the label and its value as one line.
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16, vertical: AppSpace.s12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.s2),
+              child: Icon(icon, size: AppMetrics.discIcon, color: AppColors.inkSecondary),
+            ),
+            const SizedBox(width: AppSpace.s12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(label, style: AppType.footnote),
+                  const SizedBox(height: AppSpace.s2),
+                  Text(value, style: AppType.subheadStrong),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// "Verified Lander student": a pale blue chip with the tick-in-a-badge icon, naming the student's college. Its
@@ -310,9 +592,49 @@ class _SignOutSheet extends StatelessWidget {
   final VoidCallback onSignOut;
   final VoidCallback onStay;
 
+  /// The question.
+  static const String title = 'Sign out of LCM?';
+
+  /// What the student keeps. The phone's sheet says "on this phone"; a laptop's dialog says "on this device", and
+  /// keeps the sentence's last two words together, so no word ends up alone on the last line.
+  static String _staysWords({required bool laptop}) {
+    if (usesServer) {
+      const String kept = 'To come back, sign in again. Your listings, services, bookmarks and chats are kept on LCM.';
+      return laptop ? keepLastTwo(kept) : kept;
+    }
+    return laptop
+        ? 'To come back, sign in again. Your account and your bookmarks stay on this\u00A0device.'
+        : 'To come back, sign in again. Your account and your bookmarks stay on this phone.';
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Scrolls, so at large text sizes the buttons are still reachable inside the sheet's fixed height.
+    // In a laptop's dialog: the same words from the left, and the two buttons side by side at its foot.
+    if (DashDesktop.of(context)) {
+      return DashSheetBody(
+        children: <Widget>[
+          Semantics(header: true, child: const Text(title, style: AppType.title3)),
+          const SizedBox(height: AppSpace.s8),
+          Text(
+            _staysWords(laptop: true),
+            key: const Key('sign-out-words'),
+            style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
+          ),
+          const SizedBox(height: AppSpace.s16),
+          DashSheetButtons(
+            mainKey: const Key('sign-out-confirm'),
+            label: 'Sign out',
+            danger: true,
+            onPressed: onSignOut,
+            cancelKey: const Key('sign-out-cancel'),
+            cancelLabel: 'Stay signed in',
+            onCancel: onStay,
+          ),
+        ],
+      );
+    }
+    // Laid out as the app's confirm sheet is (core/widgets/confirm_sheet.dart), whose measure sets this sheet's height:
+    // change one and change the other. Scrolls, so at the largest text sizes the buttons are still reachable.
     return SingleChildScrollView(
       // The top 20 points of a sheet hold its drag handle.
       padding: const EdgeInsets.fromLTRB(AppSpace.s24, AppSpace.s20 + AppSpace.s16, AppSpace.s24, AppSpace.s24),
@@ -320,12 +642,12 @@ class _SignOutSheet extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Semantics(header: true, child: const Text('Sign out of LCM?', style: AppType.title3)),
+          Semantics(header: true, child: const Text(title, style: AppType.title3)),
           const SizedBox(height: AppSpace.s8),
           Text(
-            usesServer
-                ? 'To come back, sign in again. Your listings and chats are kept on LCM.'
-                : 'To come back, sign in again. Your account and your bookmarks stay on this phone.',
+            // The sheet in a laptop-width window (a page outside the students' frame) is not on a phone either.
+            _staysWords(laptop: isDesktopWidth(context)),
+            key: const Key('sign-out-words'),
             style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
           ),
           const SizedBox(height: AppSpace.s24),

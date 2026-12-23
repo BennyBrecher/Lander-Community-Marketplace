@@ -1,8 +1,7 @@
 // The SERVER build's business dashboard service (features/businesses/data/serverpod_my_business.dart), against a
 // stand-in for the generated client's Business endpoint: which answer becomes which sentence, the server's refusals
-// shown as they are, and each shape. Services are not connected to the live site yet (the last test but one checks
-// that /business is sent Home and Account offers no way in), so this is what keeps the service ready for the day
-// they are.
+// shown as they are, and each shape; and (the last test but one) that /business opens the dashboard in this build and
+// Account has its services section, the way in. The pages themselves are tested in connected_pages_test.dart.
 // Run with the command in README.md.
 import 'dart:async';
 
@@ -10,7 +9,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lcm/core/backend/backend.dart';
+import 'package:lcm/core/backend/server_bookmarks.dart';
 import 'package:lcm/core/backend/sign_in_gateway.dart';
 import 'package:lcm/core/router/app_router.dart';
 import 'package:lcm/core/router/route_paths.dart';
@@ -24,6 +25,7 @@ import 'package:lcm/features/businesses/data/business.dart';
 import 'package:lcm/features/businesses/data/my_business.dart';
 import 'package:lcm/features/businesses/data/my_business_providers.dart';
 import 'package:lcm/features/businesses/data/my_business_words.dart';
+import 'package:lcm/features/businesses/data/server_services.dart';
 import 'package:lcm/features/businesses/data/serverpod_my_business.dart';
 import 'package:lcm/features/businesses/presentation/business_dashboard_screen.dart';
 import 'package:lcm/features/listings/data/server_listings.dart';
@@ -31,6 +33,7 @@ import 'package:lcm/features/messages/data/server_chat.dart';
 import 'package:lcm_client/lcm_client.dart' as api;
 
 import '../test/support/pump_app.dart';
+import 'connected_fakes.dart';
 import 'fakes.dart';
 
 /// Stands where the network would be: the fake endpoint never reaches it, and says so if it ever did.
@@ -550,8 +553,8 @@ void main() {
     });
   });
 
-  testOnPhone('services are not connected yet: /business is sent Home, Account offers no way in, and the server is '
-      'never asked', (WidgetTester tester) async {
+  testOnPhone('services are connected: /business opens the dashboard, and Account has its services section',
+      (WidgetTester tester) async {
     final _CountingApi counting = _CountingApi();
     await pumpApp(
       tester,
@@ -560,6 +563,8 @@ void main() {
         profileServiceProvider.overrideWithValue(FakeProfiles()),
         listingsApiProvider.overrideWithValue(FakeListings()),
         chatApiProvider.overrideWithValue(FakeChat()),
+        servicesApiProvider.overrideWithValue(NoServices()),
+        bookmarksApiProvider.overrideWithValue(NoBookmarks()),
         // Account asks what dashboards this person may open: a plain student, so none.
         adminApiProvider.overrideWithValue(
           DemoAdminApi.as(const DemoCaller(role: AccountRole.student, id: '12', username: 'sara_k'), clock: () => noon),
@@ -569,25 +574,56 @@ void main() {
     );
     expect(usesServer, isTrue, reason: 'run with --dart-define=LCM_BACKEND=server');
     expect(containerOf(tester).read(currentAccountProvider)!.displayName, 'Sara Klein');
-    expect(isNotConnectedYet(RoutePaths.business), isTrue);
+    expect(isNotConnectedYet(RoutePaths.business), isFalse);
 
-    // Typed as an address, or pushed like a link: Home either way, and the page is never built.
-    containerOf(tester).read(appRouterProvider).go(RoutePaths.business);
-    await tester.pumpAndSettle();
-    expect(find.byType(BusinessDashboardScreen), findsNothing);
-    expect(titlePill('Home'), findsOneWidget);
-    unawaited(containerOf(tester).read(appRouterProvider).push(RoutePaths.business));
-    await tester.pumpAndSettle();
-    expect(find.byType(BusinessDashboardScreen), findsNothing);
-
-    // Account has no services section in this build, so no "Business dashboard" row either.
+    // Account hands in the services section, so the dashboard's answer is asked for.
     await tester.tap(find.byKey(const Key('shell-account')));
     await tester.pumpAndSettle();
     expect(titlePill('Account'), findsOneWidget);
-    expect(find.byKey(const Key('account-services'), skipOffstage: false), findsNothing);
-    expect(find.byKey(const Key('account-business-dashboard'), skipOffstage: false), findsNothing);
-    expect(find.text('Business dashboard', skipOffstage: false), findsNothing);
-    expect(counting.loads, 0, reason: 'nothing half-connected shows, and nothing is fetched for it');
+    expect(find.byKey(const Key('account-services'), skipOffstage: false), findsOneWidget);
+    expect(counting.loads, greaterThan(0), reason: 'the section asks the server');
+
+    // Typed as an address: the dashboard, not Home.
+    containerOf(tester).read(appRouterProvider).go(RoutePaths.business);
+    await tester.pumpAndSettle();
+    expect(find.byType(BusinessDashboardScreen), findsOneWidget);
+    expect(containerOf(tester).read(appRouterProvider).routerDelegate.currentConfiguration.uri.toString(),
+        RoutePaths.business);
+  });
+
+  // Found in the browser runs of 2026-12-17: staff approved a service, its own page said it was on the Service Hub,
+  // and the owner's Account still read "Waiting for review" until a full reload. The owner's list is asked for again
+  // each time Account opens.
+  testOnPhone('the owner\'s services are asked for again when Account opens',
+      (WidgetTester tester) async {
+    final _CountingApi counting = _CountingApi();
+    await pumpApp(
+      tester,
+      overrides: <Override>[
+        signInGatewayProvider.overrideWithValue(FakeGateway(remembered: sara)),
+        profileServiceProvider.overrideWithValue(FakeProfiles()),
+        listingsApiProvider.overrideWithValue(FakeListings()),
+        chatApiProvider.overrideWithValue(FakeChat()),
+        servicesApiProvider.overrideWithValue(NoServices()),
+        bookmarksApiProvider.overrideWithValue(NoBookmarks()),
+        adminApiProvider.overrideWithValue(
+          DemoAdminApi.as(const DemoCaller(role: AccountRole.student, id: '12', username: 'sara_k'), clock: () => noon),
+        ),
+        myBusinessApiProvider.overrideWithValue(counting),
+      ],
+    );
+    final GoRouter router = containerOf(tester).read(appRouterProvider);
+    router.go(RoutePaths.account);
+    await tester.pumpAndSettle();
+    final int first = counting.loads;
+    expect(first, greaterThan(0));
+
+    // Leaving Account and opening it again asks again.
+    router.go(RoutePaths.home);
+    await tester.pumpAndSettle();
+    router.go(RoutePaths.account);
+    await tester.pumpAndSettle();
+    expect(counting.loads, greaterThan(first), reason: 'a new opening of Account asks the server');
   });
 
   test('the server build\'s provider is the real service, on the app\'s one Serverpod client', () {

@@ -1,0 +1,13 @@
+# One page of the Service Hub (browse or search) and the cursor for the next page (null on the last page).
+class: ServiceSearchResult
+fields:
+  outcome: Outcome
+  items: List<ServiceCard>
+  nextCursor: String?
+  # The best-rated service of the college (RatingsService.spotlight), on the first page of a browse with no words
+  # and no category only; null everywhere else, and when no service has enough ratings.
+  spotlight: ServiceCard?
+  # The rule ratings.spotlight_min_ratings as it stands now: the fewest ratings a service needs before students see
+  # its average (and before it can be the spotlight), so the app hides an average by the same rule. Null on a
+  # refused call; an app that does not know it keeps its own value.
+  spotlightMinRatings: int?

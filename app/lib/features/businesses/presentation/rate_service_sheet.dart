@@ -4,9 +4,10 @@
 // Five stars, said in words under them ("4 stars, Very good", as a rating reads everywhere); an optional text with a
 // count toward 300 characters; Save. A student who rated the service already sees their stars and words filled in,
 // and a line saying the new rating replaces the earlier one (one voice). Save stays grey until a star is chosen and
-// the text fits. What LCM says back lands in plain words: a refused rating ("You can rate a service once you and its
-// owner have both written in a chat about it.") under the button, a refused entry under its own box, a failure with
-// "Try again" and the entries kept.
+// the text fits, and, when changing a rating, until its stars or its words differ from the rating it replaces. What
+// LCM says back lands in plain words: a refused rating ("You can rate a service once you and its owner have both
+// written in a chat about it.") under the button, a refused entry under its own box, a failure with "Try again" and
+// the entries kept.
 //
 // The sheet says who will see the rating, and promises only what is true: students see its stars and words, the
 // writer's name is not shown with it, and college staff can see who wrote it. (The owner chatted with the writer, so
@@ -23,6 +24,7 @@ import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/dashboard/dashboard_parts.dart';
 import '../../../core/widgets/dashboard/dashboard_sheets.dart';
+import '../../../core/widgets/discard_changes.dart';
 import '../../../core/widgets/error_line.dart';
 import '../../../core/widgets/form_parts.dart';
 import '../../../core/widgets/haptics.dart';
@@ -56,8 +58,8 @@ Future<bool> showRateServiceSheet(
       ? await showDeskDialog<bool>(context, builder: sheet)
       : await showLcmGlassSheet<bool>(
           context: context,
-          // At about its content's height, so no third of it is left empty under Cancel.
-          halfHeight: RateServiceSheet.restingHeight(context, serviceName: serviceName, mine: mine),
+          // At its content's height, ending one margin under Cancel as the confirm sheets do.
+          panelHeight: RateServiceSheet.fittedHeight(context, serviceName: serviceName, mine: mine),
           maxWidth: dashSheetMaxOuterWidth,
           // Up to its full height while the keyboard is up, so the box and the buttons have room above it.
           riseWithKeyboard: true,
@@ -80,10 +82,10 @@ class RateServiceSheet extends ConsumerStatefulWidget {
   static String titleFor(String serviceName, {required bool replaces}) =>
       replaces ? 'Change your rating of $serviceName' : 'Rate $serviceName';
 
-  /// The height the sheet rests at on a phone: its content's height, part by part, at this phone's width and text
-  /// size ([SheetMeasure]), with the room other sheets leave under their buttons. Its parts are those [build] lays
-  /// out as it opens, with the student's earlier words in the box when they rated it before ([mine]).
-  static double restingHeight(BuildContext context, {required String serviceName, ServiceRating? mine}) {
+  /// The height of the sheet's panel on a phone: its content's height, part by part, at this phone's width and text
+  /// size ([SheetMeasure]), ending one margin under "Cancel" as the confirm sheets do. Its parts are those [build]
+  /// lays out as it opens, with the student's earlier words in the box when they rated it before ([mine]).
+  static double fittedHeight(BuildContext context, {required String serviceName, ServiceRating? mine}) {
     final bool replaces = mine != null;
     final SheetMeasure m =
         SheetMeasure(context, maxOuterWidth: dashSheetMaxOuterWidth, maxWordsWidth: dashSheetMaxWidth);
@@ -107,7 +109,7 @@ class RateServiceSheet extends ConsumerStatefulWidget {
         AppSpace.s16 +
         m.buttons +
         AppSpace.s24;
-    return m.restingHeight(content);
+    return m.fittedHeight(content);
   }
 
   /// How many lines tall the box is before anything is typed.
@@ -146,11 +148,27 @@ class _RateServiceSheetState extends ConsumerState<RateServiceSheet> {
     super.dispose();
   }
 
+  /// "Cancel": with words typed that differ from what the box opened with, asks "Discard changes?" first, as the
+  /// forms do (core/widgets/discard_changes.dart); stars alone close without a question.
+  Future<void> _cancel() async {
+    final bool typed = _text.text.trim() != (widget.mine?.body ?? '').trim();
+    if (typed && !await askDiscardChanges(context)) return;
+    if (mounted) Navigator.of(context).pop(false);
+  }
+
   int get _length => ratingTextLength(_text.text);
 
   bool get _tooLong => _length > ratingTextMax;
 
-  bool get _ready => _stars != null && !_tooLong && !_waiting && _canRetry;
+  /// True once the sheet holds something other than the rating it opened with. A first rating always does; a
+  /// "Change your rating" sheet does only after its stars or its words were changed, so Save cannot send the same
+  /// rating back.
+  bool get _changed {
+    final ServiceRating? mine = widget.mine;
+    return mine == null || _stars != mine.stars || tidyRatingText(_text.text) != tidyRatingText(mine.body);
+  }
+
+  bool get _ready => _stars != null && !_tooLong && !_waiting && _canRetry && _changed;
 
   Future<void> _save() async {
     final int? stars = _stars;
@@ -298,7 +316,7 @@ class _RateServiceSheetState extends ConsumerState<RateServiceSheet> {
                 label: _waiting ? 'Saving…' : (problem != null && _canRetry ? 'Try again' : 'Save'),
                 onPressed: _ready ? () => unawaited(_save()) : null,
                 cancelKey: const Key('rate-cancel'),
-                onCancel: () => Navigator.of(context).pop(false),
+                onCancel: () => unawaited(_cancel()),
               ),
             ],
           ),

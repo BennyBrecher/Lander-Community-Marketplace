@@ -18,21 +18,67 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="LCM, the Lander Community Marketplace: buy, sell and offer services within the Lander College community.">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="lcm">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <meta name="apple-mobile-web-app-title" content="LCM">
+  <link rel="apple-touch-icon" sizes="192x192" href="icons/Icon-192.png?v=2">
 
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
+  <!-- Favicon. Browsers also ask for /favicon.ico by themselves, whatever this line says; favicon.ico is this same
+       picture (the bytes of favicon.png inside an .ico wrapper), so that request is answered too. -->
+  <!-- "?v=2" gives each icon a new address: a browser keeps an icon by its address, so one that kept Flutter's
+       icon under the old address fetches the pinned note again (2026-12-20). Raise it whenever a picture changes. -->
+  <link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=2"/>
 
-  <title>lcm</title>
+  <!-- The tab's words while the app loads. Once it is up, the app names the page in front ("Home · LCM"). -->
+  <title>LCM</title>
   <link rel="manifest" href="manifest.json">
+  <!-- The page's width is the screen's width from its first moment. Without this line a phone's browser lays the
+       page out about 980 points wide and shrinks it until Flutter starts and sets the width itself, so the loading
+       sign below showed at about a third of its size and then jumped (seen in Safari on the iPhone simulator,
+       2026-12-22). The words are the ones Flutter sets when it starts, so nothing moves when it takes over. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <!-- The loading sign: while the app downloads and starts, the page shows the logo's arrow cycle turning clockwise
+       (the way its arrows point: one smooth full turn, then a short rest) in the middle of the app's own background,
+       instead of an empty page. Its size, speed and background are the app's tokens (lib/core/theme/app_tokens.dart:
+       AppMetrics.spinnerPage, AppMotion.spin and spinCurve, AppColors.canvas). The mark is drawn as two outlines
+       written into this page (the owner's arrow cycle, blue and gold), so it shows at once, before any other file
+       arrives, and stays sharp on every screen. The page is light whatever the device's setting, because the app
+       is. With "Reduce Motion" on it sits still. When Flutter draws its first frame it fires "flutter-first-frame"
+       on the window (docs.flutter.dev, web initialization); the sign then fades out (AppMotion.fade) and is
+       removed. -->
+  <style>
+    html, body { margin: 0; background: #F4F6FA; }
+    #lcm-loading {
+      position: fixed; inset: 0; z-index: 2147483647;
+      display: flex; align-items: center; justify-content: center;
+      background: #F4F6FA; transition: opacity 220ms ease-in-out;
+    }
+    #lcm-loading.lcm-done { opacity: 0; pointer-events: none; }
+    #lcm-loading svg {
+      display: block; width: 96px; height: 96px;
+      animation: lcm-turn 1700ms cubic-bezier(.6, 0, .3, 1) infinite;
+    }
+    @keyframes lcm-turn { 0% { transform: rotate(0); } 72%, 100% { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      #lcm-loading svg { animation: none; }
+    }
+  </style>
 </head>
 <body>
+  <div id="lcm-loading" role="progressbar" aria-label="Loading"><svg viewBox="0 0 512 512" aria-hidden="true"><path fill="#002D89" d="M305,60 304,61 304,97 303,98 205,98 192,100 183,103 170,109 64,173 55,180 48,191 46,199 46,207 47,216 49,223 121,375 124,379 129,384 140,390 147,391 152,392 158,390 163,388 302,303 309,297 313,289 313,282 311,272 302,276 192,334 182,336 172,335 162,330 155,322 114,248 113,242 114,235 116,229 120,224 125,220 144,210 226,164 233,161 240,160 265,159 303,159 304,160 304,196 305,198 307,198 403,128 403,127 400,125 310,61 307,59 305,60Z"/><path fill="#F8B601" d="M417,141 317,212 310,218 317,218 364,212 372,212 377,213 383,216 390,220 393,224 397,230 399,238 412,320 412,326 411,331 410,335 406,340 400,346 392,348 316,362 307,362 283,361 280,360 280,328 279,326 277,325 188,387 189,389 192,392 275,452 278,452 280,451 280,450 280,417 301,417 383,420 394,420 404,417 412,412 420,405 425,396 427,388 466,207 466,197 466,190 464,182 460,174 456,169 447,160 424,144 420,141 417,141Z"/></svg></div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var sign = document.getElementById('lcm-loading');
+      if (!sign) return;
+      sign.addEventListener('transitionend', function () { sign.remove(); });
+      sign.className = 'lcm-done';
+      // In case the fade never ends (a hidden tab does not animate), take it away anyway.
+      setTimeout(function () { sign.remove(); }, 1000);
+    }, { once: true });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

@@ -21,6 +21,18 @@
 // neighbour in its row (the last one of an odd group, or every card when the board is one column wide) has its
 // pin and no string. Strings never go from one row to the next: a pin sits at the TOP of its card, so a string
 // down to the next row would have to cross the upper card's words.
+//
+// ON A LAPTOP (the students' laptop frame, `desk: true`) the board is as wide as the room beside the rail, so it
+// hangs as many columns of cards as fit comfortably (CorkDeskMetrics, three to five) and no piece of paper is
+// stretched into a poster: the masthead and the spotlight card share the top row, side by side, lined up with the
+// columns under them. The pin and string rule is the same: a row's cards are tied one to the next.
+//
+// A laptop's board with little on it is hung in its MIDDLE, never against its left edge with bare cork to the right
+// (a filter leaves it so: one category, or Bookmarked):
+//   - nothing to pin up: the masthead and the card that says so share the top row, half of it each;
+//   - no spotlight card: the masthead, two columns wide, hangs in the middle of the top row;
+//   - one category whose cards do not fill a row: its label and its cards hang in the middle too.
+// Without `desk` nothing here differs from the phone's board.
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect, Size;
 
@@ -260,20 +272,54 @@ class BoardLayout {
   ///
   /// [pinnedIds] are the businesses the student pinned. Their card's one pin is flame instead of blue: that pin
   /// is how the board shows it (review round 3: a separate pushpin badge on the card read as a second pin).
+  ///
+  /// [featuredHeight] says how tall the featured card must be at [cardWidth] to show its words (the screen measures
+  /// them: a long price takes a second line). The card is that tall, or its usual height if that is more.
+  ///
+  /// [desk] true lays the board out for a laptop (see the top of this file): columns by width, the masthead and the
+  /// spotlight card side by side, and a board with little on it hung in its middle.
   static BoardLayout compute({
     required List<Business> businesses,
     required Business? featured,
     required double width,
     double textScale = 1,
     double Function(Business business, double cardWidth)? cardHeight,
+    double Function(Business featured, double cardWidth)? featuredHeight,
     Set<String> pinnedIds = const <String>{},
+    bool desk = false,
   }) {
     final double s = textScale;
     final double corkLeft = BoardMetrics.frame;
     final double contentLeft = BoardMetrics.frame + BoardMetrics.corkPadding;
     final double contentWidth = width - 2 * contentLeft;
-    final int columns = s > BoardMetrics.oneColumnAbove ? 1 : 2;
-    final double cardWidth = columns == 1 ? contentWidth : (contentWidth - BoardMetrics.columnGap) / 2;
+    final int columns = desk
+        ? CorkDeskMetrics.columns(contentWidth, textScale: s)
+        : s > BoardMetrics.oneColumnAbove
+            ? 1
+            : 2;
+    final double columnGap = desk ? CorkDeskMetrics.columnGap : BoardMetrics.columnGap;
+    final double cardWidth = (contentWidth - (columns - 1) * columnGap) / columns;
+    // The width of [n] columns side by side, gaps included.
+    double across(int n) => n * cardWidth + (n - 1) * columnGap;
+    // On a laptop the masthead shares the top row with the spotlight card, each lined up with the columns under it;
+    // alone, it is two columns wide, never the whole board.
+    final int mastheadColumns = !desk || columns == 1
+        ? columns
+        : featured == null
+            ? math.min(2, columns)
+            : CorkDeskMetrics.mastheadColumns(columns);
+    final double mastheadHeight = BoardMetrics.mastheadFixedHeight + BoardMetrics.mastheadTextHeight * s;
+    final bool sideBySide = desk && columns > 1 && featured != null;
+    // The featured card's width is known before its height: beside the masthead on a laptop, the whole row otherwise.
+    final double featuredWidth = sideBySide ? across(columns - mastheadColumns) : contentWidth;
+    final double featuredTall = math.max(
+      BoardMetrics.featuredFixedHeight + BoardMetrics.featuredTextHeight * s,
+      featured == null || featuredHeight == null ? 0 : featuredHeight(featured, featuredWidth),
+    );
+    // A laptop's board with nothing to pin up: the masthead and the card that says so, half the top row each.
+    final bool emptyBeside = desk && columns > 1 && featured == null && businesses.isEmpty;
+    final double halfRow = (contentWidth - columnGap) / 2;
+    final double emptyHeight = BoardMetrics.emptyCardFixedHeight + BoardMetrics.emptyCardTextHeight * s;
     final double smallestCard = BoardMetrics.cardFixedHeight + BoardMetrics.cardTextHeight * s;
     double heightOf(Business business) =>
         math.max(smallestCard, cardHeight == null ? 0 : cardHeight(business, cardWidth));
@@ -286,11 +332,22 @@ class BoardLayout {
     // 20 points above its words. (It had two strips of tape until review round 3: two of anything on one piece of
     // paper is what Benny asked to be rid of.)
     final double mastheadTop = BoardMetrics.frame + BoardMetrics.mastheadTopGap;
+    final double mastheadWidth = !desk
+        ? contentWidth
+        : emptyBeside
+            ? halfRow
+            : across(mastheadColumns);
     final Rect masthead = Rect.fromLTWH(
-      contentLeft,
+      // Alone on a laptop's top row (no spotlight beside it), it hangs in the middle of the row.
+      contentLeft + (desk && !sideBySide && !emptyBeside ? (contentWidth - mastheadWidth) / 2 : 0),
       mastheadTop,
-      contentWidth,
-      BoardMetrics.mastheadFixedHeight + BoardMetrics.mastheadTextHeight * s,
+      mastheadWidth,
+      // Side by side, the two are one height, so the row under them starts level.
+      sideBySide
+          ? math.max(mastheadHeight, featuredTall)
+          : emptyBeside
+              ? math.max(mastheadHeight, emptyHeight)
+              : mastheadHeight,
     );
     pins.add(
       BoardPin(
@@ -305,12 +362,9 @@ class BoardLayout {
     // The featured card: one wide card under the masthead, held by one pin at the middle of its top edge.
     BoardFeatured? featuredCard;
     if (featured != null) {
-      final Rect rect = Rect.fromLTWH(
-        contentLeft,
-        cursor + BoardMetrics.featuredTopGap,
-        contentWidth,
-        BoardMetrics.featuredFixedHeight + BoardMetrics.featuredTextHeight * s,
-      );
+      final Rect rect = sideBySide
+          ? Rect.fromLTWH(masthead.right + columnGap, masthead.top, featuredWidth, masthead.height)
+          : Rect.fromLTWH(contentLeft, cursor + BoardMetrics.featuredTopGap, featuredWidth, featuredTall);
       final Offset pin =
           _turned(Offset(rect.center.dx, rect.top + BoardMetrics.pinInset), rect.center, BoardMetrics.featuredTilt);
       featuredCard = BoardFeatured(business: featured, rect: rect, tilt: BoardMetrics.featuredTilt, pin: pin);
@@ -323,13 +377,19 @@ class BoardLayout {
     final List<BoardGroup> groups = <BoardGroup>[];
     final List<BoardCard> cards = <BoardCard>[];
     int groupIndex = 0;
-    for (final BusinessCategory category in BusinessCategory.values) {
+    final List<BusinessCategory> categories = categoriesOf(businesses);
+    // A laptop's board with one category whose cards do not fill a row: the label and the cards hang in the middle.
+    final double groupLeft = contentLeft +
+        (desk && categories.length == 1 && businesses.length < columns
+            ? (contentWidth - across(businesses.length)) / 2
+            : 0);
+    for (final BusinessCategory category in categories) {
       final List<Business> members = businesses.where((Business b) => b.category == category).toList();
       if (members.isEmpty) continue;
 
       final double labelTop = cursor + BoardMetrics.groupTopGap;
       final BoardPin labelPin = BoardPin(
-        at: Offset(contentLeft + BoardMetrics.labelPinInset, labelTop + BoardMetrics.labelHeight / 2),
+        at: Offset(groupLeft + BoardMetrics.labelPinInset, labelTop + BoardMetrics.labelHeight / 2),
         kind: PinKind.flame,
         piece: BoardPiece.label(category),
       );
@@ -337,7 +397,7 @@ class BoardLayout {
         BoardGroup(
           category: category,
           count: members.length,
-          labelTopLeft: Offset(contentLeft, labelTop),
+          labelTopLeft: Offset(groupLeft, labelTop),
           labelTilt: _degrees(groupIndex.isEven ? -1 : 1),
           labelPin: labelPin.at,
         ),
@@ -373,18 +433,17 @@ class BoardLayout {
         }
 
         if (column == 0) rowTop = nextRowTop;
+        // Every second card of a row hangs a little lower (the right-hand one, on a phone's two columns).
+        final double drop = column.isOdd ? BoardMetrics.rightDrop : 0;
         final Rect rect = Rect.fromLTWH(
-          contentLeft + column * (cardWidth + BoardMetrics.columnGap),
-          rowTop + (column == 1 ? BoardMetrics.rightDrop : 0),
+          groupLeft + column * (cardWidth + columnGap),
+          rowTop + drop,
           cardWidth,
           heightOf(business),
         );
-        // The next row starts a row gap under this card (measured without the right-hand drop, which every row
-        // repeats), or lower if another card of this row reaches further.
-        nextRowTop = math.max(
-          nextRowTop,
-          rect.bottom - (column == 1 ? BoardMetrics.rightDrop : 0) + BoardMetrics.rowGap,
-        );
+        // The next row starts a row gap under this card (measured without the drop, which every row repeats), or
+        // lower if another card of this row reaches further.
+        nextRowTop = math.max(nextRowTop, rect.bottom - drop + BoardMetrics.rowGap);
         final Offset pin = _turned(Offset(rect.center.dx, rect.top + BoardMetrics.pinInset), rect.center, tilt);
         final bool taped = (seed >> 16) % 3 == 0;
         cards.add(BoardCard(business: business, rect: rect, tilt: tilt, paper: paper, pin: pin, taped: taped));
@@ -403,8 +462,9 @@ class BoardLayout {
         if (taped) {
           // The tape crosses the card's OUTER top corner: the top-left of a left-hand card, the top-right of a
           // right-hand one. That corner is inside the clear band, so the tape never covers a word (on a bottom
-          // corner it sat on long owners' names). The strings run between the cards' middles, away from it.
-          final bool leftCorner = columns == 2 && column == 0;
+          // corner it sat on long owners' names). The strings run between the cards' middles, away from it. (With
+          // more columns, on a laptop: the first card's left corner, every other card's right.)
+          final bool leftCorner = columns >= 2 && column == 0;
           tapes.add(
             BoardTape(
               centre: _turned(
@@ -423,15 +483,17 @@ class BoardLayout {
       cursor = groupBottom;
     }
 
-    // Nothing to pin up: one white card in the middle with a sentence on it.
+    // Nothing to pin up: one white card with a sentence on it, under the masthead (beside it on a laptop).
     Rect? emptyCard;
     if (groups.isEmpty) {
-      emptyCard = Rect.fromLTWH(
-        contentLeft,
-        cursor + BoardMetrics.groupTopGap,
-        contentWidth,
-        BoardMetrics.emptyCardFixedHeight + BoardMetrics.emptyCardTextHeight * s,
-      );
+      emptyCard = emptyBeside
+          ? Rect.fromLTWH(masthead.right + columnGap, masthead.top, halfRow, masthead.height)
+          : Rect.fromLTWH(
+              contentLeft,
+              cursor + BoardMetrics.groupTopGap,
+              desk ? across(math.min(2, columns)) : contentWidth,
+              emptyHeight,
+            );
       // Its one pin, flame like the other notes from the board itself, in the 20 points above its words.
       pins.add(
         BoardPin(

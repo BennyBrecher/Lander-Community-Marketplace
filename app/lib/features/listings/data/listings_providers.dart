@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/backend/backend.dart';
+import '../../../core/backend/server_bookmarks.dart';
 import '../../../core/demo/demo_clock.dart';
 import '../../../core/demo/demo_network.dart';
 import '../../../core/demo/outcome.dart';
@@ -28,8 +29,8 @@ import 'listing_draft.dart';
 import 'listing_filters.dart';
 import 'listing_words.dart';
 import 'listings_repository.dart';
-import 'pickup_spots.dart';
 import 'server_listings.dart';
+import 'server_saved_listings.dart';
 import 'server_search.dart';
 
 // ─── Time ─────────────────────────────────────────────────────────────────────
@@ -334,9 +335,20 @@ String savedListingIdsKeyFor(String accountId) => '$perPhoneSavedListingIdsKey.$
 
 /// The ids of listings the signed-in student saved, remembered on the phone across restarts, one list per student
 /// (SRS 3.3, "the user's archive collection of bookmarked posts"). Empty while nobody (or an admin) is signed in.
+///
+/// The server build keeps them on the server instead: they are fetched when the student signs in (getMyBookmarkIds),
+/// and a tap shows at once, then goes back with a message if the server refuses it or cannot be reached
+/// (server_saved_listings.dart, savedListingTroubleProvider). The server tells the seller itself.
 class SavedListingIds extends Notifier<Set<String>> {
+  /// The server build's half: the fetch and the sends (core/backend/server_bookmarks.dart).
+  final BookmarkSync _sync = BookmarkSync(BookmarkKind.listing);
+
   @override
   Set<String> build() {
+    if (usesServer) {
+      final String? student = ref.watch(signedInStudentIdProvider);
+      return _sync.start(ref, student, onIds: (Set<String> ids) => state = ids);
+    }
     final SharedPreferences prefs = ref.watch(sharedPreferencesProvider);
     final String? student = ref.watch(signedInStudentIdProvider);
     if (student == null) return const <String>{};
@@ -363,6 +375,17 @@ class SavedListingIds extends Notifier<Set<String>> {
     final bool adding = !state.contains(listingId);
     final Set<String> next = adding ? <String>{...state, listingId} : (Set<String>.of(state)..remove(listingId));
     state = Set<String>.unmodifiable(next);
+    if (usesServer) {
+      _sync.send(
+        ref,
+        listingId,
+        on: adding,
+        read: () => state,
+        write: (Set<String> ids) => state = ids,
+        onTrouble: ref.read(savedListingTroubleProvider.notifier).report,
+      );
+      return;
+    }
     // The in-memory copy updates at once; the file write finishes in the background.
     unawaited(ref.read(sharedPreferencesProvider).setStringList(savedListingIdsKeyFor(student), next.toList()));
     final Account? me = ref.read(currentAccountProvider);
@@ -564,7 +587,9 @@ class DemoListingWrites implements ListingWrites {
       id: id,
       seller: _me,
       now: now,
-      pickupFallback: _ref.read(usualPickupSpotProvider) ?? pickupSpots.first,
+      // No spot picked and none usual in Settings: none at all. (It was the first spot in the list, which told buyers
+      // "Lander lobby" though the seller never chose it.)
+      pickupFallback: _ref.read(usualPickupSpotProvider) ?? '',
       tenantId: _ref.read(currentTenantIdProvider),
     );
     _store.add(posted);

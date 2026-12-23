@@ -545,6 +545,8 @@ class DashFormField extends StatelessWidget {
           key: fieldKey,
           controller: controller,
           placeholder: placeholder,
+          // Announced by its label, not by its grey example (2026-12-20).
+          semanticsLabel: label,
           error: problem != null,
           onChanged: onChanged,
           onSubmitted: onSubmitted,

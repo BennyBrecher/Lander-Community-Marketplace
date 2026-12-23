@@ -53,8 +53,13 @@ final Provider<AdminApi> adminApiProvider = Provider<AdminApi>((Ref ref) {
 /// The Account page (to offer the dashboard) and the dashboards (to choose what to show) both watch it. A different
 /// person signing in starts it from nothing.
 class AdminAccessNotifier extends Notifier<AdminAnswer<AdminAccess>?> {
+  /// Raised each time this is built afresh (another person signed in, or nobody): an answer to a question asked
+  /// before that is about the earlier person, and is dropped. (A Notifier stays "mounted" when it is built again.)
+  int _round = 0;
+
   @override
   AdminAnswer<AdminAccess>? build() {
+    _round += 1;
     final String? signedIn = ref.watch(currentAccountProvider.select((Account? a) => a?.id));
     // With nobody signed in there is nobody to ask about (and no page that shows the answer).
     if (signedIn == null) return null;
@@ -66,8 +71,9 @@ class AdminAccessNotifier extends Notifier<AdminAnswer<AdminAccess>?> {
   /// Asks again. The last answer stays on screen until the new one arrives.
   Future<void> load() async {
     if (!ref.mounted) return;
+    final int round = _round;
     final AdminAnswer<AdminAccess> answer = await ref.read(adminApiProvider).access();
-    if (ref.mounted) state = answer;
+    if (ref.mounted && round == _round) state = answer;
   }
 }
 

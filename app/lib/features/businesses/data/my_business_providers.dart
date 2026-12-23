@@ -42,8 +42,14 @@ final Provider<MyBusinessApi> myBusinessApiProvider = Provider<MyBusinessApi>(
 /// one of them changes (a service created, approved or deleted; a message; a bookmark; the clock jumping ahead): the
 /// last answer stays on screen until the new one arrives.
 class MyBusinessNotifier extends Notifier<MyBusinessAnswer?> {
+  /// Raised each time this is built afresh (another student signed in, or nobody): an answer asked for before that
+  /// belongs to the student who asked, and is dropped. (A Notifier stays "mounted" when it is built again, so that
+  /// alone does not tell.)
+  int _round = 0;
+
   @override
   MyBusinessAnswer? build() {
+    _round += 1;
     final String? student = ref.watch(signedInStudentIdProvider);
     if (student == null) return null;
     if (!usesServer) {
@@ -63,8 +69,9 @@ class MyBusinessNotifier extends Notifier<MyBusinessAnswer?> {
   /// Asks again. The last answer stays on screen until the new one arrives.
   Future<void> load() async {
     if (!ref.mounted) return;
+    final int asked = _round;
     final MyBusinessAnswer answer = await ref.read(myBusinessApiProvider).load();
-    if (ref.mounted) state = answer;
+    if (ref.mounted && asked == _round) state = answer;
   }
 
   /// Takes the student's own service off the Service Hub, then reads the dashboard again. Null when it worked.
@@ -77,3 +84,16 @@ class MyBusinessNotifier extends Notifier<MyBusinessAnswer?> {
 
 final NotifierProvider<MyBusinessNotifier, MyBusinessAnswer?> myBusinessProvider =
     NotifierProvider<MyBusinessNotifier, MyBusinessAnswer?>(MyBusinessNotifier.new);
+
+/// Asks for the student's business dashboard again each time a page that shows their own services OPENS: Account
+/// and the business dashboard watch this, so it lives while the page is open and is made afresh on the next opening.
+/// In the server build that is how staff's approval reaches the owner's list without a reload (the service's own page
+/// already asks the server each time it opens). The practice copy's answer follows its stores by itself.
+final Provider<void> myBusinessOpeningProvider = Provider.autoDispose<void>((Ref ref) {
+  if (!usesServer) return;
+  unawaited(
+    Future<void>.microtask(() {
+      if (ref.mounted) unawaited(ref.read(myBusinessProvider.notifier).load());
+    }),
+  );
+});

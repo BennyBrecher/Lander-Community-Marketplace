@@ -97,8 +97,12 @@ void main() {
     await tester.tap(find.byKey(const Key('post-condition-likeNew')));
     await tester.pumpAndSettle();
     await scrollFormTo(tester, preview);
-    // The small line names the top-level category by its catalog name: "HOME, FURNITURE & KITCHEN · LIKE NEW".
-    expect(find.descendant(of: preview, matching: find.textContaining('HOME, FURNITURE & KITCHEN')), findsOneWidget);
+    // The small line names the top-level category by its catalog name, "HOME, FURNITURE & KITCHEN", and the
+    // condition on a line of its own under it (2026-12-17: the two used to be one line that ran off the column's
+    // edge). The test font's wide letters leave room for the name's first words only; the phone's font shows all of
+    // it (preview_kicker_test.dart).
+    expect(find.descendant(of: preview, matching: find.textContaining('HOME')), findsOneWidget);
+    expect(find.descendant(of: preview, matching: find.text('LIKE NEW')), findsOneWidget);
     expect(find.text('Still needed: a price, or Free.'), findsOneWidget);
   });
 

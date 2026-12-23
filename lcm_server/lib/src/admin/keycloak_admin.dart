@@ -161,10 +161,16 @@ class KeycloakAdmin {
   void _expect(http.Response response, int status, String doing) {
     if (response.statusCode == status) return;
     if (response.statusCode == 401 || response.statusCode == 403) {
+      // Two causes seen for real: the client lacks the roles, or (Keycloak 26.8, 2026-12-20) it lacks the built-in
+      // kc-admin-api client scope, so its token is not meant for the admin interface and every call gets a 401
+      // even with both roles.
       throw KeycloakAdminFailure(
-        'Keycloak refused to $doing (${response.statusCode}). Check that '
-        'the ${settings.clientId} client has the view-users and '
-        'manage-users roles.',
+        'Keycloak refused to $doing (${response.statusCode}): the server\'s '
+        'admin client ${settings.clientId} was not let in. Check two things on '
+        'that client in Keycloak: it has the view-users and manage-users roles, '
+        'and its client scopes include the built-in kc-admin-api scope (without '
+        'it the client\'s token is not accepted by the admin interface, even '
+        'with both roles).',
       );
     }
     throw KeycloakAdminFailure(

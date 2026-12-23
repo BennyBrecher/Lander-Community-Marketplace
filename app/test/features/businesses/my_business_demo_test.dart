@@ -560,7 +560,7 @@ void main() {
       expect(c.read(myBusinessProvider)!.businessOrNull!.services, hasLength(4));
 
       // Account's Delete (the write itself, not the dashboard's call) moves the dashboard's answer too.
-      expect(c.read(serviceWritesProvider).delist('p03'), isA<Succeeded>());
+      expect(await c.read(serviceWritesProvider).delist('p03'), isA<Succeeded>());
       await pumpEventQueue();
       final MyBusiness after = c.read(myBusinessProvider)!.businessOrNull!;
       expect(after.service('p03')!.status, BusinessStatus.unlisted);
@@ -574,7 +574,7 @@ void main() {
         hours: 'Mornings',
         area: 'Dorm lobby',
       );
-      expect(c.read(serviceWritesProvider).create(draft), isA<Succeeded>());
+      expect(await c.read(serviceWritesProvider).create(draft), isA<Succeeded>());
       await pumpEventQueue();
       expect(c.read(myBusinessProvider)!.businessOrNull!.services.first.name, 'Tie Knots for Interviews');
       expect(c.read(myBusinessProvider)!.businessOrNull!.services.first.status, BusinessStatus.waiting);

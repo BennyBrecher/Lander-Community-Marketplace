@@ -173,7 +173,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           awsOff: awsOff,
           onBack: _back,
           instead: switch (answer) {
-            null => const DashLoading(key: Key('dash-checking'), words: 'Checking what you may open…'),
+            null => const DashLoading(
+              key: Key('dash-checking'),
+              words: 'Checking what you may open…',
+              centred: true,
+            ),
             AdminRefused<AdminAccess>(:final AdminProblem problem) => _couldNotAsk(problem).forDesktop(),
             AdminGot<AdminAccess>(value: final AdminAccess access) =>
               allowed == null ? _notForYou(access).forDesktop() : null,

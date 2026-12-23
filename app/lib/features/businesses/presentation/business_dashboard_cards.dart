@@ -604,8 +604,8 @@ class BizServiceCard extends StatelessWidget {
         if (!unlisted)
           DashDangerLine(
             actionKey: Key('biz-service-delete-${s.id}'),
-            label: 'Delete…',
-            semantics: 'Delete ${s.name}',
+            label: 'Unlist…',
+            semantics: 'Unlist ${s.name}',
             icon: AppIcons.delete,
             onTap: () => board.onDeleteService(s),
           ),

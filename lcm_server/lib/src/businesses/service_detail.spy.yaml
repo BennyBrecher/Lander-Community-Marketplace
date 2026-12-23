@@ -1,0 +1,26 @@
+# One service in full, as its own page shows it.
+class: ServiceDetail
+fields:
+  id: int
+  name: String
+  categoryId: int
+  description: String
+  priceNote: String?
+  hours: String?
+  area: String?
+  contactNote: String?
+  ownerId: int
+  ownerUsername: String
+  # The service's own average stars (1 to 5), null while nobody has rated it, and how many shown ratings it has.
+  ratingAverage: double?
+  ratingCount: int
+  status: ServiceStatus
+  isMine: bool
+  # Whether the caller has bookmarked it.
+  bookmarked: bool
+  # Why staff turned it down. Only its owner and staff are told; null for everyone else.
+  reviewNote: String?
+  # When it was taken off the hub, and when it will be deleted for good; both null unless it is unlisted.
+  unlistedAt: DateTime?
+  deleteAfter: DateTime?
+  createdAt: DateTime

@@ -2,9 +2,8 @@
 // (`client.business.getMyBusiness`, `getMyBusinessHistory` and `delistMyService`), and the translation between
 // Serverpod's shapes and the app's own (my_business.dart). Server build only.
 //
-// SERVICES ARE NOT CONNECTED TO THE LIVE SITE YET: the router sends /business Home in the server build
-// (core/router/server_gate.dart), so nothing calls this today. It is written and tested now (test_server/
-// my_business_test.dart, with a fake client) so it is ready the day services connect.
+// Its answer is also where the server build's "My services" on Account and "am I a Business Owner" come from
+// (businesses_providers.dart, myServicesProvider). Tested with a fake client in test_server/my_business_test.dart.
 //
 // Two kinds of translation live here, each as a plain function so a test can check it without a server:
 // - ANSWERS. Every call comes back with an `outcome` and a sentence. A refusal's sentence is the server's own and is
@@ -88,6 +87,7 @@ MyService serviceFromApi(api.MyServiceRow s) => MyService(
       id: '${s.id}',
       name: s.name,
       categoryName: s.categoryName,
+      categoryId: '${s.categoryId}',
       status: statusFromApi(s.status),
       reviewNote: s.reviewNote,
       createdAt: s.createdAt.toLocal(),

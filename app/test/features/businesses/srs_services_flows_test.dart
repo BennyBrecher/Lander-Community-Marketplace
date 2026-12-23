@@ -108,7 +108,7 @@ Future<void> goTo(WidgetTester tester, String location) async {
 /// Yoni's new service, sent through the pretend server and approved by Lander staff, Yoni signed in again.
 Future<String> approvedServiceOfYoni(WidgetTester tester) async {
   final ProviderContainer c = container(tester);
-  final String id = (c.read(serviceWritesProvider).create(laundry) as Succeeded).id!;
+  final String id = (await c.read(serviceWritesProvider).create(laundry) as Succeeded).id!;
   expect(c.read(sessionProvider.notifier).signInAs(demoStaffId), isTrue);
   expect(c.read(serviceWritesProvider).approve(id), isA<Succeeded>());
   expect(c.read(sessionProvider.notifier).signInAs(demoStudentId), isTrue);
@@ -172,7 +172,7 @@ void main() {
     WidgetTester tester,
   ) async {
     await pumpApp(tester, signedIn: true);
-    final String id = (container(tester).read(serviceWritesProvider).create(laundry) as Succeeded).id!;
+    final String id = (await container(tester).read(serviceWritesProvider).create(laundry) as Succeeded).id!;
     container(tester).read(sessionProvider.notifier).signOut();
     await settle(tester);
 
@@ -218,7 +218,7 @@ void main() {
   testOnPhone('Turn down asks for a reason (an empty one is named under the box), and the owner reads it on Account',
       (WidgetTester tester) async {
     await pumpApp(tester, signedIn: true);
-    final String id = (container(tester).read(serviceWritesProvider).create(laundry) as Succeeded).id!;
+    final String id = (await container(tester).read(serviceWritesProvider).create(laundry) as Succeeded).id!;
     await signInAs(tester, demoStaffId);
     await scrollAdminTo(tester, find.byKey(Key('admin-reject-$id')));
     await tapKey(tester, 'admin-reject-$id');
@@ -315,7 +315,7 @@ void main() {
         findsOneWidget);
   });
 
-  testOnPhone('Delete asks again, then the service leaves the Hub and search; Bookmarks covers it with "Service No '
+  testOnPhone('Unlist asks again, then the service leaves the Hub and search; Bookmarks covers it with "Service No '
       'Longer Available" for 30 days, its flyer offers no contact; 31 days later it is gone', (
     WidgetTester tester,
   ) async {
@@ -328,12 +328,12 @@ void main() {
     await scrollAccountTo(tester, find.byKey(const Key('account-service-delete-b01')));
     // "Keep it" changes nothing.
     await tapKey(tester, 'account-service-delete-b01');
-    expect(find.text('Delete Fade Street?'), findsOneWidget);
-    // The one confirmation says plainly what Delete does (the business dashboard asks the same one).
-    expect(find.textContaining('It goes Unlisted now: off the Service Hub and out of search.'), findsOneWidget);
+    expect(find.text('Unlist Fade Street?'), findsOneWidget);
+    // The one confirmation says plainly what Unlist does (the business dashboard asks the same one).
+    expect(find.textContaining('It comes off the Service Hub and out of search now.'), findsOneWidget);
     await tapKey(tester, 'service-delete-cancel');
     expect(container(tester).read(businessByIdProvider('b01'))?.status, BusinessStatus.available);
-    // Confirm delists it.
+    // The Unlist button unlists it.
     await tapKey(tester, 'account-service-delete-b01');
     await tapKey(tester, 'service-delete-confirm');
     expect(find.text('Fade Street is unlisted. It is deleted for good in 30 days.'), findsOneWidget);
@@ -371,7 +371,7 @@ void main() {
     expect(find.byKey(const Key('bookmarks-services-empty')), findsOneWidget);
   });
 
-  testOnPhone('the edit form\'s delete button asks the same question, and only the owner gets the form', (
+  testOnPhone('the edit form\'s Unlist button asks the same question, and only the owner gets the form', (
     WidgetTester tester,
   ) async {
     await pumpApp(tester, signedIn: true);
@@ -386,7 +386,7 @@ void main() {
     GoRouter.of(tester.element(find.byType(Navigator).first)).push(RoutePaths.editService(id));
     await settle(tester);
     await tapKey(tester, 'service-delete');
-    expect(find.text('Delete Dorm Laundry Fold?'), findsOneWidget);
+    expect(find.text('Unlist Dorm Laundry Fold?'), findsOneWidget);
     await tapKey(tester, 'service-delete-confirm');
     expect(find.byType(ServiceFormScreen), findsNothing);
     expect(container(tester).read(businessByIdProvider(id))?.status, BusinessStatus.unlisted);

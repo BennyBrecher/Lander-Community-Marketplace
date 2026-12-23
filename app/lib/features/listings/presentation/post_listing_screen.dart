@@ -27,7 +27,18 @@
 // its title reads "Edit listing", and "Save changes" writes the listing back under its original id. Only the
 // student who posted it may (SRS 5.2). A delete button sits top right (SRS 3.2, Removing an Item Listing): it asks
 // once more, then the listing turns Unbrowsable, and then asks "Did it sell?" (did_it_sell_sheet.dart).
+//
+// IN THE STUDENTS' LAPTOP FRAME the form is two columns under a bar (a back control that cancels, the title, and
+// "Delete listing" when editing): the fields in a column of a width a form reads well at, and the live preview beside
+// them with the photo buttons under it. The preview STAYS where it is while the fields scroll past it
+// ([_FieldsBesidePreview]), so what is being typed far down the form still shows in it. A box for a number or a
+// course code is as wide as what goes in it (200 points), and an auction's two numbers, the starting bid and the
+// minimum increase, stand side by side. The line of what is still needed and the one button stay at the foot of the
+// page, the button as wide as its words, at the right. The same panels, fields, sentences and keys as the phone.
+//
+// Every box to type in has a name a screen reader says ("Title", "Price, in whole dollars"), on the phone too.
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
@@ -42,17 +53,22 @@ import '../../../core/glass/lcm_glass.dart';
 import '../../../core/router/leave_page.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/badge.dart';
 import '../../../core/widgets/chrome_backing.dart';
 import '../../../core/widgets/confirm_sheet.dart';
+import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/dashboard/dashboard_layout.dart';
+import '../../../core/widgets/discard_changes.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_line.dart';
 import '../../../core/widgets/form_parts.dart';
 import '../../../core/widgets/grouped_panel.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/inset_chip.dart';
+import '../../../core/widgets/keep_in_view.dart';
 import '../../../core/widgets/price_tag.dart';
 import '../../../core/widgets/pushed_page.dart';
+import '../../../core/widgets/student_desk.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../core/widgets/whole_word_text.dart';
 import '../data/category_catalog.dart';
@@ -85,6 +101,10 @@ enum _CannotEdit { notYours, deleted }
 
 class _PostListingScreenState extends ConsumerState<PostListingScreen> {
   ListingDraft _draft = const ListingDraft();
+
+  /// What the form opened with: empty (at the usual pickup spot) for a new listing, the listing for an edit. The form
+  /// is changed while [_draft] differs from it, and leaving it then asks first (discard_changes.dart).
+  ListingDraft _start = const ListingDraft();
 
   /// The listing being edited, read once when the form opens. Null for a new listing.
   Listing? _editing;
@@ -129,6 +149,7 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
       // A new listing starts at the student's usual pickup spot, when they have chosen one in Settings.
       final String? usual = ref.read(usualPickupSpotProvider);
       if (usual != null) _draft = _draft.copyWith(pickupSpot: usual);
+      _start = _draft;
       return;
     }
     final Listing? listing = ref.read(listingByIdProvider(id));
@@ -148,6 +169,7 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
     _increase.text = _draft.increaseText;
     _course.text = _draft.course;
     _description.text = _draft.description;
+    _start = _draft;
   }
 
   bool get _isEdit => _editing != null;
@@ -179,13 +201,13 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
   Future<void> _addPhoto() async {
     final PhotoPicker picker = ref.read(photoPickerProvider);
     if (!picker.hasCamera) return _pickPhoto(fromCamera: false);
-    final bool? camera = await showLcmGlassSheet<bool>(
-      context: context,
-      halfHeight: 260,
-      builder: (BuildContext sheetContext) => _PhotoSourceSheet(
-        onChoose: (bool fromCamera) => Navigator.of(sheetContext).pop(fromCamera),
-      ),
-    );
+    Widget sheet(BuildContext sheetContext) => _PhotoSourceSheet(
+          onChoose: (bool fromCamera) => Navigator.of(sheetContext).pop(fromCamera),
+        );
+    // In a laptop-width window the two choices are a dialog in the middle of it.
+    final bool? camera = isDesktopWidth(context)
+        ? await showDeskDialog<bool>(context, builder: sheet)
+        : await showLcmGlassSheet<bool>(context: context, halfHeight: 260, builder: sheet);
     if (camera == null || !mounted) return;
     await _pickPhoto(fromCamera: camera);
   }
@@ -278,6 +300,8 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
     switch (outcome) {
       case Succeeded(:final String? id):
         playHaptic(ref, Haptic.success);
+        // Saved: the form goes without asking.
+        AsksBeforeDiscarding.release(context);
         // The form gives way to the listing's own page, so posting always ends somewhere real.
         context.pushReplacement(RoutePaths.listing(id ?? editing!.id));
       case Invalid(:final Map<String, String> problems):
@@ -310,7 +334,7 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
     }
   }
 
-  /// The delete button (edit only). SRS 3.2: it asks once more, and Confirm turns the listing Unbrowsable.
+  /// The delete button (edit only). SRS 3.2: it asks once more, and Delete turns the listing Unbrowsable.
   Future<void> _delete() async {
     final Listing? editing = _editing;
     if (editing == null) return;
@@ -324,7 +348,7 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
       title: 'Delete this listing?',
       message: 'It leaves Home and search at once. Anyone who bookmarked it sees "Item No Longer Available" for 30 '
           'days; after that it is gone for good.',
-      confirmLabel: 'Confirm',
+      confirmLabel: 'Delete',
       cancelLabel: 'Keep it',
       notDone: 'Not deleted',
       onConfirm: () => ref.read(listingWritesProvider).remove(editing.id),
@@ -334,6 +358,7 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
       asDialog: isDesktopWidth(context),
     );
     if (!deleted || !mounted || !stays.mounted) return;
+    AsksBeforeDiscarding.release(context);
     leavePage(context);
     // Then "Did it sell?" (rules approved by Benny): the seller may name the buyer, say someone else or that it did
     // not sell, or say nothing. It is asked after the take-down, so the take-down never waits on it.
@@ -363,7 +388,7 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
       condition: d.condition,
       description: d.description,
       seller: seller,
-      pickupSpot: d.pickupSpot ?? pickupSpots.first,
+      pickupSpot: d.pickupSpot ?? '',
       postedAt: now,
       photoCount: d.photo == null ? 0 : 1,
       photo: d.photo,
@@ -372,8 +397,11 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
     );
   }
 
+  /// The page, which asks before it is left while the form is changed.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AsksBeforeDiscarding(changed: _draft != _start, child: _page(context));
+
+  Widget _page(BuildContext context) {
     final _CannotEdit? cannot = _cannotEdit;
     if (cannot != null) {
       // SRS 5.2: only the student who posted a listing may change it.
@@ -413,9 +441,13 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
             : d.problems(now: now, editing: _editing).isNotEmpty
                 ? d.missingSentenceAt(now, editing: _editing)
                 : _isEdit
-                    ? 'Ready to save. The listing changes at once.'
+                    ? _draft == _start
+                        ? nothingChangedYetWords
+                        : 'Ready to save. The listing changes at once.'
                     : 'Ready to post. It will show on Home at once.';
     final double barHeight = FormSubmitBar.heightFor(context, line: barLine, failure: _failure);
+    // The laptop's layout (see the top of this file).
+    final bool desk = StudentDesk.of(context);
 
     /// The red sentence for [field], under it, or nothing.
     List<Widget> errorFor(DraftField field) => <Widget>[
@@ -424,6 +456,465 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
             ErrorLine(problems[field]!, key: Key('post-error-${field.name}')),
           ],
         ];
+
+    /// [box] with the name a screen reader says for it. (The word above a box is drawn text; a box needs a name of
+    /// its own to be announced with.) `container` gives the box an entry of its own, so its name is not run together
+    /// with the panel's other words; and the name is a label and nothing more, because said to be a text field as
+    /// well it could not join the box's own entry (two "text fields" never merge).
+    Widget named(String name, Widget box) => Semantics(container: true, label: name, child: box);
+
+    /// [part] marked for the laptop page as a box with what belongs under it ([KeepInView]); the phone's is unchanged.
+    Widget deskKept(Widget part) => desk ? KeepInView(child: part) : part;
+
+    /// A box for a short answer (a number, a course code): the panel's width on the phone; on the laptop as wide as
+    /// what goes in it, at the start of the line.
+    Widget short(Widget box) => desk
+        ? Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(width: _deskShortBox, child: box),
+          )
+        : box;
+
+    // The two number boxes and the sentence under the second, built once: the phone stacks them, the laptop sets an
+    // auction's two side by side.
+    final Widget priceBox = named(
+      d.isAuction ? 'Starting bid, in whole dollars' : 'Price, in whole dollars',
+      FormTextBox(
+        key: const Key('post-price'),
+        controller: _price,
+        placeholder: '0',
+        prefix: '\$',
+        keyboard: TextInputType.number,
+        formatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
+        error: problems.containsKey(DraftField.price),
+        onChanged: (String text) => _change(d.copyWith(priceText: text)),
+      ),
+    );
+    final Widget increaseBox = named(
+      'Minimum bid increase, in whole dollars',
+      FormTextBox(
+        key: const Key('post-increase'),
+        controller: _increase,
+        placeholder: '$defaultBidIncrease',
+        prefix: '\$',
+        keyboard: TextInputType.number,
+        formatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
+        error: problems.containsKey(DraftField.increase),
+        onChanged: (String text) => _change(d.copyWith(increaseText: text)),
+      ),
+    );
+    const Widget increaseMeaning = Padding(
+      padding: EdgeInsets.only(top: AppSpace.s8),
+      child: Text('Each new bid must beat the top bid by at least this much.', style: AppType.footnote),
+    );
+
+    // The form's panels. Both layouts show the same ones: the phone one under the other with the preview first, the
+    // laptop the fields in a column with the preview beside them.
+    final Widget preview = GroupedPanel(
+      label: 'Preview',
+      // One line either way, about the picture: without a photo, where the drawing comes from; with
+      // one, where it will show. Keeping a line in both states keeps the form's first screen the same
+      // (review round 3: without it, the Price heading slid up to sit alone above the Post bar).
+      note: d.photo == null
+          ? 'No photo? LCM draws one from the title and category.'
+          : 'Buyers will see this photo on Home and on its page.',
+      children: <Widget>[
+        // One line in every state (review round 3): the picture beside the card's words, and the
+        // photo buttons at the end. It used to grow into the full standard card once there was a
+        // title or a photo, which pushed Condition down under the Post bar.
+        _PreviewLine(
+          listing: _preview(seller, now),
+          hasTitle: d.title.trim().isNotEmpty,
+          // Until a price is typed (or Free is chosen), the line says "Price" in grey.
+          hasPrice: d.isFree || d.price != null,
+          showCategory: d.categorySlug != null,
+          hasPhoto: d.photo != null,
+          // Beside the fields the preview is a narrow column: the photo buttons go under the line.
+          buttonsUnder: desk,
+          // The laptop's preview shows the sale format as the card will: an auction's tag and its starting bid.
+          formatLook: desk,
+          onPick: () => unawaited(_addPhoto()),
+          onRemove: () => _choose(d.copyWith(removePhoto: true)),
+        ),
+      ],
+    );
+
+    final List<Widget> fields = <Widget>[
+      GroupedPanel(
+        label: 'What is it',
+        children: <Widget>[
+          FormFieldLabel('Title', required: true, key: _fieldKeys[DraftField.title]),
+          named(
+            'Title',
+            FormTextBox(
+              key: const Key('post-title'),
+              controller: _title,
+              placeholder: 'Desk lamp with USB port',
+              maxLength: titleMaxLength,
+              capitalization: TextCapitalization.sentences,
+              error: problems.containsKey(DraftField.title),
+              onChanged: (String text) => _change(d.copyWith(title: text)),
+            ),
+          ),
+          ...errorFor(DraftField.title),
+          const SizedBox(height: AppSpace.s16),
+          FormFieldLabel('Category', required: true, key: _fieldKeys[DraftField.category]),
+          InsetChipWrap(
+            children: <Widget>[
+              for (final CatalogCategory category in catalog.offeredTopLevel)
+                InsetChip(
+                  key: Key('post-category-${category.slug}'),
+                  label: category.name,
+                  selected: pickedTop == category.slug,
+                  oneOf: true,
+                  // Choosing a category files the listing under it, with no Type picked yet.
+                  onTap: () => _choose(d.copyWith(categorySlug: category.slug)),
+                ),
+            ],
+          ),
+          ...errorFor(DraftField.category),
+          // A second, optional picker when the category has kinds of its own: the listing is then filed
+          // under the kind picked, or under the category itself when none is.
+          if (types.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AppSpace.s16),
+            const FormFieldLabel('Type', key: Key('post-type-label')),
+            InsetChipWrap(
+              children: <Widget>[
+                for (final CatalogCategory type in types)
+                  InsetChip(
+                    key: Key('post-type-${type.slug}'),
+                    label: type.name,
+                    selected: d.categorySlug == type.slug,
+                    oneOf: true,
+                    // Tapping the Type picked again takes it off, leaving the category itself.
+                    onTap: () => _choose(
+                      d.copyWith(categorySlug: d.categorySlug == type.slug ? pickedTop : type.slug),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: AppSpace.s16),
+          const FormFieldLabel('Condition'),
+          InsetChipWrap(
+            children: <Widget>[
+              for (final ListingCondition condition in ListingCondition.values)
+                InsetChip(
+                  key: Key('post-condition-${condition.name}'),
+                  label: condition.label,
+                  selected: d.condition == condition,
+                  oneOf: true,
+                  onTap: () => _choose(d.copyWith(condition: condition)),
+                ),
+            ],
+          ),
+        ],
+      ),
+      const SizedBox(height: AppSpace.groupGap),
+      GroupedPanel(
+        label: 'Price',
+        children: <Widget>[
+          KeyedSubtree(
+            key: _fieldKeys[DraftField.format],
+            child: _SwitchWidth(
+              desk: desk,
+              // Each of the three parts is a stop for the Tab key, chosen by Enter or Space, with the ring round it
+              // (2026-12-17). The switch's own keyboard place is left out: it was one stop for the chosen part only,
+              // changed with the arrow keys, and showed no ring. The stops lie over the parts and take no taps.
+              // The switch is as wide as its parts need (on a laptop less than its 360-point column, more so with two
+              // parts in the server build): the stops lie over the switch only, one over each part (2026-12-17: they
+              // were laid over the whole column, so the first ran past the switch and the last was an empty box).
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: Stack(
+                  children: <Widget>[
+                    ExcludeFocus(
+                      child: CupertinoSlidingSegmentedControl<SaleFormat>(
+                        key: const Key('post-sale-kind'),
+                        groupValue: d.format,
+                        backgroundColor: AppColors.surfaceSunken,
+                        thumbColor: AppColors.surface,
+                        onValueChanged: (SaleFormat? format) {
+                          if (format != null) _choose(d.copyWith(format: format));
+                        },
+                        children: <SaleFormat, Widget>{
+                          for (final SaleFormat format in offeredSaleFormats)
+                            format: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
+                              child: Text(format.formLabel, style: AppType.subheadStrong),
+                            ),
+                        },
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: ExcludeSemantics(
+                          child: Row(
+                            children: <Widget>[
+                              for (final SaleFormat format in offeredSaleFormats)
+                                Expanded(
+                                  child: KeyboardReach(
+                                    key: Key('post-sale-kind-${format.name}'),
+                                    onPressed: () => _choose(_draft.copyWith(format: format)),
+                                    ringRadius: AppRadius.thumb,
+                                    child: const SizedBox.expand(),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          ...errorFor(DraftField.format),
+          const SizedBox(height: AppSpace.s16),
+          if (d.isFree)
+            const Padding(
+              key: Key('post-free-note'),
+              padding: EdgeInsets.only(bottom: AppSpace.s8),
+              child: Text(
+                'Free: buyers see "Free" and message you to take it. There is no price to type.',
+                style: AppType.footnote,
+              ),
+            )
+          else if (desk && d.isAuction)
+            // The laptop: an auction's two numbers side by side, each box as wide as a number. The second column
+            // takes the rest of the line, so the sentence under its box is not squeezed.
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                SizedBox(
+                  width: _deskShortBox,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      FormFieldLabel('Starting bid', required: true, key: _fieldKeys[DraftField.price]),
+                      priceBox,
+                      ...errorFor(DraftField.price),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpace.s20),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      FormFieldLabel('Minimum bid increase', required: true, key: _fieldKeys[DraftField.increase]),
+                      short(increaseBox),
+                      increaseMeaning,
+                      ...errorFor(DraftField.increase),
+                    ],
+                  ),
+                ),
+              ],
+            )
+          else ...<Widget>[
+            FormFieldLabel(
+              d.isAuction ? 'Starting bid' : 'Price',
+              required: true,
+              key: _fieldKeys[DraftField.price],
+            ),
+            short(priceBox),
+            ...errorFor(DraftField.price),
+          ],
+          if (d.isAuction) ...<Widget>[
+            // The phone: the second number under the first.
+            if (!desk) ...<Widget>[
+              const SizedBox(height: AppSpace.s16),
+              FormFieldLabel('Minimum bid increase', required: true, key: _fieldKeys[DraftField.increase]),
+              increaseBox,
+              increaseMeaning,
+              ...errorFor(DraftField.increase),
+            ],
+            const SizedBox(height: AppSpace.s16),
+            FormFieldLabel('Bidding ends', required: true, key: _fieldKeys[DraftField.endTime]),
+            InsetChipWrap(
+              children: <Widget>[
+                for (final AuctionLength length in AuctionLength.values)
+                  InsetChip(
+                    key: Key('post-length-${length.name}'),
+                    label: length.label,
+                    selected: d.endsAt == null && d.auctionLength == length,
+                    onTap: () {
+                      _wheelsOpenedAt = null;
+                      _choose(d.endingAfter(length));
+                    },
+                  ),
+                InsetChip(
+                  key: const Key('post-end-pick'),
+                  label: d.endsAt == null ? 'Pick a date and time' : 'Exact time',
+                  selected: d.endsAt != null,
+                  onTap: _toggleWheels,
+                ),
+              ],
+            ),
+            if (_wheelsOpenedAt != null)
+              _EndTimeWheels(
+                range: _EndTimeRange(_wheelsOpenedAt!),
+                initial: d.endTime(_wheelsOpenedAt!),
+                onChanged: (DateTime at) => _change(d.endingAt(at)),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.s8),
+              child: Row(
+                children: <Widget>[
+                  const Icon(AppIcons.endTime, size: AppSpace.s16, color: AppColors.inkSecondary),
+                  const SizedBox(width: AppSpace.s4 + AppSpace.s2),
+                  Expanded(
+                    child: Text(
+                      'Bidding ends ${endTimeWords(d.endTime(now), now)}',
+                      key: const Key('post-end-words'),
+                      style: AppType.footnote,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            ...errorFor(DraftField.endTime),
+          ],
+        ],
+      ),
+      // The server build does not ask for these three: the design's listing table (SDD 5.3) has no
+      // column for a course, majors or a pickup spot, so they could not be kept.
+      if (!usesServer) ...<Widget>[
+      const SizedBox(height: AppSpace.groupGap),
+      GroupedPanel(
+        label: 'Details',
+        children: <Widget>[
+          if (textbook) ...<Widget>[
+            const FormFieldLabel('Course'),
+            short(
+              named(
+                'Course',
+                FormTextBox(
+                  key: const Key('post-course'),
+                  controller: _course,
+                  placeholder: 'MCON 251',
+                  maxLength: 12,
+                  capitalization: TextCapitalization.characters,
+                  onChanged: (String text) => _change(d.copyWith(course: text)),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpace.s16),
+          ],
+          const FormFieldLabel('Useful for these majors'),
+          InsetChipWrap(
+            children: <Widget>[
+              for (final String major in majors)
+                InsetChip(
+                  key: Key('post-major-$major'),
+                  label: major,
+                  selected: d.majors.contains(major),
+                  onTap: () => _choose(
+                    d.copyWith(
+                      majors: d.majors.contains(major)
+                          ? (Set<String>.of(d.majors)..remove(major))
+                          : <String>{...d.majors, major},
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.s16),
+          const FormFieldLabel('Pickup spot'),
+          InsetChipWrap(
+            children: <Widget>[
+              for (final String spot in pickupSpots)
+                InsetChip(
+                  key: Key('post-pickup-$spot'),
+                  label: spot,
+                  // None is shown chosen until the student picks one (or has a usual spot in Settings).
+                  selected: d.pickupSpot == spot,
+                  oneOf: true,
+                  onTap: () => _choose(d.copyWith(pickupSpot: spot)),
+                ),
+            ],
+          ),
+        ],
+      ),
+      ],
+      const SizedBox(height: AppSpace.groupGap),
+      // On a laptop, Tab to the box brings the line under the panel into view with it (core/widgets/student_desk.dart).
+      deskKept(
+        GroupedPanel(
+          label: 'Description',
+          note: 'Meet somewhere public on campus. Never share a home address.',
+          children: <Widget>[
+            named(
+              'Description',
+              FormTextBox(
+                key: const Key('post-description'),
+                controller: _description,
+                placeholder: 'What should a buyer know? Any marks, what comes with it, when you are free.',
+                lines: 5,
+                maxLength: 600,
+                capitalization: TextCapitalization.sentences,
+                onChanged: (String text) => _change(d.copyWith(description: text)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ];
+
+    final FormSubmitBar submitBar = FormSubmitBar(
+      height: barHeight,
+      line: barLine,
+      failure: _failure,
+      label: _failure != null && _canRetry
+          ? 'Try again'
+          : _isEdit
+              ? 'Save changes'
+              : 'Post listing',
+      onPost: _failure != null && !_canRetry ? null : _post,
+      keyPrefix: 'post',
+    );
+
+    if (desk) {
+      return StudentDeskPage(
+        title: _isEdit ? 'Edit listing' : 'New listing',
+        // The back control is the phone's "Cancel": it leaves the form.
+        lead: DeskIconButton(
+          key: const Key('post-cancel'),
+          icon: AppIcons.back,
+          label: 'Cancel',
+          size: AppDesk.control,
+          onTap: () => leavePage(context),
+        ),
+        actions: <Widget>[
+          if (_isEdit)
+            DeskButton(
+              key: const Key('post-delete'),
+              label: 'Delete listing',
+              icon: AppIcons.delete,
+              colour: AppColors.danger,
+              onTap: () => unawaited(_delete()),
+            ),
+        ],
+        maxWidth: _deskWidth,
+        foot: submitBar,
+        slivers: <Widget>[
+          SliverToBoxAdapter(
+            child: Padding(
+              // The panels set themselves in by 16; 4 more makes the page's 20.
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter - AppSpace.chromeInset),
+              child: _FieldsBesidePreview(
+                fields: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: fields),
+                preview: preview,
+                previewWidth: _deskPreviewWidth,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     return GlassSchemeScope(
       scheme: GlassScheme.light,
@@ -458,18 +949,7 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
                 )
               : null,
         ),
-        bottomBar: FormSubmitBar(
-          height: barHeight,
-          line: barLine,
-          failure: _failure,
-          label: _failure != null && _canRetry
-              ? 'Try again'
-              : _isEdit
-                  ? 'Save changes'
-                  : 'Post listing',
-          onPost: _failure != null && !_canRetry ? null : _post,
-          keyPrefix: 'post',
-        ),
+        bottomBar: submitBar,
         bottomBarHeight: barHeight,
         body: CustomScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -484,285 +964,9 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
               ),
               sliver: SliverList.list(
                 children: <Widget>[
-                  GroupedPanel(
-                    label: 'Preview',
-                    // One line either way, about the picture: without a photo, where the drawing comes from; with
-                    // one, where it will show. Keeping a line in both states keeps the form's first screen the same
-                    // (review round 3: without it, the Price heading slid up to sit alone above the Post bar).
-                    note: d.photo == null
-                        ? 'No photo? LCM draws one from the title and category.'
-                        : 'Buyers will see this photo on Home and on its page.',
-                    children: <Widget>[
-                      // One line in every state (review round 3): the picture beside the card's words, and the
-                      // photo buttons at the end. It used to grow into the full standard card once there was a
-                      // title or a photo, which pushed Condition down under the Post bar.
-                      _PreviewLine(
-                        listing: _preview(seller, now),
-                        hasTitle: d.title.trim().isNotEmpty,
-                        // Until a price is typed (or Free is chosen), the line says "Price" in grey.
-                        hasPrice: d.isFree || d.price != null,
-                        showCategory: d.categorySlug != null,
-                        hasPhoto: d.photo != null,
-                        onPick: () => unawaited(_addPhoto()),
-                        onRemove: () => _choose(d.copyWith(removePhoto: true)),
-                      ),
-                    ],
-                  ),
+                  preview,
                   const SizedBox(height: AppSpace.groupGap),
-                  GroupedPanel(
-                    label: 'What is it',
-                    children: <Widget>[
-                      FormFieldLabel('Title', required: true, key: _fieldKeys[DraftField.title]),
-                      FormTextBox(
-                        key: const Key('post-title'),
-                        controller: _title,
-                        placeholder: 'Desk lamp with USB port',
-                        maxLength: titleMaxLength,
-                        capitalization: TextCapitalization.sentences,
-                        error: problems.containsKey(DraftField.title),
-                        onChanged: (String text) => _change(d.copyWith(title: text)),
-                      ),
-                      ...errorFor(DraftField.title),
-                      const SizedBox(height: AppSpace.s16),
-                      FormFieldLabel('Category', required: true, key: _fieldKeys[DraftField.category]),
-                      InsetChipWrap(
-                        children: <Widget>[
-                          for (final CatalogCategory category in catalog.offeredTopLevel)
-                            InsetChip(
-                              key: Key('post-category-${category.slug}'),
-                              label: category.name,
-                              selected: pickedTop == category.slug,
-                              // Choosing a category files the listing under it, with no Type picked yet.
-                              onTap: () => _choose(d.copyWith(categorySlug: category.slug)),
-                            ),
-                        ],
-                      ),
-                      ...errorFor(DraftField.category),
-                      // A second, optional picker when the category has kinds of its own: the listing is then filed
-                      // under the kind picked, or under the category itself when none is.
-                      if (types.isNotEmpty) ...<Widget>[
-                        const SizedBox(height: AppSpace.s16),
-                        const FormFieldLabel('Type', key: Key('post-type-label')),
-                        InsetChipWrap(
-                          children: <Widget>[
-                            for (final CatalogCategory type in types)
-                              InsetChip(
-                                key: Key('post-type-${type.slug}'),
-                                label: type.name,
-                                selected: d.categorySlug == type.slug,
-                                // Tapping the Type picked again takes it off, leaving the category itself.
-                                onTap: () => _choose(
-                                  d.copyWith(categorySlug: d.categorySlug == type.slug ? pickedTop : type.slug),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                      const SizedBox(height: AppSpace.s16),
-                      const FormFieldLabel('Condition'),
-                      InsetChipWrap(
-                        children: <Widget>[
-                          for (final ListingCondition condition in ListingCondition.values)
-                            InsetChip(
-                              key: Key('post-condition-${condition.name}'),
-                              label: condition.label,
-                              selected: d.condition == condition,
-                              onTap: () => _choose(d.copyWith(condition: condition)),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpace.groupGap),
-                  GroupedPanel(
-                    label: 'Price',
-                    children: <Widget>[
-                      KeyedSubtree(
-                        key: _fieldKeys[DraftField.format],
-                        child: CupertinoSlidingSegmentedControl<SaleFormat>(
-                          key: const Key('post-sale-kind'),
-                          groupValue: d.format,
-                          backgroundColor: AppColors.surfaceSunken,
-                          thumbColor: AppColors.surface,
-                          onValueChanged: (SaleFormat? format) {
-                            if (format != null) _choose(d.copyWith(format: format));
-                          },
-                          children: <SaleFormat, Widget>{
-                            for (final SaleFormat format in offeredSaleFormats)
-                              format: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
-                                child: Text(format.formLabel, style: AppType.subheadStrong),
-                              ),
-                          },
-                        ),
-                      ),
-                      ...errorFor(DraftField.format),
-                      const SizedBox(height: AppSpace.s16),
-                      if (d.isFree)
-                        const Padding(
-                          key: Key('post-free-note'),
-                          padding: EdgeInsets.only(bottom: AppSpace.s8),
-                          child: Text(
-                            'Free: buyers see "Free" and message you to take it. There is no price to type.',
-                            style: AppType.footnote,
-                          ),
-                        )
-                      else ...<Widget>[
-                        FormFieldLabel(
-                          d.isAuction ? 'Starting bid' : 'Price',
-                          required: true,
-                          key: _fieldKeys[DraftField.price],
-                        ),
-                        FormTextBox(
-                          key: const Key('post-price'),
-                          controller: _price,
-                          placeholder: '0',
-                          prefix: '\$',
-                          keyboard: TextInputType.number,
-                          formatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-                          error: problems.containsKey(DraftField.price),
-                          onChanged: (String text) => _change(d.copyWith(priceText: text)),
-                        ),
-                        ...errorFor(DraftField.price),
-                      ],
-                      if (d.isAuction) ...<Widget>[
-                        const SizedBox(height: AppSpace.s16),
-                        FormFieldLabel('Minimum bid increase', required: true, key: _fieldKeys[DraftField.increase]),
-                        FormTextBox(
-                          key: const Key('post-increase'),
-                          controller: _increase,
-                          placeholder: '$defaultBidIncrease',
-                          prefix: '\$',
-                          keyboard: TextInputType.number,
-                          formatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-                          error: problems.containsKey(DraftField.increase),
-                          onChanged: (String text) => _change(d.copyWith(increaseText: text)),
-                        ),
-                        const Padding(
-                          padding: EdgeInsets.only(top: AppSpace.s8),
-                          child: Text(
-                            'Each new bid must beat the top bid by at least this much.',
-                            style: AppType.footnote,
-                          ),
-                        ),
-                        ...errorFor(DraftField.increase),
-                        const SizedBox(height: AppSpace.s16),
-                        FormFieldLabel('Bidding ends', required: true, key: _fieldKeys[DraftField.endTime]),
-                        InsetChipWrap(
-                          children: <Widget>[
-                            for (final AuctionLength length in AuctionLength.values)
-                              InsetChip(
-                                key: Key('post-length-${length.name}'),
-                                label: length.label,
-                                selected: d.endsAt == null && d.auctionLength == length,
-                                onTap: () {
-                                  _wheelsOpenedAt = null;
-                                  _choose(d.endingAfter(length));
-                                },
-                              ),
-                            InsetChip(
-                              key: const Key('post-end-pick'),
-                              label: d.endsAt == null ? 'Pick a date and time' : 'Exact time',
-                              selected: d.endsAt != null,
-                              onTap: _toggleWheels,
-                            ),
-                          ],
-                        ),
-                        if (_wheelsOpenedAt != null)
-                          _EndTimeWheels(
-                            range: _EndTimeRange(_wheelsOpenedAt!),
-                            initial: d.endTime(_wheelsOpenedAt!),
-                            onChanged: (DateTime at) => _change(d.endingAt(at)),
-                          ),
-                        Padding(
-                          padding: const EdgeInsets.only(top: AppSpace.s8),
-                          child: Row(
-                            children: <Widget>[
-                              const Icon(AppIcons.endTime, size: AppSpace.s16, color: AppColors.inkSecondary),
-                              const SizedBox(width: AppSpace.s4 + AppSpace.s2),
-                              Expanded(
-                                child: Text(
-                                  'Bidding ends ${endTimeWords(d.endTime(now), now)}',
-                                  key: const Key('post-end-words'),
-                                  style: AppType.footnote,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        ...errorFor(DraftField.endTime),
-                      ],
-                    ],
-                  ),
-                  // The server build does not ask for these three: the design's listing table (SDD 5.3) has no
-                  // column for a course, majors or a pickup spot, so they could not be kept.
-                  if (!usesServer) ...<Widget>[
-                  const SizedBox(height: AppSpace.groupGap),
-                  GroupedPanel(
-                    label: 'Details',
-                    children: <Widget>[
-                      if (textbook) ...<Widget>[
-                        const FormFieldLabel('Course'),
-                        FormTextBox(
-                          key: const Key('post-course'),
-                          controller: _course,
-                          placeholder: 'MCON 251',
-                          maxLength: 12,
-                          capitalization: TextCapitalization.characters,
-                          onChanged: (String text) => _change(d.copyWith(course: text)),
-                        ),
-                        const SizedBox(height: AppSpace.s16),
-                      ],
-                      const FormFieldLabel('Useful for these majors'),
-                      InsetChipWrap(
-                        children: <Widget>[
-                          for (final String major in majors)
-                            InsetChip(
-                              key: Key('post-major-$major'),
-                              label: major,
-                              selected: d.majors.contains(major),
-                              onTap: () => _choose(
-                                d.copyWith(
-                                  majors: d.majors.contains(major)
-                                      ? (Set<String>.of(d.majors)..remove(major))
-                                      : <String>{...d.majors, major},
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpace.s16),
-                      const FormFieldLabel('Pickup spot'),
-                      InsetChipWrap(
-                        children: <Widget>[
-                          for (final String spot in pickupSpots)
-                            InsetChip(
-                              key: Key('post-pickup-$spot'),
-                              label: spot,
-                              selected: (d.pickupSpot ?? pickupSpots.first) == spot,
-                              onTap: () => _choose(d.copyWith(pickupSpot: spot)),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  ],
-                  const SizedBox(height: AppSpace.groupGap),
-                  GroupedPanel(
-                    label: 'Description',
-                    note: 'Meet somewhere public on campus. Never share a home address.',
-                    children: <Widget>[
-                      FormTextBox(
-                        key: const Key('post-description'),
-                        controller: _description,
-                        placeholder: 'What should a buyer know? Any marks, what comes with it, when you are free.',
-                        lines: 5,
-                        maxLength: 600,
-                        capitalization: TextCapitalization.sentences,
-                        onChanged: (String text) => _change(d.copyWith(description: text)),
-                      ),
-                    ],
-                  ),
+                  ...fields,
                 ],
               ),
             ),
@@ -772,16 +976,129 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
     );
   }
 
+  /// The laptop's two columns together: the fields at a width a form reads well at, and the preview beside them.
+  static const double _deskPreviewWidth = 360;
+  static const double _deskWidth = AppDesk.readingWidth + _deskPreviewWidth + 2 * AppSpace.gutter;
+
+  /// How wide the laptop draws a box for a number or a course code: room for six digits and the dollar sign, or
+  /// twelve letters, with air.
+  static const double _deskShortBox = 200;
+
   /// "Fix the 2 fields marked in red. Everything else you typed is kept."
   static String _fixSentence(int count) =>
       'Fix the ${count == 1 ? 'field' : '$count fields'} marked in red. Everything else you typed is kept.';
+}
+
+/// The laptop's two columns: the form's [fields], which scroll with the page, and the [preview] beside them, which
+/// stays where it is. The preview is moved down by exactly as far as the page has scrolled, so on the screen it does
+/// not move at all: it keeps its place under the bar from the first field to the last, and never slides under the
+/// bar's soft edge. It is moved when the page is painted, not laid out, so scrolling costs no layout.
+///
+/// A preview too tall for the window (a very short window, very large text) is left to scroll with the fields: kept
+/// in place, its end could never be reached.
+class _FieldsBesidePreview extends StatelessWidget {
+  const _FieldsBesidePreview({required this.fields, required this.preview, required this.previewWidth});
+
+  final Widget fields;
+  final Widget preview;
+  final double previewWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    // The page's own scrolling (the desk page's one scroll area).
+    final ScrollPosition scrolled = Scrollable.of(context).position;
+    // Tab goes down the fields first and then to the photo button beside them, rather than across to it between two
+    // lines of chips (each column is one group for the Tab key, in this order).
+    return FocusTraversalGroup(
+      policy: OrderedTraversalPolicy(),
+      child: Stack(
+        children: <Widget>[
+          // The fields give the pair its height; the preview's column runs the whole of it.
+          Padding(
+            padding: EdgeInsets.only(right: previewWidth),
+            child: FocusTraversalOrder(
+              order: const NumericFocusOrder(1),
+              child: FocusTraversalGroup(child: fields),
+            ),
+          ),
+          Positioned(
+            top: 0,
+            bottom: 0,
+            right: 0,
+            width: previewWidth,
+            child: Flow(
+              key: const Key('post-preview-pinned'),
+              delegate: _StaysInView(scrolled),
+              children: <Widget>[
+                FocusTraversalOrder(
+                  order: const NumericFocusOrder(2),
+                  child: FocusTraversalGroup(child: preview),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Paints its one child as far down its column as the page has scrolled (never past the column's end).
+class _StaysInView extends FlowDelegate {
+  _StaysInView(this.scrolled) : super(repaint: scrolled);
+
+  final ScrollPosition scrolled;
+
+  /// The room kept clear around the child for it to count as fitting the window: the soft edge above the first
+  /// field and the room the page leaves under the last.
+  static const double _around = AppMetrics.chromeFade + AppSpace.s40;
+
+  /// How far down [child] sits in a column [column] tall.
+  double offsetFor(Size column, Size child) {
+    if (!scrolled.hasPixels || !scrolled.hasViewportDimension) return 0;
+    if (child.height + _around > scrolled.viewportDimension) return 0;
+    return scrolled.pixels.clamp(0.0, math.max(0.0, column.height - child.height)).toDouble();
+  }
+
+  // As wide as the column, as tall as it likes.
+  @override
+  BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) =>
+      BoxConstraints.tightFor(width: constraints.maxWidth);
+
+  @override
+  void paintChildren(FlowPaintingContext context) {
+    final Size child = context.getChildSize(0) ?? Size.zero;
+    context.paintChild(0, transform: Matrix4.translationValues(0, offsetFor(context.size, child), 0));
+  }
+
+  @override
+  bool shouldRepaint(_StaysInView old) => old.scrolled != scrolled;
+}
+
+/// The Price · Free · Auction switch's width: the panel's on a phone; on the laptop no wider than three short words
+/// need, at the start of the line, so it is not stretched across the column.
+class _SwitchWidth extends StatelessWidget {
+  const _SwitchWidth({required this.desk, required this.child});
+
+  final bool desk;
+  final Widget child;
+
+  static const double deskWidth = 360;
+
+  @override
+  Widget build(BuildContext context) => desk
+      ? Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(width: deskWidth, child: child),
+        )
+      : child;
 }
 
 /// The preview: one line in every state. The picture Home will show (the student's photo, or the drawing LCM
 /// makes from the title and category), then the card's own words: the small line, the title and the price, with
 /// grey stand-ins ("Your title", "Price") until they are typed. At the end, the photo buttons: "Photo" to add
 /// one; "Change" and "Remove" once there is one. Above 130 % text the buttons move under the line, so the words
-/// keep their width.
+/// keep their width; and so they do wherever the words beside them would be left under 100 points (130 at 130 %).
 class _PreviewLine extends ConsumerWidget {
   const _PreviewLine({
     required this.listing,
@@ -791,6 +1108,8 @@ class _PreviewLine extends ConsumerWidget {
     required this.hasPhoto,
     required this.onPick,
     required this.onRemove,
+    this.buttonsUnder = false,
+    this.formatLook = false,
   });
 
   final Listing listing;
@@ -801,6 +1120,14 @@ class _PreviewLine extends ConsumerWidget {
   final VoidCallback onPick;
   final VoidCallback onRemove;
 
+  /// True puts the photo buttons under the line whatever the text size (the laptop's narrow preview column).
+  final bool buttonsUnder;
+
+  /// True shows the sale format the way the card will (the laptop's preview): an auction gets the card's tag on its
+  /// picture ("Auction · 3d 0h") and its price line says "Starts at $22", as the change from Price to Auction is
+  /// made. (Until 2026-12-15 the preview kept the plain price whatever the format.)
+  final bool formatLook;
+
   /// The picture: a small landscape tile in the proportions of the card's own (172 x 142). At this height, on
   /// the reference phone, the first screen of the form ends in the gap under the Price · Free · Auction switch,
   /// so nothing sits half-faded above the Post bar at rest, with or without a photo.
@@ -810,13 +1137,36 @@ class _PreviewLine extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final CategoryCatalog catalog = ref.watch(categoryCatalogProvider);
     final TextStyle placeholder = AppType.subheadStrong.copyWith(color: AppColors.inkTertiary);
+    // An auction, when the preview shows the format.
+    final Auction? auction = formatLook ? listing.auction : null;
     // The picture and the words are for looking at only (a screen reader reads them from the form below).
     final Widget look = ExcludeSemantics(
       child: Row(
         children: <Widget>[
           SizedBox.fromSize(
             size: tileSize,
-            child: ListingTile(listing: listing, corners: const BorderRadius.all(Radius.circular(AppRadius.thumb))),
+            child: Stack(
+              fit: StackFit.expand,
+              children: <Widget>[
+                ListingTile(listing: listing, corners: const BorderRadius.all(Radius.circular(AppRadius.thumb))),
+                if (auction != null)
+                  Positioned(
+                    key: const Key('post-preview-auction-tag'),
+                    left: AppSpace.s4 + AppSpace.s2,
+                    right: AppSpace.s4 + AppSpace.s2,
+                    bottom: AppSpace.s4 + AppSpace.s2,
+                    // Whole on the small picture: it shrinks a little rather than be cut.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: LcmBadge(
+                        label: auctionTagWords(auction.endsAt.difference(listing.postedAt)),
+                        tone: BadgeTone.timed,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
           const SizedBox(width: AppSpace.s16),
           Expanded(
@@ -824,13 +1174,7 @@ class _PreviewLine extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(
-                  kickerChoices(listing, catalog, showCategory: showCategory).first,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.fade,
-                  style: AppType.kicker,
-                ),
+                _PreviewKicker(words: kickerChoices(listing, catalog, showCategory: showCategory).first),
                 const SizedBox(height: AppSpace.s4),
                 // Three lines here, not a card's two: this column is narrower than a card (about 124 points
                 // against 172), so a title Home shows whole on two lines still fits whole here.
@@ -839,10 +1183,19 @@ class _PreviewLine extends ConsumerWidget {
                 else
                   Text('Your title', style: placeholder),
                 const SizedBox(height: AppSpace.s2),
-                if (hasPrice)
+                if (hasPrice && auction != null)
+                  Text(
+                    'Starts at ${PriceTag.format(listing.currentPrice.toDouble())}',
+                    key: const Key('post-preview-starting-bid'),
+                    style: AppType.priceSmall,
+                  )
+                else if (hasPrice)
                   PriceTag(amount: listing.currentPrice.toDouble(), perMonth: pricedPerMonth(catalog, listing.categorySlug))
                 else
-                  Text('Price', style: AppType.priceSmall.copyWith(color: AppColors.inkTertiary)),
+                  Text(
+                    auction != null ? 'Starting bid' : 'Price',
+                    style: AppType.priceSmall.copyWith(color: AppColors.inkTertiary),
+                  ),
               ],
             ),
           ),
@@ -863,22 +1216,137 @@ class _PreviewLine extends ConsumerWidget {
           )
         : _PhotoPill(key: const Key('post-photo-add'), label: 'Photo', spoken: 'Add a photo', onTap: onPick);
     final Widget line = KeyedSubtree(key: const Key('post-preview'), child: look);
-    if (MediaQuery.textScalerOf(context).scale(1) > AppType.stackRowsAbove) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          line,
-          const SizedBox(height: AppSpace.s8),
-          Align(alignment: Alignment.centerRight, child: buttons),
-        ],
-      );
-    }
-    return Row(
+    final Widget under = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Expanded(child: line),
-        const SizedBox(width: AppSpace.s12),
-        buttons,
+        line,
+        const SizedBox(height: AppSpace.s8),
+        Align(alignment: Alignment.centerRight, child: buttons),
       ],
+    );
+    if (buttonsUnder || MediaQuery.textScalerOf(context).scale(1) > AppType.stackRowsAbove) return under;
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints room) {
+        // Beside the picture and the buttons the words must keep the width of their longest word at its smallest
+        // (see [_PreviewKicker]); where they would not (a 375-wide phone once "Change" and "Remove" stand there, or
+        // at 130 % text), the buttons go under the line, as they do at larger text.
+        final double words =
+            room.maxWidth - tileSize.width - AppSpace.s16 - AppSpace.s12 - _buttonsWidth(context, hasPhoto: hasPhoto);
+        if (words < _leastWordsBeside * MediaQuery.textScalerOf(context).scale(1)) return under;
+        return Row(
+          children: <Widget>[
+            Expanded(child: line),
+            const SizedBox(width: AppSpace.s12),
+            buttons,
+          ],
+        );
+      },
+    );
+  }
+
+  /// The least room the words keep beside the picture and the photo buttons at the ordinary text size (more, in
+  /// step, at a larger one): what the longest category name needs to show whole on its three lines ("SPORTS," /
+  /// "HOBBIES &" / "PERSONAL CARE", 97 points), which also keeps a title's words whole. (It was 64, the longest word
+  /// "ELECTRONICS" at its smallest, which on a 375 or 393 phone left that name "SPORTS…" and cut titles to a word a
+  /// line.) Phones from 440 wide keep the buttons beside the line.
+  static const double _leastWordsBeside = 100;
+
+  /// How wide the photo buttons are drawn at this phone's text size: "Photo", or "Change" above "Remove" (the pill's
+  /// and the plain button's own margins and icon, [_PhotoPill] and [_RemovePhoto]). None in the server build.
+  static double _buttonsWidth(BuildContext context, {required bool hasPhoto}) {
+    if (usesServer) return 0;
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    final TextStyle base = DefaultTextStyle.of(context).style;
+    double wordWidth(String label, TextStyle style) {
+      final TextPainter painter = TextPainter(
+        text: TextSpan(text: label, style: base.merge(style)),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final double width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    double pill(String label) =>
+        2 * AppCards.insetChipPadding + AppMetrics.discIcon + AppSpace.s8 + wordWidth(label, AppType.subheadStrong);
+    if (!hasPhoto) return pill('Photo');
+    final double remove = 2 * AppCards.insetChipPadding + wordWidth('Remove', AppType.subhead);
+    final double change = pill('Change');
+    return change > remove ? change : remove;
+  }
+}
+
+/// The preview's small line of capitals ("ELECTRONICS · LIKE NEW"), never cut inside a word. It used to be held to
+/// one line and faded at the column's edge ("ELECTRONICS · LIKE"), and beside the picture and the photo button a phone
+/// leaves the words only 65 to 130 points.
+///
+/// On one line where the column is wide enough. Where it is not, the category and the condition take a line each,
+/// without the dot between them. A category longer than the column wraps between its words, onto three lines at
+/// most; the one name that needs more on a narrow phone ends after a whole word with "…" ("SPORTS, HOBBIES &
+/// PERSONAL…"). Where a word is wider than the column (a 375-wide phone's 68 points hold "ELECTRONICS" at 9 points,
+/// not at 11), every line of it is drawn at the largest size at which that word fits, never under the smallest size
+/// of the tab bar's labels.
+class _PreviewKicker extends StatelessWidget {
+  const _PreviewKicker({required this.words});
+
+  /// The whole line, its parts joined by " · ".
+  final String words;
+
+  /// The most lines a part of it takes.
+  static const int _partLines = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints room) {
+        final TextScaler scaler = MediaQuery.textScalerOf(context);
+        final TextStyle measured = DefaultTextStyle.of(context).style.merge(AppType.kicker);
+        final TextPainter painter = TextPainter(
+          text: TextSpan(text: words, style: measured),
+          textDirection: TextDirection.ltr,
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        final bool onOneLine = painter.width <= room.maxWidth;
+        painter.dispose();
+        const Key key = Key('post-preview-kicker');
+        if (onOneLine) return Text(words, key: key, maxLines: 1, softWrap: false, style: AppType.kicker);
+        final List<String> parts = words.split(' · ');
+        // One size for every line of it: the largest at which its longest word fits the column.
+        final TextScaler fitted = WholeWordText.scalerForWholeWords(
+          parts.join(' '),
+          style: measured,
+          maxWidth: room.maxWidth,
+          textScaler: scaler,
+          smallest: AppType.tabLabelSmallest / AppType.kicker.fontSize!,
+        );
+        final List<Widget> lines = <Widget>[];
+        for (final String part in parts) {
+          lines.add(
+            Text(
+              WholeWordText.fit(
+                part,
+                style: measured,
+                maxLines: _partLines,
+                maxWidth: room.maxWidth,
+                textScaler: fitted,
+              ),
+              maxLines: _partLines,
+              overflow: TextOverflow.ellipsis,
+              textScaler: fitted,
+              style: AppType.kicker,
+            ),
+          );
+        }
+        return Column(
+          key: key,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: lines,
+        );
+      },
     );
   }
 }
@@ -907,17 +1375,22 @@ class _PhotoPill extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget),
           child: Center(
             widthFactor: 1,
-            child: DecoratedBox(
-              decoration: const ShapeDecoration(color: AppColors.insetChipFill, shape: StadiumBorder()),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppCards.insetChipPadding, vertical: AppSpace.s8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    const Icon(AppIcons.addPhoto, size: AppMetrics.discIcon, color: AppColors.brandBlueBright),
-                    const SizedBox(width: AppSpace.s8),
-                    Text(label, style: AppType.subheadStrong.copyWith(color: AppColors.brandBlueBright)),
-                  ],
+            // A stop for the Tab key, pressed by Enter and Space, with the ring round the pill while the keyboard is
+            // on it.
+            child: KeyboardReach(
+              onPressed: onTap,
+              child: DecoratedBox(
+                decoration: const ShapeDecoration(color: AppColors.insetChipFill, shape: StadiumBorder()),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppCards.insetChipPadding, vertical: AppSpace.s8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      const Icon(AppIcons.addPhoto, size: AppMetrics.discIcon, color: AppColors.brandBlueBright),
+                      const SizedBox(width: AppSpace.s8),
+                      Text(label, style: AppType.subheadStrong.copyWith(color: AppColors.brandBlueBright)),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -944,13 +1417,17 @@ class _RemovePhoto extends StatelessWidget {
         key: const Key('post-photo-remove'),
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget, minWidth: AppMetrics.minTapTarget),
-          child: Center(
-            widthFactor: 1,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppCards.insetChipPadding),
-              child: Text('Remove', style: AppType.subhead.copyWith(color: AppColors.danger)),
+        child: KeyboardReach(
+          onPressed: onTap,
+          ringRadius: AppRadius.thumb,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget, minWidth: AppMetrics.minTapTarget),
+            child: Center(
+              widthFactor: 1,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppCards.insetChipPadding),
+                child: Text('Remove', style: AppType.subhead.copyWith(color: AppColors.danger)),
+              ),
             ),
           ),
         ),
@@ -972,18 +1449,22 @@ class _PhotoSourceSheet extends StatelessWidget {
           button: true,
           label: label,
           excludeSemantics: true,
-          child: GestureDetector(
-            key: key,
-            behavior: HitTestBehavior.opaque,
-            onTap: () => onChoose(camera),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: AppCards.formRow),
-              child: Row(
-                children: <Widget>[
-                  Icon(icon, size: AppMetrics.chromeIcon, color: AppColors.brandBlueBright),
-                  const SizedBox(width: AppSpace.s12),
-                  Text(label, style: AppType.body),
-                ],
+          child: KeyboardReach(
+            onPressed: () => onChoose(camera),
+            ringRadius: AppRadius.thumb,
+            child: GestureDetector(
+              key: key,
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onChoose(camera),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: AppCards.formRow),
+                child: Row(
+                  children: <Widget>[
+                    Icon(icon, size: AppMetrics.chromeIcon, color: AppColors.brandBlueBright),
+                    const SizedBox(width: AppSpace.s12),
+                    Text(label, style: AppType.body),
+                  ],
+                ),
               ),
             ),
           ),

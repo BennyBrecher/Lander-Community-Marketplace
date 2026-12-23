@@ -17,6 +17,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../../theme/app_tokens.dart';
 import '../../util/words.dart';
+import '../brand_spinner.dart';
 import '../grouped_panel.dart';
 import '../inset_chip.dart';
 import '../toast.dart';
@@ -85,18 +86,24 @@ class DashColumn extends StatelessWidget {
 
 /// "Loading…" with a spinner: what a card shows until its answer arrives.
 class DashLoading extends StatelessWidget {
-  const DashLoading({this.words = 'Loading…', super.key});
+  const DashLoading({this.words = 'Loading…', this.centred = false, super.key});
 
   final String words;
+
+  /// True for a row that stands alone in the middle of a page: only as wide as its words, so it is the row that is in
+  /// the middle and not the empty room after it. Otherwise it fills its card from the left.
+  final bool centred;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
     constraints: BoxConstraints(minHeight: DashDesktop.of(context) ? AppDesk.tableRow : AppCards.formRow),
     child: Row(
+      mainAxisSize: centred ? MainAxisSize.min : MainAxisSize.max,
       children: <Widget>[
-        const CupertinoActivityIndicator(),
+        const BrandSpinner(),
         const SizedBox(width: AppSpace.s12),
-        Expanded(
+        Flexible(
+          fit: centred ? FlexFit.loose : FlexFit.tight,
           child: Text(words, style: AppType.subhead.copyWith(color: AppColors.inkSecondary)),
         ),
       ],
@@ -129,14 +136,20 @@ class DashQuiet extends StatelessWidget {
 /// One fact of a card: a quiet label and its value. On a phone it is the app's usual fact row (52 tall, for a
 /// thumb); on the desktop layout a shorter row in smaller type.
 class DashFact extends StatelessWidget {
-  const DashFact({required this.label, required this.value, super.key});
+  const DashFact({required this.label, required this.value, this.phoneValue, super.key});
 
   final String label;
   final String value;
 
+  /// The value as a phone shows it, when it differs: its lines split by "\n", each kept whole ([FactRow.wholeLines]).
+  final String? phoneValue;
+
   @override
-  Widget build(BuildContext context) =>
-      DashDesktop.of(context) ? DeskFact(label: label, value: value) : FactRow(label: label, value: value);
+  Widget build(BuildContext context) {
+    if (DashDesktop.of(context)) return DeskFact(label: label, value: value);
+    final String? lines = phoneValue;
+    return lines == null ? FactRow(label: label, value: value) : FactRow(label: label, value: lines, wholeLines: true);
+  }
 }
 
 /// A name that is one unbreakable word: an email address, a server's or an alarm's name. On a phone it is plain
@@ -458,11 +471,16 @@ class DashTextBox extends StatelessWidget {
     this.deskLeading,
     this.lines = 1,
     this.deskFullHeight = false,
+    this.semanticsLabel,
     super.key,
   });
 
   final TextEditingController controller;
   final String placeholder;
+
+  /// What a screen reader calls the box (its label on the form, "Name"). Given, the grey example in the box is drawn
+  /// but not read, so the box is not announced by its example (2026-12-20).
+  final String? semanticsLabel;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final bool obscure;
@@ -497,6 +515,7 @@ class DashTextBox extends StatelessWidget {
   Widget _forDesktop() => DeskTextBox(
     controller: controller,
     placeholder: placeholder,
+    semanticsLabel: semanticsLabel,
     onChanged: onChanged,
     onSubmitted: onSubmitted,
     obscure: obscure,
@@ -524,15 +543,26 @@ class DashTextBox extends StatelessWidget {
           ),
         ),
       ),
-      child: Padding(padding: const EdgeInsets.all(1), child: _field(context)),
+      child: Padding(
+        padding: const EdgeInsets.all(1),
+        child: NamedTextField(
+          label: semanticsLabel,
+          placeholder: placeholder,
+          placeholderStyle: AppType.body.copyWith(color: AppColors.inkTertiary),
+          padding: const EdgeInsets.all(AppSpace.s16),
+          controller: controller,
+          multiLine: lines > 1,
+          field: (String? shown) => _field(context, shown),
+        ),
+      ),
     ),
   );
 
-  Widget _field(BuildContext context) => CupertinoTextField(
+  Widget _field(BuildContext context, String? shown) => CupertinoTextField(
     controller: controller,
     onChanged: onChanged,
     onSubmitted: onSubmitted,
-    placeholder: placeholder,
+    placeholder: shown,
     placeholderStyle: AppType.body.copyWith(color: AppColors.inkTertiary),
     style: AppType.body,
     cursorColor: AppColors.brandBlue,
@@ -555,6 +585,66 @@ class DashTextBox extends StatelessWidget {
     // No box of its own: the white box around it is the box.
     decoration: null,
   );
+}
+
+/// A text box whose screen-reader name is [label]. With no [label] it is [field] with its grey example ([placeholder])
+/// as usual. With one, the example is drawn over the box by this widget instead, left out of what a screen reader
+/// reads, and the box is named [label]: a text field's own example would otherwise be its name.
+class NamedTextField extends StatelessWidget {
+  const NamedTextField({
+    required this.label,
+    required this.placeholder,
+    required this.placeholderStyle,
+    required this.padding,
+    required this.controller,
+    required this.multiLine,
+    required this.field,
+    super.key,
+  });
+
+  final String? label;
+  final String placeholder;
+  final TextStyle placeholderStyle;
+
+  /// Where the field draws its words: the example is drawn at the same place.
+  final EdgeInsetsGeometry padding;
+  final TextEditingController controller;
+  final bool multiLine;
+
+  /// The field, handed the example it should draw itself (null: this widget draws it).
+  final Widget Function(String? placeholder) field;
+
+  @override
+  Widget build(BuildContext context) {
+    final String? name = label;
+    if (name == null) return field(placeholder);
+    return Semantics(
+      label: name,
+      child: Stack(
+        children: <Widget>[
+          field(null),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: Padding(
+                  padding: padding,
+                  child: Align(
+                    alignment: multiLine ? Alignment.topLeft : Alignment.centerLeft,
+                    child: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: controller,
+                      builder: (BuildContext context, TextEditingValue value, Widget? _) => value.text.isEmpty
+                          ? Text(placeholder, maxLines: 1, overflow: TextOverflow.ellipsis, style: placeholderStyle)
+                          : const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// A search box with its button: typing changes nothing until Return or "Search" is pressed, so the server is asked

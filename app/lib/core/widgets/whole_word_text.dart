@@ -52,6 +52,47 @@ class WholeWordText extends StatelessWidget {
     return text;
   }
 
+  /// The text size to draw [text] at so that no word of it is broken across two lines: [textScaler] itself while
+  /// every word fits on a line [maxWidth] wide, and otherwise the largest size at which the longest word does (never
+  /// under [smallest] times the unscaled size). For a heading at the phone's largest text sizes, where one long word
+  /// is wider than the page and Flutter would break it anywhere ("Recommen" / "ded"); the heading still wraps between
+  /// its words.
+  static TextScaler scalerForWholeWords(
+    String text, {
+    required TextStyle style,
+    required double maxWidth,
+    required TextScaler textScaler,
+    double smallest = 1,
+  }) {
+    if (!maxWidth.isFinite || maxWidth <= 0) return textScaler;
+    final List<String> words = text.split(RegExp(r'\s+')).where((String w) => w.isNotEmpty).toList();
+    double widest(TextScaler scaler) {
+      double most = 0;
+      for (final String word in words) {
+        final TextPainter painter = TextPainter(
+          text: TextSpan(text: word, style: style),
+          textDirection: TextDirection.ltr,
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        if (painter.width > most) most = painter.width;
+        painter.dispose();
+      }
+      return most;
+    }
+
+    if (widest(textScaler) <= maxWidth) return textScaler;
+    final double unscaled = widest(TextScaler.noScaling);
+    if (unscaled <= 0) return textScaler;
+    // The gaps between letters do not grow with the size, so the first guess can be a little off: step down until
+    // the longest word fits.
+    double factor = maxWidth / unscaled;
+    while (factor > smallest && widest(TextScaler.linear(factor)) > maxWidth) {
+      factor -= 0.02;
+    }
+    return TextScaler.linear(factor < smallest ? smallest : factor);
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(

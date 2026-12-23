@@ -17,6 +17,9 @@
 // password is cleared, and the student may try again as often as they like (SRS 3.1). Accounts live only on this
 // phone for now, with the password kept as a salted hash (features/auth/data/password_hash.dart); real sign-in
 // arrives with AWS Cognito, Amazon's sign-in service. Settings > About says so.
+//
+// In a laptop-width window the same pieces are laid out side by side in the middle of the window: the words and the
+// three pictures on the left, the card at a card's width on the right, so nothing is stretched across the window.
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -29,6 +32,7 @@ import '../../../core/backend/backend.dart';
 import '../../../core/glass/lcm_glass.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/main_button.dart';
 import '../../listings/presentation/tiles/tile_look.dart';
@@ -58,8 +62,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   final FocusNode _usernameFocus = FocusNode();
   final FocusNode _passwordFocus = FocusNode();
 
-  /// Set when the last try failed: an empty field, or a username and password that do not belong together.
-  _Missing? _missing;
+  /// Set when the last try failed: the empty fields (both when both were empty, 2026-12-17), or a username and
+  /// password that do not belong together.
+  Set<_Missing> _missing = const <_Missing>{};
   bool _refused = false;
 
   /// Counts 0 to 1 while the card shakes after a refused try.
@@ -79,12 +84,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   }
 
   void _submit() {
-    final _Missing? missing = _username.text.trim().isEmpty
-        ? _Missing.username
-        : _password.text.isEmpty
-        ? _Missing.password
-        : null;
-    if (missing == null &&
+    final Set<_Missing> missing = <_Missing>{
+      if (_username.text.trim().isEmpty) _Missing.username,
+      if (_password.text.isEmpty) _Missing.password,
+    };
+    if (missing.isEmpty &&
         ref
             .read(sessionProvider.notifier)
             .signIn(_username.text, _password.text)) {
@@ -95,20 +99,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     playHaptic(ref, Haptic.error);
     setState(() {
       _missing = missing;
-      _refused = missing == null;
+      _refused = missing.isEmpty;
     });
     if (_refused) _password.clear(); // the username stays; the password is typed again
     if (!MediaQuery.disableAnimationsOf(context)) _shake.forward(from: 0);
-    (missing == _Missing.username ? _usernameFocus : _passwordFocus)
+    (missing.contains(_Missing.username) ? _usernameFocus : _passwordFocus)
         .requestFocus();
   }
 
-  void _typed(String _) {
-    // The red outline and the sentence clear as soon as the student starts fixing them.
-    if (_refused || _missing != null) {
+  /// Something was typed in the field that [field] names.
+  void _typed(_Missing field) {
+    // The red outline and the sentence clear as soon as the student starts fixing them: that field's, and a refusal.
+    if (_refused || _missing.contains(field)) {
       setState(() {
         _refused = false;
-        _missing = null;
+        _missing = <_Missing>{..._missing}..remove(field);
       });
     }
   }
@@ -130,6 +135,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     final double wordsOpacity = keyboard > 0 ? 0 : 1;
     final Duration fade = still ? Duration.zero : AppMotion.fade;
 
+    // A laptop-width window: the words and pictures beside the card, in the middle of the window.
+    if (isDesktopWidth(context)) return _deskGate(context);
+
     // Light clock and battery icons over the deep blue.
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -139,60 +147,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
           decoration: const BoxDecoration(gradient: AppGate.background),
           child: Stack(
             children: <Widget>[
-              // The words at the top. Decoration to a screen reader, except the wordmark, which is the app's name.
-              Positioned(
-                left: AppSpace.s24,
-                top: 96,
-                child: AnimatedOpacity(
-                  opacity: wordsOpacity,
-                  duration: fade,
-                  child: ExcludeSemantics(
-                    child: Text('LANDER COMMUNITY MARKETPLACE', style: _kicker),
-                  ),
-                ),
-              ),
-              Positioned(
-                left: AppSpace.s20,
-                top: 118,
-                child: AnimatedOpacity(
-                  opacity: wordsOpacity,
-                  duration: fade,
-                  child: Semantics(
-                    header: true,
-                    label: 'LCM',
-                    excludeSemantics: true,
-                    child: Text.rich(
-                      TextSpan(
-                        text: 'LCM',
-                        style: AppType.wordmark,
-                        children: <InlineSpan>[
-                          TextSpan(
-                            text: '.',
-                            style: AppType.wordmark.copyWith(
-                              color: AppColors.brandFlame,
-                            ),
-                          ),
-                        ],
-                      ),
-                      textScaler: TextScaler.noScaling,
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                left: AppSpace.s24,
-                top: 222,
-                width: 320,
-                child: AnimatedOpacity(
-                  opacity: wordsOpacity,
-                  duration: fade,
-                  child: Text(
-                    'Buy, sell and find student-run services — inside the Lander community only.',
-                    style: _lead,
-                  ),
-                ),
-              ),
-
               // The pictures and the card, placed together by _GateLayout: the card rests 58 above the bottom of
               // the screen (and rides up to 12 above the keyboard); the pictures fill the room above its resting
               // place. TweenAnimationBuilder glides the card's bottom edge to its new place when the keyboard
@@ -206,7 +160,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                   ),
                   duration: still ? Duration.zero : AppMotion.move,
                   curve: AppMotion.moveCurve,
-                  child: _card(),
+                  child: _card(scrolls: true),
                   builder:
                       (BuildContext context, double cardBottom, Widget? card) =>
                           CustomMultiChildLayout(
@@ -214,8 +168,64 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                               cardBottom: cardBottom,
                               restBottom: _cardRestBottom,
                               stageTop: _stageTop,
+                              highest: MediaQuery.paddingOf(context).top + AppSpace.s8,
+                              keyboardUp: keyboard > 0,
                             ),
                             children: <Widget>[
+                              // The words at the top, in the room above the card (_GateLayout): on a short phone a line
+                              // the card would reach is not drawn at all, so none shows through the card.
+                              LayoutId(
+                                id: _GatePart.words,
+                                child: AnimatedOpacity(
+                                  opacity: wordsOpacity,
+                                  duration: fade,
+                                  child: ClipRect(
+                                    child: CustomMultiChildLayout(
+                                      delegate: _WordsLayout(),
+                                      children: <Widget>[
+                                        // Decoration to a screen reader, except the wordmark, the app's name.
+                                        LayoutId(
+                                          id: _Words.kicker,
+                                          child: ExcludeSemantics(
+                                            child: Text('LANDER COMMUNITY MARKETPLACE', style: _kicker),
+                                          ),
+                                        ),
+                                        LayoutId(
+                                          id: _Words.wordmark,
+                                          child: Semantics(
+                                            header: true,
+                                            label: 'LCM',
+                                            excludeSemantics: true,
+                                            child: Text.rich(
+                                              TextSpan(
+                                                text: 'LCM',
+                                                style: AppType.wordmark,
+                                                children: <InlineSpan>[
+                                                  TextSpan(
+                                                    text: '.',
+                                                    style: AppType.wordmark.copyWith(
+                                                      color: AppColors.brandFlame,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                              textScaler: TextScaler.noScaling,
+                                            ),
+                                          ),
+                                        ),
+                                        LayoutId(
+                                          id: _Words.lead,
+                                          child: Text(
+                                            'Buy, sell and find student-run services — inside the Lander community '
+                                            'only.',
+                                            style: _lead,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
                               LayoutId(
                                 id: _GatePart.pictures,
                                 child: AnimatedOpacity(
@@ -231,15 +241,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 ),
               ),
               // "Is LCM up?": a quiet way to the public status page, top right, clear of the words and the card.
-              // It is here in every sign-in state, because that page is where a stopped database is started.
+              // It is here in every sign-in state, because that page is where a stopped database is started. While
+              // the keyboard is up it steps aside with the words: the card rides up to where it sits.
               Positioned(
                 right: AppSpace.s24,
                 top: MediaQuery.paddingOf(context).top,
-                child: GateLink(
-                  key: const Key('login-status'),
-                  label: 'Is LCM up?',
-                  onBlue: true,
-                  onTap: () => unawaited(context.push(RoutePaths.status)),
+                child: IgnorePointer(
+                  ignoring: keyboard > 0,
+                  child: ExcludeSemantics(
+                    excluding: keyboard > 0,
+                    child: AnimatedOpacity(
+                      opacity: wordsOpacity,
+                      duration: fade,
+                      child: GateLink(
+                        key: const Key('login-status'),
+                        label: 'Is LCM up?',
+                        onBlue: true,
+                        onTap: () => unawaited(context.push(RoutePaths.status)),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -249,9 +270,102 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     );
   }
 
+  /// The laptop's gate: one group in the middle of the window, at most [_deskWidth] wide. On the left the words and,
+  /// under them, the three pictures; on the right the card, [_deskCardWidth] wide. A short window scrolls.
+  Widget _deskGate(BuildContext context) {
+    return GlassSchemeScope(
+      scheme: GlassScheme.light,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(gradient: AppGate.background),
+        child: Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.s40, vertical: AppSpace.s56),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: _deskWidth),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              ExcludeSemantics(
+                                child: Text('LANDER COMMUNITY MARKETPLACE', style: _kicker),
+                              ),
+                              Semantics(
+                                header: true,
+                                label: 'LCM',
+                                excludeSemantics: true,
+                                child: Text.rich(
+                                  TextSpan(
+                                    text: 'LCM',
+                                    style: AppType.wordmark,
+                                    children: <InlineSpan>[
+                                      TextSpan(
+                                        text: '.',
+                                        style: AppType.wordmark.copyWith(color: AppColors.brandFlame),
+                                      ),
+                                    ],
+                                  ),
+                                  textScaler: TextScaler.noScaling,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpace.s12),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 360),
+                                child: Text(
+                                  'Buy, sell and find student-run services — inside the Lander community only.',
+                                  style: _lead,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpace.s24),
+                              // The pictures' board at its own size, at the start of the column.
+                              SizedBox.fromSize(
+                                key: const Key('sign-in-pictures'),
+                                size: _PictureStage.board,
+                                child: const _PictureStage(),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: AppSpace.s40),
+                        SizedBox(width: _deskCardWidth, child: _card()),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            // "Is LCM up?": the quiet way to the public status page, top right.
+            Positioned(
+              right: AppSpace.s24,
+              top: AppSpace.s12,
+              child: GateLink(
+                key: const Key('login-status'),
+                label: 'Is LCM up?',
+                onBlue: true,
+                onTap: () => unawaited(context.push(RoutePaths.status)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The laptop's group of words, pictures and card together, and the card alone.
+  static const double _deskWidth = 960;
+  static const double _deskCardWidth = 420;
+
   /// The glass card: the title, the two fields, the error, the button and the links. It shakes sideways when a
-  /// try is refused.
-  Widget _card() {
+  /// try is refused. [scrolls] (the phone's): when the card is given less room than its words need (a short phone
+  /// with the keyboard up, [_GateLayout]), its content scrolls inside it, so the box with the keyboard and then
+  /// "Sign in" can be brought into view. With room enough it is exactly as it was.
+  Widget _card({bool scrolls = false}) {
+    Widget scrolling(Widget content) => scrolls ? SingleChildScrollView(child: content) : content;
     return AnimatedBuilder(
       animation: _shake,
       builder: (BuildContext context, Widget? card) => Transform.translate(
@@ -268,7 +382,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
         child: usesServer
             ? const ServerSignInCard()
             : AutofillGroup(
-                child: Column(
+                child: scrolling(Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
@@ -292,13 +406,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                       key: const Key('login-username'),
                       controller: _username,
                       focus: _usernameFocus,
-                      error: _missing == _Missing.username,
+                      error: _missing.contains(_Missing.username),
                       placeholder: 'Your username',
                       autofill: const <String>[AutofillHints.username],
-                      onChanged: _typed,
+                      onChanged: (_) => _typed(_Missing.username),
                       onSubmitted: _passwordFocus.requestFocus,
                     ),
-                    if (_missing == _Missing.username) ...<Widget>[
+                    if (_missing.contains(_Missing.username)) ...<Widget>[
                       const SizedBox(height: AppSpace.s8),
                       const GateError(
                         'Type your username.',
@@ -312,15 +426,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                       key: const Key('login-password'),
                       controller: _password,
                       focus: _passwordFocus,
-                      error: _missing == _Missing.password || _refused,
+                      error: _missing.contains(_Missing.password) || _refused,
                       placeholder: 'Your password',
                       obscure: true,
                       action: TextInputAction.done,
                       autofill: const <String>[AutofillHints.password],
-                      onChanged: _typed,
+                      onChanged: (_) => _typed(_Missing.password),
                       onSubmitted: _submit,
                     ),
-                    if (_missing == _Missing.password) ...<Widget>[
+                    if (_missing.contains(_Missing.password)) ...<Widget>[
                       const SizedBox(height: AppSpace.s8),
                       const GateError(
                         'Type your password.',
@@ -363,7 +477,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                       ],
                     ),
                   ],
-                ),
+                )),
               ),
       ),
     );
@@ -388,8 +502,45 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   );
 }
 
-/// The two things _GateLayout places.
-enum _GatePart { pictures, card }
+/// The three things _GateLayout places.
+enum _GatePart { words, pictures, card }
+
+/// The three lines of words at the top of the phone's gate.
+enum _Words { kicker, wordmark, lead }
+
+/// Places the words at the top where they have always been: the kicker 96 points down, the wordmark at 118 and the
+/// lead line at 222 (320 wide at most). It is handed the room above the card; a line that would reach below it (a
+/// short phone, or a card made taller by its red lines) is not drawn, rather than shown through the card's glass.
+class _WordsLayout extends MultiChildLayoutDelegate {
+  @override
+  void performLayout(Size size) {
+    void place(_Words id, double left, double top, {double? width, double? inkHeight}) {
+      final Size words = layoutChild(id, BoxConstraints(maxWidth: width ?? size.width - left));
+      final bool fits = top + (inkHeight ?? words.height) <= size.height;
+      // A line that does not fit goes below the room, where the clip around it leaves it unseen.
+      positionChild(id, Offset(left, fits ? top : size.height + 1));
+    }
+
+    place(_Words.kicker, AppSpace.s24, 96);
+    // "LCM." has no letter that reaches below the line it stands on: it fits when that line does.
+    place(_Words.wordmark, AppSpace.s20, 118, inkHeight: _wordmarkBaseline);
+    place(_Words.lead, AppSpace.s24, 222, width: 320);
+  }
+
+  /// How far down the wordmark's line the letters stand.
+  static final double _wordmarkBaseline = () {
+    final TextPainter painter = TextPainter(
+      text: const TextSpan(text: 'LCM.', style: AppType.wordmark),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final double baseline = painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+    painter.dispose();
+    return baseline;
+  }();
+
+  @override
+  bool shouldRelayout(_WordsLayout oldDelegate) => false;
+}
 
 /// Places the card and the pictures. A "layout delegate" is a small class that is handed the screen's size and
 /// decides where each child goes; this one needs the card's height before it can place the pictures, which is
@@ -399,6 +550,8 @@ class _GateLayout extends MultiChildLayoutDelegate {
     required this.cardBottom,
     required this.restBottom,
     required this.stageTop,
+    required this.highest,
+    required this.keyboardUp,
   });
 
   /// Where the card's bottom edge is now, up from the bottom of the screen (it moves with the keyboard).
@@ -410,18 +563,32 @@ class _GateLayout extends MultiChildLayoutDelegate {
   /// Where the pictures' room starts, from the top of the screen.
   final double stageTop;
 
+  /// The highest the card's top edge goes, from the top of the screen: 8 points under the status bar or the island.
+  /// Riding up with the keyboard it stops there, so its title stays in view.
+  final double highest;
+
+  /// True while the keyboard is up: the card is then given no more than the room between [highest] and its bottom
+  /// edge, and its content scrolls inside it when that is less than it needs (a short phone, 2026-12-17).
+  final bool keyboardUp;
+
   @override
   void performLayout(Size size) {
     final double width = size.width - 2 * AppSpace.chromeInset;
-    // As tall as its words need (at very large text sizes that can be taller than the screen, as before).
+    // As tall as its words need (at very large text sizes that can be taller than the screen, as before), and with
+    // the keyboard up no taller than the room above it.
     final Size card = layoutChild(
       _GatePart.card,
-      BoxConstraints(minWidth: width, maxWidth: width),
+      BoxConstraints(
+        minWidth: width,
+        maxWidth: width,
+        maxHeight: keyboardUp ? math.max(0, size.height - cardBottom - highest) : double.infinity,
+      ),
     );
-    positionChild(
-      _GatePart.card,
-      Offset(AppSpace.chromeInset, size.height - cardBottom - card.height),
-    );
+    final double cardTop = math.max(highest, size.height - cardBottom - card.height);
+    positionChild(_GatePart.card, Offset(AppSpace.chromeInset, cardTop));
+    // The words get the room above the card, wherever it is now.
+    layoutChild(_GatePart.words, BoxConstraints.tight(Size(size.width, math.max(0, cardTop))));
+    positionChild(_GatePart.words, Offset.zero);
     // The pictures' board is drawn so that its line [_PictureStage.cardLine] meets the top of the card where it
     // RESTS: everything above that line is open room, and only the book reaches below it, behind the card's
     // top edge. The board shrinks (never grows) to fit a narrower phone or a shorter room.
@@ -447,7 +614,9 @@ class _GateLayout extends MultiChildLayoutDelegate {
   bool shouldRelayout(_GateLayout oldDelegate) =>
       oldDelegate.cardBottom != cardBottom ||
       oldDelegate.restBottom != restBottom ||
-      oldDelegate.stageTop != stageTop;
+      oldDelegate.stageTop != stageTop ||
+      oldDelegate.highest != highest ||
+      oldDelegate.keyboardUp != keyboardUp;
 }
 
 /// The three drifting pictures, arranged on a board 440 x 320 and shrunk to fit when the room is smaller (a short

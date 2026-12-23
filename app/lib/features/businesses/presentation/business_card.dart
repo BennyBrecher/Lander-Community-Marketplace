@@ -3,6 +3,11 @@
 // no outline, and never glass (design spec 3.4: "anything on the board is paper").
 //
 // Sizes come from board_layout.dart, which also decides each card's tilt and paper; this file only draws.
+//
+// In the students' laptop frame a card that opens something answers the mouse ([_AnswersTheMouse]): the pointing
+// hand, and the paper comes a little way off the cork while the mouse is on it.
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,8 +15,8 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/corkboard/cork_painters.dart';
 import '../../../core/widgets/corkboard/paper_sheet.dart';
 import '../../../core/widgets/rating_line.dart';
+import '../../../core/widgets/student_desk.dart';
 import '../../../core/widgets/whole_word_text.dart';
-import '../../auth/data/ratings.dart';
 import '../data/business.dart';
 import '../data/business_category_icons.dart';
 import '../data/service_ratings_providers.dart';
@@ -29,9 +34,18 @@ String ownerLine(Business b) {
   return year == null ? b.ownerName : "${b.ownerName} · '${year % 100}";
 }
 
+/// A service's rating as a card on the board writes it. On a phone the cards are narrow (a card's line is 98 to 130
+/// points wide on an iPhone, the TOP RATED line about 100 on the narrowest), so both kinds of card use the short
+/// words, "4.7 · 3 ratings"; in the students' laptop frame, where the cards are as they were, the sentence the rest
+/// of the app uses, "4.7 from 3 students". Below the rule's number of ratings both say "2 ratings". A screen
+/// reader hears the whole sentence either way (the card's own label).
+String boardRatingWords(BuildContext context, ShownServiceRating rating) =>
+    StudentDesk.of(context) ? rating.words : rating.cardWords;
+
 /// A business card pinned to the board: emblem, name, what they do, a dotted rule, the price, the hours, the
-/// service's own rating once students have rated it (rules approved 2026-12-14), and who runs it. The top 28 points
-/// are the clear band (no words), where its one pin and its strings live.
+/// service's own rating once students have rated it (rules approved 2026-12-14; its average only once there are
+/// enough ratings, ShownServiceRating), and who runs it. The top 28 points are the clear band (no words), where its
+/// one pin and its strings live.
 ///
 /// THE CARD IS AS TALL AS ITS WORDS. [heightFor] measures them before the board is laid out, and the board
 /// (board_layout.dart) makes the card that tall, never less than the smallest card size. So a description or
@@ -63,7 +77,7 @@ class BusinessPaperCard extends StatelessWidget {
     Business b, {
     required double cardWidth,
     required BuildContext context,
-    RatingSummary? rating,
+    ShownServiceRating? rating,
   }) {
     final double width = cardWidth - 2 * sidePadding;
     final TextScaler scaler = MediaQuery.textScalerOf(context);
@@ -88,7 +102,9 @@ class BusinessPaperCard extends StatelessWidget {
         tall(b.description, AppType.footnote, descriptionMaxLines) +
         tall(b.priceNote, priceStyle, priceMaxLines) +
         tall(b.hours, AppType.caption, hoursMaxLines) +
-        tall(ownerLine(b), AppType.caption, 1) +
+        // The owner's line is drawn in a box of this height, which at a text size between the steps (115 %) is a little
+        // more than the words measure (0.4 of a point too much for the card, 2026-12-21).
+        math.max(tall(ownerLine(b), AppType.caption, 1), _lines(AppType.caption, 1, scaler.scale(1))) +
         (rating == null ? 0 : ratingLineGap + _lines(AppType.caption, 1, scaler.scale(1)));
     // Rounded up to a whole point, so a fraction of a point can never leave the last line without room.
     return (BoardMetrics.cardFixedHeight + words).ceilToDouble();
@@ -103,8 +119,9 @@ class BusinessPaperCard extends StatelessWidget {
 
   final VoidCallback onTap;
 
-  /// The service's own rating, or null while nobody rated it (the card then shows no rating line).
-  final RatingSummary? rating;
+  /// The service's own rating as students see it ("4.6 · 5 ratings" on a phone, [boardRatingWords]; "2 ratings"
+  /// while too few to show an average), or null while nobody rated it (the card then shows no rating line).
+  final ShownServiceRating? rating;
 
   /// The room above the rating line.
   static const double ratingLineGap = AppSpace.s4;
@@ -113,7 +130,7 @@ class BusinessPaperCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final Business b = card.business;
     final double s = MediaQuery.textScalerOf(context).scale(1);
-    final RatingSummary? rating = this.rating;
+    final ShownServiceRating? rating = this.rating;
     return Positioned.fromRect(
       rect: card.rect,
       child: RepaintBoundary(
@@ -121,48 +138,51 @@ class BusinessPaperCard extends StatelessWidget {
           button: true,
           label: '${businessSentence(b)}${rating == null ? '' : ' ${rating.spoken}.'}${pinned ? ' Bookmarked.' : ''}',
           excludeSemantics: true,
-          child: PaperSheet(
-            key: Key('business-${b.id}'),
-            colour: paperColour(card.paper),
+          child: _AnswersTheMouse(
             tilt: card.tilt,
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(sidePadding, BoardMetrics.clearBand, sidePadding, sidePadding),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  CategoryEmblem(category: b.category, size: 32, iconSize: 18),
-                  const SizedBox(height: AppSpace.s8),
-                  WholeWordText(b.name, style: nameStyle, maxLines: nameMaxLines),
-                  const SizedBox(height: AppSpace.s4),
-                  // Every line the description needs: the card was made tall enough for them (heightFor).
-                  WholeWordText(b.description, style: AppType.footnote, maxLines: descriptionMaxLines),
-                  const SizedBox(height: AppSpace.s8 + AppSpace.s2),
-                  const DottedRule(),
-                  const SizedBox(height: AppSpace.s8 + AppSpace.s2),
-                  WholeWordText(b.priceNote, style: priceStyle, maxLines: priceMaxLines),
-                  const SizedBox(height: AppSpace.s2),
-                  WholeWordText(b.hours, style: AppType.caption, maxLines: hoursMaxLines),
-                  if (rating != null) ...<Widget>[
-                    const SizedBox(height: ratingLineGap),
+            child: PaperSheet(
+              key: Key('business-${b.id}'),
+              colour: paperColour(card.paper),
+              tilt: card.tilt,
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(sidePadding, BoardMetrics.clearBand, sidePadding, sidePadding),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    CategoryEmblem(category: b.category, size: 32, iconSize: 18),
+                    const SizedBox(height: AppSpace.s8),
+                    WholeWordText(b.name, style: nameStyle, maxLines: nameMaxLines),
+                    const SizedBox(height: AppSpace.s4),
+                    // Every line the description needs: the card was made tall enough for them (heightFor).
+                    WholeWordText(b.description, style: AppType.footnote, maxLines: descriptionMaxLines),
+                    const SizedBox(height: AppSpace.s8 + AppSpace.s2),
+                    const DottedRule(),
+                    const SizedBox(height: AppSpace.s8 + AppSpace.s2),
+                    WholeWordText(b.priceNote, style: priceStyle, maxLines: priceMaxLines),
+                    const SizedBox(height: AppSpace.s2),
+                    WholeWordText(b.hours, style: AppType.caption, maxLines: hoursMaxLines),
+                    if (rating != null) ...<Widget>[
+                      const SizedBox(height: ratingLineGap),
+                      SizedBox(
+                        height: _lines(AppType.caption, 1, s),
+                        child: RatingLine(
+                          key: Key('business-rating-${b.id}'),
+                          words: boardRatingWords(context, rating),
+                          spoken: rating.spoken,
+                          style: AppType.caption,
+                        ),
+                      ),
+                    ],
+                    // The owner's name sits at the bottom, at least 10 below the hours.
+                    const SizedBox(height: AppSpace.s8 + AppSpace.s2),
+                    const Spacer(),
                     SizedBox(
                       height: _lines(AppType.caption, 1, s),
-                      child: RatingLine(
-                        key: Key('business-rating-${b.id}'),
-                        words: rating.words,
-                        spoken: rating.spoken,
-                        style: AppType.caption,
-                      ),
+                      child: WholeWordText(ownerLine(b), style: AppType.caption, maxLines: 1),
                     ),
                   ],
-                  // The owner's name sits at the bottom, at least 10 below the hours.
-                  const SizedBox(height: AppSpace.s8 + AppSpace.s2),
-                  const Spacer(),
-                  SizedBox(
-                    height: _lines(AppType.caption, 1, s),
-                    child: WholeWordText(ownerLine(b), style: AppType.caption, maxLines: 1),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -194,17 +214,53 @@ class CategoryEmblem extends StatelessWidget {
 
 /// The wide card at the top of the board: the featured business, landscape, held by one flame pin: the TOP RATED
 /// service (SRS 1.2; rule 8, approved 2026-12-14), and its kicker says so with the service's own rating beside it.
+///
+/// Its price takes a second line when it needs one ([heightFor] tells the board, which makes the card that much
+/// taller): on a narrow phone a long price was cut after "in a…".
 class FeaturedBusinessCard extends ConsumerWidget {
   const FeaturedBusinessCard({required this.featured, required this.onTap, super.key});
 
   final BoardFeatured featured;
   final VoidCallback onTap;
 
+  /// The card's margins at its sides, its emblem, and the gap between the emblem and the words.
+  static const double sidePadding = AppSpace.s20;
+  static const double emblemSize = 48;
+  static const double emblemGap = AppSpace.s12;
+
+  /// The most lines the price takes.
+  static const int priceMaxLines = 2;
+
+  static final TextStyle priceStyle = AppType.subheadStrong.copyWith(color: AppColors.brandBlue);
+
+  /// How many lines [b]'s price takes on a card [cardWidth] wide: one, or two when one is not enough.
+  static int priceLinesFor(Business b, {required double cardWidth, required BuildContext context}) {
+    final TextPainter painter = TextPainter(
+      text: TextSpan(text: b.priceNote, style: DefaultTextStyle.of(context).style.merge(priceStyle)),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: priceMaxLines,
+    )..layout(maxWidth: math.max(0, cardWidth - 2 * sidePadding - emblemSize - emblemGap));
+    final int lines = painter.computeLineMetrics().length;
+    painter.dispose();
+    return lines.clamp(1, priceMaxLines);
+  }
+
+  /// How tall the card for [b] must be when it is [cardWidth] wide: its usual height, and one more line when the
+  /// price needs a second one.
+  static double heightFor(Business b, {required double cardWidth, required BuildContext context}) {
+    final double s = MediaQuery.textScalerOf(context).scale(1);
+    return BoardMetrics.featuredFixedHeight +
+        BoardMetrics.featuredTextHeight * s +
+        _lines(AppType.subheadStrong, priceLinesFor(b, cardWidth: cardWidth, context: context) - 1, s);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final Business b = featured.business;
     final double s = MediaQuery.textScalerOf(context).scale(1);
-    final RatingSummary? rating = ref.watch(serviceRatingSummaryProvider(b.id));
+    final ShownServiceRating? rating = ref.watch(shownServiceRatingProvider(b.id));
+    final int priceLines = priceLinesFor(b, cardWidth: featured.rect.width, context: context);
     return Positioned.fromRect(
       rect: featured.rect,
       child: RepaintBoundary(
@@ -214,78 +270,82 @@ class FeaturedBusinessCard extends ConsumerWidget {
               ? 'Featured. ${businessSentence(b)}'
               : 'Top rated, ${rating.spoken}. ${businessSentence(b)}',
           excludeSemantics: true,
-          child: PaperSheet(
-            key: const Key('business-featured'),
-            colour: AppBoard.paperWhite,
+          child: _AnswersTheMouse(
             tilt: featured.tilt,
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpace.s20, BoardMetrics.clearBand, AppSpace.s20, AppSpace.s16),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  CategoryEmblem(category: b.category, size: 48, iconSize: 26),
-                  const SizedBox(width: AppSpace.s12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        // The kicker's line: "TOP RATED" and the rating, which never grows past the line's height
-                        // (the layout budgets one kicker line), so a long rating is cut with "…", never overflows.
-                        SizedBox(
-                          height: _lines(AppType.kicker, 1, s),
-                          child: Row(
-                            children: <Widget>[
-                              Text(
-                                rating == null ? 'FEATURED' : 'TOP RATED',
-                                style: AppType.kicker.copyWith(color: AppColors.brandBlue),
-                              ),
-                              if (rating != null) ...<Widget>[
-                                const SizedBox(width: AppSpace.s8),
-                                Flexible(
-                                  child: RatingLine(
-                                    key: const Key('featured-rating'),
-                                    words: rating.words,
-                                    spoken: rating.spoken,
-                                    style: AppType.kicker.copyWith(
-                                      color: AppColors.inkSecondary,
-                                      letterSpacing: 0,
-                                      fontWeight: FontWeight.w600,
+            child: PaperSheet(
+              key: const Key('business-featured'),
+              colour: AppBoard.paperWhite,
+              tilt: featured.tilt,
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(sidePadding, BoardMetrics.clearBand, sidePadding, AppSpace.s16),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    CategoryEmblem(category: b.category, size: emblemSize, iconSize: 26),
+                    const SizedBox(width: emblemGap),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          // The kicker's line: "TOP RATED" and the rating, which never grows past the line's height
+                          // (the layout budgets one kicker line), so a long rating is cut with "…", never overflows.
+                          SizedBox(
+                            height: _lines(AppType.kicker, 1, s),
+                            child: Row(
+                              children: <Widget>[
+                                Text(
+                                  rating == null ? 'FEATURED' : 'TOP RATED',
+                                  style: AppType.kicker.copyWith(color: AppColors.brandBlue),
+                                ),
+                                if (rating != null) ...<Widget>[
+                                  const SizedBox(width: AppSpace.s8),
+                                  Flexible(
+                                    child: RatingLine(
+                                      key: const Key('featured-rating'),
+                                      words: boardRatingWords(context, rating),
+                                      spoken: rating.spoken,
+                                      style: AppType.kicker.copyWith(
+                                        color: AppColors.inkSecondary,
+                                        letterSpacing: 0,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
-                                ),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: AppSpace.s4),
-                        SizedBox(
-                          height: _lines(AppType.title3, 1, s),
-                          child: WholeWordText(b.name, style: AppType.title3, maxLines: 1),
-                        ),
-                        const SizedBox(height: AppSpace.s4),
-                        SizedBox(
-                          height: _lines(AppType.footnote, 2, s),
-                          child: WholeWordText(b.description, style: AppType.footnote, maxLines: 2),
-                        ),
-                        const SizedBox(height: AppSpace.s8),
-                        SizedBox(
-                          height: _lines(AppType.subheadStrong, 1, s),
-                          child: WholeWordText(
-                            b.priceNote,
-                            style: AppType.subheadStrong.copyWith(color: AppColors.brandBlue),
-                            maxLines: 1,
+                          const SizedBox(height: AppSpace.s4),
+                          SizedBox(
+                            height: _lines(AppType.title3, 1, s),
+                            child: WholeWordText(b.name, style: AppType.title3, maxLines: 1),
                           ),
-                        ),
-                        const SizedBox(height: AppSpace.s2),
-                        SizedBox(
-                          height: _lines(AppType.caption, 1, s),
-                          child: WholeWordText('${b.hours} · ${ownerLine(b)}', style: AppType.caption, maxLines: 1),
-                        ),
-                      ],
+                          const SizedBox(height: AppSpace.s4),
+                          SizedBox(
+                            height: _lines(AppType.footnote, 2, s),
+                            child: WholeWordText(b.description, style: AppType.footnote, maxLines: 2),
+                          ),
+                          const SizedBox(height: AppSpace.s8),
+                          SizedBox(
+                            height: _lines(AppType.subheadStrong, priceLines, s),
+                            child: WholeWordText(
+                              b.priceNote,
+                              key: const Key('featured-price'),
+                              style: priceStyle,
+                              maxLines: priceLines,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpace.s2),
+                          SizedBox(
+                            height: _lines(AppType.caption, 1, s),
+                            child: WholeWordText('${b.hours} · ${ownerLine(b)}', style: AppType.caption, maxLines: 1),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -451,3 +511,70 @@ class EmptyBoardCard extends StatelessWidget {
 
 /// The height of [n] lines of [style] at text scale [s].
 double _lines(TextStyle style, int n, double s) => style.fontSize! * style.height! * n * s;
+
+/// In the students' laptop frame, a card that opens something answers the mouse: the pointing hand, and while the
+/// mouse is on it the paper comes a little way off the cork (its shadow deepens and it grows by a hair), as a card
+/// lifted by a finger would. On a phone, and for a mouse elsewhere, it is [child] alone. [tilt] is the paper's own
+/// turn, so the deeper shadow lies under it exactly.
+class _AnswersTheMouse extends StatefulWidget {
+  const _AnswersTheMouse({required this.tilt, required this.child});
+
+  final double tilt;
+  final Widget child;
+
+  /// How much larger the paper is drawn under the mouse.
+  static const double lift = 1.015;
+
+  @override
+  State<_AnswersTheMouse> createState() => _AnswersTheMouseState();
+}
+
+class _AnswersTheMouseState extends State<_AnswersTheMouse> {
+  bool _over = false;
+
+  void _set(bool over) {
+    if (mounted && over != _over) setState(() => _over = over);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!StudentDesk.of(context)) return widget.child;
+    final Duration time = MediaQuery.disableAnimationsOf(context) ? Duration.zero : AppMotion.press;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => _set(true),
+      onExit: (_) => _set(false),
+      child: AnimatedScale(
+        scale: _over ? _AnswersTheMouse.lift : 1,
+        duration: time,
+        curve: AppMotion.pressCurve,
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: <Widget>[
+            // A second shadow under the paper's own: the paper further from the cork.
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Transform.rotate(
+                  angle: widget.tilt,
+                  child: AnimatedOpacity(
+                    key: const Key('card-lift-shadow'),
+                    opacity: _over ? 1 : 0,
+                    duration: time,
+                    curve: AppMotion.pressCurve,
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.all(Radius.circular(AppRadius.paper)),
+                        boxShadow: AppShadows.paper,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            widget.child,
+          ],
+        ),
+      ),
+    );
+  }
+}

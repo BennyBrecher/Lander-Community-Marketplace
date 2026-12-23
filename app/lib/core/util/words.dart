@@ -92,3 +92,23 @@ String listInWords(List<String> parts) {
   if (parts.length == 1) return parts.single;
   return '${parts.sublist(0, parts.length - 1).join(', ')} and ${parts.last}';
 }
+
+/// Whether [words] already end a sentence: with ".", "!" or "?" (a closing quote after it allowed).
+bool endsSentence(String words) => RegExp('[.!?]["\u201D\']?\$').hasMatch(words.trimRight());
+
+/// What a screen reader says for a row made of [parts] ("Dana. About the desk lamp. 2 unread"): each part a sentence,
+/// with no "." added after a part that already ends in ".", "!" or "?" (round 4 R14: "Is it still free?." was read).
+/// Empty parts are left out; [closed] ends the last part with "." too, when it has no ending of its own.
+String spokenJoin(Iterable<String> parts, {bool closed = false}) {
+  final StringBuffer out = StringBuffer();
+  String? last;
+  for (final String raw in parts) {
+    final String part = raw.trim();
+    if (part.isEmpty) continue;
+    if (last != null) out.write(endsSentence(last) ? ' ' : '. ');
+    out.write(part);
+    last = part;
+  }
+  if (closed && last != null && !endsSentence(last)) out.write('.');
+  return out.toString();
+}

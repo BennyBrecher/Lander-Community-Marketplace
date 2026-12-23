@@ -1,0 +1,13 @@
+# One of the caller's bookmarks with the card it points at: listing for a listing bookmark, service for a service
+# bookmark (the other is null).
+class: BookmarkEntry
+fields:
+  kind: BookmarkTargetKind
+  targetId: int
+  bookmarkedAt: DateTime
+  # False when the listing or service was taken down but is still kept: the app says "no longer available".
+  available: bool
+  # When a taken-down target is deleted for good (and its bookmark with it); null while it is available.
+  deleteAfter: DateTime?
+  listing: ListingCard?
+  service: ServiceCard?

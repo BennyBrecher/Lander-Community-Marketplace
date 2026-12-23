@@ -55,7 +55,15 @@ admin:
   - setSetting:
   - resetSetting:
   - listAuditLog:
+bookmarks:
+  - setBookmark:
+  - getMyBookmarkIds:
+  - listMyBookmarks:
 business:
+  - searchServices:
+  - getService:
+  - submitService:
+  - updateMyService:
   - getMyBusiness:
   - getMyBusinessHistory:
   - delistMyService:

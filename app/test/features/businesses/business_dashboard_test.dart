@@ -186,7 +186,11 @@ void main() {
       await tester.scrollUntilVisible(row, 200, scrollable: find.byType(Scrollable).last);
       await tester.pumpAndSettle();
       expect(find.descendant(of: row, matching: find.text('Business dashboard')), findsOneWidget);
-      expect(wordsOf(tester, 'account-business-dashboard-summary'), '4 services. 2 chats waiting for your reply.');
+      // The count is of the rows listed under it (p04, unlisted, is counted apart: it is only on the dashboard).
+      expect(
+        wordsOf(tester, 'account-business-dashboard-summary'),
+        '3 services, and 1 unlisted. 2 chats waiting for your reply.',
+      );
       // The first row of the panel: above Create Service and above the services themselves.
       final double at = tester.getTopLeft(row).dy;
       expect(at, lessThan(tester.getTopLeft(keyed('account-create-service')).dy));
@@ -227,7 +231,7 @@ void main() {
       expect(keyed('account-services'), findsOneWidget);
       expect(keyed('account-business-dashboard'), findsNothing);
 
-      expect(containerOf(tester).read(serviceWritesProvider).create(_newService).succeeded, isTrue);
+      expect((await containerOf(tester).read(serviceWritesProvider).create(_newService)).succeeded, isTrue);
       await tester.pumpAndSettle();
       expect(keyed('account-business-dashboard'), findsOneWidget);
       expect(wordsOf(tester, 'account-business-dashboard-summary'), '1 service. No chats waiting for your reply.');
@@ -398,7 +402,7 @@ void main() {
       for (final String button in <String>['open', 'edit', 'delete']) {
         expect(keyed('biz-service-$button-p01'), findsOneWidget, reason: button);
       }
-      expect(tester.widget<DashAction>(keyed('biz-service-delete-p01')).label, 'Delete…');
+      expect(tester.widget<DashAction>(keyed('biz-service-delete-p01')).label, 'Unlist…');
 
       // Unlisted: since when, how many days are left, and no button that would bring it back.
       expect(chipOf(tester, 'biz-service-status-p04'), 'Unlisted');
@@ -438,21 +442,22 @@ void main() {
       expect(find.text('New service'), findsOneWidget);
     });
 
-    testOnPhone('Delete says plainly what it does; Keep it changes nothing; Confirm unlists it, and Account, the '
-        'Service Hub and the dashboard agree', (WidgetTester tester) async {
+    testOnPhone('Unlist says plainly what it does; Keep it changes nothing; the Unlist button unlists it, and Account, '
+        'the Service Hub and the dashboard agree', (WidgetTester tester) async {
       await openBusinessPhone(tester);
       await openBizSection(tester, BizSection.services);
       await scrollAndTap(tester, 'biz-service-delete-p01');
-      expect(find.text('Delete Dorm Room Haircuts?'), findsOneWidget);
+      expect(find.text('Unlist Dorm Room Haircuts?'), findsOneWidget);
       expect(
         find.text(
-          'It goes Unlisted now: off the Service Hub and out of search. Students who bookmarked it can still open it '
-          'for 30 more days. After that it is deleted for good. You cannot put it back.',
+          'It comes off the Service Hub and out of search now. Students who bookmarked it can still open it for 30 '
+          'more days. After that it is deleted for good. You cannot put it\u00A0back.',
         ),
         findsOneWidget,
       );
+      expect(find.descendant(of: keyed('service-delete-confirm'), matching: find.text('Unlist')), findsOneWidget);
       await tapInSheet(tester, 'service-delete-cancel');
-      expect(find.text('Delete Dorm Room Haircuts?'), findsNothing);
+      expect(find.text('Unlist Dorm Room Haircuts?'), findsNothing);
       expect(chipOf(tester, 'biz-service-status-p01'), 'Available');
 
       await scrollAndTap(tester, 'biz-service-delete-p01');
@@ -487,10 +492,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(keyed('account-business-owner'), findsNothing);
       expect(keyed('account-service-p01'), findsNothing);
-      expect(wordsOf(tester, 'account-business-dashboard-summary'), '4 services. 2 chats waiting for your reply.');
+      expect(
+        wordsOf(tester, 'account-business-dashboard-summary'),
+        '2 services, and 2 unlisted. 2 chats waiting for your reply.',
+      );
     });
 
-    testOnPhone('a Delete that does not get through says why and offers Try again; nothing changed', (
+    testOnPhone('an Unlist that does not get through says why and offers Try again; nothing changed', (
       WidgetTester tester,
     ) async {
       await openBusinessPhone(tester);
@@ -991,7 +999,7 @@ void main() {
       expect(tester.widget<ConversationScreen>(find.byType(ConversationScreen)).conversationId, 'chat-demo-3');
     });
 
-    testOnDesktop('Services: a panel for each with the same facts and buttons as the phone; Delete is a dialog with '
+    testOnDesktop('Services: a panel for each with the same facts and buttons as the phone; Unlist is a dialog with '
         'its two buttons side by side, and unlists it', (WidgetTester tester) async {
       await openBusinessDesktop(tester);
       await goBiz(tester, BizSection.services);
@@ -1010,18 +1018,18 @@ void main() {
       expect(keyed('biz-service-no-figures-p03'), findsOneWidget);
 
       await click(tester, 'biz-service-delete-p01');
-      expect(find.text('Delete Dorm Room Haircuts?'), findsOneWidget);
-      expect(find.text(deleteServiceWords(30)), findsOneWidget);
+      expect(find.text('Unlist Dorm Room Haircuts?'), findsOneWidget);
+      expect(find.text(unlistServiceWords(BusinessStatus.available, 30)), findsOneWidget);
       // A dialog in the middle of the window, not a sheet from its bottom edge: two buttons a keyboard can reach.
       final DeskButton confirm = tester.widget<DeskButton>(find.byKey(const Key('service-delete-confirm')));
       final DeskButton keep = tester.widget<DeskButton>(find.byKey(const Key('service-delete-cancel')));
-      expect(<String>[keep.label, confirm.label], <String>['Keep it', 'Confirm']);
+      expect(<String>[keep.label, confirm.label], <String>['Keep it', 'Unlist']);
       expect(confirm.kind, DeskButtonKind.filled);
       expect(
         tester.getTopLeft(find.byKey(const Key('service-delete-cancel'))).dx,
         lessThan(tester.getTopLeft(find.byKey(const Key('service-delete-confirm'))).dx),
       );
-      final Rect dialog = tester.getRect(find.text('Delete Dorm Room Haircuts?'));
+      final Rect dialog = tester.getRect(find.text('Unlist Dorm Room Haircuts?'));
       expect(dialog.center.dy, lessThan(laptopWindow.height * 0.6), reason: 'in the middle, not at the foot');
 
       await tester.tap(find.byKey(const Key('service-delete-cancel')));

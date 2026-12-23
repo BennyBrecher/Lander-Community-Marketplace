@@ -20,14 +20,14 @@ void main() {
     expect(find.byType(LcmGlassTabBar), findsNothing);
   });
 
-  testOnPhone('signed in: five tabs in the order Services, Bounties, Home, Chats, Bookmarks, with Home selected', (
+  testOnPhone('signed in: five tabs in the order Services, Looking For, Home, Chats, Bookmarks, with Home selected', (
     WidgetTester tester,
   ) async {
     await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     final LcmGlassTabBar bar = tester.widget<LcmGlassTabBar>(find.byType(LcmGlassTabBar));
     expect(
       <String>[for (final LcmTab t in bar.tabs) t.label],
-      <String>['Services', 'Bounties', 'Home', 'Chats', 'Bookmarks'],
+      <String>['Services', 'Looking For', 'Home', 'Chats', 'Bookmarks'],
     );
     expect(bar.selectedIndex, 2);
     expect(titlePill('Home'), findsOneWidget);
@@ -46,7 +46,7 @@ void main() {
     expect(find.byKey(const Key('business-b01')), findsOneWidget);
     // Bounties is the Bounty Board: on the board's blue wall, the Looking For notes of the student's college and the
     // card that posts one (slice 5; until then an empty board, and this test said so).
-    await tester.tap(tab('Bounties'));
+    await tester.tap(tab('Looking For'));
     await tester.pumpAndSettle();
     expect(titlePill('Bounty Board'), findsOneWidget);
     expect(find.byKey(const Key('bounty-board')), findsOneWidget);

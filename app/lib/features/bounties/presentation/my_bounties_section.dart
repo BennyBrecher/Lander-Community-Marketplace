@@ -7,6 +7,16 @@
 // many claims, and the controls that apply. Open: Settle Bounty (once someone has claimed it), Edit, Take down.
 // Settled: who it was settled with and the stars given. Taken down: just that. Built by the Bounty Board and handed to
 // the Account page by the router, so the Account page itself imports no feature's data (it is a "frame").
+//
+// IN THE STUDENTS' LAPTOP FRAME (core/router/student_frame.dart; the Account page's right-hand column) the requests
+// are a TABLE ([_MyBountiesTable]), drawn as the Account page's other boxes are (DeskGroup): "Post what you're
+// looking for" as a button at the end of the section's own heading line, then one row a request: the request (its
+// icon and its title open it), its state as a word, where it stands under the title, and the controls that apply at
+// the row's end on ONE line that never changes shape: Settle Bounty, Edit, and Take down kept apart in red. Settle
+// Bounty is there, greyed, before anyone claims the request, so when the claim arrives nothing moves under the
+// pointer (until 2026-12-15 it was put in above the other two, and a click meant for Take down opened Settle). The
+// same rows, words, keys and actions as the phone's list; "Take down?" is a dialog there. Only in a room too narrow for
+// any table (and on a phone) is it the list.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -17,8 +27,12 @@ import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/badge.dart';
 import '../../../core/widgets/confirm_sheet.dart';
+import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
+import '../../../core/widgets/dashboard/dashboard_layout.dart';
+import '../../../core/widgets/desk_group_table.dart';
 import '../../../core/widgets/grouped_panel.dart';
 import '../../../core/widgets/haptics.dart';
+import '../../../core/widgets/student_desk.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../core/widgets/whole_word_text.dart';
 import '../../auth/data/ratings.dart';
@@ -37,39 +51,225 @@ class MyBountiesSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final List<Bounty> mine = ref.watch(myBountiesProvider);
-    return GroupedPanel(
+    void post() {
+      playHaptic(ref, Haptic.selection);
+      unawaited(context.push(RoutePaths.newBounty));
+    }
+
+    void open(Bounty b) => unawaited(context.push(RoutePaths.bounty(b.id)));
+    void settle(Bounty b) {
+      playHaptic(ref, Haptic.medium);
+      unawaited(context.push(RoutePaths.settleBounty(b.id)));
+    }
+
+    void edit(Bounty b) {
+      playHaptic(ref, Haptic.selection);
+      unawaited(context.push(RoutePaths.editBounty(b.id)));
+    }
+
+    void takeDown(Bounty b) => unawaited(showTakeDownSheet(context, ref, b));
+
+    final Widget list = GroupedPanel(
       key: const Key('account-requests'),
-      label: 'My Looking For posts',
+      label: sectionLabel,
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
       dividers: true,
-      note: 'A request stays up until you settle it or take it down.',
+      note: sectionNote,
       children: <Widget>[
-        _PostRow(
-          onTap: () {
-            playHaptic(ref, Haptic.selection);
-            unawaited(context.push(RoutePaths.newBounty));
-          },
-        ),
+        _PostRow(onTap: post),
         if (mine.isEmpty)
-          const _QuietRow(key: Key('account-no-requests'), text: 'No requests yet. Yours will show here.')
+          const _QuietRow(key: Key('account-no-requests'), text: noRequestsWords)
         else
           for (final Bounty b in mine)
             _MyBountyRow(
               bounty: b,
-              onOpen: () => unawaited(context.push(RoutePaths.bounty(b.id))),
-              onSettle: () {
-                playHaptic(ref, Haptic.medium);
-                unawaited(context.push(RoutePaths.settleBounty(b.id)));
-              },
-              onEdit: () {
-                playHaptic(ref, Haptic.selection);
-                unawaited(context.push(RoutePaths.editBounty(b.id)));
-              },
-              onTakeDown: () => unawaited(showTakeDownSheet(context, ref, b)),
+              onOpen: () => open(b),
+              onSettle: () => settle(b),
+              onEdit: () => edit(b),
+              onTakeDown: () => takeDown(b),
             ),
       ],
     );
+    // A phone, and any page outside the students' laptop frame: the list, as ever.
+    if (!StudentDesk.of(context)) return list;
+    // The laptop: a table when the page gives the section the room for one, the list when it does not.
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints room) => room.maxWidth < tableFrom
+          ? list
+          : _MyBountiesTable(
+              bounties: mine,
+              onPost: post,
+              onOpen: open,
+              onSettle: settle,
+              onEdit: edit,
+              onTakeDown: takeDown,
+            ),
+    );
   }
+
+  /// The section's name, the sentence under it and what it says while the student has no request.
+  static const String sectionLabel = 'My Looking For posts';
+  static const String sectionNote = 'A request stays up until you settle it or take it down.';
+  static const String noRequestsWords = 'No requests yet. Yours will show here.';
+
+  /// The narrowest room the table is drawn in: under it its columns would squeeze each other's words. (The Account
+  /// page's column is about 600 wide in the narrowest laptop window.)
+  static const double tableFrom = 520;
+}
+
+/// The student's requests as a table, in the students' laptop frame. See the top of this file.
+class _MyBountiesTable extends StatelessWidget {
+  const _MyBountiesTable({
+    required this.bounties,
+    required this.onPost,
+    required this.onOpen,
+    required this.onSettle,
+    required this.onEdit,
+    required this.onTakeDown,
+  });
+
+  final List<Bounty> bounties;
+  final VoidCallback onPost;
+  final ValueChanged<Bounty> onOpen;
+  final ValueChanged<Bounty> onSettle;
+  final ValueChanged<Bounty> onEdit;
+  final ValueChanged<Bounty> onTakeDown;
+
+  /// As wide as "Taken down" needs as a status word; and as Settle Bounty, Edit, the upright line and Take down need
+  /// side by side.
+  static const double _stateWidth = 96;
+  static const double _actionsWidth = 300;
+
+  /// The narrowest section that keeps the buttons in a column at the rows' end: the titles keep about 200 points.
+  static const double _actionsUnderBelow = 680;
+
+  static const List<DeskGroupColumn> _columns = <DeskGroupColumn>[
+    DeskGroupColumn('Request'),
+    DeskGroupColumn('State', width: _stateWidth),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    // The Account page's own group: its name above its box in small capitals, with what the section is for at the
+    // line's end; the box set in as far as every box of the page is; the quiet sentence under it.
+    return LayoutBuilder(builder: (BuildContext context, BoxConstraints room) => _table(room.maxWidth));
+  }
+
+  /// The table in a section [width] wide. Where the buttons' column would squeeze the titles ([_actionsUnderBelow]),
+  /// the buttons go on a line of their own under each request's words instead: the same line on every row, claim or
+  /// not.
+  Widget _table(double width) {
+    final bool below = width < _actionsUnderBelow;
+    final double actionsWidth = below ? 0 : _actionsWidth;
+    return DeskGroup(
+      key: const Key('account-requests'),
+      label: MyBountiesSection.sectionLabel,
+      trailing: DeskButton(
+        key: const Key('account-post-request'),
+        label: "Post what you're looking for",
+        icon: AppIcons.postRequest,
+        onTap: onPost,
+      ),
+      note: MyBountiesSection.sectionNote,
+      dividerInset: 0,
+      children: <Widget>[
+        if (bounties.isEmpty)
+          const DeskGroupRow(
+            minHeight: AppDesk.tableRow,
+            child: Text(
+              MyBountiesSection.noRequestsWords,
+              key: Key('account-no-requests'),
+              style: AppType.footnote,
+            ),
+          )
+        else ...<Widget>[
+          DeskGroupTableHead(
+            key: const Key('account-requests-head'),
+            columns: _columns,
+            actionsWidth: actionsWidth,
+          ),
+          for (final Bounty b in bounties)
+            DeskGroupTableRow(
+              key: Key('account-request-${b.id}'),
+              columns: _columns,
+              actionsWidth: actionsWidth,
+              cells: <Widget>[
+                DeskGroupNameCell(
+                  key: Key('account-request-open-${b.id}'),
+                  picture: DecoratedBox(
+                    decoration: const ShapeDecoration(color: AppColors.emblemFill, shape: CircleBorder()),
+                    child: Icon(bountyKindIcon(b.kind), size: 18, color: AppColors.brandBlue),
+                  ),
+                  name: b.title,
+                  spoken: '${b.title}, ${b.kind.label}, ${b.status.label}. ${_MyBountyRow.explain(b)}',
+                  onOpen: () => onOpen(b),
+                ),
+                LcmBadge(
+                  key: Key('account-request-status-${b.id}'),
+                  label: b.status.label,
+                  tone: bountyStatusTone(b.status),
+                ),
+              ],
+              // Under the title, across the columns: where the request stands.
+              underInset: DeskGroupNameCell.inset,
+              under: <Widget>[
+                Text(_MyBountyRow.explain(b), style: AppType.footnote),
+                if (below && _actions(b) != null)
+                  Padding(padding: const EdgeInsets.only(top: AppSpace.s8), child: _actions(b)),
+              ],
+              // The controls that apply (SRS 4.1.4): none once it is settled or taken down. One line, the same with
+              // or without a claim: Settle Bounty, Edit and (kept apart, in red) Take down.
+              actions: below ? null : _actions(b),
+            ),
+        ],
+      ],
+    );
+  }
+
+  /// The controls that apply to [b] (SRS 4.1.4), or null for none. One line, the same with or without a claim:
+  /// Settle Bounty, Edit and (kept apart, in red) Take down.
+  Widget? _actions(Bounty b) => !b.isOpen
+      ? null
+      : Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            // Always in its place, greyed until someone claims the request: the row's buttons never move
+            // under the pointer when a claim arrives.
+            DeskButton(
+              key: Key('account-request-settle-${b.id}'),
+              label: 'Settle Bounty',
+              semantics: b.claims.isNotEmpty
+                  ? 'Settle Bounty: ${b.title}'
+                  : 'Settle Bounty: ${b.title}. Opens once someone claims it',
+              tooltip: b.claims.isNotEmpty ? null : 'Opens once someone claims it',
+              icon: AppIcons.settle,
+              height: AppDesk.rowControl,
+              onTap: b.claims.isNotEmpty ? () => onSettle(b) : null,
+            ),
+            const SizedBox(width: AppSpace.s8),
+            Flexible(
+              child: DeskRowActions(
+                soft: <Widget>[
+                  DeskButton(
+                    key: Key('account-request-edit-${b.id}'),
+                    label: 'Edit',
+                    semantics: 'Edit ${b.title}',
+                    height: AppDesk.rowControl,
+                    onTap: () => onEdit(b),
+                  ),
+                ],
+                danger: DeskButton(
+                  key: Key('account-request-take-down-${b.id}'),
+                  label: 'Take down',
+                  semantics: 'Take down ${b.title}',
+                  colour: AppColors.danger,
+                  height: AppDesk.rowControl,
+                  onTap: () => onTakeDown(b),
+                ),
+              ),
+            ),
+          ],
+        );
 }
 
 /// Asks once more before taking [b] down, and takes it down on Confirm. Completes with true once it is down.
@@ -84,6 +284,8 @@ Future<bool> showTakeDownSheet(BuildContext context, WidgetRef ref, Bounty b) as
     onConfirm: () => ref.read(bountyWritesProvider).takeDown(b.id),
     confirmKey: const Key('bounty-take-down-confirm'),
     cancelKey: const Key('bounty-take-down-cancel'),
+    // In a laptop-width window: a dialog in the middle of it.
+    asDialog: isDesktopWidth(context),
   );
   if (down && context.mounted) {
     showLcmToast(context, message: 'Taken down. It is off the Bounty Board.', bottomGap: toastGapWithoutTabBar);

@@ -13,6 +13,7 @@ import 'package:lcm/core/router/app_router.dart';
 import 'package:lcm/core/router/route_paths.dart';
 import 'package:lcm/core/theme/app_tokens.dart';
 import 'package:lcm/core/util/words.dart';
+import 'package:lcm/core/widgets/corkboard/board_desk.dart';
 import 'package:lcm/core/widgets/dashboard/dashboard_desktop_parts.dart';
 import 'package:lcm/core/widgets/dashboard/dashboard_layout.dart';
 import 'package:lcm/core/widgets/main_button.dart';
@@ -307,10 +308,18 @@ void main() {
       // The ratings keep to a reading width on the wide paper.
       expect(tester.getSize(keyed('flyer-ratings')).width, lessThanOrEqualTo(AppDesk.readingWidth));
       expect(tester.getSize(keyed('flyer-paper')).width, greaterThan(AppDesk.readingWidth));
-      // "Rate this service" is as wide as its words, not the paper's width like Message.
+      // "Rate this service" is as wide as its words, not as wide as the column it sits in. (It was measured against
+      // the Message button while that ran the paper's whole width. In the students' laptop frame Message is on the
+      // sheet beside the flyer, as wide as its own words, so the column the button sits in is the yardstick now: the
+      // ratings' own, which is as wide as the flyer's words.)
       expect(
         tester.getSize(keyed('flyer-rate')).width,
-        lessThan(tester.getSize(keyed('flyer-message-button')).width / 2),
+        lessThan(tester.getSize(keyed('flyer-ratings')).width / 2),
+      );
+      // Message too is as wide as its words, not as wide as the sheet it is on.
+      expect(
+        tester.getSize(keyed('flyer-message-button')).width,
+        lessThan(tester.getSize(keyed('flyer-side')).width - 2 * BoardSidePaper.padding),
       );
       await tapOnPaper(tester, 'flyer-rate');
       expect(find.byType(RateServiceSheet), findsOneWidget);

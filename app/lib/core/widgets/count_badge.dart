@@ -33,8 +33,8 @@ class CountBadge extends StatelessWidget {
           countBadgeText(count),
           maxLines: 1,
           textAlign: TextAlign.center,
-          // 11 points: the smallest text LCM draws (spec 2.5); the badge sits inside chrome, which stops text
-          // growing at 130 %.
+          // 11 points: the smallest text LCM draws (spec 2.5). On an icon the badge stops growing at 130 %
+          // ([BadgedIcon]); in a line of words (a chat's row) it grows with them.
           style: AppType.tabLabel.copyWith(color: AppColors.white, fontWeight: FontWeight.w700, height: 1),
         ),
       ),
@@ -44,6 +44,11 @@ class CountBadge extends StatelessWidget {
 
 /// [icon] with a [CountBadge] on its top right corner. The badge hangs over the corner without taking room, so
 /// the icon stays exactly where it was.
+///
+/// An icon does not grow with the phone's text size, so the badge on it stops growing where chrome's words do, at
+/// 130 %: its corner stays where it is and a single digit keeps the badge's 18 points. (The tab bar and the laptop's
+/// rail already held their badges to that; the bell did not, and at the iPhone's largest text sizes its badge grew to
+/// about 34 points and covered the bell.)
 class BadgedIcon extends StatelessWidget {
   const BadgedIcon({required this.icon, required this.count, super.key});
 
@@ -57,7 +62,14 @@ class BadgedIcon extends StatelessWidget {
       clipBehavior: Clip.none,
       children: <Widget>[
         icon,
-        Positioned(top: -AppSpace.s4, right: -AppSpace.s8, child: CountBadge(count: count)),
+        Positioned(
+          top: -AppSpace.s4,
+          right: -AppSpace.s8,
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: AppType.chromeMaxTextScale,
+            child: CountBadge(count: count),
+          ),
+        ),
       ],
     );
   }
