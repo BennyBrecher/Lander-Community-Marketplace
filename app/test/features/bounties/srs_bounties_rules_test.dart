@@ -23,6 +23,7 @@ import 'package:lcm/features/bounties/data/bounty_chat.dart';
 import 'package:lcm/features/bounties/data/bounty_draft.dart';
 import 'package:lcm/features/bounties/data/bounty_suggestions.dart';
 import 'package:lcm/features/bounties/data/bounty_writes.dart';
+import 'package:lcm/features/bounties/data/match_words.dart';
 import 'package:lcm/features/bounties/data/simulated_claims.dart';
 import 'package:lcm/features/businesses/data/business.dart';
 import 'package:lcm/features/businesses/data/businesses_providers.dart';
@@ -127,7 +128,7 @@ void main() {
     test('every field is required, with one plain sentence each; a budget of \$0 is allowed', () {
       expect(const BountyDraft().problems().keys, BountyField.values);
       expect(const BountyDraft().missingSentence(),
-          "Still needed: what you need, item or service, details and the most you'd pay.");
+          "Still needed: what you need, item, service or meal, details and the most you'd pay.");
       expect(fridge.problems(), isEmpty);
       expect(fridge.copyWith(budget: '0').problems(), isEmpty);
       expect(fridge.copyWith(budget: '10000').problems()[BountyField.budget], r'Keep it under $10000.');
@@ -140,14 +141,27 @@ void main() {
 
   group('the suggestions (SRS 2.2: the top 5 items and services already on LCM)', () {
     test('the words: small letters, little words dropped, plurals made singular, each once', () {
-      expect(suggestionWords('Looking for a CALCULUS textbooks for the Calculus class'),
+      expect(titleWords('Looking for a CALCULUS textbooks for the Calculus class'),
           <String>['calculus', 'textbook', 'class']);
-      expect(suggestionWords('I need someone to help'), isEmpty);
+      expect(titleWords('I need someone to help'), isEmpty);
     });
 
-    test('never more than five; the two kinds take turns, the kind asked for first, so neither hides the other', () {
-      List<MatchSuggestion> many(String prefix, int count) => <MatchSuggestion>[
-            for (int i = 0; i < count; i++) (id: '$prefix$i', title: '$prefix$i', detail: '', route: '/x', score: 100),
+    // (2026-12-17: the list is now BEST FIRST whatever the kind, as the server's is; the two kinds take turns only
+    // among equal matches. Before, they took turns down the whole list. The first half of this test, where every
+    // match is equal, reads as it did; the second half is the new order.)
+    test('never more than five; best first; among equal matches the two kinds take turns, the kind asked for first, '
+        'so neither hides the other', () {
+      List<MatchSuggestion> many(String prefix, int count, {int score = 100}) => <MatchSuggestion>[
+            for (int i = 0; i < count; i++)
+              (
+                id: '$prefix$i',
+                title: '$prefix$i',
+                detail: '',
+                route: '/x',
+                score: score,
+                ownerId: 'o$i',
+                ownerName: 'Owner $i',
+              ),
           ];
       final List<KindedSuggestion> top =
           topSuggestions(items: many('i', 6), services: many('s', 6), kind: BountyKind.service);
@@ -158,24 +172,44 @@ void main() {
       expect(itemsOnly.map((KindedSuggestion s) => s.kind).toSet(), <BountyKind>{BountyKind.item});
       expect(itemsOnly, hasLength(5));
       expect(topSuggestions(items: many('i', 0), services: many('s', 0), kind: BountyKind.item), isEmpty);
+      // A better match comes first whatever its kind: a service was asked for, and the two items that hold every
+      // word still come before the services that hold two words of three.
+      final List<KindedSuggestion> mixed = topSuggestions(
+        items: <MatchSuggestion>[...many('i', 2), ...many('j', 1, score: 60)],
+        services: <MatchSuggestion>[...many('s', 2, score: 67), ...many('t', 2, score: 60)],
+        kind: BountyKind.service,
+      );
+      expect(mixed.map((KindedSuggestion s) => s.match.id), <String>['i0', 'i1', 's0', 's1', 't0']);
+      expect(mixed.map((KindedSuggestion s) => s.match.score), <int>[100, 100, 67, 67, 60]);
     });
 
-    testRules('a request for a calculus textbook finds the calculus textbook (an item) and Calc Clinic (a service), '
-        'only things the student can browse', (WidgetTester tester, ProviderContainer c) async {
-      final List<String> words = suggestionWords('Calculus textbook for MAT 201');
+    // The strict rule (2026-12-17): a thing is suggested when its TITLE holds most of the request title's words. This
+    // test used to pin the old rule, where one shared word anywhere was enough, so the textbook request also brought
+    // Calc Clinic (it shares "calculus" and nothing else). The whole rule is tested in matching_rule_test.dart.
+    testRules('a request for a calculus textbook finds the calculus textbook (an item); a request for a calculus '
+        'tutor finds Calc Clinic (a service); only things the student can browse', (
+      WidgetTester tester,
+      ProviderContainer c,
+    ) async {
+      final TitleScore textbook = titleScoreFor('Calculus textbook for MAT 201');
       final List<MatchSuggestion> items =
-          suggestListings(c.read(browsableListingsProvider), words, catalog: c.read(categoryCatalogProvider));
-      final List<MatchSuggestion> services = suggestServices(c.read(browsableBusinessesProvider), words);
+          suggestListings(c.read(browsableListingsProvider), textbook, catalog: c.read(categoryCatalogProvider));
       expect(items.first.title, startsWith('Calculus'));
       expect(items.first.route, '/listing/${items.first.id}');
+      expect(items.first.ownerName, isNotEmpty, reason: 'the sheet can message its seller');
       expect(items.length, lessThanOrEqualTo(5));
-      expect(services.map((MatchSuggestion s) => s.title), contains('Calc Clinic'));
+      expect(suggestServices(c.read(browsableBusinessesProvider), textbook), isEmpty,
+          reason: 'one shared word ("calculus") is not enough');
+      final List<MatchSuggestion> services =
+          suggestServices(c.read(browsableBusinessesProvider), titleScoreFor('Calculus tutor'));
+      expect(services.map((MatchSuggestion s) => s.title), <String>['Calc Clinic']);
       expect(services.first.route, startsWith('/service/'));
+      expect(services.first.ownerId, 'owner-b20');
       // Nothing matching: nothing to suggest, so the request is posted at once.
       expect(
         suggestListings(
           c.read(browsableListingsProvider),
-          suggestionWords('zzzz qqqq'),
+          titleScoreFor('zzzz qqqq'),
           catalog: c.read(categoryCatalogProvider),
         ),
         isEmpty,
@@ -184,7 +218,7 @@ void main() {
       expect(
         suggestListings(
           c.read(browsableListingsProvider),
-          suggestionWords('Sample College hoodie'),
+          titleScoreFor('Sample College hoodie'),
           catalog: c.read(categoryCatalogProvider),
         ),
         isNot(contains(predicate<MatchSuggestion>((MatchSuggestion s) => s.title.contains('Sample College')))),

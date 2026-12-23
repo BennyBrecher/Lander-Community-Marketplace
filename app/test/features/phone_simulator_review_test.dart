@@ -11,7 +11,7 @@ import 'package:lcm/core/glass/lcm_glass.dart';
 import 'package:lcm/core/router/route_paths.dart';
 import 'package:lcm/core/theme/app_tokens.dart';
 import 'package:lcm/core/widgets/form_parts.dart';
-import 'package:lcm/core/widgets/toast.dart';
+import 'package:lcm/features/auth/presentation/login_screen.dart' show signInTaglineLines;
 import 'package:lcm/features/auth/data/demo_sales.dart';
 import 'package:lcm/features/auth/data/people.dart';
 import 'package:lcm/features/bounties/data/bounties_providers.dart';
@@ -21,6 +21,14 @@ import 'package:lcm/features/bounties/data/bounty_writes.dart';
 import 'package:lcm/features/notifications/data/app_notification.dart';
 import 'package:lcm/features/notifications/data/notifications_repository.dart';
 import 'package:lcm/features/settings/data/notification_settings.dart';
+import 'package:lcm/features/listings/meals/data/college_time.dart';
+import 'package:lcm/features/listings/meals/data/meal.dart';
+import 'package:lcm/features/listings/meals/data/meal_words.dart';
+import 'package:lcm/features/listings/meals/data/meals_providers.dart';
+import 'package:lcm/core/demo/demo_simulation.dart';
+import 'package:lcm/features/listings/meals/data/practice_meals.dart';
+import 'package:lcm/features/listings/meals/presentation/meal_pass_screen.dart';
+import 'package:lcm/features/listings/meals/presentation/meal_pass_ticket.dart';
 
 import '../support/dashboard_driver.dart' show dashNow, openAddress, openDeveloperPhone, rowIds;
 import '../support/pump_app.dart';
@@ -68,6 +76,18 @@ Future<void> _tap(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
+/// Noon on Tuesday 15 December 2026 on the college's clock: both meals are still open.
+final DateTime _noon = collegeInstant(2026, 12, 15, 12);
+
+/// Opens LCM on Home at [phone] at noon, glass drawn [mode], and opens "Give my meal".
+Future<void> _openGiveSheet(WidgetTester tester, _Phone phone, {GlassMode mode = GlassMode.frosted}) async {
+  await pumpApp(tester, signedIn: true, now: _noon, clock: () => _noon, mode: mode);
+  await _use(tester, phone);
+  await _tap(tester, 'meals-give'); // "Give, ask or trade", then its first choice (2026-12-20).
+      await _tap(tester, 'meal-action-give');
+  expect(_keyed('give-title'), findsOneWidget);
+}
+
 /// Opens the "Rate `seller`" sheet from the chat about the listing the demo student bought, glass drawn [mode].
 Future<void> _openRateSeller(WidgetTester tester, _Phone phone, {GlassMode mode = GlassMode.frosted}) async {
   await pumpApp(tester, signedIn: true, mode: mode);
@@ -84,20 +104,50 @@ Future<void> _type(WidgetTester tester, String key, String text) async {
   await tester.pumpAndSettle();
 }
 
-/// Opens another student's listing (the TI-84) and presses "Message seller": the message sheet opens.
-Future<void> _toMessageSeller(WidgetTester tester, _Phone phone) async {
-  await pumpApp(tester, signedIn: true, mode: GlassMode.frosted);
+/// Fills a new Looking For request for a graphing calculator and posts it: "Is it already on LCM?" opens with the
+/// TI-84, and "Message seller" on it opens the message sheet.
+Future<void> _toMessageSeller(WidgetTester tester, _Phone phone, {GlassMode mode = GlassMode.frosted}) async {
+  await pumpApp(tester, signedIn: true, mode: mode);
   await _use(tester, phone);
-  await openAddress(tester, RoutePaths.listing('e2'));
-  await _tap(tester, 'detail-message');
+  await openAddress(tester, RoutePaths.newBounty);
+  await _type(tester, 'bounty-title', 'Graphing calculator');
+  await _tap(tester, 'bounty-kind-item');
+  await _type(tester, 'bounty-details', 'For the stats final.');
+  await _type(tester, 'bounty-budget', '40');
+  await _tap(tester, 'bounty-submit');
+  await _tap(tester, 'message-suggestion-item-e2');
   expect(find.text('Message Eitan Roth'), findsOneWidget);
 }
 
 void main() {
   setUpAll(loadRealFontOnPhone);
 
-  group('P7 "Rate <name>" ends one margin under "Cancel", as the confirm sheets do', () {
+  group('P1 "Give my meal" stays where it rests when a meal is picked', () {
     for (final _Phone phone in <_Phone>[_iphone15, _iphoneSE]) {
+      testOnPhone('${phone.name}: tapping Lunch, then Dinner, moves no edge of the sheet', (WidgetTester tester) async {
+        await _openGiveSheet(tester, phone);
+        final Rect before = _panel(tester, 'give-title');
+        for (final String meal in <String>['give-lunch', 'give-dinner']) {
+          await tester.tap(_keyed(meal));
+          await tester.pumpAndSettle();
+          final Rect after = _panel(tester, 'give-title');
+          expect(after.top, closeTo(before.top, 0.5), reason: meal);
+          expect(after.left, closeTo(before.left, 0.5), reason: meal);
+          expect(after.bottom, closeTo(before.bottom, 0.5), reason: meal);
+        }
+        expect(find.descendant(of: _keyed('give-confirm'), matching: find.text('Give my dinner')), findsOneWidget);
+      });
+    }
+  });
+
+  group('P7 "Give my meal" and "Rate <name>" end one margin under "Cancel", as the confirm sheets do', () {
+    for (final _Phone phone in <_Phone>[_iphone15, _iphoneSE]) {
+      testOnPhone('${phone.name}: the give sheet', (WidgetTester tester) async {
+        await _openGiveSheet(tester, phone);
+        final double room = _panel(tester, 'give-title').bottom - tester.getRect(_keyed('give-cancel')).bottom;
+        expect(room, closeTo(24, 1));
+      });
+
       testOnPhone('${phone.name}: the seller rating sheet', (WidgetTester tester) async {
         await _openRateSeller(tester, phone);
         final Rect panel = _panel(tester, 'seller-rate-title');
@@ -175,6 +225,22 @@ void main() {
     });
   });
 
+  group('P12 "Done" after "Message sent" brings no keyboard back', () {
+    for (final GlassMode mode in <GlassMode>[GlassMode.solid, GlassMode.frosted]) {
+      testOnPhone('the Looking For form, ${mode.name}', (WidgetTester tester) async {
+        await _toMessageSeller(tester, _iphone15, mode: mode);
+        await _tap(tester, 'message-send');
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+        expect(find.text('Message sent'), findsOneWidget);
+        await _tap(tester, 'sheet-done');
+        expect(find.text('Message sent'), findsNothing);
+        expect(FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<EditableText>(), isNull);
+        expect(tester.testTextInput.isVisible, isFalse);
+      });
+    }
+  });
+
   group('P6 "Mark all as read" moves no row', () {
     testOnPhone('iPhone 15: titles of every length keep their rows\' tops and heights', (WidgetTester tester) async {
       await pumpApp(tester, signedIn: true);
@@ -209,13 +275,14 @@ void main() {
   });
 
   group('P10 the toast hides the page under it', () {
-    testOnPhone('a toast is drawn on a sheet\'s tint, 95 % or more', (WidgetTester tester) async {
-      await pumpApp(tester, signedIn: true);
-      await _use(tester, _iphone15);
-      showLcmToast(tester.element(_keyed('home-row-history')), message: 'Posted.');
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Posted.'), findsOneWidget);
+    testOnPhone('"Your lunch is up until 4:30 PM." is drawn on a sheet\'s tint, 95 % or more', (
+      WidgetTester tester,
+    ) async {
+      await _openGiveSheet(tester, _iphone15);
+      await tester.tap(_keyed('give-lunch'));
+      await tester.pumpAndSettle();
+      await _tap(tester, 'give-confirm');
+      expect(find.textContaining('Your lunch is up until'), findsOneWidget);
       final LcmGlassSurface toast = tester.widget<LcmGlassSurface>(_keyed('toast'));
       expect(lcmGlassTint(toast.tier, GlassScheme.light).a, greaterThanOrEqualTo(0xF2 / 0xFF));
       expect(lcmGlassTint(toast.tier, GlassScheme.board).a, greaterThanOrEqualTo(0xF2 / 0xFF));
@@ -272,14 +339,14 @@ void main() {
       final double card = tester.getRect(_keyed('sign-in-card')).top;
       for (final String words in <String>[
         'LANDER COMMUNITY MARKETPLACE',
-        'Buy, sell and find student-run services — inside the Lander community only.',
+        signInTaglineLines,
       ]) {
         final Rect shown = drawn(tester, find.text(words));
         expect(shown.isEmpty || shown.bottom <= card + 0.5, isTrue, reason: '"$words" at $at');
       }
-      final Finder mark = find.text('LCM.', findRichText: true);
+      final Finder mark = _keyed('sign-in-wordmark');
       final Rect shown = drawn(tester, mark);
-      expect(shown.isEmpty || shown.top + 0.8 * shown.height <= card, isTrue, reason: '"LCM." at $at');
+      expect(shown.isEmpty || shown.top + 0.8 * shown.height <= card, isTrue, reason: '"LCM" at $at');
     }
 
     Future<void> pressSignInEmpty(WidgetTester tester, _Phone phone) async {
@@ -356,12 +423,12 @@ void main() {
       expect(inCard.position.maxScrollExtent, 0, reason: 'nothing to scroll');
     });
 
-    testOnPhone('P4 iPhone SE: at rest and with both red lines, no word at the top is drawn over the card; "LCM." '
+    testOnPhone('P4 iPhone SE: at rest and with both red lines, no word at the top is drawn over the card; "LCM" '
         'shows at rest', (WidgetTester tester) async {
       await pumpApp(tester);
       await _use(tester, _iphoneSE);
       wordsClearOfCard(tester, 'rest');
-      expect(drawn(tester, find.text('LCM.', findRichText: true)).height, greaterThan(80));
+      expect(drawn(tester, _keyed('sign-in-wordmark')).height, greaterThan(80));
       await tester.tap(_keyed('login-submit'));
       await tester.pumpAndSettle();
       FocusManager.instance.primaryFocus?.unfocus();
@@ -373,8 +440,8 @@ void main() {
       await pumpApp(tester);
       await _use(tester, _iphone15);
       expect(tester.getRect(find.text('LANDER COMMUNITY MARKETPLACE')).top, 96);
-      expect(tester.getRect(find.text('LCM.', findRichText: true)).topLeft, const Offset(20, 118));
-      final Finder lead = find.text('Buy, sell and find student-run services — inside the Lander community only.');
+      expect(tester.getRect(_keyed('sign-in-wordmark')).topLeft, const Offset(20, 118));
+      final Finder lead = find.text(signInTaglineLines);
       expect(tester.getRect(lead).topLeft, const Offset(24, 222));
       expect(drawn(tester, lead), tester.getRect(lead));
       wordsClearOfCard(tester, 'rest');
@@ -424,7 +491,29 @@ void main() {
     });
   });
 
-  group('P15 the developer dashboard on a phone', () {
+  group('P14 the meals row\'s empty line keeps its link in its sentence', () {
+    for (final _Phone phone in <_Phone>[_iphone15, _iphoneSE]) {
+      testOnPhone('${phone.name}: no line of its own for "Post a request.", no gap above it', (
+        WidgetTester tester,
+      ) async {
+        final DateTime nine = collegeInstant(2026, 12, 15, 9);
+        await pumpApp(tester, signedIn: true, now: nine, clock: () => nine);
+        await _use(tester, phone);
+        final Rect line = tester.getRect(_keyed('meals-none'));
+        final List<RenderParagraph> words = <RenderParagraph>[
+          for (final Element e in find.descendant(of: _keyed('meals-none'), matching: find.byType(RichText)).evaluate())
+            e.renderObject! as RenderParagraph,
+        ];
+        expect(words.map((RenderParagraph p) => p.text.toPlainText()).join(),
+            'Nobody is giving a meal right now. Want one? Ask for a meal.');
+        // Two lines of words at most (20 points each), in a thumb's 44-point target.
+        expect(line.height, lessThanOrEqualTo(44));
+        expect(words, hasLength(1), reason: 'one run of words, the link in it');
+      });
+    }
+  });
+
+  group('P15 and P16 the developer dashboard on a phone', () {
     /// The tops of the lines [part] of [paragraph] is drawn on.
     Set<double> linesOf(RenderParagraph paragraph, String part) {
       final String text = paragraph.text.toPlainText();
@@ -457,6 +546,39 @@ void main() {
         expect(date.single, greaterThan(number.single));
       });
 
+      testOnPhone('P16 ${phone.name}: the Matching card\'s column heads stand 12 points apart', (
+        WidgetTester tester,
+      ) async {
+        dashNow = DateTime(2026, 12, 2, 12);
+        await openDeveloperPhone(tester);
+        await _use(tester, phone);
+        await Scrollable.ensureVisible(tester.element(_keyed('dash-matching-head')), alignment: 0.5);
+        await tester.pumpAndSettle();
+        final List<RenderParagraph> heads = <RenderParagraph>[
+          for (final Element e
+              in find.descendant(of: _keyed('dash-matching-head'), matching: find.byType(RichText)).evaluate())
+            e.renderObject! as RenderParagraph,
+        ];
+        // The drawn words of each heading, left to right: "Vectors", "Up to date", "Out of date", "Missing".
+        double left(RenderParagraph p) {
+          final List<TextBox> boxes = p.getBoxesForSelection(
+              TextSelection(baseOffset: 0, extentOffset: p.text.toPlainText().length));
+          return p.localToGlobal(Offset(boxes.map((TextBox b) => b.left).reduce((double a, double b) => a < b ? a : b),
+              0)).dx;
+        }
+
+        double right(RenderParagraph p) {
+          final List<TextBox> boxes = p.getBoxesForSelection(
+              TextSelection(baseOffset: 0, extentOffset: p.text.toPlainText().length));
+          return p.localToGlobal(Offset(boxes.map((TextBox b) => b.right).reduce((double a, double b) => a > b ? a : b),
+              0)).dx;
+        }
+
+        for (int i = 2; i < heads.length; i++) {
+          expect(left(heads[i]) - right(heads[i - 1]), greaterThanOrEqualTo(12 - 0.01),
+              reason: '"${heads[i - 1].text.toPlainText()}" and "${heads[i].text.toPlainText()}"');
+        }
+      });
     }
   });
 
@@ -507,6 +629,44 @@ void main() {
     }
   });
 
+  group('P18 the meal pass on a short phone shows both its buttons at rest', () {
+    /// Claims Meir Danziger's dinner at 6:12 PM on [phone]: the pass opens.
+    Future<void> openPass(WidgetTester tester, _Phone phone) async {
+      final DateTime at = collegeInstant(2026, 12, 15, 18, 12);
+      await pumpApp(tester, signedIn: true, now: at, clock: () => at);
+      await _use(tester, phone);
+      final String dinner = scriptedMealId(const MealDay(2026, 12, 15), 4);
+      await _tap(tester, 'meal-claim-$dinner');
+      expect(find.byType(MealPassScreen), findsOneWidget);
+    }
+
+    testOnPhone('iPhone SE: "Open chat" whole on the screen at rest, "Release this meal" starting on it; the ticket '
+        'as tall as before', (WidgetTester tester) async {
+      await openPass(tester, _iphoneSE);
+      final Rect ticket = tester.getRect(find.byType(MealPassTicket));
+      expect(ticket.height, 521, reason: 'the ticket itself unchanged');
+      expect(ticket.top, greaterThanOrEqualTo(tester.getRect(_keyed('meal-pass-close')).bottom));
+      expect(tester.getRect(_keyed('meal-pass-chat')).bottom, lessThanOrEqualTo(_iphoneSE.size.height));
+      expect(tester.getRect(_keyed('meal-release')).top, lessThan(_iphoneSE.size.height));
+      expect(cutIn(find.byType(MealPassScreen)), isEmpty);
+      // The rest of "Release this meal" is a short scroll away.
+      await tester.ensureVisible(_keyed('meal-release'));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(_keyed('meal-release')).bottom, lessThanOrEqualTo(_iphoneSE.size.height));
+    });
+
+    // Round 5 F1: on every phone the two actions are pinned at the foot, 16 points above the home bar's strip (852 less
+    // 34 less 16 is 802), and the ticket sits in the middle of the room above them (2 points higher than before).
+    testOnPhone('iPhone 15: the ticket stays put, the actions are pinned at the foot', (WidgetTester tester) async {
+      await openPass(tester, _iphone15);
+      expect(tester.getRect(_keyed('meal-pass-close')), const Rect.fromLTRB(329, 61, 377, 109));
+      expect(tester.getRect(find.byType(MealPassTicket)), const Rect.fromLTRB(20, 139, 373, 660));
+      expect(tester.getRect(_keyed('meal-pass-chat')), const Rect.fromLTRB(20, 706, 373, 758));
+      expect(tester.getRect(_keyed('meal-release')).top, 758);
+      expect(tester.getRect(_keyed('meal-release')).bottom, 802);
+    });
+  });
+
   group('P19 the largest text size (iPhone 15)', () {
     /// The iPhone's "extra extra extra large" text: body text 23 points where it is usually 17.
     const double largest = 23 / 17;
@@ -536,6 +696,45 @@ void main() {
           reason: '"$shown" ends after a whole word');
     });
 
+    testOnPhone('b. Home\'s meals row: "Claimed by Chaim W." keeps the name whole', (WidgetTester tester) async {
+      DateTime now = collegeInstant(2026, 12, 15, 12);
+      await pumpApp(tester, signedIn: true, now: now, clock: () => now);
+      await _use(tester, _iphone15);
+      await useLargest(tester);
+      await _tap(tester, 'meals-give'); // "Give, ask or trade", then its first choice (2026-12-20).
+      await _tap(tester, 'meal-action-give');
+      await _tap(tester, 'give-dinner');
+      await _tap(tester, 'give-confirm');
+      now = collegeInstant(2026, 12, 15, 12, 0, 8);
+      await tester.pump(simulatedClaimDelay);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      final MealOffer mine = containerOf(tester).read(mealsTodayProvider)!.myOffers.single;
+      // (Read with ordinary spaces: the initial is held to the first name by a no-break space, 2026-12-21.)
+      final String name = shortName(mine.claimer!.name).replaceAll('\u00A0', ' ');
+      final List<RenderParagraph> lines = <RenderParagraph>[
+        for (final Element e in find.descendant(of: _keyed('meal-stub-${mine.id}'), matching: find.byType(RichText))
+            .evaluate())
+          e.renderObject! as RenderParagraph,
+      ];
+      final RenderParagraph claimed =
+          lines.firstWhere((RenderParagraph p) => p.text.toPlainText().startsWith('Claimed by'));
+      expect(claimed.text.toPlainText().replaceAll('\u00A0', ' '), 'Claimed by $name');
+      expect(claimed.didExceedMaxLines, isFalse, reason: 'nothing cut');
+    });
+
+    testOnPhone('c. the meal pass scrolls to "Release this meal"', (WidgetTester tester) async {
+      final DateTime at = collegeInstant(2026, 12, 15, 18, 12);
+      await pumpApp(tester, signedIn: true, now: at, clock: () => at);
+      await _use(tester, _iphone15);
+      await useLargest(tester);
+      await _tap(tester, 'meal-claim-${scriptedMealId(const MealDay(2026, 12, 15), 4)}');
+      await tester.drag(find.byType(MealPassTicket), const Offset(0, -600));
+      await tester.pumpAndSettle();
+      final Rect release = tester.getRect(_keyed('meal-release'));
+      expect(release.bottom, lessThanOrEqualTo(_iphone15.size.height - _iphone15.bottom));
+    });
   });
 
   group('P20 a service page on a phone (the practice service "Screen Doctor")', () {
@@ -583,4 +782,13 @@ void main() {
     }
   });
 
+  group('P21 the "Give my meal" intro', () {
+    test('reads as approved', () {
+      expect(
+        giveSheetIntro,
+        'The first student to claim it gets it. At its release time an unclaimed meal is free for everyone, so giving '
+        'and claiming both stop then.',
+      );
+    });
+  });
 }

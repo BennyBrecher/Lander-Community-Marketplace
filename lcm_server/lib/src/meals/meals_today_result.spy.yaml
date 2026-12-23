@@ -1,0 +1,32 @@
+# The answer of getMealsToday: the college's day and its meals, what other students are giving, and the caller's
+# own meals.
+class: MealsTodayResult
+fields:
+  outcome: Outcome
+  # The server's clock when it answered, so the app follows it and not the phone's.
+  now: DateTime
+  # The college's day at that moment, as YYYY-MM-DD (New York's calendar).
+  day: String
+  # The meals served that day, lunch before dinner. Empty on a day with none (Saturday).
+  periods: List<MealPeriodView>
+  # Other students' meals that can be claimed right now: unclaimed and not over.
+  offers: List<MealOfferView>
+  # What the caller gave today, in any state.
+  myOffers: List<MealOfferView>
+  # What the caller holds today: claimed, or claimed and now over.
+  myClaims: List<MealOfferView>
+  # Today's menu: the college's switched-on dishes served on this weekday, lunch first, each meal in its order.
+  # Empty for a college with no dishes (then the app shows no dish dropdowns).
+  menu: List<MealDishView>?
+  # Other students' live asks and live (unpaired) trade posts of today.
+  asks: List<MealAskView>?
+  trades: List<MealTradeView>?
+  # The caller's own asks and trade posts of today, in any state.
+  myAsks: List<MealAskView>?
+  myTrades: List<MealTradeView>?
+  # The next meal time still ahead of `now` (the first one, today's included, whose release time has not passed):
+  # its meal and its college day as YYYY-MM-DD. The Looking For form says "No meal is open now. The next one is
+  # Sunday's lunch." when no meal of today is open. Both null when the college's meal table lists no meal in the
+  # coming week.
+  nextMealType: MealType?
+  nextMealDay: String?

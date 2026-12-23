@@ -15,7 +15,8 @@ import 'package:serverpod_client/serverpod_client.dart' as _isc;
 enum ConversationContextKind implements _isc.SerializableModel {
   listing,
   service,
-  looking_for;
+  looking_for,
+  meal;
 
   static ConversationContextKind fromJson(String name) {
     switch (name) {
@@ -25,6 +26,8 @@ enum ConversationContextKind implements _isc.SerializableModel {
         return ConversationContextKind.service;
       case 'looking_for':
         return ConversationContextKind.looking_for;
+      case 'meal':
+        return ConversationContextKind.meal;
       default:
         throw ArgumentError(
           'Value "$name" cannot be converted to "ConversationContextKind"',

@@ -1,0 +1,5 @@
+# The answer of getRequest, updateMyRequest, closeMyRequest and renewMyRequest: the post as it now stands.
+class: RequestResult
+fields:
+  outcome: Outcome
+  request: RequestDetail?

@@ -16,9 +16,10 @@
 // typed stays as it was.
 //
 // THERE IS NO BACKEND YET. The button sends the draft through ListingWrites (listings_providers.dart), the pretend
-// server, which answers with an Outcome. Posted: the listing's own page opens, and the listing lives in the phone's
-// memory until the app is closed. Failed (Settings → Demo controls → Connection): a red sentence above the button
-// says so, the button becomes "Try again", and nothing typed is lost (SRS 4.4, connection failure).
+// server, which answers with an Outcome. Posted: the listing's own page opens (for a new listing it is told so, and
+// then says whether students are looking for it), and the listing lives in the phone's memory until the app is
+// closed. Failed (Settings → Demo controls → Connection): a red sentence above the button says so, the button becomes
+// "Try again", and nothing typed is lost (SRS 4.4, connection failure).
 //
 // A PHOTO comes from the phone's photo library, or its camera when it has one (SRS 4.2), and is kept in memory with
 // the listing. Uploading it waits for the server.
@@ -83,6 +84,7 @@ import '../data/photo_picker.dart';
 import '../data/pickup_spots.dart';
 import 'did_it_sell_sheet.dart';
 import 'listing_card.dart';
+import 'listing_detail_screen.dart' show justPostedListingProvider;
 import 'tiles/listing_tile.dart';
 
 class PostListingScreen extends ConsumerStatefulWidget {
@@ -302,6 +304,9 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
         playHaptic(ref, Haptic.success);
         // Saved: the form goes without asking.
         AsksBeforeDiscarding.release(context);
+        // A NEW listing: its page is told it was posted a moment ago, and then says whether students are looking
+        // for it (listing_detail_screen.dart). Nothing here waits for that: the listing is already posted.
+        if (editing == null && id != null) ref.read(justPostedListingProvider.notifier).posted(id);
         // The form gives way to the listing's own page, so posting always ends somewhere real.
         context.pushReplacement(RoutePaths.listing(id ?? editing!.id));
       case Invalid(:final Map<String, String> problems):

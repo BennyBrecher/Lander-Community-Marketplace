@@ -12,9 +12,16 @@
 //      with a sentence that says why, and nothing changes;
 //   4. what was typed must pass the same rules the form checks (bounty_draft.dart);
 //   5. only then does the store change.
-// When the AWS backend arrives, each method becomes a call to it, and the screens keep reading the same outcomes.
+//
+// THE TWO BUILDS. [BountyWrites] below is the practice copy's pretend server, and answers at once. [LookingForWrites]
+// is the interface both builds fill in, each method answering LATER (a Future), because a real request goes to a
+// server and back: [PracticeLookingForWrites] here hands each call to [BountyWrites], and ServerLookingForWrites
+// (server_bounties.dart) sends it to Serverpod. Screens that should work in both builds read
+// [lookingForWritesProvider]; [bountyWritesProvider] stays the practice copy's own.
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/backend/backend.dart';
 import '../../../core/demo/demo_clock.dart';
 import '../../../core/demo/demo_network.dart';
 import '../../../core/demo/outcome.dart';
@@ -22,12 +29,15 @@ import '../../../core/router/route_paths.dart';
 import '../../auth/data/account.dart';
 import '../../auth/data/ratings.dart';
 import '../../auth/data/session.dart';
+import '../../messages/data/messages_repository.dart';
 import '../../notifications/data/notifications_repository.dart';
 import '../../notifications/data/rating_notifications.dart';
 import '../../settings/data/notification_settings.dart';
 import 'bounties_providers.dart';
 import 'bounty.dart';
+import 'bounty_chat.dart';
 import 'bounty_draft.dart';
+import 'server_bounties.dart';
 import 'simulated_claims.dart';
 
 /// The field names the settle outcome files its sentences under.
@@ -69,7 +79,7 @@ class BountyWrites {
   /// Why the signed-in person may not post or claim, or null when they may.
   NotAllowed? get _notAStudent {
     final Account? me = _me;
-    if (me == null || me.role.isAdmin) {
+    if (me == null || me.role.usesDashboardOnly) {
       return const NotAllowed('Looking For posts are for students. Sign in with a student account.');
     }
     return null;
@@ -258,5 +268,116 @@ class BountyWrites {
   }
 }
 
-/// The one [BountyWrites]. Screens call `ref.read(bountyWritesProvider).post(draft)` and so on.
+/// The one [BountyWrites]: the PRACTICE copy's pretend server. Screens call
+/// `ref.read(bountyWritesProvider).post(draft)` and so on. The server build never reaches it once the screens read
+/// [lookingForWritesProvider].
 final Provider<BountyWrites> bountyWritesProvider = Provider<BountyWrites>(BountyWrites.new);
+
+// ─── Both builds ──────────────────────────────────────────────────────────────
+
+/// What settling answered: the outcome, and whether a rating was written. [ratingNote] is the sentence to show when
+/// none was because staff removed the requester's earlier rating of that student (the settle still went through).
+/// [bounty] is the post as the server now has it (server build only).
+@immutable
+class SettleAnswer {
+  const SettleAnswer(this.outcome, {this.ratingWritten = false, this.ratingNote, this.bounty});
+
+  final Outcome outcome;
+  final bool ratingWritten;
+  final String? ratingNote;
+  final Bounty? bounty;
+}
+
+/// Every change to a Looking For post, in both builds. Each answers with an Outcome.
+abstract interface class LookingForWrites {
+  /// Posts [draft]. [answerCheckId] is the "Already on LCM?" check shown just before (server build), which the
+  /// server links to the post. Succeeded carries the new id.
+  Future<Outcome> post(BountyDraft draft, {String? answerCheckId});
+
+  /// Saves [draft] over the owner's open post [id].
+  Future<Outcome> saveEdit(String id, BountyDraft draft);
+
+  /// Claims the post [id] with [text], the claim's first message to its requester (SRS 3.7, Claiming A Bounty).
+  /// Succeeded carries the CONVERSATION's id, which the message sheet's "Open chat" opens (RoutePaths.chat). Claiming
+  /// again adds no claim; its words go into the same chat.
+  Future<Outcome> claim(String id, {required String text});
+
+  /// Settles the owner's post [id] with [claimantId] and [stars] (null allowed when staff removed the requester's
+  /// earlier rating of that student) and [body].
+  Future<SettleAnswer> settle(String id, {required String? claimantId, required int? stars, String? body});
+
+  /// Takes the owner's open post [id] off the board without settling it.
+  Future<Outcome> takeDown(String id);
+
+  /// Puts the owner's post [id] back on the board for 30 days (server build; the practice copy has no expiry).
+  Future<Outcome> renew(String id);
+}
+
+/// The practice copy's [LookingForWrites]: each call is [BountyWrites]'s, answered at once (the `async` word only
+/// wraps it in the Future the interface asks for). Its simulated claim and made-up notices stay where they are.
+class PracticeLookingForWrites implements LookingForWrites {
+  PracticeLookingForWrites(this._ref);
+
+  final Ref _ref;
+
+  BountyWrites get _writes => _ref.read(bountyWritesProvider);
+
+  @override
+  Future<Outcome> post(BountyDraft draft, {String? answerCheckId}) async => _writes.post(draft);
+
+  @override
+  Future<Outcome> saveEdit(String id, BountyDraft draft) async => _writes.saveEdit(id, draft);
+
+  /// Records the claim, then sends [text] through the messages feature, tagged as a bounty: the same two steps the
+  /// message sheet takes in the practice copy today.
+  @override
+  Future<Outcome> claim(String id, {required String text}) async {
+    if (text.trim().isEmpty) return const Invalid(<String, String>{messageTextField: 'Write a message first.'});
+    final Outcome claimed = _writes.claim(id);
+    if (!claimed.succeeded) return claimed;
+    Bounty? b;
+    for (final Bounty x in _ref.read(allBountiesProvider)) {
+      if (x.id == id) b = x;
+    }
+    if (b == null) return const NotAllowed('This request is no longer on LCM.');
+    return _ref
+        .read(messagesWritesProvider)
+        .send(peerId: b.ownerId, peerName: b.ownerName, subject: bountyChatSubject(b), text: text, bounty: true)
+        .outcome;
+  }
+
+  @override
+  Future<SettleAnswer> settle(String id, {required String? claimantId, required int? stars, String? body}) async {
+    final Account? me = _ref.read(currentAccountProvider);
+    final RatingsStore ratings = _ref.read(ratingsStoreProvider.notifier);
+    final bool removed = me != null && claimantId != null && ratings.isRemoved(me.id, claimantId);
+    String? name;
+    for (final Bounty b in _ref.read(allBountiesProvider)) {
+      if (b.id != id) continue;
+      for (final BountyClaim c in b.claims) {
+        if (c.claimantId == claimantId) name = c.claimantName;
+      }
+    }
+    final Outcome outcome = _writes.settle(id, claimantId: claimantId, stars: stars, body: body);
+    if (!outcome.succeeded) return SettleAnswer(outcome);
+    return SettleAnswer(
+      outcome,
+      ratingWritten: !removed,
+      ratingNote: removed
+          ? settleRatingRemovedWords(name ?? 'this student', ratings.between(me.id, claimantId)?.removedReason)
+          : null,
+    );
+  }
+
+  @override
+  Future<Outcome> takeDown(String id) async => _writes.takeDown(id);
+
+  @override
+  Future<Outcome> renew(String id) async => const NotAllowed(practiceHasNoExpiryWords);
+}
+
+/// The one [LookingForWrites]: the practice copy's, or in the server build Serverpod's. Screens call
+/// `await ref.read(lookingForWritesProvider).post(draft)` and so on.
+final Provider<LookingForWrites> lookingForWritesProvider = Provider<LookingForWrites>(
+  (Ref ref) => usesServer ? ServerLookingForWrites(ref) : PracticeLookingForWrites(ref),
+);

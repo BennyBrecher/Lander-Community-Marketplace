@@ -17,6 +17,7 @@ import '../admin/admin_service.dart';
 import '../admin/developer_alerts.dart';
 import '../admin/purge.dart';
 import '../generated/protocol.dart';
+import '../matching/embedding_store.dart';
 import '../shared/rule_failure.dart';
 import '../shared/schema_extras.dart';
 import 'demo_seed.dart';
@@ -189,6 +190,8 @@ class DemoService {
             '${skipped == 0 ? '' : ', $skipped rows skipped'}).',
       );
     });
+    // Committed: the new listings' meaning vectors are made in the background.
+    EmbeddingKeeper.fillInBackground(session);
   }
 
   /// Empties the demo college: its made-up sellers and everything of theirs. The college row stays.

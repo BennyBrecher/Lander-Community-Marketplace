@@ -30,7 +30,7 @@
 // THE PEOPLE are the demo build's own made-up people (features/auth/data/people.dart): the three demo sign-ins and
 // the fourteen simulated sellers. The listings and the two unfinished sign-ins are invented here, the services, the
 // Looking For posts and the rules in demo_admin_seed.dart; none names a real person.
-import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/foundation.dart' show ValueNotifier, listEquals;
 
 import '../../../core/demo/outcome.dart';
 import '../../auth/data/account.dart';
@@ -40,6 +40,7 @@ import 'admin_api.dart';
 import 'admin_models.dart';
 import 'admin_words.dart';
 import 'category_port.dart';
+import 'meal_menu_port.dart';
 import 'demo_admin_seed.dart';
 import 'ratings_port.dart';
 
@@ -65,6 +66,9 @@ const int demoActivityDays = 150;
 /// The ending of a made-up demo seller's address. ".invalid" is a name the internet's own rules promise will never
 /// exist, so no such address can receive mail or belong to anyone. (The same ending the server uses.)
 const String seedEmailDomain = 'seed.lcm.invalid';
+
+/// The model the demo's embedder names: the one the server's embedder runs.
+const String demoEmbeddingModel = 'mdbr-leaf-ir@4262131b';
 
 /// The server's sentences, word for word, so the demo reads like the real thing.
 const String _notAllowedHere = "You can't do that here.";
@@ -223,6 +227,33 @@ class _Login {
   final DateTime? createdAt;
 }
 
+class _Invite {
+  _Invite({
+    required this.id,
+    required this.collegeId,
+    required this.name,
+    required this.email,
+    required this.invitedBy,
+    required this.createdAt,
+    required this.expiresAt,
+    this.lastSentAt,
+    this.sendCount = 0,
+    this.acceptedAt,
+  });
+
+  final String id;
+  final String collegeId;
+  final String name;
+  final String email;
+  final String invitedBy;
+  final DateTime createdAt;
+  DateTime expiresAt;
+  DateTime? lastSentAt;
+  int sendCount;
+  DateTime? acceptedAt;
+  DateTime? withdrawnAt;
+}
+
 /// Who is asking the demo stand-in: the stand-in for "the signed-in account, as the server reads it".
 class DemoCaller {
   const DemoCaller({
@@ -302,6 +333,32 @@ class DemoAdminApi implements AdminApi {
   /// calmly.
   bool keycloakConfigured = true;
 
+  /// True makes the next staff invitation email fail to go, the way a real one does when Keycloak's mail does not
+  /// answer, so the follow-up sentence can be seen.
+  bool failNextInviteEmail = false;
+
+  /// Set to play Keycloak refusing the next invitation email, with this reason (the server's second kind of email
+  /// failure, 2026-12-20: a setting in Keycloak, not the mail server).
+  String? keycloakRefusesNextInvite;
+
+  /// The server's sentences for that refusal: the note after inviting, and the answer to "Send again".
+  static String keycloakInviteNote(String reason) =>
+      'The invitation is saved, but Keycloak refused to send the email: $reason. This is a setting in Keycloak, not '
+      'the mail server.';
+  static String keycloakResendRefusal(String reason) =>
+      'Keycloak refused to send the email: $reason. This is a setting in Keycloak, not the mail server.';
+
+  /// False plays a server started without an embedder's address: matching then compares words only, the card says
+  /// so, and "Embed what is missing" answers that nothing was tried.
+  bool embedderSetUp = true;
+
+  /// False plays an embedder that is set up but silent: the card says "Not answering", and a run makes no vector.
+  bool embedderAnswers = true;
+
+  /// How long a run of "Embed what is missing" pretends to take, so the card can be seen saying "Embedding…" (the
+  /// real run takes as long as the embedder does). A test that only wants the answer sets it to nothing.
+  Duration matchingFillTakes = const Duration(milliseconds: 900);
+
   /// How many times AWS was "asked" for the month's cost. Each fresh reading costs a cent on the real server, so
   /// the dashboard must never ask by itself; a test checks this stays 0 until the button is pressed.
   int costReadings = 0;
@@ -321,14 +378,22 @@ class DemoAdminApi implements AdminApi {
   /// category calls then say the list is not connected.
   DemoCategoryPort? categoryPort;
 
+  /// The demo build's meal menu, handed in by the router (meal_menu_port.dart), as the category list is.
+  DemoMealMenuPort? mealMenuPort;
+
   /// The demo build's ratings, handed in by the router the same way. Null where nobody handed them in: the ratings
   /// calls then say the list is not connected.
   DemoRatingsPort? ratingsPort;
+
+  /// The meaning vectors the demo "holds", by kind and id ("listings:item-3"): true for one that is current, false
+  /// for one made from older words. A thing matching can search that is not in here has none yet.
+  final Map<String, bool> _vectors = <String, bool>{};
 
   /// The moment the all-time activity chart counts from, and the day it was last emptied (null = never).
   late DateTime _activitySince;
   DateTime? _activityResetDay;
   final List<_Login> _logins = <_Login>[];
+  final List<_Invite> _invites = <_Invite>[];
   final List<EmailIdentity> _identities = <EmailIdentity>[];
   final List<AuditEntry> _log = <AuditEntry>[];
   final List<DateTime> _wrongPassphrases = <DateTime>[];
@@ -587,6 +652,50 @@ class DemoAdminApi implements AdminApi {
       request(seedSampleRequests[i], 'x${1 + i}', 2 + i * 3);
     }
 
+    // Three staff invitations, one in each state a developer meets most: the practice staff persona's own, accepted
+    // long ago; one still waiting; one whose days ran out. Made-up names at ".edu" example addresses.
+    _invites
+      ..add(
+        _Invite(
+          id: 'invite-1',
+          collegeId: landerCollegeId,
+          name: demoStaff.name!,
+          email: demoStaff.email,
+          invitedBy: 'lcm.developer',
+          createdAt: daysAgo(64),
+          expiresAt: daysAgo(57),
+          lastSentAt: daysAgo(64),
+          sendCount: 1,
+          acceptedAt: daysAgo(63),
+        ),
+      )
+      ..add(
+        _Invite(
+          id: 'invite-2',
+          collegeId: sampleCollege.id,
+          name: 'Riley Practice',
+          email: 'riley.practice@example.edu',
+          invitedBy: 'lcm.developer',
+          createdAt: daysAgo(12),
+          expiresAt: daysAgo(5),
+          lastSentAt: daysAgo(12),
+          sendCount: 1,
+        ),
+      )
+      ..add(
+        _Invite(
+          id: 'invite-3',
+          collegeId: landerCollegeId,
+          name: 'Jordan Example',
+          email: 'jordan.example@example.edu',
+          invitedBy: 'lcm.developer',
+          createdAt: daysAgo(2),
+          expiresAt: daysAgo(2).add(const Duration(days: 7)),
+          lastSentAt: daysAgo(2),
+          sendCount: 1,
+        ),
+      );
+
     // Named by its date, not by taking 150 times 24 hours away: a clock change in between would land an hour off.
     _activitySince = DateTime(now.year, now.month, now.day - demoActivityDays);
 
@@ -595,7 +704,36 @@ class DemoAdminApi implements AdminApi {
     _identities
       ..add(const EmailIdentity(name: 'lcm.demo.test', isDomain: true, verified: true))
       ..add(const EmailIdentity(name: 'tester@people.demo.test', isDomain: false, verified: false));
+
+    // Matching by meaning: everything it can search has its vector, except a little left for the button to do. The
+    // two newest listings and the newest open Looking For post have none yet, and one service's words were changed
+    // after its vector was made.
+    final Map<MatchingKind, List<String>> searchable = _searchable();
+    for (final MatchingKind kind in MatchingKind.values) {
+      final List<String> ids = searchable[kind]!;
+      final int without = kind == MatchingKind.listings ? 2 : (kind == MatchingKind.requests ? 1 : 0);
+      for (int i = without; i < ids.length; i++) {
+        _vectors['${kind.name}:${ids[i]}'] = !(kind == MatchingKind.services && i == 0);
+      }
+    }
   }
+
+  /// What matching can search, by kind: listings on the board, services on the Hub, open Looking For posts. (The
+  /// server's rule: anything a student could be shown as an answer.)
+  Map<MatchingKind, List<String>> _searchable() => <MatchingKind, List<String>>{
+    MatchingKind.listings: <String>[
+      for (final _Listing l in _listings)
+        if (l.unlistedAt == null) l.id,
+    ],
+    MatchingKind.services: <String>[
+      for (final _Service s in _services)
+        if (s.state == ServiceState.available) s.id,
+    ],
+    MatchingKind.requests: <String>[
+      for (final _Request r in _requests)
+        if (r.state == RequestState.open) r.id,
+    ],
+  };
 
   // ─── Who may ask ────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -879,6 +1017,69 @@ class DemoAdminApi implements AdminApi {
         certificateExpiresAt: _clock().add(const Duration(days: 88)),
       ),
     );
+  }
+
+  // ─── Matching by meaning ────────────────────────────────────────────────────────────────────────────────────────
+
+  @override
+  Future<AdminAnswer<MatchingStatus>> matchingStatus() async {
+    final AdminProblem? no = _refusal();
+    if (no != null) return AdminRefused<MatchingStatus>(no);
+    final Map<MatchingKind, List<String>> searchable = _searchable();
+    return AdminGot<MatchingStatus>(
+      MatchingStatus(
+        configured: embedderSetUp,
+        answering: embedderSetUp && embedderAnswers,
+        model: demoEmbeddingModel,
+        kinds: <MatchingCount>[
+          for (final MatchingKind kind in MatchingKind.values)
+            MatchingCount(
+              kind: kind,
+              current: searchable[kind]!.where((String id) => _vectors['${kind.name}:$id'] == true).length,
+              outOfDate: searchable[kind]!.where((String id) => _vectors['${kind.name}:$id'] == false).length,
+              missing: searchable[kind]!.where((String id) => !_vectors.containsKey('${kind.name}:$id')).length,
+            ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Future<AdminAnswer<MatchingFill>> runMatchingFill() async {
+    final AdminProblem? no = _refusal();
+    if (no != null) return AdminRefused<MatchingFill>(no);
+    if (matchingFillTakes > Duration.zero) await Future<void>.delayed(matchingFillTakes);
+    final MatchingFill fill;
+    if (!embedderSetUp) {
+      fill = const MatchingFill(ran: false, kinds: <MatchingFillLine>[], milliseconds: 0);
+    } else {
+      final Map<MatchingKind, List<String>> searchable = _searchable();
+      final List<MatchingFillLine> lines = <MatchingFillLine>[];
+      for (final MatchingKind kind in MatchingKind.values) {
+        final List<String> due = <String>[
+          for (final String id in searchable[kind]!)
+            if (_vectors['${kind.name}:$id'] != true) id,
+        ];
+        if (embedderAnswers) {
+          for (final String id in due) {
+            _vectors['${kind.name}:$id'] = true;
+          }
+        }
+        lines.add(
+          MatchingFillLine(
+            kind: kind,
+            checked: searchable[kind]!.length,
+            embedded: embedderAnswers ? due.length : 0,
+            failed: embedderAnswers ? 0 : due.length,
+          ),
+        );
+      }
+      final int made = lines.fold(0, (int sum, MatchingFillLine k) => sum + k.embedded);
+      // A made-up time: a fifth of a second to look, and about a quarter of a second a vector.
+      fill = MatchingFill(ran: true, kinds: lines, milliseconds: 180 + 240 * made);
+    }
+    _record('matching.fill', matchingFillLogWords(fill));
+    return AdminGot<MatchingFill>(fill);
   }
 
   // ─── Colleges ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1179,9 +1380,12 @@ class DemoAdminApi implements AdminApi {
     final AdminProblem? no = _refusal(fresh: true);
     if (no != null) return no;
     if (studentId == meId) return _no('Nobody changes their own role.');
+    // College staff join only by invitation (2026-12-20), so this door is shut both ways, as on the server.
+    if (role == AccountRole.collegeStaff) return _no(staffJoinByInvitationWords);
     final _Student? student = _student(studentId);
     if (student == null) return _no('No such student.');
     if (student.seed) return _no('That is a made-up demo seller, not a person.');
+    if (student.role == AccountRole.collegeStaff) return _no('A staff account is closed, not changed.');
     if (student.role == role) return null;
     if (student.role == AccountRole.developer &&
         _students.where((_Student s) => s.role == AccountRole.developer).length <= 1) {
@@ -1857,6 +2061,209 @@ class DemoAdminApi implements AdminApi {
     return null;
   }
 
+  // ─── College staff invitations ──────────────────────────────────────────────────────────────────────────────────
+  //
+  // The server's rules (lcm_server .../admin/staff_invite_service.dart), in its own sentences: one live invitation
+  // per email, none for an email that already has an account, none for the test-data college. Nothing is emailed:
+  // "sent" only notes the moment, unless [failNextInviteEmail] plays a mail server that did not answer.
+
+  static final RegExp _emailShape = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+  StaffInviteState _inviteState(_Invite i, DateTime now) {
+    if (i.acceptedAt != null) return StaffInviteState.accepted;
+    if (i.withdrawnAt != null) return StaffInviteState.withdrawn;
+    if (!i.expiresAt.isAfter(now)) return StaffInviteState.expired;
+    return StaffInviteState.waiting;
+  }
+
+  StaffInviteRow _inviteRow(_Invite i) => StaffInviteRow(
+    id: i.id,
+    collegeId: i.collegeId,
+    collegeName: _collegeName(i.collegeId),
+    name: i.name,
+    email: i.email,
+    state: _inviteState(i, _clock()),
+    invitedByName: i.invitedBy,
+    createdAt: i.createdAt,
+    expiresAt: i.expiresAt,
+    lastSentAt: i.lastSentAt,
+    sendCount: i.sendCount,
+    acceptedAt: i.acceptedAt,
+    withdrawnAt: i.withdrawnAt,
+  );
+
+  /// How long a new or re-sent invitation lasts: the Rules page's value.
+  Duration get _inviteLasts {
+    final SeedRule rule = _rule(staffInviteDaysKey)!;
+    final String value = _ruleChanges[rule.key]?.value ?? rule.format(rule.defaultValue);
+    return Duration(days: int.parse(value));
+  }
+
+  _Invite? _invite(String id) => _invites.where((_Invite i) => i.id == id).firstOrNull;
+
+  /// The live invitation of [email], if any.
+  _Invite? _liveInvite(String email) => _invites
+      .where((_Invite i) => i.email == email && _inviteState(i, _clock()) == StaffInviteState.waiting)
+      .firstOrNull;
+
+  /// "Sends" the email of [invite]: notes the moment, or answers false when the mail did not go.
+  bool _sendInvite(_Invite invite) {
+    if (failNextInviteEmail) {
+      failNextInviteEmail = false;
+      return false;
+    }
+    invite
+      ..lastSentAt = _clock()
+      ..sendCount += 1;
+    return true;
+  }
+
+  @override
+  Future<AdminAnswer<List<StaffInviteRow>>> staffInvites({String? collegeId}) async {
+    final AdminProblem? no = _refusal();
+    if (no != null) return AdminRefused<List<StaffInviteRow>>(no);
+    return AdminGot<List<StaffInviteRow>>(<StaffInviteRow>[
+      for (final _Invite i in _invites.reversed)
+        if (collegeId == null || i.collegeId == collegeId) _inviteRow(i),
+    ]);
+  }
+
+  @override
+  Future<AdminAnswer<StaffInviteDone>> inviteStaff({
+    required String collegeId,
+    required String name,
+    required String email,
+  }) async {
+    final AdminProblem? no = _refusal();
+    if (no != null) return AdminRefused<StaffInviteDone>(no);
+    final String cleanName = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (cleanName.length < 2 || cleanName.length > 80) {
+      return AdminRefused<StaffInviteDone>(_invalid('name', "Give the person's name, 2 to 80 characters."));
+    }
+    // Keycloak's profile needs a last name: a one-word name is refused (the server's rule, 2026-12-20).
+    if (!cleanName.contains(' ')) {
+      return AdminRefused<StaffInviteDone>(_invalid('name', "Give the person's first and last name."));
+    }
+    final String cleanEmail = email.trim().toLowerCase();
+    if (cleanEmail.length > 254 || !_emailShape.hasMatch(cleanEmail)) {
+      return AdminRefused<StaffInviteDone>(_invalid('email', 'That is not an email address.'));
+    }
+    final _College? college = _colleges.where((_College c) => c.id == collegeId).firstOrNull;
+    if (college == null) return AdminRefused<StaffInviteDone>(_invalid('collegeId', 'No such college.'));
+    if (college.isDemo) {
+      return AdminRefused<StaffInviteDone>(_invalid('collegeId', 'Staff join a real college, not the demo college.'));
+    }
+    if (_students.any((_Student s) => s.email.toLowerCase() == cleanEmail)) {
+      return AdminRefused<StaffInviteDone>(_invalid('email', 'This email already has an LCM account.'));
+    }
+    if (_liveInvite(cleanEmail) != null) {
+      return AdminRefused<StaffInviteDone>(
+        _invalid('email', 'This email already has a waiting invitation. Send it again from the list instead.'),
+      );
+    }
+    // An expired invitation keeps the sign-in it made, so the email cannot be invited afresh (a withdrawn one's was
+    // removed).
+    if (_invites.any((_Invite i) => i.email == cleanEmail && _inviteState(i, _clock()) == StaffInviteState.expired)) {
+      return AdminRefused<StaffInviteDone>(
+        _invalid('email', 'This email has an expired invitation. Send it again from the list instead.'),
+      );
+    }
+    final DateTime now = _clock();
+    final _Invite invite = _Invite(
+      id: 'invite-${_invites.length + 1}',
+      collegeId: college.id,
+      name: cleanName,
+      email: cleanEmail,
+      invitedBy: username,
+      createdAt: now,
+      expiresAt: now.add(_inviteLasts),
+    );
+    _invites.add(invite);
+    _record(
+      staffInviteAction,
+      'Invited $cleanName to be staff of ${college.name}.',
+      targetKind: 'staff_invite',
+      targetId: invite.id,
+      college: college.id,
+    );
+    final String? refused = keycloakRefusesNextInvite;
+    keycloakRefusesNextInvite = null;
+    final bool sent = refused == null && _sendInvite(invite);
+    return AdminGot<StaffInviteDone>(
+      StaffInviteDone(
+        _inviteRow(invite),
+        note: refused != null
+            ? keycloakInviteNote(refused)
+            : sent
+                ? null
+                : 'The invitation is saved, but the email could not be sent.',
+      ),
+    );
+  }
+
+  /// Why [invite] can no longer be sent or withdrawn, or null.
+  AdminProblem? _inviteClosed(_Invite invite) => switch (_inviteState(invite, _clock())) {
+    StaffInviteState.accepted => _no('This invitation was already accepted.'),
+    StaffInviteState.withdrawn => _no('This invitation was withdrawn. Invite the person again instead.'),
+    StaffInviteState.waiting || StaffInviteState.expired => null,
+  };
+
+  @override
+  Future<AdminAnswer<StaffInviteDone>> resendStaffInvite(String inviteId) async {
+    final AdminProblem? no = _refusal();
+    if (no != null) return AdminRefused<StaffInviteDone>(no);
+    final _Invite? invite = _invite(inviteId);
+    if (invite == null) return AdminRefused<StaffInviteDone>(_no('No such invitation.'));
+    final AdminProblem? closed = _inviteClosed(invite);
+    if (closed != null) return AdminRefused<StaffInviteDone>(closed);
+    final _Invite? live = _liveInvite(invite.email);
+    if (live != null && live != invite) {
+      return AdminRefused<StaffInviteDone>(
+        _invalid('email', 'This email has a newer waiting invitation. Send that one again.'),
+      );
+    }
+    final String? refused = keycloakRefusesNextInvite;
+    keycloakRefusesNextInvite = null;
+    if (refused != null) return AdminRefused<StaffInviteDone>(_no(keycloakResendRefusal(refused)));
+    if (!_sendInvite(invite)) {
+      return AdminRefused<StaffInviteDone>(
+        const AdminProblem(AdminProblemKind.failed, 'The email could not be sent. Try again in a minute.'),
+      );
+    }
+    invite.expiresAt = _clock().add(_inviteLasts);
+    _record(
+      staffInviteResendAction,
+      'Sent the staff invitation of ${invite.name} again.',
+      targetKind: 'staff_invite',
+      targetId: invite.id,
+      college: invite.collegeId,
+    );
+    return AdminGot<StaffInviteDone>(StaffInviteDone(_inviteRow(invite)));
+  }
+
+  @override
+  Future<AdminAnswer<StaffInviteDone>> withdrawStaffInvite(String inviteId) async {
+    final AdminProblem? no = _refusal();
+    if (no != null) return AdminRefused<StaffInviteDone>(no);
+    final _Invite? invite = _invite(inviteId);
+    if (invite == null) return AdminRefused<StaffInviteDone>(_no('No such invitation.'));
+    if (invite.acceptedAt != null) {
+      return AdminRefused<StaffInviteDone>(_no('This invitation was accepted. Close the staff account instead.'));
+    }
+    // Withdrawing one already withdrawn changes nothing and adds no line, as on the server.
+    if (invite.withdrawnAt == null) {
+      invite.withdrawnAt = _clock();
+      _record(
+        staffInviteWithdrawAction,
+        'Withdrew the staff invitation of ${invite.name}.',
+        targetKind: 'staff_invite',
+        targetId: invite.id,
+        college: invite.collegeId,
+      );
+    }
+    return AdminGot<StaffInviteDone>(StaffInviteDone(_inviteRow(invite)));
+  }
+
   // ─── The test-data college ──────────────────────────────────────────────────────────────────────────────────────
 
   bool get _demoCollegeExists => _colleges.any((_College c) => c.id == _demoCollegeId);
@@ -2127,6 +2534,137 @@ class DemoAdminApi implements AdminApi {
       );
     }
     return AdminGot<List<CategoryRow>>(_categoryRows(port, row.board));
+  }
+
+  // ─── Meal menu ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+  static const AdminProblem _noMealMenu = AdminProblem(AdminProblemKind.failed, 'The meal menu is not loaded yet.');
+
+  /// Why a menu call cannot go ahead, or null: the usual questions, developers only, then whether the menu was handed
+  /// in.
+  AdminProblem? _menuRefusal() => _refusal() ?? (mealMenuPort == null ? _noMealMenu : null);
+
+  static AdminProblem _menuProblem(MealMenuPortAnswer answer) =>
+      answer.field == null ? _no(answer.sentence!) : _invalid(answer.field!, answer.sentence!);
+
+  static String _days(List<int> days) => weekdaysWords(days);
+
+  @override
+  Future<AdminAnswer<List<MealDishRow>>> mealDishes(String collegeId) async {
+    final AdminProblem? no = _menuRefusal();
+    if (no != null) return AdminRefused<List<MealDishRow>>(no);
+    return AdminGot<List<MealDishRow>>(mealMenuPort!.rows(collegeId));
+  }
+
+  @override
+  Future<AdminAnswer<List<MealDishRow>>> addMealDish({
+    required String collegeId,
+    required MealDishMeal meal,
+    required String name,
+    required List<int> weekdays,
+  }) async {
+    final AdminProblem? no = _menuRefusal();
+    if (no != null) return AdminRefused<List<MealDishRow>>(no);
+    final DemoMealMenuPort port = mealMenuPort!;
+    final MealMenuPortAnswer answer = port.add(collegeId: collegeId, meal: meal, name: name, weekdays: weekdays);
+    if (!answer.done) return AdminRefused<List<MealDishRow>>(_menuProblem(answer));
+    final MealDishRow? added = answer.id == null ? null : port.byId(answer.id!);
+    if (added != null) {
+      _record(
+        'meal_dish.add',
+        'Added "${added.name}" to the ${meal.label.toLowerCase()} menu, served ${_days(added.weekdays)}.',
+        targetKind: 'meal_dish',
+        targetId: added.id,
+        college: collegeId,
+      );
+    }
+    return AdminGot<List<MealDishRow>>(port.rows(collegeId));
+  }
+
+  @override
+  Future<AdminAnswer<List<MealDishRow>>> updateMealDish(
+    String id, {
+    required String name,
+    required List<int> weekdays,
+  }) async {
+    final AdminProblem? no = _menuRefusal();
+    if (no != null) return AdminRefused<List<MealDishRow>>(no);
+    final DemoMealMenuPort port = mealMenuPort!;
+    final MealDishRow? before = port.byId(id);
+    if (before == null) return AdminRefused<List<MealDishRow>>(_no('No such dish.'));
+    final MealMenuPortAnswer answer = port.update(id, name: name, weekdays: weekdays);
+    if (!answer.done) return AdminRefused<List<MealDishRow>>(_menuProblem(answer));
+    final MealDishRow after = port.byId(id) ?? before;
+    // The dish by its name, never its id, and what changed: the server's words (meal_menu_service.dart).
+    final String word = before.meal.label.toLowerCase();
+    final bool renamed = before.name != after.name;
+    final bool newDays = _days(before.weekdays) != _days(after.weekdays);
+    if (renamed || newDays) {
+      _record(
+        'meal_dish.update',
+        renamed && newDays
+            ? 'Renamed the $word dish "${before.name}" to "${after.name}" and changed its days to '
+                '${_days(after.weekdays)}.'
+            : renamed
+                ? 'Renamed the $word dish "${before.name}" to "${after.name}".'
+                : 'Changed the days of the $word dish "${before.name}" to ${_days(after.weekdays)}.',
+        targetKind: 'meal_dish',
+        targetId: id,
+        college: before.collegeId,
+      );
+    }
+    return AdminGot<List<MealDishRow>>(port.rows(before.collegeId));
+  }
+
+  @override
+  Future<AdminAnswer<List<MealDishRow>>> setMealDishActive(String id, {required bool active}) async {
+    final AdminProblem? no = _menuRefusal();
+    if (no != null) return AdminRefused<List<MealDishRow>>(no);
+    final DemoMealMenuPort port = mealMenuPort!;
+    final MealDishRow? row = port.byId(id);
+    if (row == null) return AdminRefused<List<MealDishRow>>(_no('No such dish.'));
+    if (row.active != active) {
+      final MealMenuPortAnswer answer = port.setActive(id, active: active);
+      if (!answer.done) return AdminRefused<List<MealDishRow>>(_menuProblem(answer));
+      _record(
+        active ? 'meal_dish.on' : 'meal_dish.off',
+        active
+            ? 'Switched "${row.name}" back on for ${row.meal.label.toLowerCase()}.'
+            : 'Switched "${row.name}" off for ${row.meal.label.toLowerCase()}.',
+        targetKind: 'meal_dish',
+        targetId: id,
+        college: row.collegeId,
+      );
+    }
+    return AdminGot<List<MealDishRow>>(port.rows(row.collegeId));
+  }
+
+  @override
+  Future<AdminAnswer<List<MealDishRow>>> reorderMealDishes({
+    required String collegeId,
+    required MealDishMeal meal,
+    required List<String> orderedIds,
+  }) async {
+    final AdminProblem? no = _menuRefusal();
+    if (no != null) return AdminRefused<List<MealDishRow>>(no);
+    final DemoMealMenuPort port = mealMenuPort!;
+    List<String> names() => <String>[
+          for (final MealDishRow r in port.rows(collegeId))
+            if (r.meal == meal) r.name,
+        ];
+    final List<String> before = names();
+    final MealMenuPortAnswer answer = port.reorder(collegeId: collegeId, meal: meal, orderedIds: orderedIds);
+    if (!answer.done) return AdminRefused<List<MealDishRow>>(_menuProblem(answer));
+    final List<String> after = names();
+    if (!listEquals(before, after)) {
+      _record(
+        'meal_dish.reorder',
+        mealDishReorderWords(meal, before: before, after: after),
+        targetKind: 'meal_dish',
+        college: collegeId,
+      );
+    }
+    return AdminGot<List<MealDishRow>>(port.rows(collegeId));
   }
 
   // ─── Rules ──────────────────────────────────────────────────────────────────────────────────────────────────────

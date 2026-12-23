@@ -356,8 +356,8 @@ void main() {
       final List<String> choices = rowKeys(tester);
       expect(
         choices,
-        hasLength(4),
-        reason: 'two students who asked about it, someone else, did not sell',
+        hasLength(5),
+        reason: 'two students who asked about it, one whose request it answers, someone else, did not sell',
       );
       final List<String> all = <String>[...choices, 'sale-not-now', 'sale-save'];
       // Save is grey until a choice is made, so Tab passes it by for now: through the choices to "Not now".

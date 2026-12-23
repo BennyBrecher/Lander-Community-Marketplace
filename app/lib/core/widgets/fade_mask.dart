@@ -86,3 +86,60 @@ class FadeMask extends StatelessWidget {
     );
   }
 }
+
+/// A [FadeMask] at the foot of a scrolling area that shows only while there is more below: a part-cut row then reads
+/// as "more" (round 4, 2026-12-21), and an area that shows all of its content is left whole, with no fade.
+class FadeWhenMore extends StatefulWidget {
+  const FadeWhenMore({required this.controller, required this.child, this.length = AppSpace.s24, super.key});
+
+  /// The controller of the scroll view inside [child].
+  final ScrollController controller;
+  final Widget child;
+  final double length;
+
+  @override
+  State<FadeWhenMore> createState() => _FadeWhenMoreState();
+}
+
+class _FadeWhenMoreState extends State<FadeWhenMore> {
+  bool _more = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_look);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _look());
+  }
+
+  @override
+  void didUpdateWidget(FadeWhenMore old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      old.controller.removeListener(_look);
+      widget.controller.addListener(_look);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_look);
+    super.dispose();
+  }
+
+  void _look() {
+    if (!mounted) return;
+    final ScrollController c = widget.controller;
+    final bool more = c.hasClients && c.positions.length == 1 && c.position.hasContentDimensions &&
+        c.position.extentAfter > 0.5;
+    if (more != _more) setState(() => _more = more);
+  }
+
+  @override
+  Widget build(BuildContext context) => NotificationListener<ScrollMetricsNotification>(
+        onNotification: (_) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => _look());
+          return false;
+        },
+        child: FadeMask(start: false, end: _more, length: widget.length, child: widget.child),
+      );
+}

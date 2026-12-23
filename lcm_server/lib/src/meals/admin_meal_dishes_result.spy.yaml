@@ -1,0 +1,5 @@
+# The answer of every Meal menu call: the college's dishes, lunch first, each meal in its order.
+class: AdminMealDishesResult
+fields:
+  outcome: Outcome
+  dishes: List<AdminMealDishRow>

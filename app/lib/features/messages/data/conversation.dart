@@ -6,7 +6,11 @@
 // What a conversation is ABOUT (an item, a service, or in slice 5 a Looking For post) is kept as plain values: a
 // kind, an id, a title and the page address that opens it. So the messages feature never imports listings or
 // businesses (AGENTS.md rule 7; data_boundary_test.dart checks), the same way the message sheet takes plain strings.
+//
+// A conversation can also be about something this feature has no name for ([ChatSubjectKind.other]): the feature
+// that began it then hands in the word and the icon to show with its title, as two more plain values.
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show IconData;
 
 import 'chat_message.dart';
 
@@ -14,11 +18,16 @@ import 'chat_message.dart';
 enum ChatSubjectKind {
   item('Item'),
   service('Service'),
-  lookingFor('Looking For');
+  lookingFor('Looking For'),
+
+  /// Something else, named by the feature the conversation began from ([ChatSubject.label], [ChatSubject.icon]).
+  /// Nobody starts such a conversation by writing: LCM opens it with a status line (chat_message.dart).
+  other('');
 
   const ChatSubjectKind(this.label);
 
-  /// The word in front of the title on the conversation's chip: "Item · Desk lamp".
+  /// The word in front of the title on the conversation's chip: "Item · Desk lamp". Empty for [other], whose word
+  /// is the subject's own.
   final String label;
 }
 
@@ -26,7 +35,16 @@ enum ChatSubjectKind {
 /// began from an item, service, or Looking For entry, show that context").
 @immutable
 class ChatSubject {
-  const ChatSubject({required this.kind, required this.id, required this.title, required this.route, this.ownerId});
+  const ChatSubject({
+    required this.kind,
+    required this.id,
+    required this.title,
+    required this.route,
+    this.ownerId,
+    this.label,
+    this.icon,
+    this.saleListingId,
+  });
 
   final ChatSubjectKind kind;
 
@@ -44,6 +62,24 @@ class ChatSubject {
   /// answers differently as the one asking than as the one who claimed it (demo_peers.dart).
   final String? ownerId;
 
+  /// For [ChatSubjectKind.other]: the word in front of the title, and the icon beside it, both chosen by the feature
+  /// the conversation began from. Unused for the three kinds this feature names itself.
+  final String? label;
+  final IconData? icon;
+
+  /// For a Looking For chat, seen by the student who asked: the listing the other student sold them through the
+  /// request (the seller named them in "Did it sell?"). The chat then offers "rate the seller" for that listing, as
+  /// a chat about the listing itself does. Null for every other chat.
+  final String? saleListingId;
+
+  /// The listing whose seller this chat lets its reader rate: the item a chat is about, or the listing sold through
+  /// a Looking For request ([saleListingId]). Null when the chat is about anything else.
+  String? get ratesSellerOf => kind == ChatSubjectKind.item ? id : saleListingId;
+
+  /// The word in front of the title: the kind's own, or for [ChatSubjectKind.other] the subject's [label] (empty
+  /// when it has none).
+  String get kindLabel => kind == ChatSubjectKind.other ? (label ?? '') : kind.label;
+
   /// True when [other] is about the same thing (the title may have been edited since; the id decides).
   bool sameAs(ChatSubject other) => other.kind == kind && other.id == id;
 
@@ -54,10 +90,13 @@ class ChatSubject {
       other.id == id &&
       other.title == title &&
       other.route == route &&
-      other.ownerId == ownerId;
+      other.ownerId == ownerId &&
+      other.label == label &&
+      other.icon == icon &&
+      other.saleListingId == saleListingId;
 
   @override
-  int get hashCode => Object.hash(kind, id, title, route, ownerId);
+  int get hashCode => Object.hash(kind, id, title, route, ownerId, label, icon, saleListingId);
 }
 
 /// One student's copy of a conversation.

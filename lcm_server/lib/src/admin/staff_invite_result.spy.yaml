@@ -1,0 +1,8 @@
+# The answer of inviteStaff, resendStaffInvite and withdrawStaffInvite.
+class: StaffInviteResult
+fields:
+  outcome: Outcome
+  # The invitation as the list shows it now.
+  invite: StaffInviteRow?
+  # One plain sentence when something needs a follow-up: the invitation was saved but its email did not go.
+  note: String?

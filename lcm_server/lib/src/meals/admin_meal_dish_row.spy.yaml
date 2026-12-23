@@ -1,0 +1,11 @@
+# One dish as the developer dashboard's Meal menu lists it.
+class: AdminMealDishRow
+fields:
+  id: int
+  collegeId: int
+  type: MealType
+  name: String
+  # Monday 1 to Sunday 7.
+  weekdays: List<int>
+  active: bool
+  sortOrder: int

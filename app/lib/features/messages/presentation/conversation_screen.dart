@@ -12,6 +12,11 @@
 // the other student's rating, when anyone has rated them (SRS 3.7: "the user's ratings will display their new
 // rating"; plan 2.5).
 //
+// A STATUS LINE (a message nobody typed, which LCM wrote itself: data/chat_message.dart) sits in the thread where a
+// bubble would, in its place by time, and scrolls with the messages; but it is no bubble and on neither side: a
+// small centred line of plain text on the page itself ([_StatusLine]). Benny, 2026-12-13: "just text that looks
+// built into the background ... if you scroll by itll move up with the rest".
+//
 // In a chat about an item, a quiet banner under the subject chip tells the student who bought it that they may rate
 // its seller ("You bought this. Rate <seller>."), and shows their rating after (features/auth/presentation/
 // seller_rating_banner.dart). It shows nothing to anyone else. The ask to rate a seller opens the chat with the
@@ -61,6 +66,7 @@ import '../../../core/widgets/student_desk.dart';
 import '../../../core/widgets/toast.dart';
 import '../../auth/data/people.dart';
 import '../../auth/data/ratings.dart';
+import '../../auth/data/sales.dart';
 import '../../auth/presentation/seller_rating_banner.dart';
 import '../data/chat_message.dart';
 import '../data/conversation.dart';
@@ -237,14 +243,22 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     final bool simulated = isSimulatedPerson(chat.peerId);
     final bool repliesOn = ref.watch(simulatedStudentsProvider);
     final RatingSummary? peerRating = ref.watch(ratingSummaryProvider(chat.peerId));
-    final bool aboutItem = chat.subject.kind == ChatSubjectKind.item;
-    if (aboutItem || desk) _measureBanner();
+    // The listing whose seller the reader may be asked to rate: the item the chat is about, or the listing the other
+    // student sold them through their Looking For request. Null: no buyer's banner at all.
+    // The practice copy keeps its sales on this phone, so a request chat asks them (the server build's chat names
+    // the listing itself; its list of sales here is empty).
+    final String? ratesSellerOf = chat.subject.ratesSellerOf ??
+        (chat.subject.kind == ChatSubjectKind.lookingFor
+            ? saleThroughChat(ref.watch(demoSalesProvider), chatId: chat.id, buyerId: chat.ownerId)
+            : null);
+    final bool buyerBanner = ratesSellerOf != null;
+    if (buyerBanner || desk) _measureBanner();
 
     // The list is built bottom first (a "reversed" list), so it opens at the newest message and stays there as
     // new ones arrive. Item 0 is the newest message; the last item is the line at the top of the chat.
     final List<ChatMessage> newestFirst = chat.messages.reversed.toList();
     final ChatMessage? lastMine =
-        chat.messages.lastWhereOrNull((ChatMessage m) => m.senderId == chat.ownerId);
+        chat.messages.lastWhereOrNull((ChatMessage m) => m.senderId == chat.ownerId && !m.statusLine);
 
     /// The messages, newest at the bottom. [bubble] is the widest a bubble grows and [side] the margin each side of
     /// the column (null: the phone's own). [top] is the room kept above the first line of the chat. The other
@@ -320,7 +334,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                 children: <Widget>[
                   // The buyer's banner stays in the pane, over the messages: nothing for anyone who did not buy the
                   // item.
-                  if (aboutItem)
+                  if (buyerBanner)
                     KeyedSubtree(
                       key: _bannerBox,
                       // As wide as its sentence and its link, no wider (and never wider than the pane, where the
@@ -330,9 +344,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                         alignment: Alignment.centerLeft,
                         child: IntrinsicWidth(
                           child: SellerRatingBanner(
-                            listingId: chat.subject.id,
+                            listingId: ratesSellerOf,
                             keyPrefix: 'chat-seller-rating',
-                            openRating: widget.rateSellerOf == chat.subject.id,
+                            openRating: widget.rateSellerOf == ratesSellerOf,
                             padding: const EdgeInsets.fromLTRB(AppSpace.s20, AppSpace.s12, AppSpace.s20, 0),
                             // Its toast floats a little above the message box at the pane's foot.
                             toastGap: _composerHeight + gutter + AppSpace.s8,
@@ -398,7 +412,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
             ),
           ),
           // The buyer's banner, under the chip: nothing at all for anyone who did not buy the item.
-          if (aboutItem)
+          if (buyerBanner)
             Positioned(
               top: subjectRowBottom,
               left: 0,
@@ -406,9 +420,9 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
               child: KeyedSubtree(
                 key: _bannerBox,
                 child: SellerRatingBanner(
-                  listingId: chat.subject.id,
+                  listingId: ratesSellerOf,
                   keyPrefix: 'chat-seller-rating',
-                  openRating: widget.rateSellerOf == chat.subject.id,
+                  openRating: widget.rateSellerOf == ratesSellerOf,
                   padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s4, AppSpace.gutter, 0),
                   // Its toast floats a little above the message box and Send (and the keyboard, when it is up).
                   toastGap: _composerHeight + keyboard + AppSpace.s8 - safe.bottom,
@@ -481,6 +495,7 @@ class _SubjectChip extends StatelessWidget {
       ChatSubjectKind.item => AppIcons.items,
       ChatSubjectKind.service => AppIcons.services,
       ChatSubjectKind.lookingFor => AppIcons.bountiesOff,
+      ChatSubjectKind.other => subject.icon ?? AppIcons.about,
     };
     return Semantics(
       button: true,
@@ -610,6 +625,16 @@ class _MessageItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ChatMessage m = message;
+    if (m.statusLine) {
+      return _StatusLine(
+        key: Key('chat-status-line-${m.id}'),
+        message: m,
+        // Its own words say when ("Claimed 6:42 PM"), so it gets no time line of its own; in the laptop's pane the
+        // first line of a day still says which day.
+        dayLine: showDay ? chatDayAndTime(m.at, now) : null,
+        side: side,
+      );
+    }
     final bool failed = m.status == MessageStatus.failed;
     // The laptop's pane says how wide a bubble may be; the phone's is a share of the screen.
     final bool pane = this.maxWidth != null;
@@ -733,6 +758,48 @@ class _MessageItem extends StatelessWidget {
                 child: Text(status, key: Key('chat-status-${m.id}'), style: AppType.caption),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A status line in the thread: words LCM wrote itself (data/chat_message.dart), so no bubble and no side. A small
+/// centred line of plain text on the page, in its place among the messages, scrolling with them.
+class _StatusLine extends StatelessWidget {
+  const _StatusLine({required this.message, this.dayLine, this.side, super.key});
+
+  final ChatMessage message;
+
+  /// The laptop's pane only: the day and time over a day's first line, or null.
+  final String? dayLine;
+
+  /// The margin each side of the thread. Null: the phone's.
+  final double? side;
+
+  /// The widest the line runs, so it stays a short centred line in a wide pane.
+  static const double mostWidth = 440;
+
+  @override
+  Widget build(BuildContext context) {
+    final String? day = dayLine;
+    return Padding(
+      // Wider margins than a bubble's, so the line never reaches either side of the thread.
+      padding: EdgeInsets.symmetric(horizontal: (side ?? AppSpace.gutter) + AppSpace.s20, vertical: AppSpace.s2),
+      child: Column(
+        children: <Widget>[
+          if (day != null)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpace.s12),
+              child: Text(day, key: Key('chat-time-${message.id}'), style: AppType.footnote),
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.s12),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: mostWidth),
+              child: Text(message.text, textAlign: TextAlign.center, style: AppType.footnote),
+            ),
+          ),
         ],
       ),
     );
@@ -870,6 +937,7 @@ class _DeskHeader extends StatelessWidget {
       ChatSubjectKind.item => AppIcons.items,
       ChatSubjectKind.service => AppIcons.services,
       ChatSubjectKind.lookingFor => AppIcons.bountiesOff,
+      ChatSubjectKind.other => subject.icon ?? AppIcons.about,
     };
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppSpace.s20, AppSpace.s12, AppSpace.s20, AppSpace.s12),

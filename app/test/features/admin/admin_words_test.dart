@@ -48,8 +48,12 @@ void main() {
     expect(agoWords(now.subtract(const Duration(minutes: 3)), now), '3 minutes ago');
     expect(agoWords(now.subtract(const Duration(hours: 2)), now), '2 hours ago');
     expect(agoWords(now.subtract(const Duration(days: 5)), now), '5 days ago');
-    expect(agoWords(now.add(const Duration(days: 88)), now), 'in 88 days');
-    expect(agoWords(now.add(const Duration(seconds: 5)), now), 'in a moment');
+    // A clock set back puts what happened ahead of it: it still reads "just now", never "in ..." (2026-12-21); a
+    // moment that is truly to come (a certificate that runs out) is said by whenWords.
+    expect(agoWords(now.add(const Duration(days: 88)), now), 'just now');
+    expect(agoWords(now.add(const Duration(seconds: 5)), now), 'just now');
+    expect(whenWords(now.add(const Duration(days: 88)), now), 'in 88 days');
+    expect(whenWords(now.add(const Duration(seconds: 5)), now), 'in a moment');
   });
 
   test('the exact moment, for where it matters', () {

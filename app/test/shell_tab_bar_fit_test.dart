@@ -281,8 +281,15 @@ void main() {
       }
       // A finger on the bar may drag the pill away: the word left behind must show on the bar.
       final TestGesture finger = await tester.startGesture(tester.getCenter(glassWords('Bookmarks').first));
-      await tester.pump(const Duration(milliseconds: 50));
+      // (Frame by frame: the pill clears over the first few, and the colour follows it.)
+      for (int i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
       expect(colours(pages.last), contains(AppColors.ink));
+      // And the tab under the pill, which is clear glass while it moves, is in the pill's own blue: white could not be
+      // read there (round 13 P1).
+      expect(colours('Bookmarks'), contains(AppColors.brandBlue));
+      expect(colours('Bookmarks'), isNot(contains(AppColors.white)));
       await finger.up();
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 500));

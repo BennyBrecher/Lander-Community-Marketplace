@@ -1,0 +1,35 @@
+# One student's trade post for a meal of today: "I have Teriyaki Salmon, I want 2 Slices of Pizza (or anything
+# else)". Same meal, same day only. A table of its own, never a Looking For post. LCM pairs it at once with the
+# oldest live post that fits (meals/meal_trades.dart), or another student taps "Trade". A pair is two ordinary
+# meal_offer rows given to each other in one step, each already claimed and linked to its partner, so the pass,
+# the chat line and the one-claim rule work as for any claimed meal.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: MealTrade
+table: meal_trade
+serverOnly: true
+fields:
+  collegeId: int, relation(parent=college, onDelete=NoAction), column=college_id
+  ownerId: int, relation(parent=student, onDelete=NoAction), column=owner_id
+  mealType: MealType, column=meal_type
+  day: String
+  releaseAt: DateTime, column=release_at
+  # "I have": required. "I want": null for "Anything else". Names kept as they were.
+  haveDishId: int, column=have_dish_id
+  haveDishName: String, column=have_dish_name
+  wantDishId: int?, column=want_dish_id
+  wantDishName: String?, column=want_dish_name
+  status: MealTradeState, default=open
+  # Once paired: the other student, their post (null when they tapped "Trade" without one), the meal this
+  # owner gives and the meal this owner gets.
+  partnerId: int?, relation(parent=student, onDelete=NoAction), column=partner_id
+  pairedTradeId: int?, column=paired_trade_id
+  giveOfferId: int?, column=give_offer_id
+  getOfferId: int?, column=get_offer_id
+  pairedAt: DateTime?, column=paired_at
+  closedAt: DateTime?, column=closed_at
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  meal_trade_today_idx:
+    fields: collegeId, day, mealType, status
+  meal_trade_owner_idx:
+    fields: ownerId, day

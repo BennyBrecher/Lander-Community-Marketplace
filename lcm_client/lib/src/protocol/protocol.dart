@@ -43,26 +43,47 @@ import 'admin/purge_count.dart' as _ialal72z;
 import 'admin/purge_report.dart' as _ilv1t6yq;
 import 'admin/review_queue_result.dart' as _iysoqd3v;
 import 'admin/review_service_row.dart' as _il46wtko;
+import 'admin/staff_invite_result.dart' as _i6ggtmwy;
+import 'admin/staff_invite_row.dart' as _idfl4y1y;
+import 'admin/staff_invite_status.dart' as _i0k6bdpk;
+import 'admin/staff_invites_result.dart' as _infd41gw;
 import 'agents/bid_request_status.dart' as _i8lfm64t;
 import 'bookmarks/bookmark_entry.dart' as _irg4fz7g;
 import 'bookmarks/bookmark_ids_result.dart' as _i4mxvy5p;
 import 'bookmarks/bookmark_target_kind.dart' as _ifljhz6n;
 import 'bookmarks/my_bookmarks_result.dart' as _ixhn6gbw;
+import 'businesses/answer_choice.dart' as _ivryottj;
+import 'businesses/answer_engine.dart' as _ix7375x8;
+import 'businesses/answer_entry.dart' as _ijvhl5m0;
+import 'businesses/answer_target_kind.dart' as _i4onowgj;
+import 'businesses/claim_request_result.dart' as _i78mfthj;
+import 'businesses/create_request_result.dart' as _iz8zo4w0;
+import 'businesses/find_answers_result.dart' as _isxbvftx;
 import 'businesses/looking_for_status.dart' as _ik6o21dl;
 import 'businesses/my_business.dart' as _irejowj6;
 import 'businesses/my_business_history.dart' as _ikprke15;
 import 'businesses/my_business_history_result.dart' as _idxo7mrz;
 import 'businesses/my_business_result.dart' as _idp9blpl;
+import 'businesses/my_requests_result.dart' as _ikbhvwpz;
 import 'businesses/my_service_chat.dart' as _iv495axd;
 import 'businesses/my_service_day.dart' as _iyc928bj;
 import 'businesses/my_service_event.dart' as _i71m8snr;
 import 'businesses/my_service_row.dart' as _iubkja83;
+import 'businesses/request_card.dart' as _ijnx3y4h;
+import 'businesses/request_claim_view.dart' as _i08cdwf9;
+import 'businesses/request_detail.dart' as _id70y8li;
+import 'businesses/request_draft.dart' as _irx75y75;
+import 'businesses/request_match.dart' as _i18p07lg;
+import 'businesses/request_matches_result.dart' as _ixi1oitd;
+import 'businesses/request_result.dart' as _ivz8mg5v;
+import 'businesses/request_search_result.dart' as _ihlcriku;
 import 'businesses/service_card.dart' as _il23z3hs;
 import 'businesses/service_detail.dart' as _i442y4bm;
 import 'businesses/service_draft.dart' as _irnkjocb;
 import 'businesses/service_result.dart' as _i82zjzgr;
 import 'businesses/service_search_result.dart' as _iuivqpjh;
 import 'businesses/service_status.dart' as _i8a1nub1;
+import 'businesses/settle_request_result.dart' as _i7cydsmp;
 import 'businesses/submit_service_result.dart' as _i55y8d6i;
 import 'demo/demo_status.dart' as _irx6y4ay;
 import 'demo/demo_status_result.dart' as _iwy1aicm;
@@ -88,10 +109,35 @@ import 'listings/my_taken_down_listings_result.dart' as _i83a8p76;
 import 'listings/sale_candidate.dart' as _ip7pd4jc;
 import 'listings/sale_candidates_result.dart' as _i42h0t82;
 import 'listings/sale_format.dart' as _i3mfd3q0;
+import 'matching/embedding_kind.dart' as _i2mktkv4;
+import 'matching/matching_fill_report.dart' as _ixggd7ka;
+import 'matching/matching_fill_result.dart' as _isla6w3g;
+import 'matching/matching_kind_count.dart' as _ip0ta1wj;
+import 'matching/matching_kind_fill.dart' as _i015cfq7;
+import 'matching/matching_status.dart' as _ixcqbrsz;
+import 'matching/matching_status_result.dart' as _i0gtp9nx;
+import 'meals/admin_meal_dish_row.dart' as _iv0yxre5;
+import 'meals/admin_meal_dishes_result.dart' as _il1r0njd;
+import 'meals/meal_ask_result.dart' as _ilutsqjb;
+import 'meals/meal_ask_state.dart' as _i3qupw0w;
+import 'meals/meal_ask_view.dart' as _i3f4iw3z;
+import 'meals/meal_dish_view.dart' as _i27vjm97;
+import 'meals/meal_offer_result.dart' as _ipis6dez;
+import 'meals/meal_offer_state.dart' as _i5ct8ccb;
+import 'meals/meal_offer_view.dart' as _i4q6ol24;
+import 'meals/meal_pass_result.dart' as _i9zj1tfz;
+import 'meals/meal_pass_view.dart' as _ia0vn2uu;
+import 'meals/meal_period_view.dart' as _ihh9vwna;
+import 'meals/meal_trade_result.dart' as _iryeilkq;
+import 'meals/meal_trade_state.dart' as _i7o6uqny;
+import 'meals/meal_trade_view.dart' as _ioz4cx58;
+import 'meals/meal_type.dart' as _ixf7ygm9;
+import 'meals/meals_today_result.dart' as _imlp01fi;
 import 'messaging/conversation_context_kind.dart' as _ieb9jydl;
 import 'messaging/conversation_event.dart' as _ixyfm4me;
 import 'messaging/conversation_list_result.dart' as _ib3lslba;
 import 'messaging/conversation_view.dart' as _ii3y65f1;
+import 'messaging/message_kind.dart' as _in2a6trn;
 import 'messaging/message_view.dart' as _ihqd1ayt;
 import 'messaging/messages_result.dart' as _i9xjigu6;
 import 'messaging/send_message_result.dart' as _ibdlmd0d;
@@ -168,26 +214,47 @@ export 'admin/purge_count.dart';
 export 'admin/purge_report.dart';
 export 'admin/review_queue_result.dart';
 export 'admin/review_service_row.dart';
+export 'admin/staff_invite_result.dart';
+export 'admin/staff_invite_row.dart';
+export 'admin/staff_invite_status.dart';
+export 'admin/staff_invites_result.dart';
 export 'agents/bid_request_status.dart';
 export 'bookmarks/bookmark_entry.dart';
 export 'bookmarks/bookmark_ids_result.dart';
 export 'bookmarks/bookmark_target_kind.dart';
 export 'bookmarks/my_bookmarks_result.dart';
+export 'businesses/answer_choice.dart';
+export 'businesses/answer_engine.dart';
+export 'businesses/answer_entry.dart';
+export 'businesses/answer_target_kind.dart';
+export 'businesses/claim_request_result.dart';
+export 'businesses/create_request_result.dart';
+export 'businesses/find_answers_result.dart';
 export 'businesses/looking_for_status.dart';
 export 'businesses/my_business.dart';
 export 'businesses/my_business_history.dart';
 export 'businesses/my_business_history_result.dart';
 export 'businesses/my_business_result.dart';
+export 'businesses/my_requests_result.dart';
 export 'businesses/my_service_chat.dart';
 export 'businesses/my_service_day.dart';
 export 'businesses/my_service_event.dart';
 export 'businesses/my_service_row.dart';
+export 'businesses/request_card.dart';
+export 'businesses/request_claim_view.dart';
+export 'businesses/request_detail.dart';
+export 'businesses/request_draft.dart';
+export 'businesses/request_match.dart';
+export 'businesses/request_matches_result.dart';
+export 'businesses/request_result.dart';
+export 'businesses/request_search_result.dart';
 export 'businesses/service_card.dart';
 export 'businesses/service_detail.dart';
 export 'businesses/service_draft.dart';
 export 'businesses/service_result.dart';
 export 'businesses/service_search_result.dart';
 export 'businesses/service_status.dart';
+export 'businesses/settle_request_result.dart';
 export 'businesses/submit_service_result.dart';
 export 'demo/demo_status.dart';
 export 'demo/demo_status_result.dart';
@@ -213,10 +280,35 @@ export 'listings/my_taken_down_listings_result.dart';
 export 'listings/sale_candidate.dart';
 export 'listings/sale_candidates_result.dart';
 export 'listings/sale_format.dart';
+export 'matching/embedding_kind.dart';
+export 'matching/matching_fill_report.dart';
+export 'matching/matching_fill_result.dart';
+export 'matching/matching_kind_count.dart';
+export 'matching/matching_kind_fill.dart';
+export 'matching/matching_status.dart';
+export 'matching/matching_status_result.dart';
+export 'meals/admin_meal_dish_row.dart';
+export 'meals/admin_meal_dishes_result.dart';
+export 'meals/meal_ask_result.dart';
+export 'meals/meal_ask_state.dart';
+export 'meals/meal_ask_view.dart';
+export 'meals/meal_dish_view.dart';
+export 'meals/meal_offer_result.dart';
+export 'meals/meal_offer_state.dart';
+export 'meals/meal_offer_view.dart';
+export 'meals/meal_pass_result.dart';
+export 'meals/meal_pass_view.dart';
+export 'meals/meal_period_view.dart';
+export 'meals/meal_trade_result.dart';
+export 'meals/meal_trade_state.dart';
+export 'meals/meal_trade_view.dart';
+export 'meals/meal_type.dart';
+export 'meals/meals_today_result.dart';
 export 'messaging/conversation_context_kind.dart';
 export 'messaging/conversation_event.dart';
 export 'messaging/conversation_list_result.dart';
 export 'messaging/conversation_view.dart';
+export 'messaging/message_kind.dart';
 export 'messaging/message_view.dart';
 export 'messaging/messages_result.dart';
 export 'messaging/send_message_result.dart';
@@ -308,26 +400,47 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_ilv1t6yq.PurgeReport>,
           _isc.getType<_iysoqd3v.ReviewQueueResult>,
           _isc.getType<_il46wtko.ReviewServiceRow>,
+          _isc.getType<_i6ggtmwy.StaffInviteResult>,
+          _isc.getType<_idfl4y1y.StaffInviteRow>,
+          _isc.getType<_i0k6bdpk.StaffInviteStatus>,
+          _isc.getType<_infd41gw.StaffInvitesResult>,
           _isc.getType<_i8lfm64t.BidRequestStatus>,
           _isc.getType<_irg4fz7g.BookmarkEntry>,
           _isc.getType<_i4mxvy5p.BookmarkIdsResult>,
           _isc.getType<_ifljhz6n.BookmarkTargetKind>,
           _isc.getType<_ixhn6gbw.MyBookmarksResult>,
+          _isc.getType<_ivryottj.AnswerChoice>,
+          _isc.getType<_ix7375x8.AnswerEngine>,
+          _isc.getType<_ijvhl5m0.AnswerEntry>,
+          _isc.getType<_i4onowgj.AnswerTargetKind>,
+          _isc.getType<_i78mfthj.ClaimRequestResult>,
+          _isc.getType<_iz8zo4w0.CreateRequestResult>,
+          _isc.getType<_isxbvftx.FindAnswersResult>,
           _isc.getType<_ik6o21dl.LookingForStatus>,
           _isc.getType<_irejowj6.MyBusiness>,
           _isc.getType<_ikprke15.MyBusinessHistory>,
           _isc.getType<_idxo7mrz.MyBusinessHistoryResult>,
           _isc.getType<_idp9blpl.MyBusinessResult>,
+          _isc.getType<_ikbhvwpz.MyRequestsResult>,
           _isc.getType<_iv495axd.MyServiceChat>,
           _isc.getType<_iyc928bj.MyServiceDay>,
           _isc.getType<_i71m8snr.MyServiceEvent>,
           _isc.getType<_iubkja83.MyServiceRow>,
+          _isc.getType<_ijnx3y4h.RequestCard>,
+          _isc.getType<_i08cdwf9.RequestClaimView>,
+          _isc.getType<_id70y8li.RequestDetail>,
+          _isc.getType<_irx75y75.RequestDraft>,
+          _isc.getType<_i18p07lg.RequestMatch>,
+          _isc.getType<_ixi1oitd.RequestMatchesResult>,
+          _isc.getType<_ivz8mg5v.RequestResult>,
+          _isc.getType<_ihlcriku.RequestSearchResult>,
           _isc.getType<_il23z3hs.ServiceCard>,
           _isc.getType<_i442y4bm.ServiceDetail>,
           _isc.getType<_irnkjocb.ServiceDraft>,
           _isc.getType<_i82zjzgr.ServiceResult>,
           _isc.getType<_iuivqpjh.ServiceSearchResult>,
           _isc.getType<_i8a1nub1.ServiceStatus>,
+          _isc.getType<_i7cydsmp.SettleRequestResult>,
           _isc.getType<_i55y8d6i.SubmitServiceResult>,
           _isc.getType<_irx6y4ay.DemoStatus>,
           _isc.getType<_iwy1aicm.DemoStatusResult>,
@@ -353,10 +466,35 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_ip7pd4jc.SaleCandidate>,
           _isc.getType<_i42h0t82.SaleCandidatesResult>,
           _isc.getType<_i3mfd3q0.SaleFormat>,
+          _isc.getType<_i2mktkv4.EmbeddingKind>,
+          _isc.getType<_ixggd7ka.MatchingFillReport>,
+          _isc.getType<_isla6w3g.MatchingFillResult>,
+          _isc.getType<_ip0ta1wj.MatchingKindCount>,
+          _isc.getType<_i015cfq7.MatchingKindFill>,
+          _isc.getType<_ixcqbrsz.MatchingStatus>,
+          _isc.getType<_i0gtp9nx.MatchingStatusResult>,
+          _isc.getType<_iv0yxre5.AdminMealDishRow>,
+          _isc.getType<_il1r0njd.AdminMealDishesResult>,
+          _isc.getType<_ilutsqjb.MealAskResult>,
+          _isc.getType<_i3qupw0w.MealAskState>,
+          _isc.getType<_i3f4iw3z.MealAskView>,
+          _isc.getType<_i27vjm97.MealDishView>,
+          _isc.getType<_ipis6dez.MealOfferResult>,
+          _isc.getType<_i5ct8ccb.MealOfferState>,
+          _isc.getType<_i4q6ol24.MealOfferView>,
+          _isc.getType<_i9zj1tfz.MealPassResult>,
+          _isc.getType<_ia0vn2uu.MealPassView>,
+          _isc.getType<_ihh9vwna.MealPeriodView>,
+          _isc.getType<_iryeilkq.MealTradeResult>,
+          _isc.getType<_i7o6uqny.MealTradeState>,
+          _isc.getType<_ioz4cx58.MealTradeView>,
+          _isc.getType<_ixf7ygm9.MealType>,
+          _isc.getType<_imlp01fi.MealsTodayResult>,
           _isc.getType<_ieb9jydl.ConversationContextKind>,
           _isc.getType<_ixyfm4me.ConversationEvent>,
           _isc.getType<_ib3lslba.ConversationListResult>,
           _isc.getType<_ii3y65f1.ConversationView>,
+          _isc.getType<_in2a6trn.MessageKind>,
           _isc.getType<_ihqd1ayt.MessageView>,
           _isc.getType<_i9xjigu6.MessagesResult>,
           _isc.getType<_ibdlmd0d.SendMessageResult>,
@@ -433,26 +571,47 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_ilv1t6yq.PurgeReport?>,
           _isc.getType<_iysoqd3v.ReviewQueueResult?>,
           _isc.getType<_il46wtko.ReviewServiceRow?>,
+          _isc.getType<_i6ggtmwy.StaffInviteResult?>,
+          _isc.getType<_idfl4y1y.StaffInviteRow?>,
+          _isc.getType<_i0k6bdpk.StaffInviteStatus?>,
+          _isc.getType<_infd41gw.StaffInvitesResult?>,
           _isc.getType<_i8lfm64t.BidRequestStatus?>,
           _isc.getType<_irg4fz7g.BookmarkEntry?>,
           _isc.getType<_i4mxvy5p.BookmarkIdsResult?>,
           _isc.getType<_ifljhz6n.BookmarkTargetKind?>,
           _isc.getType<_ixhn6gbw.MyBookmarksResult?>,
+          _isc.getType<_ivryottj.AnswerChoice?>,
+          _isc.getType<_ix7375x8.AnswerEngine?>,
+          _isc.getType<_ijvhl5m0.AnswerEntry?>,
+          _isc.getType<_i4onowgj.AnswerTargetKind?>,
+          _isc.getType<_i78mfthj.ClaimRequestResult?>,
+          _isc.getType<_iz8zo4w0.CreateRequestResult?>,
+          _isc.getType<_isxbvftx.FindAnswersResult?>,
           _isc.getType<_ik6o21dl.LookingForStatus?>,
           _isc.getType<_irejowj6.MyBusiness?>,
           _isc.getType<_ikprke15.MyBusinessHistory?>,
           _isc.getType<_idxo7mrz.MyBusinessHistoryResult?>,
           _isc.getType<_idp9blpl.MyBusinessResult?>,
+          _isc.getType<_ikbhvwpz.MyRequestsResult?>,
           _isc.getType<_iv495axd.MyServiceChat?>,
           _isc.getType<_iyc928bj.MyServiceDay?>,
           _isc.getType<_i71m8snr.MyServiceEvent?>,
           _isc.getType<_iubkja83.MyServiceRow?>,
+          _isc.getType<_ijnx3y4h.RequestCard?>,
+          _isc.getType<_i08cdwf9.RequestClaimView?>,
+          _isc.getType<_id70y8li.RequestDetail?>,
+          _isc.getType<_irx75y75.RequestDraft?>,
+          _isc.getType<_i18p07lg.RequestMatch?>,
+          _isc.getType<_ixi1oitd.RequestMatchesResult?>,
+          _isc.getType<_ivz8mg5v.RequestResult?>,
+          _isc.getType<_ihlcriku.RequestSearchResult?>,
           _isc.getType<_il23z3hs.ServiceCard?>,
           _isc.getType<_i442y4bm.ServiceDetail?>,
           _isc.getType<_irnkjocb.ServiceDraft?>,
           _isc.getType<_i82zjzgr.ServiceResult?>,
           _isc.getType<_iuivqpjh.ServiceSearchResult?>,
           _isc.getType<_i8a1nub1.ServiceStatus?>,
+          _isc.getType<_i7cydsmp.SettleRequestResult?>,
           _isc.getType<_i55y8d6i.SubmitServiceResult?>,
           _isc.getType<_irx6y4ay.DemoStatus?>,
           _isc.getType<_iwy1aicm.DemoStatusResult?>,
@@ -478,10 +637,35 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_ip7pd4jc.SaleCandidate?>,
           _isc.getType<_i42h0t82.SaleCandidatesResult?>,
           _isc.getType<_i3mfd3q0.SaleFormat?>,
+          _isc.getType<_i2mktkv4.EmbeddingKind?>,
+          _isc.getType<_ixggd7ka.MatchingFillReport?>,
+          _isc.getType<_isla6w3g.MatchingFillResult?>,
+          _isc.getType<_ip0ta1wj.MatchingKindCount?>,
+          _isc.getType<_i015cfq7.MatchingKindFill?>,
+          _isc.getType<_ixcqbrsz.MatchingStatus?>,
+          _isc.getType<_i0gtp9nx.MatchingStatusResult?>,
+          _isc.getType<_iv0yxre5.AdminMealDishRow?>,
+          _isc.getType<_il1r0njd.AdminMealDishesResult?>,
+          _isc.getType<_ilutsqjb.MealAskResult?>,
+          _isc.getType<_i3qupw0w.MealAskState?>,
+          _isc.getType<_i3f4iw3z.MealAskView?>,
+          _isc.getType<_i27vjm97.MealDishView?>,
+          _isc.getType<_ipis6dez.MealOfferResult?>,
+          _isc.getType<_i5ct8ccb.MealOfferState?>,
+          _isc.getType<_i4q6ol24.MealOfferView?>,
+          _isc.getType<_i9zj1tfz.MealPassResult?>,
+          _isc.getType<_ia0vn2uu.MealPassView?>,
+          _isc.getType<_ihh9vwna.MealPeriodView?>,
+          _isc.getType<_iryeilkq.MealTradeResult?>,
+          _isc.getType<_i7o6uqny.MealTradeState?>,
+          _isc.getType<_ioz4cx58.MealTradeView?>,
+          _isc.getType<_ixf7ygm9.MealType?>,
+          _isc.getType<_imlp01fi.MealsTodayResult?>,
           _isc.getType<_ieb9jydl.ConversationContextKind?>,
           _isc.getType<_ixyfm4me.ConversationEvent?>,
           _isc.getType<_ib3lslba.ConversationListResult?>,
           _isc.getType<_ii3y65f1.ConversationView?>,
+          _isc.getType<_in2a6trn.MessageKind?>,
           _isc.getType<_ihqd1ayt.MessageView?>,
           _isc.getType<_i9xjigu6.MessagesResult?>,
           _isc.getType<_ibdlmd0d.SendMessageResult?>,
@@ -540,16 +724,33 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<List<_i8mekzzt.LoginRow>>,
           _isc.getType<List<_ialal72z.PurgeCount>>,
           _isc.getType<List<_il46wtko.ReviewServiceRow>>,
+          _isc.getType<List<_idfl4y1y.StaffInviteRow>>,
           _isc.getType<List<int>>,
           _isc.getType<List<_irg4fz7g.BookmarkEntry>>,
+          _isc.getType<List<_ijvhl5m0.AnswerEntry>>,
           _isc.getType<List<_iubkja83.MyServiceRow>>,
           _isc.getType<List<_iv495axd.MyServiceChat>>,
           _isc.getType<List<_i71m8snr.MyServiceEvent>>,
           _isc.getType<List<_iyc928bj.MyServiceDay>>,
+          _isc.getType<List<_ijnx3y4h.RequestCard>>,
+          _isc.getType<List<_i08cdwf9.RequestClaimView>>,
+          _isc.getType<List<_i08cdwf9.RequestClaimView>?>,
+          _isc.getType<List<_i18p07lg.RequestMatch>>,
           _isc.getType<List<_il23z3hs.ServiceCard>>,
           _isc.getType<List<_itj1uida.CategoryView>>,
           _isc.getType<List<_io8q3w39.MyTakenDownListing>>,
           _isc.getType<List<_ip7pd4jc.SaleCandidate>>,
+          _isc.getType<List<_i015cfq7.MatchingKindFill>>,
+          _isc.getType<List<_ip0ta1wj.MatchingKindCount>>,
+          _isc.getType<List<_iv0yxre5.AdminMealDishRow>>,
+          _isc.getType<List<_ihh9vwna.MealPeriodView>>,
+          _isc.getType<List<_i4q6ol24.MealOfferView>>,
+          _isc.getType<List<_i27vjm97.MealDishView>>,
+          _isc.getType<List<_i27vjm97.MealDishView>?>,
+          _isc.getType<List<_i3f4iw3z.MealAskView>>,
+          _isc.getType<List<_i3f4iw3z.MealAskView>?>,
+          _isc.getType<List<_ioz4cx58.MealTradeView>>,
+          _isc.getType<List<_ioz4cx58.MealTradeView>?>,
           _isc.getType<List<_ii3y65f1.ConversationView>>,
           _isc.getType<List<_ihqd1ayt.MessageView>>,
           _isc.getType<List<_ic8owd4q.NotificationView>>,
@@ -598,26 +799,47 @@ class Protocol extends _isc.SerializationManager
           'PurgeReport',
           'ReviewQueueResult',
           'ReviewServiceRow',
+          'StaffInviteResult',
+          'StaffInviteRow',
+          'StaffInviteStatus',
+          'StaffInvitesResult',
           'BidRequestStatus',
           'BookmarkEntry',
           'BookmarkIdsResult',
           'BookmarkTargetKind',
           'MyBookmarksResult',
+          'AnswerChoice',
+          'AnswerEngine',
+          'AnswerEntry',
+          'AnswerTargetKind',
+          'ClaimRequestResult',
+          'CreateRequestResult',
+          'FindAnswersResult',
           'LookingForStatus',
           'MyBusiness',
           'MyBusinessHistory',
           'MyBusinessHistoryResult',
           'MyBusinessResult',
+          'MyRequestsResult',
           'MyServiceChat',
           'MyServiceDay',
           'MyServiceEvent',
           'MyServiceRow',
+          'RequestCard',
+          'RequestClaimView',
+          'RequestDetail',
+          'RequestDraft',
+          'RequestMatch',
+          'RequestMatchesResult',
+          'RequestResult',
+          'RequestSearchResult',
           'ServiceCard',
           'ServiceDetail',
           'ServiceDraft',
           'ServiceResult',
           'ServiceSearchResult',
           'ServiceStatus',
+          'SettleRequestResult',
           'SubmitServiceResult',
           'DemoStatus',
           'DemoStatusResult',
@@ -643,10 +865,35 @@ class Protocol extends _isc.SerializationManager
           'SaleCandidate',
           'SaleCandidatesResult',
           'SaleFormat',
+          'EmbeddingKind',
+          'MatchingFillReport',
+          'MatchingFillResult',
+          'MatchingKindCount',
+          'MatchingKindFill',
+          'MatchingStatus',
+          'MatchingStatusResult',
+          'AdminMealDishRow',
+          'AdminMealDishesResult',
+          'MealAskResult',
+          'MealAskState',
+          'MealAskView',
+          'MealDishView',
+          'MealOfferResult',
+          'MealOfferState',
+          'MealOfferView',
+          'MealPassResult',
+          'MealPassView',
+          'MealPeriodView',
+          'MealTradeResult',
+          'MealTradeState',
+          'MealTradeView',
+          'MealType',
+          'MealsTodayResult',
           'ConversationContextKind',
           'ConversationEvent',
           'ConversationListResult',
           'ConversationView',
+          'MessageKind',
           'MessageView',
           'MessagesResult',
           'SendMessageResult',
@@ -812,6 +1059,18 @@ class Protocol extends _isc.SerializationManager
     if (t == _il46wtko.ReviewServiceRow) {
       return _il46wtko.ReviewServiceRow.fromJson(data) as T;
     }
+    if (t == _i6ggtmwy.StaffInviteResult) {
+      return _i6ggtmwy.StaffInviteResult.fromJson(data) as T;
+    }
+    if (t == _idfl4y1y.StaffInviteRow) {
+      return _idfl4y1y.StaffInviteRow.fromJson(data) as T;
+    }
+    if (t == _i0k6bdpk.StaffInviteStatus) {
+      return _i0k6bdpk.StaffInviteStatus.fromJson(data) as T;
+    }
+    if (t == _infd41gw.StaffInvitesResult) {
+      return _infd41gw.StaffInvitesResult.fromJson(data) as T;
+    }
     if (t == _i8lfm64t.BidRequestStatus) {
       return _i8lfm64t.BidRequestStatus.fromJson(data) as T;
     }
@@ -826,6 +1085,27 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _ixhn6gbw.MyBookmarksResult) {
       return _ixhn6gbw.MyBookmarksResult.fromJson(data) as T;
+    }
+    if (t == _ivryottj.AnswerChoice) {
+      return _ivryottj.AnswerChoice.fromJson(data) as T;
+    }
+    if (t == _ix7375x8.AnswerEngine) {
+      return _ix7375x8.AnswerEngine.fromJson(data) as T;
+    }
+    if (t == _ijvhl5m0.AnswerEntry) {
+      return _ijvhl5m0.AnswerEntry.fromJson(data) as T;
+    }
+    if (t == _i4onowgj.AnswerTargetKind) {
+      return _i4onowgj.AnswerTargetKind.fromJson(data) as T;
+    }
+    if (t == _i78mfthj.ClaimRequestResult) {
+      return _i78mfthj.ClaimRequestResult.fromJson(data) as T;
+    }
+    if (t == _iz8zo4w0.CreateRequestResult) {
+      return _iz8zo4w0.CreateRequestResult.fromJson(data) as T;
+    }
+    if (t == _isxbvftx.FindAnswersResult) {
+      return _isxbvftx.FindAnswersResult.fromJson(data) as T;
     }
     if (t == _ik6o21dl.LookingForStatus) {
       return _ik6o21dl.LookingForStatus.fromJson(data) as T;
@@ -842,6 +1122,9 @@ class Protocol extends _isc.SerializationManager
     if (t == _idp9blpl.MyBusinessResult) {
       return _idp9blpl.MyBusinessResult.fromJson(data) as T;
     }
+    if (t == _ikbhvwpz.MyRequestsResult) {
+      return _ikbhvwpz.MyRequestsResult.fromJson(data) as T;
+    }
     if (t == _iv495axd.MyServiceChat) {
       return _iv495axd.MyServiceChat.fromJson(data) as T;
     }
@@ -853,6 +1136,30 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _iubkja83.MyServiceRow) {
       return _iubkja83.MyServiceRow.fromJson(data) as T;
+    }
+    if (t == _ijnx3y4h.RequestCard) {
+      return _ijnx3y4h.RequestCard.fromJson(data) as T;
+    }
+    if (t == _i08cdwf9.RequestClaimView) {
+      return _i08cdwf9.RequestClaimView.fromJson(data) as T;
+    }
+    if (t == _id70y8li.RequestDetail) {
+      return _id70y8li.RequestDetail.fromJson(data) as T;
+    }
+    if (t == _irx75y75.RequestDraft) {
+      return _irx75y75.RequestDraft.fromJson(data) as T;
+    }
+    if (t == _i18p07lg.RequestMatch) {
+      return _i18p07lg.RequestMatch.fromJson(data) as T;
+    }
+    if (t == _ixi1oitd.RequestMatchesResult) {
+      return _ixi1oitd.RequestMatchesResult.fromJson(data) as T;
+    }
+    if (t == _ivz8mg5v.RequestResult) {
+      return _ivz8mg5v.RequestResult.fromJson(data) as T;
+    }
+    if (t == _ihlcriku.RequestSearchResult) {
+      return _ihlcriku.RequestSearchResult.fromJson(data) as T;
     }
     if (t == _il23z3hs.ServiceCard) {
       return _il23z3hs.ServiceCard.fromJson(data) as T;
@@ -871,6 +1178,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _i8a1nub1.ServiceStatus) {
       return _i8a1nub1.ServiceStatus.fromJson(data) as T;
+    }
+    if (t == _i7cydsmp.SettleRequestResult) {
+      return _i7cydsmp.SettleRequestResult.fromJson(data) as T;
     }
     if (t == _i55y8d6i.SubmitServiceResult) {
       return _i55y8d6i.SubmitServiceResult.fromJson(data) as T;
@@ -947,6 +1257,78 @@ class Protocol extends _isc.SerializationManager
     if (t == _i3mfd3q0.SaleFormat) {
       return _i3mfd3q0.SaleFormat.fromJson(data) as T;
     }
+    if (t == _i2mktkv4.EmbeddingKind) {
+      return _i2mktkv4.EmbeddingKind.fromJson(data) as T;
+    }
+    if (t == _ixggd7ka.MatchingFillReport) {
+      return _ixggd7ka.MatchingFillReport.fromJson(data) as T;
+    }
+    if (t == _isla6w3g.MatchingFillResult) {
+      return _isla6w3g.MatchingFillResult.fromJson(data) as T;
+    }
+    if (t == _ip0ta1wj.MatchingKindCount) {
+      return _ip0ta1wj.MatchingKindCount.fromJson(data) as T;
+    }
+    if (t == _i015cfq7.MatchingKindFill) {
+      return _i015cfq7.MatchingKindFill.fromJson(data) as T;
+    }
+    if (t == _ixcqbrsz.MatchingStatus) {
+      return _ixcqbrsz.MatchingStatus.fromJson(data) as T;
+    }
+    if (t == _i0gtp9nx.MatchingStatusResult) {
+      return _i0gtp9nx.MatchingStatusResult.fromJson(data) as T;
+    }
+    if (t == _iv0yxre5.AdminMealDishRow) {
+      return _iv0yxre5.AdminMealDishRow.fromJson(data) as T;
+    }
+    if (t == _il1r0njd.AdminMealDishesResult) {
+      return _il1r0njd.AdminMealDishesResult.fromJson(data) as T;
+    }
+    if (t == _ilutsqjb.MealAskResult) {
+      return _ilutsqjb.MealAskResult.fromJson(data) as T;
+    }
+    if (t == _i3qupw0w.MealAskState) {
+      return _i3qupw0w.MealAskState.fromJson(data) as T;
+    }
+    if (t == _i3f4iw3z.MealAskView) {
+      return _i3f4iw3z.MealAskView.fromJson(data) as T;
+    }
+    if (t == _i27vjm97.MealDishView) {
+      return _i27vjm97.MealDishView.fromJson(data) as T;
+    }
+    if (t == _ipis6dez.MealOfferResult) {
+      return _ipis6dez.MealOfferResult.fromJson(data) as T;
+    }
+    if (t == _i5ct8ccb.MealOfferState) {
+      return _i5ct8ccb.MealOfferState.fromJson(data) as T;
+    }
+    if (t == _i4q6ol24.MealOfferView) {
+      return _i4q6ol24.MealOfferView.fromJson(data) as T;
+    }
+    if (t == _i9zj1tfz.MealPassResult) {
+      return _i9zj1tfz.MealPassResult.fromJson(data) as T;
+    }
+    if (t == _ia0vn2uu.MealPassView) {
+      return _ia0vn2uu.MealPassView.fromJson(data) as T;
+    }
+    if (t == _ihh9vwna.MealPeriodView) {
+      return _ihh9vwna.MealPeriodView.fromJson(data) as T;
+    }
+    if (t == _iryeilkq.MealTradeResult) {
+      return _iryeilkq.MealTradeResult.fromJson(data) as T;
+    }
+    if (t == _i7o6uqny.MealTradeState) {
+      return _i7o6uqny.MealTradeState.fromJson(data) as T;
+    }
+    if (t == _ioz4cx58.MealTradeView) {
+      return _ioz4cx58.MealTradeView.fromJson(data) as T;
+    }
+    if (t == _ixf7ygm9.MealType) {
+      return _ixf7ygm9.MealType.fromJson(data) as T;
+    }
+    if (t == _imlp01fi.MealsTodayResult) {
+      return _imlp01fi.MealsTodayResult.fromJson(data) as T;
+    }
     if (t == _ieb9jydl.ConversationContextKind) {
       return _ieb9jydl.ConversationContextKind.fromJson(data) as T;
     }
@@ -958,6 +1340,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _ii3y65f1.ConversationView) {
       return _ii3y65f1.ConversationView.fromJson(data) as T;
+    }
+    if (t == _in2a6trn.MessageKind) {
+      return _in2a6trn.MessageKind.fromJson(data) as T;
     }
     if (t == _ihqd1ayt.MessageView) {
       return _ihqd1ayt.MessageView.fromJson(data) as T;
@@ -1225,6 +1610,22 @@ class Protocol extends _isc.SerializationManager
       return (data != null ? _il46wtko.ReviewServiceRow.fromJson(data) : null)
           as T;
     }
+    if (t == _isc.getType<_i6ggtmwy.StaffInviteResult?>()) {
+      return (data != null ? _i6ggtmwy.StaffInviteResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_idfl4y1y.StaffInviteRow?>()) {
+      return (data != null ? _idfl4y1y.StaffInviteRow.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_i0k6bdpk.StaffInviteStatus?>()) {
+      return (data != null ? _i0k6bdpk.StaffInviteStatus.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_infd41gw.StaffInvitesResult?>()) {
+      return (data != null ? _infd41gw.StaffInvitesResult.fromJson(data) : null)
+          as T;
+    }
     if (t == _isc.getType<_i8lfm64t.BidRequestStatus?>()) {
       return (data != null ? _i8lfm64t.BidRequestStatus.fromJson(data) : null)
           as T;
@@ -1243,6 +1644,33 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _isc.getType<_ixhn6gbw.MyBookmarksResult?>()) {
       return (data != null ? _ixhn6gbw.MyBookmarksResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ivryottj.AnswerChoice?>()) {
+      return (data != null ? _ivryottj.AnswerChoice.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ix7375x8.AnswerEngine?>()) {
+      return (data != null ? _ix7375x8.AnswerEngine.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ijvhl5m0.AnswerEntry?>()) {
+      return (data != null ? _ijvhl5m0.AnswerEntry.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i4onowgj.AnswerTargetKind?>()) {
+      return (data != null ? _i4onowgj.AnswerTargetKind.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_i78mfthj.ClaimRequestResult?>()) {
+      return (data != null ? _i78mfthj.ClaimRequestResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_iz8zo4w0.CreateRequestResult?>()) {
+      return (data != null
+              ? _iz8zo4w0.CreateRequestResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_isxbvftx.FindAnswersResult?>()) {
+      return (data != null ? _isxbvftx.FindAnswersResult.fromJson(data) : null)
           as T;
     }
     if (t == _isc.getType<_ik6o21dl.LookingForStatus?>()) {
@@ -1266,6 +1694,10 @@ class Protocol extends _isc.SerializationManager
       return (data != null ? _idp9blpl.MyBusinessResult.fromJson(data) : null)
           as T;
     }
+    if (t == _isc.getType<_ikbhvwpz.MyRequestsResult?>()) {
+      return (data != null ? _ikbhvwpz.MyRequestsResult.fromJson(data) : null)
+          as T;
+    }
     if (t == _isc.getType<_iv495axd.MyServiceChat?>()) {
       return (data != null ? _iv495axd.MyServiceChat.fromJson(data) : null)
           as T;
@@ -1279,6 +1711,39 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _isc.getType<_iubkja83.MyServiceRow?>()) {
       return (data != null ? _iubkja83.MyServiceRow.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ijnx3y4h.RequestCard?>()) {
+      return (data != null ? _ijnx3y4h.RequestCard.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i08cdwf9.RequestClaimView?>()) {
+      return (data != null ? _i08cdwf9.RequestClaimView.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_id70y8li.RequestDetail?>()) {
+      return (data != null ? _id70y8li.RequestDetail.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_irx75y75.RequestDraft?>()) {
+      return (data != null ? _irx75y75.RequestDraft.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i18p07lg.RequestMatch?>()) {
+      return (data != null ? _i18p07lg.RequestMatch.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ixi1oitd.RequestMatchesResult?>()) {
+      return (data != null
+              ? _ixi1oitd.RequestMatchesResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_ivz8mg5v.RequestResult?>()) {
+      return (data != null ? _ivz8mg5v.RequestResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ihlcriku.RequestSearchResult?>()) {
+      return (data != null
+              ? _ihlcriku.RequestSearchResult.fromJson(data)
+              : null)
+          as T;
     }
     if (t == _isc.getType<_il23z3hs.ServiceCard?>()) {
       return (data != null ? _il23z3hs.ServiceCard.fromJson(data) : null) as T;
@@ -1302,6 +1767,12 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _isc.getType<_i8a1nub1.ServiceStatus?>()) {
       return (data != null ? _i8a1nub1.ServiceStatus.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_i7cydsmp.SettleRequestResult?>()) {
+      return (data != null
+              ? _i7cydsmp.SettleRequestResult.fromJson(data)
+              : null)
           as T;
     }
     if (t == _isc.getType<_i55y8d6i.SubmitServiceResult?>()) {
@@ -1405,6 +1876,101 @@ class Protocol extends _isc.SerializationManager
     if (t == _isc.getType<_i3mfd3q0.SaleFormat?>()) {
       return (data != null ? _i3mfd3q0.SaleFormat.fromJson(data) : null) as T;
     }
+    if (t == _isc.getType<_i2mktkv4.EmbeddingKind?>()) {
+      return (data != null ? _i2mktkv4.EmbeddingKind.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ixggd7ka.MatchingFillReport?>()) {
+      return (data != null ? _ixggd7ka.MatchingFillReport.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_isla6w3g.MatchingFillResult?>()) {
+      return (data != null ? _isla6w3g.MatchingFillResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ip0ta1wj.MatchingKindCount?>()) {
+      return (data != null ? _ip0ta1wj.MatchingKindCount.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_i015cfq7.MatchingKindFill?>()) {
+      return (data != null ? _i015cfq7.MatchingKindFill.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ixcqbrsz.MatchingStatus?>()) {
+      return (data != null ? _ixcqbrsz.MatchingStatus.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_i0gtp9nx.MatchingStatusResult?>()) {
+      return (data != null
+              ? _i0gtp9nx.MatchingStatusResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_iv0yxre5.AdminMealDishRow?>()) {
+      return (data != null ? _iv0yxre5.AdminMealDishRow.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_il1r0njd.AdminMealDishesResult?>()) {
+      return (data != null
+              ? _il1r0njd.AdminMealDishesResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _isc.getType<_ilutsqjb.MealAskResult?>()) {
+      return (data != null ? _ilutsqjb.MealAskResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_i3qupw0w.MealAskState?>()) {
+      return (data != null ? _i3qupw0w.MealAskState.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i3f4iw3z.MealAskView?>()) {
+      return (data != null ? _i3f4iw3z.MealAskView.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i27vjm97.MealDishView?>()) {
+      return (data != null ? _i27vjm97.MealDishView.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ipis6dez.MealOfferResult?>()) {
+      return (data != null ? _ipis6dez.MealOfferResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_i5ct8ccb.MealOfferState?>()) {
+      return (data != null ? _i5ct8ccb.MealOfferState.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_i4q6ol24.MealOfferView?>()) {
+      return (data != null ? _i4q6ol24.MealOfferView.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_i9zj1tfz.MealPassResult?>()) {
+      return (data != null ? _i9zj1tfz.MealPassResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ia0vn2uu.MealPassView?>()) {
+      return (data != null ? _ia0vn2uu.MealPassView.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ihh9vwna.MealPeriodView?>()) {
+      return (data != null ? _ihh9vwna.MealPeriodView.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_iryeilkq.MealTradeResult?>()) {
+      return (data != null ? _iryeilkq.MealTradeResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_i7o6uqny.MealTradeState?>()) {
+      return (data != null ? _i7o6uqny.MealTradeState.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ioz4cx58.MealTradeView?>()) {
+      return (data != null ? _ioz4cx58.MealTradeView.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ixf7ygm9.MealType?>()) {
+      return (data != null ? _ixf7ygm9.MealType.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_imlp01fi.MealsTodayResult?>()) {
+      return (data != null ? _imlp01fi.MealsTodayResult.fromJson(data) : null)
+          as T;
+    }
     if (t == _isc.getType<_ieb9jydl.ConversationContextKind?>()) {
       return (data != null
               ? _ieb9jydl.ConversationContextKind.fromJson(data)
@@ -1424,6 +1990,9 @@ class Protocol extends _isc.SerializationManager
     if (t == _isc.getType<_ii3y65f1.ConversationView?>()) {
       return (data != null ? _ii3y65f1.ConversationView.fromJson(data) : null)
           as T;
+    }
+    if (t == _isc.getType<_in2a6trn.MessageKind?>()) {
+      return (data != null ? _in2a6trn.MessageKind.fromJson(data) : null) as T;
     }
     if (t == _isc.getType<_ihqd1ayt.MessageView?>()) {
       return (data != null ? _ihqd1ayt.MessageView.fromJson(data) : null) as T;
@@ -1680,12 +2249,24 @@ class Protocol extends _isc.SerializationManager
               .toList()
           as T;
     }
+    if (t == List<_idfl4y1y.StaffInviteRow>) {
+      return (data as List)
+              .map((e) => deserialize<_idfl4y1y.StaffInviteRow>(e))
+              .toList()
+          as T;
+    }
     if (t == List<int>) {
       return (data as List).map((e) => deserialize<int>(e)).toList() as T;
     }
     if (t == List<_irg4fz7g.BookmarkEntry>) {
       return (data as List)
               .map((e) => deserialize<_irg4fz7g.BookmarkEntry>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_ijvhl5m0.AnswerEntry>) {
+      return (data as List)
+              .map((e) => deserialize<_ijvhl5m0.AnswerEntry>(e))
               .toList()
           as T;
     }
@@ -1713,6 +2294,32 @@ class Protocol extends _isc.SerializationManager
               .toList()
           as T;
     }
+    if (t == List<_ijnx3y4h.RequestCard>) {
+      return (data as List)
+              .map((e) => deserialize<_ijnx3y4h.RequestCard>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_i08cdwf9.RequestClaimView>) {
+      return (data as List)
+              .map((e) => deserialize<_i08cdwf9.RequestClaimView>(e))
+              .toList()
+          as T;
+    }
+    if (t == _isc.getType<List<_i08cdwf9.RequestClaimView>?>()) {
+      return (data != null
+              ? (data as List)
+                    .map((e) => deserialize<_i08cdwf9.RequestClaimView>(e))
+                    .toList()
+              : null)
+          as T;
+    }
+    if (t == List<_i18p07lg.RequestMatch>) {
+      return (data as List)
+              .map((e) => deserialize<_i18p07lg.RequestMatch>(e))
+              .toList()
+          as T;
+    }
     if (t == List<_il23z3hs.ServiceCard>) {
       return (data as List)
               .map((e) => deserialize<_il23z3hs.ServiceCard>(e))
@@ -1735,6 +2342,78 @@ class Protocol extends _isc.SerializationManager
       return (data as List)
               .map((e) => deserialize<_ip7pd4jc.SaleCandidate>(e))
               .toList()
+          as T;
+    }
+    if (t == List<_i015cfq7.MatchingKindFill>) {
+      return (data as List)
+              .map((e) => deserialize<_i015cfq7.MatchingKindFill>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_ip0ta1wj.MatchingKindCount>) {
+      return (data as List)
+              .map((e) => deserialize<_ip0ta1wj.MatchingKindCount>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_iv0yxre5.AdminMealDishRow>) {
+      return (data as List)
+              .map((e) => deserialize<_iv0yxre5.AdminMealDishRow>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_ihh9vwna.MealPeriodView>) {
+      return (data as List)
+              .map((e) => deserialize<_ihh9vwna.MealPeriodView>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_i4q6ol24.MealOfferView>) {
+      return (data as List)
+              .map((e) => deserialize<_i4q6ol24.MealOfferView>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_i27vjm97.MealDishView>) {
+      return (data as List)
+              .map((e) => deserialize<_i27vjm97.MealDishView>(e))
+              .toList()
+          as T;
+    }
+    if (t == _isc.getType<List<_i27vjm97.MealDishView>?>()) {
+      return (data != null
+              ? (data as List)
+                    .map((e) => deserialize<_i27vjm97.MealDishView>(e))
+                    .toList()
+              : null)
+          as T;
+    }
+    if (t == List<_i3f4iw3z.MealAskView>) {
+      return (data as List)
+              .map((e) => deserialize<_i3f4iw3z.MealAskView>(e))
+              .toList()
+          as T;
+    }
+    if (t == _isc.getType<List<_i3f4iw3z.MealAskView>?>()) {
+      return (data != null
+              ? (data as List)
+                    .map((e) => deserialize<_i3f4iw3z.MealAskView>(e))
+                    .toList()
+              : null)
+          as T;
+    }
+    if (t == List<_ioz4cx58.MealTradeView>) {
+      return (data as List)
+              .map((e) => deserialize<_ioz4cx58.MealTradeView>(e))
+              .toList()
+          as T;
+    }
+    if (t == _isc.getType<List<_ioz4cx58.MealTradeView>?>()) {
+      return (data != null
+              ? (data as List)
+                    .map((e) => deserialize<_ioz4cx58.MealTradeView>(e))
+                    .toList()
+              : null)
           as T;
     }
     if (t == List<_ii3y65f1.ConversationView>) {
@@ -1853,26 +2532,47 @@ class Protocol extends _isc.SerializationManager
       _ilv1t6yq.PurgeReport => 'PurgeReport',
       _iysoqd3v.ReviewQueueResult => 'ReviewQueueResult',
       _il46wtko.ReviewServiceRow => 'ReviewServiceRow',
+      _i6ggtmwy.StaffInviteResult => 'StaffInviteResult',
+      _idfl4y1y.StaffInviteRow => 'StaffInviteRow',
+      _i0k6bdpk.StaffInviteStatus => 'StaffInviteStatus',
+      _infd41gw.StaffInvitesResult => 'StaffInvitesResult',
       _i8lfm64t.BidRequestStatus => 'BidRequestStatus',
       _irg4fz7g.BookmarkEntry => 'BookmarkEntry',
       _i4mxvy5p.BookmarkIdsResult => 'BookmarkIdsResult',
       _ifljhz6n.BookmarkTargetKind => 'BookmarkTargetKind',
       _ixhn6gbw.MyBookmarksResult => 'MyBookmarksResult',
+      _ivryottj.AnswerChoice => 'AnswerChoice',
+      _ix7375x8.AnswerEngine => 'AnswerEngine',
+      _ijvhl5m0.AnswerEntry => 'AnswerEntry',
+      _i4onowgj.AnswerTargetKind => 'AnswerTargetKind',
+      _i78mfthj.ClaimRequestResult => 'ClaimRequestResult',
+      _iz8zo4w0.CreateRequestResult => 'CreateRequestResult',
+      _isxbvftx.FindAnswersResult => 'FindAnswersResult',
       _ik6o21dl.LookingForStatus => 'LookingForStatus',
       _irejowj6.MyBusiness => 'MyBusiness',
       _ikprke15.MyBusinessHistory => 'MyBusinessHistory',
       _idxo7mrz.MyBusinessHistoryResult => 'MyBusinessHistoryResult',
       _idp9blpl.MyBusinessResult => 'MyBusinessResult',
+      _ikbhvwpz.MyRequestsResult => 'MyRequestsResult',
       _iv495axd.MyServiceChat => 'MyServiceChat',
       _iyc928bj.MyServiceDay => 'MyServiceDay',
       _i71m8snr.MyServiceEvent => 'MyServiceEvent',
       _iubkja83.MyServiceRow => 'MyServiceRow',
+      _ijnx3y4h.RequestCard => 'RequestCard',
+      _i08cdwf9.RequestClaimView => 'RequestClaimView',
+      _id70y8li.RequestDetail => 'RequestDetail',
+      _irx75y75.RequestDraft => 'RequestDraft',
+      _i18p07lg.RequestMatch => 'RequestMatch',
+      _ixi1oitd.RequestMatchesResult => 'RequestMatchesResult',
+      _ivz8mg5v.RequestResult => 'RequestResult',
+      _ihlcriku.RequestSearchResult => 'RequestSearchResult',
       _il23z3hs.ServiceCard => 'ServiceCard',
       _i442y4bm.ServiceDetail => 'ServiceDetail',
       _irnkjocb.ServiceDraft => 'ServiceDraft',
       _i82zjzgr.ServiceResult => 'ServiceResult',
       _iuivqpjh.ServiceSearchResult => 'ServiceSearchResult',
       _i8a1nub1.ServiceStatus => 'ServiceStatus',
+      _i7cydsmp.SettleRequestResult => 'SettleRequestResult',
       _i55y8d6i.SubmitServiceResult => 'SubmitServiceResult',
       _irx6y4ay.DemoStatus => 'DemoStatus',
       _iwy1aicm.DemoStatusResult => 'DemoStatusResult',
@@ -1898,10 +2598,35 @@ class Protocol extends _isc.SerializationManager
       _ip7pd4jc.SaleCandidate => 'SaleCandidate',
       _i42h0t82.SaleCandidatesResult => 'SaleCandidatesResult',
       _i3mfd3q0.SaleFormat => 'SaleFormat',
+      _i2mktkv4.EmbeddingKind => 'EmbeddingKind',
+      _ixggd7ka.MatchingFillReport => 'MatchingFillReport',
+      _isla6w3g.MatchingFillResult => 'MatchingFillResult',
+      _ip0ta1wj.MatchingKindCount => 'MatchingKindCount',
+      _i015cfq7.MatchingKindFill => 'MatchingKindFill',
+      _ixcqbrsz.MatchingStatus => 'MatchingStatus',
+      _i0gtp9nx.MatchingStatusResult => 'MatchingStatusResult',
+      _iv0yxre5.AdminMealDishRow => 'AdminMealDishRow',
+      _il1r0njd.AdminMealDishesResult => 'AdminMealDishesResult',
+      _ilutsqjb.MealAskResult => 'MealAskResult',
+      _i3qupw0w.MealAskState => 'MealAskState',
+      _i3f4iw3z.MealAskView => 'MealAskView',
+      _i27vjm97.MealDishView => 'MealDishView',
+      _ipis6dez.MealOfferResult => 'MealOfferResult',
+      _i5ct8ccb.MealOfferState => 'MealOfferState',
+      _i4q6ol24.MealOfferView => 'MealOfferView',
+      _i9zj1tfz.MealPassResult => 'MealPassResult',
+      _ia0vn2uu.MealPassView => 'MealPassView',
+      _ihh9vwna.MealPeriodView => 'MealPeriodView',
+      _iryeilkq.MealTradeResult => 'MealTradeResult',
+      _i7o6uqny.MealTradeState => 'MealTradeState',
+      _ioz4cx58.MealTradeView => 'MealTradeView',
+      _ixf7ygm9.MealType => 'MealType',
+      _imlp01fi.MealsTodayResult => 'MealsTodayResult',
       _ieb9jydl.ConversationContextKind => 'ConversationContextKind',
       _ixyfm4me.ConversationEvent => 'ConversationEvent',
       _ib3lslba.ConversationListResult => 'ConversationListResult',
       _ii3y65f1.ConversationView => 'ConversationView',
+      _in2a6trn.MessageKind => 'MessageKind',
       _ihqd1ayt.MessageView => 'MessageView',
       _i9xjigu6.MessagesResult => 'MessagesResult',
       _ibdlmd0d.SendMessageResult => 'SendMessageResult',
@@ -2023,6 +2748,14 @@ class Protocol extends _isc.SerializationManager
         return 'ReviewQueueResult';
       case _il46wtko.ReviewServiceRow():
         return 'ReviewServiceRow';
+      case _i6ggtmwy.StaffInviteResult():
+        return 'StaffInviteResult';
+      case _idfl4y1y.StaffInviteRow():
+        return 'StaffInviteRow';
+      case _i0k6bdpk.StaffInviteStatus():
+        return 'StaffInviteStatus';
+      case _infd41gw.StaffInvitesResult():
+        return 'StaffInvitesResult';
       case _i8lfm64t.BidRequestStatus():
         return 'BidRequestStatus';
       case _irg4fz7g.BookmarkEntry():
@@ -2033,6 +2766,20 @@ class Protocol extends _isc.SerializationManager
         return 'BookmarkTargetKind';
       case _ixhn6gbw.MyBookmarksResult():
         return 'MyBookmarksResult';
+      case _ivryottj.AnswerChoice():
+        return 'AnswerChoice';
+      case _ix7375x8.AnswerEngine():
+        return 'AnswerEngine';
+      case _ijvhl5m0.AnswerEntry():
+        return 'AnswerEntry';
+      case _i4onowgj.AnswerTargetKind():
+        return 'AnswerTargetKind';
+      case _i78mfthj.ClaimRequestResult():
+        return 'ClaimRequestResult';
+      case _iz8zo4w0.CreateRequestResult():
+        return 'CreateRequestResult';
+      case _isxbvftx.FindAnswersResult():
+        return 'FindAnswersResult';
       case _ik6o21dl.LookingForStatus():
         return 'LookingForStatus';
       case _irejowj6.MyBusiness():
@@ -2043,6 +2790,8 @@ class Protocol extends _isc.SerializationManager
         return 'MyBusinessHistoryResult';
       case _idp9blpl.MyBusinessResult():
         return 'MyBusinessResult';
+      case _ikbhvwpz.MyRequestsResult():
+        return 'MyRequestsResult';
       case _iv495axd.MyServiceChat():
         return 'MyServiceChat';
       case _iyc928bj.MyServiceDay():
@@ -2051,6 +2800,22 @@ class Protocol extends _isc.SerializationManager
         return 'MyServiceEvent';
       case _iubkja83.MyServiceRow():
         return 'MyServiceRow';
+      case _ijnx3y4h.RequestCard():
+        return 'RequestCard';
+      case _i08cdwf9.RequestClaimView():
+        return 'RequestClaimView';
+      case _id70y8li.RequestDetail():
+        return 'RequestDetail';
+      case _irx75y75.RequestDraft():
+        return 'RequestDraft';
+      case _i18p07lg.RequestMatch():
+        return 'RequestMatch';
+      case _ixi1oitd.RequestMatchesResult():
+        return 'RequestMatchesResult';
+      case _ivz8mg5v.RequestResult():
+        return 'RequestResult';
+      case _ihlcriku.RequestSearchResult():
+        return 'RequestSearchResult';
       case _il23z3hs.ServiceCard():
         return 'ServiceCard';
       case _i442y4bm.ServiceDetail():
@@ -2063,6 +2828,8 @@ class Protocol extends _isc.SerializationManager
         return 'ServiceSearchResult';
       case _i8a1nub1.ServiceStatus():
         return 'ServiceStatus';
+      case _i7cydsmp.SettleRequestResult():
+        return 'SettleRequestResult';
       case _i55y8d6i.SubmitServiceResult():
         return 'SubmitServiceResult';
       case _irx6y4ay.DemoStatus():
@@ -2113,6 +2880,54 @@ class Protocol extends _isc.SerializationManager
         return 'SaleCandidatesResult';
       case _i3mfd3q0.SaleFormat():
         return 'SaleFormat';
+      case _i2mktkv4.EmbeddingKind():
+        return 'EmbeddingKind';
+      case _ixggd7ka.MatchingFillReport():
+        return 'MatchingFillReport';
+      case _isla6w3g.MatchingFillResult():
+        return 'MatchingFillResult';
+      case _ip0ta1wj.MatchingKindCount():
+        return 'MatchingKindCount';
+      case _i015cfq7.MatchingKindFill():
+        return 'MatchingKindFill';
+      case _ixcqbrsz.MatchingStatus():
+        return 'MatchingStatus';
+      case _i0gtp9nx.MatchingStatusResult():
+        return 'MatchingStatusResult';
+      case _iv0yxre5.AdminMealDishRow():
+        return 'AdminMealDishRow';
+      case _il1r0njd.AdminMealDishesResult():
+        return 'AdminMealDishesResult';
+      case _ilutsqjb.MealAskResult():
+        return 'MealAskResult';
+      case _i3qupw0w.MealAskState():
+        return 'MealAskState';
+      case _i3f4iw3z.MealAskView():
+        return 'MealAskView';
+      case _i27vjm97.MealDishView():
+        return 'MealDishView';
+      case _ipis6dez.MealOfferResult():
+        return 'MealOfferResult';
+      case _i5ct8ccb.MealOfferState():
+        return 'MealOfferState';
+      case _i4q6ol24.MealOfferView():
+        return 'MealOfferView';
+      case _i9zj1tfz.MealPassResult():
+        return 'MealPassResult';
+      case _ia0vn2uu.MealPassView():
+        return 'MealPassView';
+      case _ihh9vwna.MealPeriodView():
+        return 'MealPeriodView';
+      case _iryeilkq.MealTradeResult():
+        return 'MealTradeResult';
+      case _i7o6uqny.MealTradeState():
+        return 'MealTradeState';
+      case _ioz4cx58.MealTradeView():
+        return 'MealTradeView';
+      case _ixf7ygm9.MealType():
+        return 'MealType';
+      case _imlp01fi.MealsTodayResult():
+        return 'MealsTodayResult';
       case _ieb9jydl.ConversationContextKind():
         return 'ConversationContextKind';
       case _ixyfm4me.ConversationEvent():
@@ -2121,6 +2936,8 @@ class Protocol extends _isc.SerializationManager
         return 'ConversationListResult';
       case _ii3y65f1.ConversationView():
         return 'ConversationView';
+      case _in2a6trn.MessageKind():
+        return 'MessageKind';
       case _ihqd1ayt.MessageView():
         return 'MessageView';
       case _i9xjigu6.MessagesResult():
@@ -2314,6 +3131,18 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName == 'ReviewServiceRow') {
       return deserialize<_il46wtko.ReviewServiceRow>(data['data']);
     }
+    if (dataClassName == 'StaffInviteResult') {
+      return deserialize<_i6ggtmwy.StaffInviteResult>(data['data']);
+    }
+    if (dataClassName == 'StaffInviteRow') {
+      return deserialize<_idfl4y1y.StaffInviteRow>(data['data']);
+    }
+    if (dataClassName == 'StaffInviteStatus') {
+      return deserialize<_i0k6bdpk.StaffInviteStatus>(data['data']);
+    }
+    if (dataClassName == 'StaffInvitesResult') {
+      return deserialize<_infd41gw.StaffInvitesResult>(data['data']);
+    }
     if (dataClassName == 'BidRequestStatus') {
       return deserialize<_i8lfm64t.BidRequestStatus>(data['data']);
     }
@@ -2328,6 +3157,27 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'MyBookmarksResult') {
       return deserialize<_ixhn6gbw.MyBookmarksResult>(data['data']);
+    }
+    if (dataClassName == 'AnswerChoice') {
+      return deserialize<_ivryottj.AnswerChoice>(data['data']);
+    }
+    if (dataClassName == 'AnswerEngine') {
+      return deserialize<_ix7375x8.AnswerEngine>(data['data']);
+    }
+    if (dataClassName == 'AnswerEntry') {
+      return deserialize<_ijvhl5m0.AnswerEntry>(data['data']);
+    }
+    if (dataClassName == 'AnswerTargetKind') {
+      return deserialize<_i4onowgj.AnswerTargetKind>(data['data']);
+    }
+    if (dataClassName == 'ClaimRequestResult') {
+      return deserialize<_i78mfthj.ClaimRequestResult>(data['data']);
+    }
+    if (dataClassName == 'CreateRequestResult') {
+      return deserialize<_iz8zo4w0.CreateRequestResult>(data['data']);
+    }
+    if (dataClassName == 'FindAnswersResult') {
+      return deserialize<_isxbvftx.FindAnswersResult>(data['data']);
     }
     if (dataClassName == 'LookingForStatus') {
       return deserialize<_ik6o21dl.LookingForStatus>(data['data']);
@@ -2344,6 +3194,9 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName == 'MyBusinessResult') {
       return deserialize<_idp9blpl.MyBusinessResult>(data['data']);
     }
+    if (dataClassName == 'MyRequestsResult') {
+      return deserialize<_ikbhvwpz.MyRequestsResult>(data['data']);
+    }
     if (dataClassName == 'MyServiceChat') {
       return deserialize<_iv495axd.MyServiceChat>(data['data']);
     }
@@ -2355,6 +3208,30 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'MyServiceRow') {
       return deserialize<_iubkja83.MyServiceRow>(data['data']);
+    }
+    if (dataClassName == 'RequestCard') {
+      return deserialize<_ijnx3y4h.RequestCard>(data['data']);
+    }
+    if (dataClassName == 'RequestClaimView') {
+      return deserialize<_i08cdwf9.RequestClaimView>(data['data']);
+    }
+    if (dataClassName == 'RequestDetail') {
+      return deserialize<_id70y8li.RequestDetail>(data['data']);
+    }
+    if (dataClassName == 'RequestDraft') {
+      return deserialize<_irx75y75.RequestDraft>(data['data']);
+    }
+    if (dataClassName == 'RequestMatch') {
+      return deserialize<_i18p07lg.RequestMatch>(data['data']);
+    }
+    if (dataClassName == 'RequestMatchesResult') {
+      return deserialize<_ixi1oitd.RequestMatchesResult>(data['data']);
+    }
+    if (dataClassName == 'RequestResult') {
+      return deserialize<_ivz8mg5v.RequestResult>(data['data']);
+    }
+    if (dataClassName == 'RequestSearchResult') {
+      return deserialize<_ihlcriku.RequestSearchResult>(data['data']);
     }
     if (dataClassName == 'ServiceCard') {
       return deserialize<_il23z3hs.ServiceCard>(data['data']);
@@ -2373,6 +3250,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'ServiceStatus') {
       return deserialize<_i8a1nub1.ServiceStatus>(data['data']);
+    }
+    if (dataClassName == 'SettleRequestResult') {
+      return deserialize<_i7cydsmp.SettleRequestResult>(data['data']);
     }
     if (dataClassName == 'SubmitServiceResult') {
       return deserialize<_i55y8d6i.SubmitServiceResult>(data['data']);
@@ -2449,6 +3329,78 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName == 'SaleFormat') {
       return deserialize<_i3mfd3q0.SaleFormat>(data['data']);
     }
+    if (dataClassName == 'EmbeddingKind') {
+      return deserialize<_i2mktkv4.EmbeddingKind>(data['data']);
+    }
+    if (dataClassName == 'MatchingFillReport') {
+      return deserialize<_ixggd7ka.MatchingFillReport>(data['data']);
+    }
+    if (dataClassName == 'MatchingFillResult') {
+      return deserialize<_isla6w3g.MatchingFillResult>(data['data']);
+    }
+    if (dataClassName == 'MatchingKindCount') {
+      return deserialize<_ip0ta1wj.MatchingKindCount>(data['data']);
+    }
+    if (dataClassName == 'MatchingKindFill') {
+      return deserialize<_i015cfq7.MatchingKindFill>(data['data']);
+    }
+    if (dataClassName == 'MatchingStatus') {
+      return deserialize<_ixcqbrsz.MatchingStatus>(data['data']);
+    }
+    if (dataClassName == 'MatchingStatusResult') {
+      return deserialize<_i0gtp9nx.MatchingStatusResult>(data['data']);
+    }
+    if (dataClassName == 'AdminMealDishRow') {
+      return deserialize<_iv0yxre5.AdminMealDishRow>(data['data']);
+    }
+    if (dataClassName == 'AdminMealDishesResult') {
+      return deserialize<_il1r0njd.AdminMealDishesResult>(data['data']);
+    }
+    if (dataClassName == 'MealAskResult') {
+      return deserialize<_ilutsqjb.MealAskResult>(data['data']);
+    }
+    if (dataClassName == 'MealAskState') {
+      return deserialize<_i3qupw0w.MealAskState>(data['data']);
+    }
+    if (dataClassName == 'MealAskView') {
+      return deserialize<_i3f4iw3z.MealAskView>(data['data']);
+    }
+    if (dataClassName == 'MealDishView') {
+      return deserialize<_i27vjm97.MealDishView>(data['data']);
+    }
+    if (dataClassName == 'MealOfferResult') {
+      return deserialize<_ipis6dez.MealOfferResult>(data['data']);
+    }
+    if (dataClassName == 'MealOfferState') {
+      return deserialize<_i5ct8ccb.MealOfferState>(data['data']);
+    }
+    if (dataClassName == 'MealOfferView') {
+      return deserialize<_i4q6ol24.MealOfferView>(data['data']);
+    }
+    if (dataClassName == 'MealPassResult') {
+      return deserialize<_i9zj1tfz.MealPassResult>(data['data']);
+    }
+    if (dataClassName == 'MealPassView') {
+      return deserialize<_ia0vn2uu.MealPassView>(data['data']);
+    }
+    if (dataClassName == 'MealPeriodView') {
+      return deserialize<_ihh9vwna.MealPeriodView>(data['data']);
+    }
+    if (dataClassName == 'MealTradeResult') {
+      return deserialize<_iryeilkq.MealTradeResult>(data['data']);
+    }
+    if (dataClassName == 'MealTradeState') {
+      return deserialize<_i7o6uqny.MealTradeState>(data['data']);
+    }
+    if (dataClassName == 'MealTradeView') {
+      return deserialize<_ioz4cx58.MealTradeView>(data['data']);
+    }
+    if (dataClassName == 'MealType') {
+      return deserialize<_ixf7ygm9.MealType>(data['data']);
+    }
+    if (dataClassName == 'MealsTodayResult') {
+      return deserialize<_imlp01fi.MealsTodayResult>(data['data']);
+    }
     if (dataClassName == 'ConversationContextKind') {
       return deserialize<_ieb9jydl.ConversationContextKind>(data['data']);
     }
@@ -2460,6 +3412,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'ConversationView') {
       return deserialize<_ii3y65f1.ConversationView>(data['data']);
+    }
+    if (dataClassName == 'MessageKind') {
+      return deserialize<_in2a6trn.MessageKind>(data['data']);
     }
     if (dataClassName == 'MessageView') {
       return deserialize<_ihqd1ayt.MessageView>(data['data']);

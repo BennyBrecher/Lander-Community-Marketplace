@@ -1,0 +1,6 @@
+# The answer of postMealAsk and deleteMealAsk: the ask as its owner sees it after the write.
+class: MealAskResult
+fields:
+  outcome: Outcome
+  now: DateTime
+  ask: MealAskView?

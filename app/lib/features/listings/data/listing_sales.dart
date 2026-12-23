@@ -178,18 +178,42 @@ class DemoListingSalesApi implements ListingSalesApi {
     return null;
   }
 
-  /// The students who chatted with the seller about [listing], both writing, the most recent chat first. An auction
+  /// How well a listing's title answers a Looking For request's title (0: not at all). The rule is the Bounty
+  /// Board's (its strict word rule), which this world may not import: the router hands it in when the app opens
+  /// (core/router/app_router.dart), as it hands the dashboard its ways in. Until then nothing answers a request.
+  int Function(String requestTitle, String listingTitle) requestRule = _answersNothing;
+
+  static int _answersNothing(String requestTitle, String listingTitle) => 0;
+
+  /// True when [c] is the seller's copy of a chat about [listing] itself, where both wrote.
+  bool _aboutListing(Conversation c, Listing listing) =>
+      c.ownerId == listing.seller.id &&
+      c.subject.kind == ChatSubjectKind.item &&
+      c.subject.id == listing.id &&
+      _bothWrote(c);
+
+  /// True when [c] is the seller's copy of a chat through the Looking For request of the student they wrote with
+  /// (the second way a buyer and a seller meet: the student asked, the seller's listing answers it, and the seller
+  /// messaged them from the request), where both wrote. The request is matched by its title when the chat began.
+  bool _throughRequest(Conversation c, Listing listing) =>
+      c.ownerId == listing.seller.id &&
+      c.subject.kind == ChatSubjectKind.lookingFor &&
+      c.subject.ownerId == c.peerId &&
+      _bothWrote(c) &&
+      requestRule(c.subject.title, listing.title) > 0;
+
+  static bool _bothWrote(Conversation c) =>
+      c.messages.any((m) => m.senderId == c.ownerId) && c.messages.any((m) => m.senderId == c.peerId);
+
+  /// The students the seller may name as the buyer of [listing]: everyone who chatted with them about it, and
+  /// everyone whose Looking For request it answers and who chatted with them through that request, both writing in
+  /// either case; each student once, the most recent chat first (the server's rule, ratings_service.dart). An auction
   /// names its winner only, and the demo's auctions keep no winner, so it names nobody.
   List<SaleCandidate> _candidatesOf(Listing listing) {
     if (listing.auction != null) return const <SaleCandidate>[];
     final List<Conversation> chats = <Conversation>[
       for (final Conversation c in _ref.read(messagesStoreProvider))
-        if (c.ownerId == listing.seller.id &&
-            c.subject.kind == ChatSubjectKind.item &&
-            c.subject.id == listing.id &&
-            c.messages.any((m) => m.senderId == c.ownerId) &&
-            c.messages.any((m) => m.senderId == c.peerId))
-          c,
+        if (_aboutListing(c, listing) || _throughRequest(c, listing)) c,
     ]..sort((Conversation a, Conversation b) => b.lastActivity.compareTo(a.lastActivity));
     final Set<String> seen = <String>{};
     return <SaleCandidate>[
@@ -265,23 +289,37 @@ class DemoListingSalesApi implements ListingSalesApi {
         outcome: outcome,
         buyerId: buyerId,
         markedAt: _ref.read(listingsClockProvider)(),
+        viaChatId: buyerId == null ? null : _chatsWith(listing, buyerId).viaRequest,
       ),
     );
     if (buyerId != null && buyerId != earlier) _ask(listing, buyerId);
     return const Succeeded();
   }
 
+  /// The seller's chats with [buyerId] that make them a buyer of [listing]: about the listing itself, and through
+  /// [buyerId]'s Looking For request. A sale is recorded as made through the request ([SaleRecord.viaChatId]) only
+  /// when there is no chat about the listing, as the server keeps sale_via_post_id.
+  ({String? aboutListing, String? viaRequest}) _chatsWith(Listing listing, String buyerId) {
+    String? aboutListing;
+    String? viaRequest;
+    for (final Conversation c in _ref.read(messagesStoreProvider)) {
+      if (c.peerId != buyerId) continue;
+      if (c.ownerId == listing.seller.id && c.subject.kind == ChatSubjectKind.item && c.subject.id == listing.id) {
+        aboutListing = c.id;
+      } else if (_throughRequest(c, listing)) {
+        viaRequest = c.id;
+      }
+    }
+    return (aboutListing: aboutListing, viaRequest: aboutListing == null ? viaRequest : null);
+  }
+
   /// Asks [buyerId] once to rate the seller of [listing], in their chat about it. Not when staff removed their rating
   /// of this seller, and not twice.
   void _ask(Listing listing, String buyerId) {
     if (_ref.read(ratingsStoreProvider.notifier).isRemoved(buyerId, listing.seller.id)) return;
-    String? chat;
-    for (final Conversation c in _ref.read(messagesStoreProvider)) {
-      if (c.ownerId == listing.seller.id && c.peerId == buyerId && c.subject.kind == ChatSubjectKind.item &&
-          c.subject.id == listing.id) {
-        chat = c.id;
-      }
-    }
+    // The chat about the listing; else the chat through the buyer's request, where they met.
+    final ({String? aboutListing, String? viaRequest}) chats = _chatsWith(listing, buyerId);
+    final String? chat = chats.aboutListing ?? chats.viaRequest;
     if (chat == null) return;
     _ref.read(notificationsStoreProvider.notifier).saleRatingAsk(
           studentId: buyerId,

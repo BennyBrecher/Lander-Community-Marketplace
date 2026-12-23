@@ -55,9 +55,18 @@ import '../../../core/widgets/grouped_panel.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/pushed_page.dart';
 import '../../../core/widgets/sheet_measure.dart';
+import '../../../core/widgets/fade_mask.dart';
 import '../../../core/widgets/student_desk.dart';
+import '../../auth/data/session.dart';
 import '../../listings/data/listings_providers.dart';
 import '../../listings/data/pickup_spots.dart';
+import '../../listings/meals/data/college_time.dart';
+import '../../listings/meals/data/meal.dart' show MealDay;
+import '../../listings/meals/data/meal_words.dart' show mealClock, mealWeekday;
+import '../../../core/widgets/inset_chip.dart';
+import '../../../core/widgets/main_button.dart';
+import '../../notifications/data/meal_notifications.dart' show isPracticeMealNotice;
+import '../../notifications/data/notifications_repository.dart';
 import '../data/notification_settings.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -93,6 +102,30 @@ class SettingsScreen extends ConsumerWidget {
     if (chosen == null) return;
     playHaptic(ref, Haptic.selection);
     ref.read(demoConnectionProvider.notifier).choose(chosen);
+  }
+
+  Future<void> _chooseTimeOfDay(BuildContext context, WidgetRef ref) async {
+    Widget sheet(BuildContext sheetContext) => _TimeOfDaySheet(
+          now: ref.read(demoClockProvider)(),
+          base: ref.read(demoBaseClockProvider)(),
+          moved: ref.read(demoClockOffsetProvider) != Duration.zero,
+          onChoose: (DateTime? moment) => Navigator.of(sheetContext).pop(_TimeChoice(moment)),
+        );
+    final _TimeChoice? chosen = StudentDesk.at(context)
+        ? await showDeskDialog<_TimeChoice>(context, builder: sheet)
+        : await showLcmGlassSheet<_TimeChoice>(context: context, halfHeight: 0.86, builder: sheet);
+    if (chosen == null) return;
+    playHaptic(ref, Haptic.selection);
+    final DemoClockOffset clock = ref.read(demoClockOffsetProvider.notifier);
+    final DateTime? moment = chosen.moment;
+    // The day's meals start afresh at the new moment (the practice stores are set afresh when the clock moves:
+    // practice_meals.dart), so the notices of the old ones go too: those that open a meal's pass or Home.
+    ref.read(notificationsStoreProvider.notifier).drop(isPracticeMealNotice);
+    if (moment == null) {
+      clock.backToReal();
+    } else {
+      clock.showFrom(moment);
+    }
   }
 
   @override
@@ -134,7 +167,10 @@ class SettingsScreen extends ConsumerWidget {
           ),
       ],
     );
-    final Widget notifications = _Group(
+    // College staff are told nothing in the app (every notice is about a student's own listing, service, request,
+    // chat, meal or rating, 2026-12-20), so their Settings has no notification switches at all.
+    final bool staff = ref.watch(currentAccountProvider)?.role.usesDashboardOnly ?? false;
+    final Widget? notifications = staff ? null : _Group(
       label: 'Notifications',
       dividers: true,
       // The last sentence is true of every build (2026-12-17): no build sends anything while LCM is closed yet (the
@@ -199,7 +235,12 @@ class SettingsScreen extends ConsumerWidget {
             ],
           );
     final Widget? demoControls =
-        appIsDemo ? _DemoControls(onChooseConnection: () => unawaited(_chooseConnection(context, ref))) : null;
+        appIsDemo
+            ? _DemoControls(
+                onChooseConnection: () => unawaited(_chooseConnection(context, ref)),
+                onChooseTime: () => unawaited(_chooseTimeOfDay(context, ref)),
+              )
+            : null;
     final Widget about = _Group(
       label: 'About LCM',
       dividers: true,
@@ -247,8 +288,8 @@ class SettingsScreen extends ConsumerWidget {
             icon: AppIcons.server,
             title: "Running on LCM's server",
             detail: "Sign-in, your profile, listings, services, bookmarks and chats are real and kept on "
-                "LCM's server. The Bounty Board, the notifications list, photos, bidding and alerts while LCM is "
-                'closed are not connected yet, so this build leaves them out.',
+                "LCM's server. Photos, bidding and alerts while LCM is closed are not "
+                'connected yet, so this build leaves them out.',
           ),
       ],
     );
@@ -369,14 +410,16 @@ class _Group extends StatelessWidget {
 
 /// DEMO CONTROLS: the pretend connection, the clock jump and the rival bidder. Demo build only.
 class _DemoControls extends ConsumerWidget {
-  const _DemoControls({required this.onChooseConnection});
+  const _DemoControls({required this.onChooseConnection, required this.onChooseTime});
 
   final VoidCallback onChooseConnection;
+  final VoidCallback onChooseTime;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final DemoConnection connection = ref.watch(demoConnectionProvider);
-    final Duration ahead = ref.watch(demoClockOffsetProvider);
+    ref.watch(demoClockOffsetProvider);
+    final Duration jumped = ref.read(demoClockOffsetProvider.notifier).jumped;
     final bool rival = ref.watch(rivalBidderProvider);
     final bool simulated = ref.watch(simulatedStudentsProvider);
     final bool desk = StudentDesk.of(context);
@@ -391,7 +434,7 @@ class _DemoControls extends ConsumerWidget {
     return _Group(
       label: 'Demo controls',
       dividers: true,
-      note: 'For showing LCM in class. None of these is saved: closing LCM puts all four back.',
+      note: 'For showing LCM in class. None of these is saved: closing LCM puts them all back.',
       children: <Widget>[
         _PickRow(
           key: const Key('settings-demo-connection'),
@@ -404,9 +447,10 @@ class _DemoControls extends ConsumerWidget {
           key: const Key('settings-demo-clock'),
           icon: AppIcons.clockJump,
           title: 'Clock',
-          detail: ahead == Duration.zero
-              ? 'Today. Jump ahead to see a deleted listing leave bookmarks after 30 days.'
-              : '${ahead.inDays} days ahead. Close LCM to come back to today.',
+          // Of the jump only: a time of day is shown in its own row below (round 4, 2026-12-21).
+          detail: jumped == Duration.zero
+              ? 'Today. Jump ahead to see a deleted listing leave bookmarks after\u00A030\u00A0days.'
+              : '${jumped.inDays} days ahead. Close LCM to come back to today.',
           // In the laptop's frame: a button at the end of the row's line, as wide as its words.
           trailing: desk ? DeskButton(key: const Key('settings-demo-jump'), label: jumpWords, onTap: jump) : null,
           below: desk
@@ -419,6 +463,16 @@ class _DemoControls extends ConsumerWidget {
                     child: _TextButton(key: const Key('settings-demo-jump'), label: jumpWords, onTap: jump),
                   ),
                 ),
+        ),
+        // The practice clock's day and time, running; the practice copy's meals happen at scripted times of day.
+        _ClockTicks(
+          builder: (BuildContext context) => _PickRow(
+            key: const Key('settings-demo-time'),
+            icon: AppIcons.clock,
+            title: 'Time of day',
+            value: practiceClockWords(ref.read(demoClockProvider)()),
+            onTap: onChooseTime,
+          ),
         ),
         _SwitchRow(
           key: const Key('settings-demo-rival'),
@@ -639,6 +693,33 @@ class _ChoiceRow extends StatelessWidget {
   }
 }
 
+/// One quick choice of Time of day, as the dish picker's rows: its words on the panel, tinted while pressed (and under
+/// the mouse in a laptop's dialog).
+class _PressRow extends StatelessWidget {
+  const _PressRow({required this.label, required this.onTap, super.key});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool mouse = DashDesktop.of(context);
+    return DeskPressable(
+      onTap: onTap,
+      semantics: label,
+      ringInside: true,
+      ringRadius: 0,
+      builder: (BuildContext context, DeskStates s) => Container(
+        constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget),
+        color: s.pressed ? AppColors.surfaceSunken : (mouse && s.hovered ? AppColors.rowHover : null),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16, vertical: AppSpace.s8),
+        alignment: Alignment.centerLeft,
+        child: Text(label, style: AppType.subhead),
+      ),
+    );
+  }
+}
+
 /// The small grey tile every Settings icon sits in: 32 x 32, radius 9, one colour for all (spec 4.12).
 class _IconTile extends StatelessWidget {
   const _IconTile(this.icon);
@@ -672,6 +753,7 @@ class _SettingRow extends StatelessWidget {
     this.trailing,
     this.below,
     this.inPressable = false,
+    this.trailingGivesWay = false,
     super.key,
   });
 
@@ -680,6 +762,9 @@ class _SettingRow extends StatelessWidget {
   final String? detail;
   final Widget? trailing;
   final Widget? below;
+
+  /// True lets [trailing] shrink (its words end with "…") rather than push past the row's edge: a choice's value.
+  final bool trailingGivesWay;
 
   /// True for a row that is the inside of a row that can be pressed in the laptop's frame (a switch, a choice): that
   /// one brings the side margins and the least height itself.
@@ -718,7 +803,18 @@ class _SettingRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (trailing != null) ...<Widget>[const SizedBox(width: AppSpace.s12), trailing!],
+                if (trailing != null) ...<Widget>[
+                  const SizedBox(width: AppSpace.s12),
+                  // A choice's words give way at a large text size (Time of day's "Sun 12:10 PM" at 200 %): never
+                  // more than half the row. A switch or a picker keeps its own width.
+                  if (trailingGivesWay)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.4),
+                      child: trailing,
+                    )
+                  else
+                    trailing!,
+                ],
               ],
             ),
             ?below,
@@ -808,7 +904,7 @@ class _PickRow extends StatelessWidget {
       return DeskGroupRow(
         onTap: onTap,
         semantics: '$title, $value',
-        child: _SettingRow(icon: icon, title: title, trailing: now, inPressable: true),
+        child: _SettingRow(icon: icon, title: title, trailing: now, inPressable: true, trailingGivesWay: true),
       );
     }
     return Semantics(
@@ -818,7 +914,7 @@ class _PickRow extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: _SettingRow(icon: icon, title: title, trailing: now),
+        child: _SettingRow(icon: icon, title: title, trailing: now, trailingGivesWay: true),
       ),
     );
   }
@@ -865,6 +961,347 @@ class _PickupSpotSheet extends StatelessWidget {
               onTap: () => onChoose(spot),
               child: Text(spot, style: spot == current ? AppType.subheadStrong : AppType.subhead),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+
+// ─── Time of day (Demo controls) ──────────────────────────────────────────────────────────────────────────────
+
+/// "Sun 12:10 PM": the practice clock's day and time on the college's clock (short, so it fits beside its title on a
+/// 375-wide phone).
+String practiceClockWords(DateTime now) {
+  final CollegeWall wall = collegeWall(now);
+  final String day = mealWeekday(MealDay(wall.year, wall.month, wall.day)).substring(0, 3);
+  return '$day ${mealClock(now)}';
+}
+
+/// One quick choice of Time of day: the time on the college's clock and what the practice copy's meals show then
+/// (app-lane where-to-look: the scripted asks and trades). [mealDay] true lands on a day that has both meals (see
+/// [practiceChoiceDay]); false is the Saturday choice.
+typedef PracticeTimeChoice = ({String what, bool mealDay, int hour, int minute});
+
+const List<PracticeTimeChoice> practiceTimeChoices = <PracticeTimeChoice>[
+  (what: '11:00 AM, before lunch trades', mealDay: true, hour: 11, minute: 0),
+  (what: '12:10 PM, lunch: free, trade and wanted', mealDay: true, hour: 12, minute: 10),
+  (what: '12:55 PM, after a trade is taken', mealDay: true, hour: 12, minute: 55),
+  (what: '5:35 PM, dinner: a free meal', mealDay: true, hour: 17, minute: 35),
+  (what: '6:15 PM, dinner: a trade', mealDay: true, hour: 18, minute: 15),
+  (what: 'no meals', mealDay: false, hour: 12, minute: 0),
+];
+
+const List<String> _weekdayNames = <String>[
+  'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday', //
+];
+
+/// The days with both meals: Sunday to Thursday.
+const Set<int> practiceMealDays = <int>{
+  DateTime.sunday, DateTime.monday, DateTime.tuesday, DateTime.wednesday, DateTime.thursday, //
+};
+
+/// The moment a quick choice sets the practice clock to: the most recent moment at or before the [base] clock (the real
+/// time plus any jumps, never a time chosen before) that fits it. A meal-day choice lands on the last day with both
+/// meals (Sunday to Thursday) on which its time is not after [base]; the no-meals choice on the last Saturday, midday.
+/// So a choice never moves the clock forward (2026-12-21: a Sunday choice made on a Monday moved it six days ahead,
+/// and every auction on Home read "Ended"), never lands more than 7 days back, and lands on the same moment whatever
+/// was chosen before.
+DateTime practiceChoiceMoment(DateTime base, PracticeTimeChoice choice) => practiceMomentBefore(
+      base,
+      weekdays: choice.mealDay ? practiceMealDays : const <int>{DateTime.saturday},
+      hour: choice.hour,
+      minute: choice.minute,
+    );
+
+/// The weekday a quick choice lands on, seen from the [base] clock.
+int practiceChoiceDay(DateTime base, PracticeTimeChoice choice) =>
+    collegeWall(practiceChoiceMoment(base, choice)).weekday;
+
+/// "Monday 12:10 PM, lunch: free, trade and wanted", "Saturday, no meals": a quick choice's words, naming the day it
+/// lands on.
+String practiceChoiceWords(DateTime base, PracticeTimeChoice choice) =>
+    '${_weekdayNames[practiceChoiceDay(base, choice) - 1]}${choice.mealDay ? ' ' : ', '}${choice.what}';
+
+/// The most recent moment at or before [base] that falls on one of [weekdays] at [hour]:[minute] on the college's
+/// clock. It is never more than 7 days back.
+DateTime practiceMomentBefore(DateTime base, {required Set<int> weekdays, required int hour, required int minute}) {
+  final CollegeWall wall = collegeWall(base);
+  for (int back = 0; back <= 7; back++) {
+    // A calendar day counted on a UTC holder, so a change of the clocks never skips or repeats a day.
+    final DateTime date = DateTime.utc(wall.year, wall.month, wall.day).subtract(Duration(days: back));
+    if (!weekdays.contains(date.weekday)) continue;
+    final DateTime moment = collegeInstant(date.year, date.month, date.day, hour, minute);
+    if (!moment.isAfter(base)) return moment;
+  }
+  throw StateError('No such weekday in the last 7 days');
+}
+
+/// What the Time of day sheet answers: a moment, or null for "Back to the real time".
+class _TimeChoice {
+  const _TimeChoice(this.moment);
+
+  final DateTime? moment;
+}
+
+/// Rebuilds its row each minute, so the practice clock shown keeps running.
+class _ClockTicks extends StatefulWidget {
+  const _ClockTicks({required this.builder});
+
+  final WidgetBuilder builder;
+
+  @override
+  State<_ClockTicks> createState() => _ClockTicksState();
+}
+
+class _ClockTicksState extends State<_ClockTicks> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context);
+}
+
+/// The Time of day sheet (a dialog on a laptop): quick choices that say what they show, a weekday and a time of the
+/// student's own in 5-minute steps, and "Back to the real time".
+class _TimeOfDaySheet extends StatefulWidget {
+  const _TimeOfDaySheet({required this.now, required this.base, required this.moved, required this.onChoose});
+
+  /// The practice clock now: the free pick starts at its day and time.
+  final DateTime now;
+
+  /// The base clock (the real time plus any jumps): every choice lands at or before it.
+  final DateTime base;
+  final bool moved;
+  final ValueChanged<DateTime?> onChoose;
+
+  static const String sentence = 'Meals happen at set times, New York time. A choice goes back to the last time the '
+      'clock read that, so nothing else on LCM ends early. The clock runs on from there, and your own meals, asks '
+      'and trades of the day are cleared.';
+
+  @override
+  State<_TimeOfDaySheet> createState() => _TimeOfDaySheetState();
+}
+
+class _TimeOfDaySheetState extends State<_TimeOfDaySheet> {
+  final ScrollController _scroll = ScrollController();
+
+  /// While a step button is held: it repeats.
+  Timer? _repeat;
+
+  @override
+  void dispose() {
+    _repeat?.cancel();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  late int _weekday = collegeWall(widget.now).weekday;
+
+  /// Minutes after midnight, in 5-minute steps.
+  late int _minutes = (collegeWall(widget.now).hour * 60 + collegeWall(widget.now).minute) ~/ 5 * 5;
+
+  static const List<String> _days = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  String get _timeWords {
+    final int hour = _minutes ~/ 60;
+    final int minute = _minutes % 60;
+    return '${hour % 12 == 0 ? 12 : hour % 12}:${minute.toString().padLeft(2, '0')}\u00A0${hour < 12 ? 'AM' : 'PM'}';
+  }
+
+  void _step(int by) => setState(() => _minutes = (_minutes + by) % (24 * 60));
+
+  /// One quiet step button: "-1 h", "-5 min", "+5 min", "+1 h". A tap steps once; held, it repeats.
+  Widget _stepButton(String key, String words, String spoken, int by) => Semantics(
+        button: true,
+        label: spoken,
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: Key(key),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _step(by),
+          onLongPressStart: (_) {
+            _step(by);
+            _repeat?.cancel();
+            _repeat = Timer.periodic(const Duration(milliseconds: 150), (_) => _step(by));
+          },
+          onLongPressEnd: (_) => _repeat?.cancel(),
+          onLongPressCancel: () => _repeat?.cancel(),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: AppMetrics.minTapTarget, minHeight: AppMetrics.minTapTarget),
+            child: Center(
+              widthFactor: 1,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
+                child: Text(words, style: AppType.subheadStrong.copyWith(color: AppColors.brandBlueBright)),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final EdgeInsets outer = _choicesPadding(context);
+    // The quick choices and the day-and-time picker scroll, with their scrollbar showing, between the title and a foot
+    // that is always in sight: "Set ..." and "Back to the real time" (2026-12-21: at 1024 by 640 and on a phone both
+    // were below the edge).
+    return Padding(
+      padding: outer,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Padding(
+            padding: _choicesHeadPadding(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Semantics(header: true, child: const Text('Time of day', style: AppType.title3)),
+                const SizedBox(height: AppSpace.s4),
+                const Text(_TimeOfDaySheet.sentence, style: AppType.footnote),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpace.s8),
+          Flexible(
+            child: RawScrollbar(
+              controller: _scroll,
+              thumbVisibility: true,
+              thumbColor: AppColors.inkTertiary,
+              radius: const Radius.circular(AppSpace.s4),
+              child: FadeWhenMore(
+                controller: _scroll,
+                child: SingleChildScrollView(
+                  key: const Key('demo-time-scroll'),
+                  controller: _scroll,
+                  // A gutter at the right for the scrollbar, so it is never drawn on the words (round 4 R2), and room
+                  // at the foot for the fade.
+                  padding: const EdgeInsets.only(right: AppSpace.s12, bottom: AppSpace.s16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      // The quick choices as the dish picker's rows: on a light panel, a hairline between rows,
+                      // tinted while pressed (round 4 R2).
+                      ClipRSuperellipse(
+                        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.panel)),
+                        child: ColoredBox(
+                          color: AppColors.canvas,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              for (int i = 0; i < practiceTimeChoices.length; i++) ...<Widget>[
+                                if (i > 0)
+                                  const Padding(
+                                    padding: EdgeInsets.only(left: AppSpace.s16),
+                                    child: SizedBox(height: 1, child: ColoredBox(color: AppColors.separator)),
+                                  ),
+                                _PressRow(
+                                  key: Key('demo-time-$i'),
+                                  label: practiceChoiceWords(widget.base, practiceTimeChoices[i]),
+                                  onTap: () =>
+                                      widget.onChoose(practiceChoiceMoment(widget.base, practiceTimeChoices[i])),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpace.s12),
+                      Padding(
+                        padding: _choicesHeadPadding(context),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            const Text('Or pick a day and a time', style: AppType.subheadStrong),
+                            const SizedBox(height: AppSpace.s8),
+                            // One line in a laptop's dialog, four and three on a phone.
+                            EvenChipRow(
+                              labels: _days,
+                              chips: <Widget>[
+                                for (int d = 1; d <= 7; d++)
+                                  InsetChip(
+                                    key: Key('demo-time-day-$d'),
+                                    label: _days[d - 1],
+                                    selected: _weekday == d,
+                                    oneOf: true,
+                                    dense: true,
+                                    stretch: true,
+                                    onTap: () => setState(() => _weekday = d),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: AppSpace.s4),
+                            // The time with its four steps grouped beside it, by the hour and by 5 minutes.
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              alignment: WrapAlignment.center,
+                              children: <Widget>[
+                                _stepButton('demo-time-hour-earlier', '-1 h', 'An hour earlier', -60),
+                                _stepButton('demo-time-earlier', '-5 min', '5 minutes earlier', -5),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8),
+                                  child: Text(_timeWords, key: const Key('demo-time-shown'), style: AppType.title3),
+                                ),
+                                _stepButton('demo-time-later', '+5 min', '5 minutes later', 5),
+                                _stepButton('demo-time-hour-later', '+1 h', 'An hour later', 60),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpace.s12),
+          Padding(
+            padding: _choicesHeadPadding(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                MainButton(
+                  key: const Key('demo-time-set'),
+                  label: 'Set ${_days[_weekday - 1]} $_timeWords',
+                  height: 48,
+                  onPressed: () => widget.onChoose(
+                    practiceMomentBefore(
+                      widget.base,
+                      weekdays: <int>{_weekday},
+                      hour: _minutes ~/ 60,
+                      minute: _minutes % 60,
+                    ),
+                  ),
+                ),
+                Center(
+                  child: _TextButton(
+                    key: const Key('demo-time-real'),
+                    label: 'Back to the real time',
+                    onTap: () => widget.onChoose(null),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

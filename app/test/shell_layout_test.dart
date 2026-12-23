@@ -299,11 +299,17 @@ void main() {
       'that control', (WidgetTester tester) async {
     await pumpApp(tester, signedIn: true);
     // Home has a second row (its search row): the search field ends at 168 (clock 62 + header 52 + 6 + 48), the
-    // soft edge runs 16 past it, and Home's content starts at 184.
+    // soft edge runs 16 past it, and Home's content starts at 184. At this test's noon a made-up student is giving
+    // a lunch, so the first thing in the content is the "Meals today" strip (since 2026-12-17 it leads while it has
+    // a meal to show; before, the first row started here and the strip sat under it), and the first row follows it.
     const double searchBottom =
         phoneSafeTop + AppMetrics.headerHeight + AppMetrics.secondRowTopGap + AppMetrics.controlSize;
     expect(tester.getRect(find.byKey(const Key('home-search-field'))).bottom, searchBottom);
-    expect(tester.getTopLeft(find.byKey(const Key('home-row-history'))).dy, searchBottom + AppMetrics.chromeFade);
+    expect(tester.getTopLeft(find.byKey(const Key('meals-today'))).dy, searchBottom + AppMetrics.chromeFade);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('home-row-history'))).dy,
+      tester.getRect(find.byKey(const Key('meals-today'))).bottom,
+    );
     ChromeBacking backing = tester.widget<ChromeBacking>(visibleBacking());
     expect(backing.topCover, searchBottom);
     expect(backing.bottomCover, AppMetrics.tabBarReach);

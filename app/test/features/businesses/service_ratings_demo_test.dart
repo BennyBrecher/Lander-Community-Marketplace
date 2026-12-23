@@ -199,7 +199,7 @@ void main() {
       final ServiceRatingsPage page = await _page(c, 'b20');
       expect(page.mayRate, isFalse);
       expect(page.refusal, isNull, reason: 'nothing to say: the flyer shows staff no rating block');
-      expect((await _api(c).rate('b20', stars: 4) as NotAllowed).reason, demoAdminsRateNothingWords);
+      expect((await _api(c).rate('b20', stars: 4) as NotAllowed).reason, demoStaffRateNothingWords);
 
       c.read(demoConnectionProvider.notifier).choose(DemoConnection.none);
       final ServiceRatingsAnswer down = await _api(c).load('b20');

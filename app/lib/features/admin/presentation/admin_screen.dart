@@ -61,28 +61,11 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
   /// The developer's choice of college; null = all. College staff never choose: theirs is fixed.
   String? _college;
 
-  Future<void> _signOut() async {
-    playHaptic(ref, Haptic.selection);
-    final bool out = await showConfirmSheet(
-      context,
-      title: 'Sign out of LCM?',
-      message: 'To come back, sign in again from the login screen.',
-      confirmLabel: 'Sign out',
-      cancelLabel: 'Stay signed in',
-      notDone: 'Not signed out',
-      // Signing out happens on this phone only, so it always works; the router then shows the login screen.
-      onConfirm: () => const Succeeded(),
-      confirmKey: const Key('sign-out-confirm'),
-      cancelKey: const Key('sign-out-cancel'),
-    );
-    if (out) ref.read(sessionProvider.notifier).signOut();
-  }
-
   @override
   Widget build(BuildContext context) {
     final Account? admin = ref.watch(currentAccountProvider);
     // Signing out takes this page away; for the one frame before it goes there is nobody to show.
-    if (admin == null || !admin.role.isAdmin) return const PushedPage(title: 'Admin', slivers: <Widget>[]);
+    if (admin == null || !admin.role.mayOpenDashboard) return const PushedPage(title: 'Admin', slivers: <Widget>[]);
     final bool developer = admin.role == AccountRole.developer;
     // College staff only ever see their own college (SRS 2.3 C); a developer sees all, or the one chosen.
     final String? tenantFilter = developer ? _college : admin.tenantId;
@@ -188,7 +171,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
         SliverToBoxAdapter(
           child: GroupedPanel(
             padding: EdgeInsets.zero,
-            children: <Widget>[_SignOutRow(onTap: () => unawaited(_signOut()))],
+            children: <Widget>[AdminSignOutRow(onTap: () => unawaited(confirmSignOut(context, ref)))],
           ),
         ),
       ],
@@ -221,9 +204,28 @@ class _ContextChip extends StatelessWidget {
   }
 }
 
+/// "Sign out of LCM?", and signing out once it is confirmed. College staff's way out: from this page in the practice
+/// copy, and from the staff dashboard itself in the server build (dashboard_screen.dart).
+Future<void> confirmSignOut(BuildContext context, WidgetRef ref) async {
+  playHaptic(ref, Haptic.selection);
+  final bool out = await showConfirmSheet(
+    context,
+    title: 'Sign out of LCM?',
+    message: 'To come back, sign in again from the login screen.',
+    confirmLabel: 'Sign out',
+    cancelLabel: 'Stay signed in',
+    notDone: 'Not signed out',
+    // Signing out happens on this phone only, so it always works; the router then shows the login screen.
+    onConfirm: () => const Succeeded(),
+    confirmKey: const Key('sign-out-confirm'),
+    cancelKey: const Key('sign-out-cancel'),
+  );
+  if (out) ref.read(sessionProvider.notifier).signOut();
+}
+
 /// The "Sign out" row: red, with the door icon, the whole row one tap area.
-class _SignOutRow extends StatelessWidget {
-  const _SignOutRow({required this.onTap});
+class AdminSignOutRow extends StatelessWidget {
+  const AdminSignOutRow({required this.onTap, super.key});
 
   final VoidCallback onTap;
 

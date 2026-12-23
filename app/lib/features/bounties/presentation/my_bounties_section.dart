@@ -17,12 +17,19 @@
 // pointer (until 2026-12-15 it was put in above the other two, and a click meant for Take down opened Settle). The
 // same rows, words, keys and actions as the phone's list; "Take down?" is a dialog there. Only in a room too narrow for
 // any table (and on a phone) is it the list.
+//
+// THE SERVER BUILD (features/bounties/data/server_bounties.dart): the requests are the server's, every state. Until
+// the first answer the section says "Loading your requests…"; when they did not load it says so with "Try again". A
+// request closed without settling is "Closed" (taken down or ran out: the server keeps no difference), and Renew puts
+// it back on the board for 30 days; an open one says until when it stays up.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/backend/backend.dart';
+import '../../../core/demo/outcome.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/badge.dart';
@@ -39,7 +46,9 @@ import '../../auth/data/ratings.dart';
 import '../data/bounties_providers.dart';
 import '../data/bounty.dart';
 import '../data/bounty_writes.dart';
+import '../data/server_bounties.dart';
 import 'bounty_note.dart';
+import 'bounty_server_parts.dart';
 
 /// The status word's colours: green while open, grey once closed.
 BadgeTone bountyStatusTone(BountyStatus status) =>
@@ -51,6 +60,24 @@ class MyBountiesSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final List<Bounty> mine = ref.watch(myBountiesProvider);
+    // The server build: whether the list is still on its way, or why it did not come. (The practice copy fetches
+    // nothing.)
+    final BountyListState? fetched = usesServer ? ref.watch(serverMyBountiesProvider) : null;
+    final bool desk = StudentDesk.of(context);
+    final Widget? waiting = mine.isNotEmpty || fetched == null
+        ? null
+        : fetched.failure != null
+            ? BountyTrouble(
+                key: const Key('account-requests-not-loaded'),
+                retryKey: const Key('account-requests-retry'),
+                title: 'Your requests did not load',
+                failure: fetched.failure!,
+                onRetry: () => unawaited(ref.read(serverMyBountiesProvider.notifier).refresh()),
+                desk: desk,
+              )
+            : fetched.loading
+                ? const BountyLoadingLine('Loading your requests…', key: Key('account-requests-loading'))
+                : null;
     void post() {
       playHaptic(ref, Haptic.selection);
       unawaited(context.push(RoutePaths.newBounty));
@@ -68,16 +95,28 @@ class MyBountiesSection extends ConsumerWidget {
     }
 
     void takeDown(Bounty b) => unawaited(showTakeDownSheet(context, ref, b));
+    Future<void> renew(Bounty b) async {
+      playHaptic(ref, Haptic.medium);
+      final Outcome outcome = await ref.read(lookingForWritesProvider).renew(b.id);
+      if (!context.mounted) return;
+      playHaptic(ref, outcome.succeeded ? Haptic.success : Haptic.error);
+      showLcmToast(context, message: bountyRenewedWords(outcome), bottomGap: toastGapWithoutTabBar);
+    }
 
     final Widget list = GroupedPanel(
       key: const Key('account-requests'),
       label: sectionLabel,
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
       dividers: true,
-      note: sectionNote,
+      note: usesServer ? serverSectionNote : sectionNote,
       children: <Widget>[
         _PostRow(onTap: post),
-        if (mine.isEmpty)
+        if (waiting != null)
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppCards.formRow),
+            child: Padding(padding: const EdgeInsets.symmetric(vertical: AppSpace.s12), child: waiting),
+          )
+        else if (mine.isEmpty)
           const _QuietRow(key: Key('account-no-requests'), text: noRequestsWords)
         else
           for (final Bounty b in mine)
@@ -87,22 +126,25 @@ class MyBountiesSection extends ConsumerWidget {
               onSettle: () => settle(b),
               onEdit: () => edit(b),
               onTakeDown: () => takeDown(b),
+              onRenew: () => unawaited(renew(b)),
             ),
       ],
     );
     // A phone, and any page outside the students' laptop frame: the list, as ever.
-    if (!StudentDesk.of(context)) return list;
+    if (!desk) return list;
     // The laptop: a table when the page gives the section the room for one, the list when it does not.
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints room) => room.maxWidth < tableFrom
           ? list
           : _MyBountiesTable(
               bounties: mine,
+              waiting: waiting,
               onPost: post,
               onOpen: open,
               onSettle: settle,
               onEdit: edit,
               onTakeDown: takeDown,
+              onRenew: (Bounty b) => unawaited(renew(b)),
             ),
     );
   }
@@ -110,6 +152,10 @@ class MyBountiesSection extends ConsumerWidget {
   /// The section's name, the sentence under it and what it says while the student has no request.
   static const String sectionLabel = 'My Looking For posts';
   static const String sectionNote = 'A request stays up until you settle it or take it down.';
+
+  /// The server build's note: there a request also comes down by itself after 30 days.
+  static const String serverSectionNote =
+      'A request stays up for 30 days, or until you settle it or take it down. Renew puts it back up.';
   static const String noRequestsWords = 'No requests yet. Yours will show here.';
 
   /// The narrowest room the table is drawn in: under it its columns would squeeze each other's words. (The Account
@@ -121,19 +167,25 @@ class MyBountiesSection extends ConsumerWidget {
 class _MyBountiesTable extends StatelessWidget {
   const _MyBountiesTable({
     required this.bounties,
+    required this.waiting,
     required this.onPost,
     required this.onOpen,
     required this.onSettle,
     required this.onEdit,
     required this.onTakeDown,
+    required this.onRenew,
   });
 
   final List<Bounty> bounties;
+
+  /// The server build's "Loading…" or "did not load" line, shown instead of the rows, or null.
+  final Widget? waiting;
   final VoidCallback onPost;
   final ValueChanged<Bounty> onOpen;
   final ValueChanged<Bounty> onSettle;
   final ValueChanged<Bounty> onEdit;
   final ValueChanged<Bounty> onTakeDown;
+  final ValueChanged<Bounty> onRenew;
 
   /// As wide as "Taken down" needs as a status word; and as Settle Bounty, Edit, the upright line and Take down need
   /// side by side.
@@ -170,10 +222,12 @@ class _MyBountiesTable extends StatelessWidget {
         icon: AppIcons.postRequest,
         onTap: onPost,
       ),
-      note: MyBountiesSection.sectionNote,
+      note: usesServer ? MyBountiesSection.serverSectionNote : MyBountiesSection.sectionNote,
       dividerInset: 0,
       children: <Widget>[
-        if (bounties.isEmpty)
+        if (waiting != null)
+          DeskGroupRow(minHeight: AppDesk.tableRow, child: waiting!)
+        else if (bounties.isEmpty)
           const DeskGroupRow(
             minHeight: AppDesk.tableRow,
             child: Text(
@@ -201,12 +255,12 @@ class _MyBountiesTable extends StatelessWidget {
                     child: Icon(bountyKindIcon(b.kind), size: 18, color: AppColors.brandBlue),
                   ),
                   name: b.title,
-                  spoken: '${b.title}, ${b.kind.label}, ${b.status.label}. ${_MyBountyRow.explain(b)}',
+                  spoken: '${b.title}, ${b.kind.label}, ${bountyStatusWords(b)}. ${_MyBountyRow.explain(b)}',
                   onOpen: () => onOpen(b),
                 ),
                 LcmBadge(
                   key: Key('account-request-status-${b.id}'),
-                  label: b.status.label,
+                  label: bountyStatusWords(b),
                   tone: bountyStatusTone(b.status),
                 ),
               ],
@@ -229,7 +283,17 @@ class _MyBountiesTable extends StatelessWidget {
   /// The controls that apply to [b] (SRS 4.1.4), or null for none. One line, the same with or without a claim:
   /// Settle Bounty, Edit and (kept apart, in red) Take down.
   Widget? _actions(Bounty b) => !b.isOpen
-      ? null
+      // The server build: a request closed without settling can be put back up.
+      ? (b.canRenew
+          ? DeskButton(
+              key: Key('account-request-renew-${b.id}'),
+              label: 'Renew',
+              semantics: 'Renew ${b.title} for 30 days',
+              icon: AppIcons.retry,
+              height: AppDesk.rowControl,
+              onTap: () => onRenew(b),
+            )
+          : null)
       : Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
@@ -238,13 +302,13 @@ class _MyBountiesTable extends StatelessWidget {
             DeskButton(
               key: Key('account-request-settle-${b.id}'),
               label: 'Settle Bounty',
-              semantics: b.claims.isNotEmpty
+              semantics: b.claimCount > 0
                   ? 'Settle Bounty: ${b.title}'
                   : 'Settle Bounty: ${b.title}. Opens once someone claims it',
-              tooltip: b.claims.isNotEmpty ? null : 'Opens once someone claims it',
+              tooltip: b.claimCount > 0 ? null : 'Opens once someone claims it',
               icon: AppIcons.settle,
               height: AppDesk.rowControl,
-              onTap: b.claims.isNotEmpty ? () => onSettle(b) : null,
+              onTap: b.claimCount > 0 ? () => onSettle(b) : null,
             ),
             const SizedBox(width: AppSpace.s8),
             Flexible(
@@ -281,7 +345,9 @@ Future<bool> showTakeDownSheet(BuildContext context, WidgetRef ref, Bounty b) as
     confirmLabel: 'Take down',
     cancelLabel: 'Keep it up',
     notDone: 'Not taken down',
-    onConfirm: () => ref.read(bountyWritesProvider).takeDown(b.id),
+    // The practice copy answers at once; the server build asks Serverpod (closeMyRequest).
+    onConfirm: () =>
+        usesServer ? ref.read(lookingForWritesProvider).takeDown(b.id) : ref.read(bountyWritesProvider).takeDown(b.id),
     confirmKey: const Key('bounty-take-down-confirm'),
     cancelKey: const Key('bounty-take-down-cancel'),
     // In a laptop-width window: a dialog in the middle of it.
@@ -342,6 +408,7 @@ class _MyBountyRow extends StatelessWidget {
     required this.onSettle,
     required this.onEdit,
     required this.onTakeDown,
+    required this.onRenew,
   });
 
   final Bounty bounty;
@@ -349,9 +416,15 @@ class _MyBountyRow extends StatelessWidget {
   final VoidCallback onSettle;
   final VoidCallback onEdit;
   final VoidCallback onTakeDown;
+  final VoidCallback onRenew;
 
-  /// One sentence on where the request stands.
-  static String explain(Bounty b) => switch (b.status) {
+  /// One sentence on where the request stands. The server build's requests have an expiry ([Bounty.expiresAt]): their
+  /// sentences say until when an open one stays up and that a closed one may have run out, and name who claimed it
+  /// only once the names have come (the count comes first, with the list).
+  static String explain(Bounty b) {
+    final DateTime? until = b.expiresAt;
+    if (until == null) {
+      return switch (b.status) {
         BountyStatus.open when b.claims.isEmpty => 'On the Bounty Board. No claims yet.',
         BountyStatus.open =>
           'On the Bounty Board. Claimed by ${b.claims.map((BountyClaim c) => c.claimantName).join(', ')}.',
@@ -360,6 +433,20 @@ class _MyBountyRow extends StatelessWidget {
             : 'Settled with ${b.settledWithName}. You gave ${starsInWords(b.stars!)}.',
         BountyStatus.takenDown => 'Taken down. It is off the Bounty Board.',
       };
+    }
+    final String upTo = 'On the Bounty Board until ${bountyDay(until)}.';
+    return switch (b.status) {
+      BountyStatus.open when b.claimCount == 0 => '$upTo No claims yet.',
+      BountyStatus.open when b.claims.isEmpty => '$upTo ${b.claimWords}.',
+      BountyStatus.open => '$upTo Claimed by ${b.claims.map((BountyClaim c) => c.claimantName).join(', ')}.',
+      BountyStatus.settled when b.settledWithName == null => 'Settled. It is off the Bounty Board.',
+      BountyStatus.settled => b.stars == null
+          ? 'Settled with ${b.settledWithName}.'
+          : 'Settled with ${b.settledWithName}. You gave ${starsInWords(b.stars!)}.',
+      BountyStatus.takenDown => 'Closed on ${bountyDay(b.closedAt ?? until)}: taken down or ran out. Renew puts it '
+          'back for 30 days.',
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -370,7 +457,7 @@ class _MyBountyRow extends StatelessWidget {
       children: <Widget>[
         Semantics(
           button: true,
-          label: '${b.title}, ${b.kind.label}, ${b.status.label}. ${explain(b)}',
+          label: '${b.title}, ${b.kind.label}, ${bountyStatusWords(b)}. ${explain(b)}',
           excludeSemantics: true,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -396,7 +483,7 @@ class _MyBountyRow extends StatelessWidget {
                         const SizedBox(height: AppSpace.s4),
                         LcmBadge(
                           key: Key('account-request-status-${b.id}'),
-                          label: b.status.label,
+                          label: bountyStatusWords(b),
                           tone: bountyStatusTone(b.status),
                         ),
                         const SizedBox(height: AppSpace.s4),
@@ -415,7 +502,7 @@ class _MyBountyRow extends StatelessWidget {
             alignment: WrapAlignment.end,
             spacing: AppSpace.s16,
             children: <Widget>[
-              if (b.claims.isNotEmpty)
+              if (b.claimCount > 0)
                 _RowAction(
                   key: Key('account-request-settle-${b.id}'),
                   label: 'Settle Bounty',
@@ -439,6 +526,21 @@ class _MyBountyRow extends StatelessWidget {
                 icon: AppIcons.takeDown,
                 colour: AppColors.danger,
                 onTap: onTakeDown,
+              ),
+            ],
+          )
+        else if (b.canRenew)
+          // The server build: a request closed without settling can be put back up.
+          Wrap(
+            alignment: WrapAlignment.end,
+            children: <Widget>[
+              _RowAction(
+                key: Key('account-request-renew-${b.id}'),
+                label: 'Renew',
+                semantics: 'Renew ${b.title} for 30 days',
+                icon: AppIcons.retry,
+                colour: AppColors.brandBlueBright,
+                onTap: onRenew,
               ),
             ],
           )

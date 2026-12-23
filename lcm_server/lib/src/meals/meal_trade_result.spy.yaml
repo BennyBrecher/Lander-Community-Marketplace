@@ -1,0 +1,10 @@
+# The answer of postMealTrade, deleteMealTrade and takeMealTrade.
+class: MealTradeResult
+fields:
+  outcome: Outcome
+  now: DateTime
+  # The post: the caller's own (post, delete), or the one they tapped (take).
+  trade: MealTradeView?
+  # When a pair was made by this call: the meal the caller gets (open its pass) and the one they give.
+  received: MealOfferView?
+  given: MealOfferView?

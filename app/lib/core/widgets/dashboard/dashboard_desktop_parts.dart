@@ -117,7 +117,7 @@ class DeskPressable extends StatefulWidget {
   /// For a choice among several (a rail item, a segment): whether this one is chosen.
   final bool? selected;
 
-  /// True for one choice of a set of which one is chosen (Price or Free): a screen reader hears it as a radio
+  /// True for one choice of a set of which one is chosen (Lunch or Dinner): a screen reader hears it as a radio
   /// button, chosen or not. (A browser reads [selected] alone on a button as "current", not as chosen.)
   final bool oneOf;
 
@@ -404,6 +404,7 @@ class DeskButton extends StatelessWidget {
     this.semantics,
     this.tooltip,
     this.autofocus = false,
+    this.focusOnPress = true,
     super.key,
   });
 
@@ -420,6 +421,9 @@ class DeskButton extends StatelessWidget {
   final String? tooltip;
   final bool autofocus;
 
+  /// See [DeskPressable.focusOnPress].
+  final bool focusOnPress;
+
   /// The height of the two buttons at the foot of a dialog.
   static const double dialogHeight = 44;
 
@@ -432,6 +436,7 @@ class DeskButton extends StatelessWidget {
       semantics: semantics ?? label,
       tooltip: tooltip,
       autofocus: autofocus,
+      focusOnPress: focusOnPress,
       builder: (BuildContext context, DeskStates s) {
         final (Color fill, Color words) = switch (kind) {
           DeskButtonKind.filled when !s.enabled => (AppColors.disabledFill, AppColors.inkSecondary),
@@ -443,7 +448,7 @@ class DeskButton extends StatelessWidget {
             AppColors.white,
           ),
           DeskButtonKind.soft => (
-            s.pressed ? AppColors.separator : (s.hovered ? AppColors.surfaceSunken : AppColors.quietFill),
+            s.pressed ? AppColors.quietFillPressed : (s.hovered ? AppColors.quietFillHover : AppColors.quietFill),
             s.enabled ? colour : AppColors.inkTertiary,
           ),
           DeskButtonKind.plain => (
@@ -509,7 +514,7 @@ class DeskIconButton extends StatelessWidget {
         // Greyed out: no disc under the icon, so a button that does nothing does not look like one that does.
         color: !s.enabled
             ? AppColors.transparent
-            : (s.pressed ? AppColors.separator : (s.hovered ? AppColors.surfaceSunken : AppColors.quietFill)),
+            : (s.pressed ? AppColors.quietFillPressed : (s.hovered ? AppColors.quietFillHover : AppColors.quietFill)),
         shape: const CircleBorder(),
       ),
       child: Icon(icon, size: AppSpace.s16 + AppSpace.s2, color: s.enabled ? colour : AppColors.inkTertiary),
@@ -648,50 +653,57 @@ class _DeskTextBoxState extends State<DeskTextBox> {
                   child: Icon(widget.leading, size: AppSpace.s16 + AppSpace.s2, color: AppColors.inkTertiary),
                 ),
               Expanded(
-                child: NamedTextField(
-                  label: widget.semanticsLabel,
-                  placeholder: widget.placeholder,
-                  placeholderStyle: AppType.subhead.copyWith(color: AppColors.inkTertiary),
-                  padding: EdgeInsets.fromLTRB(
-                    widget.leading == null ? AppSpace.s12 : AppSpace.s8,
-                    AppSpace.s8 + AppSpace.s2,
-                    AppSpace.s12,
-                    AppSpace.s8 + AppSpace.s2,
-                  ),
-                  controller: widget.controller,
-                  multiLine: widget.lines > 1,
-                  field: (String? shown) => CupertinoTextField(
-                    controller: widget.controller,
-                    focusNode: _focus,
-                    autofocus: widget.autofocus,
-                    onChanged: widget.onChanged,
-                    onSubmitted: _submitted,
-                    placeholder: shown,
+                // The box and [trailing] are each their own entry in what a screen reader reads. Without this, a
+                // button appearing at the first letter (the search box's cross) turned the entry around the box into
+                // that button. The browser then rebuilt it, the box lost the keyboard for a moment, and came back
+                // with its text selected, so the second letter replaced the first.
+                child: Semantics(
+                  container: true,
+                  child: NamedTextField(
+                    label: widget.semanticsLabel,
+                    placeholder: widget.placeholder,
                     placeholderStyle: AppType.subhead.copyWith(color: AppColors.inkTertiary),
-                    style: AppType.subhead,
-                    cursorColor: AppColors.brandBlue,
-                    keyboardType: widget.lines > 1 ? TextInputType.multiline : widget.keyboard,
-                    textInputAction: widget.lines > 1 ? TextInputAction.newline : widget.action,
-                    obscureText: widget.obscure,
-                    minLines: widget.lines > 1 ? widget.lines : null,
-                    maxLines: widget.lines > 1 ? widget.lines + (widget.grows ? 3 : 0) : 1,
-                    // Nothing typed into a one-line dashboard box is prose: no spell-check, no suggestions, no capitals
-                    // added.
-                    autocorrect: widget.lines > 1,
-                    enableSuggestions: widget.lines > 1,
-                    textCapitalization: widget.lines > 1 ? TextCapitalization.sentences : TextCapitalization.none,
                     padding: EdgeInsets.fromLTRB(
                       widget.leading == null ? AppSpace.s12 : AppSpace.s8,
                       AppSpace.s8 + AppSpace.s2,
                       AppSpace.s12,
                       AppSpace.s8 + AppSpace.s2,
                     ),
-                    // No box of its own: the white box around it is the box.
-                    decoration: null,
+                    controller: widget.controller,
+                    multiLine: widget.lines > 1,
+                    field: (String? shown) => CupertinoTextField(
+                      controller: widget.controller,
+                      focusNode: _focus,
+                      autofocus: widget.autofocus,
+                      onChanged: widget.onChanged,
+                      onSubmitted: _submitted,
+                      placeholder: shown,
+                      placeholderStyle: AppType.subhead.copyWith(color: AppColors.inkTertiary),
+                      style: AppType.subhead,
+                      cursorColor: AppColors.brandBlue,
+                      keyboardType: widget.lines > 1 ? TextInputType.multiline : widget.keyboard,
+                      textInputAction: widget.lines > 1 ? TextInputAction.newline : widget.action,
+                      obscureText: widget.obscure,
+                      minLines: widget.lines > 1 ? widget.lines : null,
+                      maxLines: widget.lines > 1 ? widget.lines + (widget.grows ? 3 : 0) : 1,
+                      // Nothing typed into a one-line dashboard box is prose: no spell-check, no suggestions, no
+                      // capitals added.
+                      autocorrect: widget.lines > 1,
+                      enableSuggestions: widget.lines > 1,
+                      textCapitalization: widget.lines > 1 ? TextCapitalization.sentences : TextCapitalization.none,
+                      padding: EdgeInsets.fromLTRB(
+                        widget.leading == null ? AppSpace.s12 : AppSpace.s8,
+                        AppSpace.s8 + AppSpace.s2,
+                        AppSpace.s12,
+                        AppSpace.s8 + AppSpace.s2,
+                      ),
+                      // No box of its own: the white box around it is the box.
+                      decoration: null,
+                    ),
                   ),
                 ),
               ),
-              ?widget.trailing,
+              if (widget.trailing != null) Semantics(container: true, child: widget.trailing),
             ],
           ),
         ),
@@ -863,10 +875,10 @@ class _DeskMenuButtonState extends State<DeskMenuButton> {
             padding: EdgeInsets.only(left: small ? AppSpace.s12 - 2 : AppSpace.s12, right: AppSpace.s8),
             decoration: ShapeDecoration(
               color: s.pressed || menu.isOpen
-                  ? AppColors.separator
-                  : (s.hovered
-                        ? AppColors.surfaceSunken
-                        : (widget.quiet ? AppColors.transparent : AppColors.quietFill)),
+                  ? (widget.quiet ? AppColors.separator : AppColors.quietFillPressed)
+                  : s.hovered
+                      ? (widget.quiet ? AppColors.surfaceSunken : AppColors.quietFillHover)
+                      : (widget.quiet ? AppColors.transparent : AppColors.quietFill),
               shape: const StadiumBorder(),
             ),
             child: Row(
@@ -1472,11 +1484,15 @@ class DeskTwoLines extends StatelessWidget {
     required this.second,
     this.after = const <Widget>[],
     this.firstLines = 1,
+    this.secondLines = 1,
     super.key,
   });
 
   final String first;
   final String? second;
+
+  /// How many lines the second may wrap to before it is cut (an invited person's long email, 2026-12-20).
+  final int secondLines;
 
   /// How many lines the first may wrap to before it is cut (a service's name takes two in a narrow column).
   final int firstLines;
@@ -1508,7 +1524,7 @@ class DeskTwoLines extends StatelessWidget {
             ],
           ),
         ),
-      if (second != null) DeskClip(second!, style: DeskClip.quiet),
+      if (second != null) DeskClip(second!, style: DeskClip.quiet, maxLines: secondLines),
     ],
   );
 }

@@ -60,6 +60,18 @@ List<AppNotification> demoRatingNotifications(DateTime launchedAt) => <AppNotifi
         // Two days old and seen, like his other made-up notification, so the bell starts with no count.
         read: true,
       ),
+      // The practice sale through a request (demo_sales.dart): Eitan sold the demo student his lamp through the demo
+      // student's Looking For request, so the ask opens that request chat.
+      AppNotification(
+        id: 'note-demo-r5',
+        recipientId: demoStudentId,
+        kind: ratingsKind,
+        title: saleAskTitle(demoPersonById(demoRequestBuySellerId)!.displayName, demoRequestBuyListingTitle),
+        body: saleAskBody,
+        route: RoutePaths.chatRateSeller(demoRequestBuyChatId, demoRequestBuyListingId),
+        at: launchedAt.subtract(demoRequestBuyTakenDownAgo),
+        read: true,
+      ),
     ];
 
 /// The reason staff gave for removing the demo student's rating of Late Night Deli Run: the same words as

@@ -5,7 +5,7 @@
     "display": "standalone",
     "background_color": "#00266B",
     "theme_color": "#002F87",
-    "description": "LCM, the Lander Community Marketplace: buy, sell and offer services within the Lander College community.",
+    "description": "LCM, the Lander Community Marketplace: buy, sell and find student-run services, all from within your own college.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

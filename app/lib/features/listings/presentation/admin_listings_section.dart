@@ -20,7 +20,7 @@ import '../data/listings_providers.dart';
 /// for a student. Listings deleted more than 30 days ago are gone for admins too.
 final adminListingsProvider = Provider.family<List<Listing>, String?>((Ref ref, String? tenantFilter) {
   final Account? me = ref.watch(currentAccountProvider);
-  if (me == null || !me.role.isAdmin) return const <Listing>[];
+  if (me == null || !me.role.mayOpenDashboard) return const <Listing>[];
   final DateTime now = ref.watch(listingsNowProvider);
   return List<Listing>.unmodifiable(
     ref.watch(allListingsProvider).where(

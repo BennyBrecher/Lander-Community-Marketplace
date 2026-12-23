@@ -175,7 +175,7 @@ final businessByIdProvider = Provider.autoDispose.family<Business?, String>((Ref
   final Account? me = ref.watch(currentAccountProvider);
   // Staff and developers see every service of the colleges they manage, waiting and turned-down ones too (a preview
   // from the review queue). A developer's own college's services are among those.
-  if (me != null && me.role.isAdmin) return me.administers(found.tenantId) ? found : null;
+  if (me != null && me.role.mayOpenDashboard) return me.administers(found.tenantId) ? found : null;
   if (found.tenantId != ref.watch(serviceTenantIdProvider)) return null;
   if (found.isAvailable || found.status == BusinessStatus.unlisted) return found;
   return me != null && found.ownerId == me.id ? found : null;
@@ -442,7 +442,7 @@ final Provider<bool> isBusinessOwnerProvider =
 /// context). Empty for a student. Services delisted more than 30 days ago are gone for admins too.
 final adminServicesProvider = Provider.family<List<Business>, String?>((Ref ref, String? tenantFilter) {
   final Account? me = ref.watch(currentAccountProvider);
-  if (me == null || !me.role.isAdmin) return const <Business>[];
+  if (me == null || !me.role.mayOpenDashboard) return const <Business>[];
   final DateTime now = ref.watch(servicesNowProvider);
   return List<Business>.unmodifiable(
     ref.watch(allBusinessesProvider).where(

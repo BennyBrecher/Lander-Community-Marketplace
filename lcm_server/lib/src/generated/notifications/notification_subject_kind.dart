@@ -17,7 +17,8 @@ enum NotificationSubjectKind implements _is.SerializableModel {
   auction,
   service,
   looking_for,
-  conversation;
+  conversation,
+  meal;
 
   static NotificationSubjectKind fromJson(String name) {
     switch (name) {
@@ -31,6 +32,8 @@ enum NotificationSubjectKind implements _is.SerializableModel {
         return NotificationSubjectKind.looking_for;
       case 'conversation':
         return NotificationSubjectKind.conversation;
+      case 'meal':
+        return NotificationSubjectKind.meal;
       default:
         throw ArgumentError(
           'Value "$name" cannot be converted to "NotificationSubjectKind"',

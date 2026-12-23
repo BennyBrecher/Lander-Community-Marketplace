@@ -1,0 +1,22 @@
+# One trade post as one student sees it.
+class: MealTradeView
+fields:
+  id: int
+  type: MealType
+  day: String
+  ownerId: int
+  ownerUsername: String
+  haveDishId: int
+  haveDishName: String
+  # Null for "Anything else".
+  wantDishId: int?
+  wantDishName: String?
+  postedAt: DateTime
+  releaseAt: DateTime
+  state: MealTradeState
+  # Told to the two sides only. The other student once paired; the meal this post's owner gives and the meal
+  # they get (their pass).
+  partnerId: int?
+  partnerUsername: String?
+  giveOfferId: int?
+  getOfferId: int?

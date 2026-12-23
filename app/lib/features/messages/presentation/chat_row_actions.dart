@@ -30,7 +30,8 @@ class ChatRowWords {
 
   factory ChatRowWords.of(Conversation c, DateTime now) {
     final ChatMessage? latest = c.latest;
-    final bool mine = latest != null && latest.senderId == c.ownerId;
+    // A status line (LCM's own, chat_message.dart) is nobody's words: it is shown as it is, never as "You: ...".
+    final bool mine = latest != null && !latest.statusLine && latest.senderId == c.ownerId;
     final bool failed = latest?.status == MessageStatus.failed;
     final String preview = latest == null
         ? ''

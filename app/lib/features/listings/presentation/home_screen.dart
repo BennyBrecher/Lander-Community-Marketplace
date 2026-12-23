@@ -3,6 +3,10 @@
 //   then rows of listings that scroll sideways, numbered and titled in Benny's words:
 //   01 Recommended based on history, 02 Recommended based on major, 03 Bids ending soon, 04 Textbooks,
 //   then one row for every other category.
+// While the day still has a meal to give or claim there is also the slim "Meals today" strip (2026-12-16). With a
+// meal to show it is the FIRST thing in Home's content, above row 01, on a phone and in the laptop's layout alike: a
+// meal is only useful in the minutes after it is given. With only its one line that nobody is giving, it waits among
+// the rows: under the first on a phone, under the second in the laptop's layout ([_HomeScreenState._rows]).
 //
 // Search and filters are LIVE: every keystroke and every chip changes what is shown at once, there is nothing to
 // press. While a search or a filter is on, the rows give way to one grid of everything that matches: the search
@@ -35,6 +39,7 @@
 // The recent searches drop down under the search box while it is in use and empty, where the phone gives them the
 // page. The filters open as a dialog. Same searches, same filters, same rows; only the drawing differs.
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart' show SliverConstraints;
 import 'package:flutter/widgets.dart';
@@ -61,6 +66,8 @@ import '../data/listing.dart';
 import '../data/listing_filters.dart';
 import '../data/listings_providers.dart';
 import '../data/server_listings.dart';
+import '../meals/data/meals_providers.dart';
+import '../meals/presentation/meals_today_row.dart';
 import 'filters_sheet.dart';
 import 'listing_card.dart';
 import 'listing_grid.dart';
@@ -167,6 +174,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // While Home is in front (its tab chosen, no page over it: then its animations run), the day's meals are asked
+    // for every 20 seconds (meals/data/meals_providers.dart).
+    if (TickerMode.valuesOf(context).enabled) ref.watch(mealsOnHomeProvider);
     final ListingFilters filters = ref.watch(listingFiltersProvider);
     final String query = ref.watch(listingSearchQueryProvider).trim();
     final bool narrowed = query.isNotEmpty || filters.activeCount > 0;
@@ -192,7 +202,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final List<HomeRow> rows = ref.watch(homeRowsProvider);
       // The server build can have nothing to show yet: still fetching, the fetch failed, or nobody has posted.
       // Each says so. (The demo build's catalogue is never empty.)
-      slivers = usesServer && rows.isEmpty ? _nothingFetched() : _rows(rows);
+      // (With no listing yet, the day's meals still show, over the words that say so.)
+      slivers = usesServer && rows.isEmpty
+          ? <Widget>[SliverToBoxAdapter(child: MealsTodayRow(key: _mealsRow)), ..._nothingFetched()]
+          : _rows(rows, desk: desk);
     }
 
     // Dragging the page puts the keyboard away, so the results under it can be reached.
@@ -230,53 +243,65 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _deskPage(ListingFilters filters, List<Widget> slivers) {
     final CategoryCatalog catalog = ref.watch(categoryCatalogProvider);
     final ListingFiltersNotifier change = ref.read(listingFiltersProvider.notifier);
-    return TabPage(
-      controller: _scroll,
-      deskMiddle: _DeskSearch(
-        controller: _search,
-        focusNode: _focus,
-        filterCount: filters.activeCount,
-        recent: ref.watch(recentSearchesProvider),
-        onChanged: _typed,
-        onSubmitted: (_) => _submit(),
-        onClear: _leaveSearch,
-        onRecent: _searchFor,
-        onClearRecent: () => ref.read(recentSearchesProvider.notifier).clear(),
-      ),
-      deskActions: <Widget>[
-        // The phone's round "+" (SRS 3.2), as the page's one solid button.
-        DeskButton(
-          key: const Key('shell-post'),
-          label: 'Post a listing',
-          icon: AppIcons.add,
-          kind: DeskButtonKind.filled,
-          onTap: () {
-            playHaptic(ref, Haptic.selection);
-            context.push(RoutePaths.postListing);
-          },
-        ),
-      ],
-      slivers: <Widget>[
-        if (widget.banner != null) SliverToBoxAdapter(child: widget.banner),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.gutter, 0, AppSpace.gutter, AppSpace.s16),
-            child: _DeskCategories(
-              key: const Key('home-categories'),
-              categories: catalog.offeredTopLevel,
-              selected: filters.categories,
-              onToggle: (String slug) {
+    // The page has an overlay of its own, for the list of recent searches that drops from the search box. In the
+    // tab's overlay the list arrived beside the whole page, and what a screen reader reads was regrouped to fit it:
+    // the browser moved the page, the box lost the keyboard as it was clicked, and nothing could be typed. Here the
+    // page is an entry that is always there, so the list opens and closes beside it and nothing moves.
+    return Overlay.wrap(
+      child: Semantics(
+        container: true,
+        child: TabPage(
+          controller: _scroll,
+          deskMiddle: _DeskSearch(
+            controller: _search,
+            focusNode: _focus,
+            filterCount: filters.activeCount,
+            recent: ref.watch(recentSearchesProvider),
+            onChanged: _typed,
+            onSubmitted: (_) => _submit(),
+            onClear: _leaveSearch,
+            onRecent: _searchFor,
+            onClearRecent: () => ref.read(recentSearchesProvider.notifier).clear(),
+          ),
+          deskActions: <Widget>[
+            // The phone's round "+" (SRS 3.2), as the page's one solid button.
+            DeskButton(
+              key: const Key('shell-post'),
+              label: 'Post a listing',
+              icon: AppIcons.add,
+              kind: DeskButtonKind.filled,
+              onTap: () {
                 playHaptic(ref, Haptic.selection);
-                change.toggleCategory(slug);
-                _backToTop();
+                context.push(RoutePaths.postListing);
               },
             ),
-          ),
+          ],
+          slivers: <Widget>[
+            if (widget.banner != null) SliverToBoxAdapter(child: widget.banner),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(AppSpace.gutter, 0, AppSpace.gutter, AppSpace.s16),
+                child: _DeskCategories(
+                  key: const Key('home-categories'),
+                  categories: catalog.offeredTopLevel,
+                  selected: filters.categories,
+                  onToggle: (String slug) {
+                    playHaptic(ref, Haptic.selection);
+                    change.toggleCategory(slug);
+                    _backToTop();
+                  },
+                ),
+              ),
+            ),
+            ...slivers,
+          ],
         ),
-        ...slivers,
-      ],
+      ),
     );
   }
+
+  /// The "Meals today" strip's own key (see [_rows]).
+  final GlobalKey _mealsRow = GlobalKey(debugLabel: 'meals today');
 
   /// Server build: what Home says while it has no listing to show.
   List<Widget> _nothingFetched() {
@@ -310,17 +335,33 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return <Widget>[TabPageCentre(hasSecondRow: true, child: words)];
   }
 
-  List<Widget> _rows(List<HomeRow> rows) => <Widget>[
-        SliverList.builder(
-          itemCount: rows.length,
-          itemBuilder: (BuildContext context, int i) => HomeRowSection(
-            key: Key('home-row-${rows[i].id}'),
-            row: rows[i],
+  /// The rows, with the "Meals today" strip (meals/presentation/meals_today_row.dart): the day's hefker meals in one
+  /// slim strip. While it has a meal to show (one to claim, the student's own, the one they hold) it comes FIRST, at
+  /// both sizes, so it is seen at once: a meal is gone in minutes. (Until 2026-12-17 it sat under the first row on a
+  /// phone and under the second in the laptop's layout, below the fold there, and only because older tests pinned
+  /// where the first rows start.) While it has only its one line that nobody is giving, it keeps those lower places,
+  /// so Home's first screen is not spent on it. It takes no room at all when there is nothing to do.
+  ///
+  /// The strip keeps one key wherever it sits, so it is the same strip (a claim on its way, the button the keyboard
+  /// is on) when a meal given or taken back moves it between its two places.
+  List<Widget> _rows(List<HomeRow> rows, {required bool desk}) {
+    final int mealsAt = ref.watch(mealsRowLeadsProvider) ? 0 : math.min(desk ? 2 : 1, rows.length);
+    return <Widget>[
+      SliverList.builder(
+        itemCount: rows.length + 1,
+        itemBuilder: (BuildContext context, int i) {
+          if (i == mealsAt) return MealsTodayRow(key: _mealsRow);
+          final int row = i < mealsAt ? i : i - 1;
+          return HomeRowSection(
+            key: Key('home-row-${rows[row].id}'),
+            row: rows[row],
             // Rows are numbered by where they ARE on the page, so an empty row that was left out leaves no gap.
-            position: i + 1,
-          ),
-        ),
-      ];
+            position: row + 1,
+          );
+        },
+      ),
+    ];
+  }
 
   List<Widget> _results(String query, ListingFilters filters, {bool desk = false}) {
     // In the server build the server answers the search a page at a time, so the results also say how much of the
@@ -635,6 +676,9 @@ class _RecentList extends StatelessWidget {
                     semantics: 'Clear recent searches',
                     kind: DeskButtonKind.plain,
                     height: AppDesk.rowControl,
+                    // The list is there only while the box has the keyboard: a press that took it would close the
+                    // list under the mouse, and the click would never land. The rows below do the same.
+                    focusOnPress: false,
                     onTap: onClear,
                   ),
                 ],
@@ -644,6 +688,7 @@ class _RecentList extends StatelessWidget {
               DeskPressable(
                 key: Key('recent-$search'),
                 onTap: () => onRecent(search),
+                focusOnPress: false,
                 semantics: search,
                 ringRadius: AppRadius.tag,
                 builder: (BuildContext context, DeskStates s) => Container(
@@ -1331,56 +1376,60 @@ class _SearchStart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s8, AppSpace.gutter, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          if (recent.isNotEmpty) ...<Widget>[
-            Row(
-              children: <Widget>[
-                const Expanded(child: Text('RECENT', style: AppType.kicker)),
-                Semantics(
-                  button: true,
-                  label: 'Clear recent searches',
-                  excludeSemantics: true,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: onClearRecent,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget, minWidth: 72),
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          'Clear',
-                          style: AppType.footnoteStrong.copyWith(color: AppColors.brandBlueBright),
+    // This list counts as part of the search box. In a phone's browser a finger put down anywhere else takes the
+    // keyboard from the box, and the list goes with it, so without this it was gone before a tap on it could land.
+    return TextFieldTapRegion(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s8, AppSpace.gutter, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (recent.isNotEmpty) ...<Widget>[
+              Row(
+                children: <Widget>[
+                  const Expanded(child: Text('RECENT', style: AppType.kicker)),
+                  Semantics(
+                    button: true,
+                    label: 'Clear recent searches',
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onClearRecent,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget, minWidth: 72),
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            'Clear',
+                            style: AppType.footnoteStrong.copyWith(color: AppColors.brandBlueBright),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            for (final String search in recent)
-              _StartRow(
-                key: Key('recent-$search'),
-                icon: AppIcons.recent,
-                label: search,
-                onTap: () => onRecent(search),
+                ],
               ),
-            const SizedBox(height: AppSpace.s24),
-          ],
-          const Padding(
-            padding: EdgeInsets.only(bottom: AppSpace.s4),
-            child: Text('BROWSE', style: AppType.kicker),
-          ),
-          for (final CatalogCategory category in categories)
-            _StartRow(
-              key: Key('browse-${category.slug}'),
-              label: category.name,
-              onTap: () => onBrowse(category.slug),
+              for (final String search in recent)
+                _StartRow(
+                  key: Key('recent-$search'),
+                  icon: AppIcons.recent,
+                  label: search,
+                  onTap: () => onRecent(search),
+                ),
+              const SizedBox(height: AppSpace.s24),
+            ],
+            const Padding(
+              padding: EdgeInsets.only(bottom: AppSpace.s4),
+              child: Text('BROWSE', style: AppType.kicker),
             ),
-        ],
+            for (final CatalogCategory category in categories)
+              _StartRow(
+                key: Key('browse-${category.slug}'),
+                label: category.name,
+                onTap: () => onBrowse(category.slug),
+              ),
+          ],
+        ),
       ),
     );
   }

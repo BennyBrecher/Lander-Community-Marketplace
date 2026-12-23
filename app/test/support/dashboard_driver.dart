@@ -20,6 +20,7 @@ import 'package:lcm/features/auth/data/people.dart';
 import 'package:lcm/features/businesses/presentation/business_dashboard_cards.dart';
 import 'package:lcm/features/businesses/presentation/business_dashboard_screen.dart';
 
+import 'developer_entry.dart';
 import 'pump_app.dart';
 
 /// The moment a dashboard test starts at. A test that needs time to pass moves it.
@@ -104,10 +105,10 @@ Future<void> tapInSheet(WidgetTester tester, String key) async {
   await tapKey(tester, key);
 }
 
-/// Signs in as the demo developer on the phone and opens the developer dashboard.
+/// Signs in as the demo developer on the phone and opens the developer dashboard (from Account: developer_entry.dart).
 Future<void> openDeveloperPhone(WidgetTester tester, {List<Override> overrides = const <Override>[]}) async {
   await pumpApp(tester, sessionId: demoDeveloperId, clock: () => dashNow, overrides: overrides);
-  await tapKey(tester, 'admin-open-dev');
+  await openDeveloperEntry(tester);
 }
 
 /// Signs in as the demo college staff on the phone and opens the staff dashboard.
@@ -155,7 +156,7 @@ Future<void> openDeveloperDesktop(
 }) async {
   await pumpApp(tester, sessionId: demoDeveloperId, clock: () => dashNow, overrides: overrides);
   await useWindow(tester, size);
-  await click(tester, 'admin-open-dev');
+  await openDeveloperEntry(tester);
 }
 
 /// Signs in as the demo college staff in a laptop's window and opens the staff dashboard.

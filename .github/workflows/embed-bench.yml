@@ -3,8 +3,8 @@
 # LCM's embedder is Hugging Face's ready-made Text Embeddings Inference container running the small model
 # MongoDB/mdbr-leaf-ir (Apache-2.0). It runs on LCM's own machine and calls nothing outside it. This test runs
 # that container on the same kind of processor as LCM's machine (ARM), with two cores, gives it the 473 made-up
-# listings of the test-data college and 71 Looking For requests, one text per call, and measures: right
-# answers, time per text, memory, and whether it runs inside a 300 MB cap.
+# listings of the test-data college and the Looking For requests of deploy/embedder/bench/requests.json, one text
+# per call, and measures: right answers, time per text, memory, and whether it runs inside a 300 MB cap.
 #
 # What starts it: only a person. Actions tab, "Embedding container test", Run workflow. It never runs on a push.
 # Where the answer is: the run's Summary page shows a table ending in a verdict.

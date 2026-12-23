@@ -1,0 +1,8 @@
+# For one kind of thing (listings, services, Looking For requests): how many that matching can search have a
+# current vector, how many have one made from older text or another model, and how many have none.
+class: MatchingKindCount
+fields:
+  kind: EmbeddingKind
+  current: int
+  outOfDate: int
+  missing: int

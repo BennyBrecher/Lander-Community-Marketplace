@@ -17,6 +17,7 @@ import 'package:serverpod/serverpod.dart' hide Message;
 
 import '../accounts/accounts_service.dart';
 import '../admin/admin_audit_log.dart';
+import '../businesses/looking_for_matches.dart';
 import '../generated/protocol.dart';
 import '../notifications/notifications_service.dart';
 import '../settings/settings_registry.dart';
@@ -62,10 +63,20 @@ class SettleRating {
             'by staff. Their reason: $removedReason';
 }
 
+/// One student a seller may name as a listing's buyer, and how the two met: [viaPostId] is null for a chat
+/// about the listing itself, else the buyer's Looking For request the seller answered. [lastAt] orders the list.
+typedef SaleRoute = ({
+  int studentId,
+  String username,
+  int? viaPostId,
+  DateTime lastAt,
+});
+
 class RatingsService {
   const RatingsService();
 
   static const _notifications = NotificationsService();
+  static const _lookingForMatches = LookingForMatches();
   static const _settings = SettingsService();
   static const _audit = AdminAuditLog();
 
@@ -199,16 +210,17 @@ class RatingsService {
     return rows.isEmpty ? null : rows.first[0] as int;
   }
 
-  /// The chat rule, for a conversation `c`: @rater and @owner are both in it and each has written in it.
+  /// The chat rule, for a conversation `c`: @rater and @owner are both in it and each has written in it. A
+  /// status line LCM wrote (kind status) is nobody's writing, whoever it is about.
   static const _bothWroteSql =
       'AND EXISTS (SELECT 1 FROM conversation_participant p '
       '  WHERE p.conversation_id = c.id AND p.student_id = @rater) '
       'AND EXISTS (SELECT 1 FROM conversation_participant p '
       '  WHERE p.conversation_id = c.id AND p.student_id = @owner) '
       'AND EXISTS (SELECT 1 FROM message m '
-      '  WHERE m.conversation_id = c.id AND m.sender_id = @rater) '
+      "  WHERE m.conversation_id = c.id AND m.sender_id = @rater AND m.kind = 'text') "
       'AND EXISTS (SELECT 1 FROM message m '
-      '  WHERE m.conversation_id = c.id AND m.sender_id = @owner)';
+      "  WHERE m.conversation_id = c.id AND m.sender_id = @owner AND m.kind = 'text')";
 
   // ---------------------------------------------------------------------------------------------------------
   // Rating a student
@@ -314,11 +326,17 @@ class RatingsService {
       );
     }
     if (!await _listingChatExists(
-      session,
-      listing,
-      buyerId: raterId,
-      tx: tx,
-    )) {
+          session,
+          listing,
+          buyerId: raterId,
+          tx: tx,
+        ) &&
+        !await _saleRequestChatExists(
+          session,
+          listing,
+          buyerId: raterId,
+          tx: tx,
+        )) {
       throw RatingRefused(
         RatingRefusal.chat_first,
         'You can rate the seller once you and they have both written in a chat '
@@ -350,20 +368,43 @@ class RatingsService {
     return rows.isNotEmpty;
   }
 
+  /// True when the seller named [buyerId] as the buyer of [listing] through the buyer's Looking For request
+  /// ([Listing.saleViaPostId], recorded when the seller named them) and the two have each written in the chat
+  /// through that request: the second way a buyer and a seller meet (saleCandidates).
+  Future<bool> _saleRequestChatExists(
+    Session session,
+    Listing listing, {
+    required int buyerId,
+    Transaction? tx,
+  }) async {
+    final postId = listing.saleViaPostId;
+    if (postId == null || listing.soldToId != buyerId) return false;
+    final chats = await _requestChats(
+      session,
+      listing,
+      buyerId: buyerId,
+      postId: postId,
+      tx: tx,
+    );
+    return chats.isNotEmpty;
+  }
+
   /// The requester of a settled Looking For post rates the student they chose. The settle call runs this inside
   /// its own transaction [tx], after it has marked the post settled, and queues [pushAfterCommit] for a written
   /// rating after its commit. A post that is not [requester]'s is refused in the same words as one that does not
   /// exist. When staff removed the requester's earlier rating of that student, nothing is written and nothing is
-  /// thrown: the answer says so, with staff's reason, and the removed rating stays removed.
+  /// thrown: the answer says so, with staff's reason, and the removed rating stays removed. [stars] is needed only
+  /// when a rating is written (the practice copy's settle asks for none in the removed case); the text is always
+  /// checked.
   Future<SettleRating> rateSettledClaimant(
     Session session,
     Transaction tx, {
     required Student requester,
     required int postId,
-    required int stars,
+    required int? stars,
     String? body,
   }) async {
-    final text = cleanInput(stars, body);
+    final text = cleanBody(body);
     final post = await LookingForPost.db.findById(
       session,
       postId,
@@ -400,6 +441,10 @@ class RatingsService {
         removedReason: earlier.removedReason ?? '',
       );
     }
+    if (stars == null) {
+      throw RuleFailure.invalid('stars', 'Choose 1 to 5 stars.');
+    }
+    cleanInput(stars, body);
     return SettleRating.written(
       await _rateStudent(
         session,
@@ -459,6 +504,11 @@ class RatingsService {
     if (stars < 1 || stars > 5) {
       throw RuleFailure.invalid('stars', 'Choose 1 to 5 stars.');
     }
+    return cleanBody(body);
+  }
+
+  /// Checks the text alone, and returns it as stored: trimmed, or null when nothing is left.
+  static String? cleanBody(String? body) {
     final text = (body ?? '').trim();
     if (text.isEmpty) return null;
     // Counted in characters, the way the database's check counts them, not in UTF-16 units.
@@ -1383,9 +1433,27 @@ class RatingsService {
   // ---------------------------------------------------------------------------------------------------------
 
   /// Who [listing]'s seller may name as its buyer. A plain listing: every student who chatted with the seller
-  /// about it, where both wrote, the most recent chat first. An auction ([auction]): its winner only, once it
-  /// closed with one.
+  /// about it, where both wrote, and every student whose Looking For request this listing answers and with whom
+  /// the seller chatted through that request, where both wrote; each student once, the most recent chat first.
+  /// An auction ([auction]): its winner only, once it closed with one.
   Future<List<SaleCandidate>> saleCandidates(
+    Session session,
+    Listing listing,
+    Auction? auction, {
+    Transaction? tx,
+  }) async => [
+    for (final c in await saleCandidateRoutes(
+      session,
+      listing,
+      auction,
+      tx: tx,
+    ))
+      SaleCandidate(studentId: c.studentId, username: c.username),
+  ];
+
+  /// [saleCandidates], each with the way the two met: [SaleRoute.viaPostId] is null for a chat about the listing
+  /// itself (preferred when a student came both ways), else the buyer's request the seller answered.
+  Future<List<SaleRoute>> saleCandidateRoutes(
     Session session,
     Listing listing,
     Auction? auction, {
@@ -1403,41 +1471,131 @@ class RatingsService {
       );
       return [
         if (winner != null && winnerId != listing.sellerId)
-          SaleCandidate(studentId: winnerId, username: winner.username),
+          (
+            studentId: winnerId,
+            username: winner.username,
+            viaPostId: null,
+            lastAt: DateTime.utc(0),
+          ),
       ];
     }
-    final rows = await session.db.unsafeQuery(
-      'SELECT s.id, s.username FROM conversation c '
+    final byListing = await session.db.unsafeQuery(
+      'SELECT s.id, s.username, max(c.last_message_at) FROM conversation c '
       'JOIN conversation_participant p ON p.conversation_id = c.id '
       'JOIN student s ON s.id = p.student_id '
       "WHERE c.context_kind = 'listing' AND c.context_id = @listing "
       'AND s.id <> @owner '
       '${_bothWroteBy('s.id', '@owner')} '
-      'GROUP BY s.id, s.username '
-      'ORDER BY max(c.last_message_at) DESC, s.id',
+      'GROUP BY s.id, s.username',
       parameters: QueryParameters.named({
         'listing': listing.id,
         'owner': listing.sellerId,
       }),
       transaction: tx,
     );
+    // The second way two students meet: the buyer asked on the Bounty Board, LCM showed the seller that this
+    // listing answers it, and the seller messaged them from the request. That chat belongs to the request.
+    final byRequest = await _requestChats(session, listing, tx: tx);
+    final matching = await _lookingForMatches.matchingAmong(
+      session,
+      listing.id!,
+      {for (final r in byRequest) r.postId},
+      tx: tx,
+    );
+    final routes = <int, SaleRoute>{};
+    for (final row in byListing) {
+      final id = row[0] as int;
+      routes[id] = (
+        studentId: id,
+        username: row[1] as String,
+        viaPostId: null,
+        lastAt: (row[2] as DateTime).toUtc(),
+      );
+    }
+    for (final r in byRequest) {
+      if (!matching.contains(r.postId)) continue;
+      final known = routes[r.studentId];
+      if (known != null && known.viaPostId == null) {
+        // Came both ways: listed once, by the listing's own chat, at the latest of the two.
+        if (r.lastAt.isAfter(known.lastAt)) {
+          routes[r.studentId] = (
+            studentId: known.studentId,
+            username: known.username,
+            viaPostId: null,
+            lastAt: r.lastAt,
+          );
+        }
+        continue;
+      }
+      if (known == null || r.lastAt.isAfter(known.lastAt)) {
+        routes[r.studentId] = (
+          studentId: r.studentId,
+          username: r.username,
+          viaPostId: r.postId,
+          lastAt: r.lastAt,
+        );
+      }
+    }
+    final list = routes.values.toList()
+      ..sort((a, b) {
+        final byTime = b.lastAt.compareTo(a.lastAt);
+        return byTime != 0 ? byTime : a.studentId.compareTo(b.studentId);
+      });
+    return list;
+  }
+
+  /// The chats through a Looking For request of another student's, between that requester and [listing]'s
+  /// seller, where both wrote: one row per request, with its latest message. Only the requester counts as the
+  /// buyer; [buyerId] narrows it to one student, [postId] to one request.
+  Future<List<({int studentId, String username, int postId, DateTime lastAt})>>
+  _requestChats(
+    Session session,
+    Listing listing, {
+    int? buyerId,
+    int? postId,
+    Transaction? tx,
+  }) async {
+    final rows = await session.db.unsafeQuery(
+      'SELECT s.id, s.username, lp.id, max(c.last_message_at) '
+      'FROM conversation c '
+      "JOIN looking_for_post lp ON c.context_kind = 'looking_for' "
+      'AND lp.id = c.context_id '
+      'JOIN student s ON s.id = lp.requester_id '
+      'WHERE lp.college_id = @college AND s.id <> @owner '
+      '${buyerId == null ? '' : 'AND s.id = @buyer '}'
+      '${postId == null ? '' : 'AND lp.id = @post '}'
+      '${_bothWroteBy('s.id', '@owner')} '
+      'GROUP BY s.id, s.username, lp.id',
+      parameters: QueryParameters.named({
+        'college': listing.collegeId,
+        'owner': listing.sellerId,
+        'buyer': ?buyerId,
+        'post': ?postId,
+      }),
+      transaction: tx,
+    );
     return [
       for (final row in rows)
-        SaleCandidate(studentId: row[0] as int, username: row[1] as String),
+        (
+          studentId: row[0] as int,
+          username: row[1] as String,
+          postId: row[2] as int,
+          lastAt: (row[3] as DateTime).toUtc(),
+        ),
     ];
   }
 
   /// The chat rule for a conversation `c` with SQL expressions for the buyer and the seller: both are in it and
-  /// each has written in it.
+  /// each has written in it (a status line LCM wrote is nobody's writing).
   static String _bothWroteBy(String buyer, String seller) =>
       'AND EXISTS (SELECT 1 FROM conversation_participant bp '
       '  WHERE bp.conversation_id = c.id AND bp.student_id = $buyer) '
       'AND EXISTS (SELECT 1 FROM conversation_participant sp '
       '  WHERE sp.conversation_id = c.id AND sp.student_id = $seller) '
       'AND EXISTS (SELECT 1 FROM message bm '
-      '  WHERE bm.conversation_id = c.id AND bm.sender_id = $buyer) '
+      "  WHERE bm.conversation_id = c.id AND bm.sender_id = $buyer AND bm.kind = 'text') "
       'AND EXISTS (SELECT 1 FROM message sm '
-      '  WHERE sm.conversation_id = c.id AND sm.sender_id = $seller)';
+      "  WHERE sm.conversation_id = c.id AND sm.sender_id = $seller AND sm.kind = 'text')";
 
   /// True once the buyer has rated the seller for this sale: a rating based on [listing] (a plain sale) or on
   /// [auction] exists, removed or not. The seller can then no longer change who bought it or what became of it,
@@ -1534,6 +1692,37 @@ class RatingsService {
     );
   }
 
+  /// The chat each "rate the seller" ask of [buyerId] opens, by listing id: of the listings [listingIds], a chat in
+  /// which [buyerId] and its seller have both written (the chat a rating of the seller needs). A sale the seller
+  /// recorded as made through the buyer's Looking For request ([Listing.saleViaPostId]) opens that request's chat
+  /// between the two; any other sale opens the newest chat about the listing itself. A listing with no such chat
+  /// is left out. The app opens it with the rating sheet up.
+  Future<Map<int, int>> saleAskChats(
+    Session session, {
+    required int buyerId,
+    required Set<int> listingIds,
+  }) async {
+    if (listingIds.isEmpty) return const {};
+    final rows = await session.db.unsafeQuery(
+      'SELECT DISTINCT ON (l.id) l.id, c.id FROM listing l '
+      'JOIN conversation c ON '
+      "(c.context_kind = 'listing' AND c.context_id = l.id) OR "
+      "(c.context_kind = 'looking_for' AND c.context_id = l.sale_via_post_id "
+      ' AND l.sold_to_id = @buyer '
+      ' AND EXISTS (SELECT 1 FROM looking_for_post lp '
+      '   WHERE lp.id = l.sale_via_post_id AND lp.requester_id = @buyer)) '
+      'WHERE l.id = ANY(@listings::bigint[]) '
+      '${_bothWroteBy('@buyer', 'l.seller_id')} '
+      "ORDER BY l.id, (c.context_kind = 'looking_for') DESC, "
+      'c.last_message_at DESC, c.id DESC',
+      parameters: QueryParameters.named({
+        'listings': listingIds.toList(),
+        'buyer': buyerId,
+      }),
+    );
+    return {for (final r in rows) r[0] as int: r[1] as int};
+  }
+
   /// The lock that makes the asks of one student take turns. The two-number form of the lock: its numbers never
   /// meet the one-number locks the server takes elsewhere.
   Future<void> _lockAsksOf(Session session, Transaction tx, int studentId) =>
@@ -1622,9 +1811,9 @@ class RatingsService {
       'AND EXISTS (SELECT 1 FROM conversation_participant p '
       '  WHERE p.conversation_id = c.id AND p.student_id = s.owner_id) '
       'AND EXISTS (SELECT 1 FROM message m '
-      '  WHERE m.conversation_id = c.id AND m.sender_id = @me) '
+      "  WHERE m.conversation_id = c.id AND m.sender_id = @me AND m.kind = 'text') "
       'AND EXISTS (SELECT 1 FROM message m '
-      '  WHERE m.conversation_id = c.id AND m.sender_id = s.owner_id) '
+      "  WHERE m.conversation_id = c.id AND m.sender_id = s.owner_id AND m.kind = 'text') "
       'AND NOT EXISTS (SELECT 1 FROM rating r '
       '  WHERE r.rater_id = @me AND r.service_id = s.id) '
       'AND NOT EXISTS (SELECT 1 FROM notification n '

@@ -53,9 +53,9 @@ String shortDay(DateTime at) => '${at.day} ${_months[at.month - 1]}';
 /// A month for a chart's bar: "Nov 2026".
 String monthWords(DateTime at) => '${_months[at.month - 1]} ${at.year}';
 
-/// How long ago [at] was, seen from [now]: "just now", "3 minutes ago", "2 hours ago", "5 days ago". A moment still
-/// to come reads "in 3 minutes", "in 88 days".
-String agoWords(DateTime at, DateTime now) {
+/// How far [at] is from [now], either way: "just now", "3 minutes ago", "2 hours ago", "5 days ago", and for a moment
+/// still to come "in a moment", "in 3 minutes", "in 88 days" (a certificate that runs out).
+String whenWords(DateTime at, DateTime now) {
   final Duration gap = now.difference(at);
   final bool ahead = gap.isNegative;
   final Duration size = gap.abs();
@@ -71,6 +71,12 @@ String agoWords(DateTime at, DateTime now) {
   return ahead ? 'in $amount' : '$amount ago';
 }
 
+/// How long ago [at] was, seen from [now]: "just now", "3 minutes ago", "2 hours ago", "5 days ago". For something
+/// that has happened: a moment ahead of [now] also reads "just now", because only a clock set back (Demo controls'
+/// Time of day) puts it there, where "in 3 hours" would make no sense (2026-12-21). For a moment that may truly be
+/// to come, [whenWords].
+String agoWords(DateTime at, DateTime now) => now.isBefore(at) ? 'just now' : whenWords(at, now);
+
 /// The same words with every space a non-breaking one, so a line never ends in the middle of them.
 String unbroken(String words) => words.replaceAll(' ', '\u00A0');
 
@@ -84,7 +90,7 @@ String keepLastTwo(String text) {
 
 /// Both at once: "3 minutes ago (2 Dec 2026, 2:05 PM)". The exact time is [unbroken]: on a narrow row the whole
 /// bracket moves to the next line, instead of the date being cut in two ("... (2 Dec" / "2026, 2:05 PM)").
-String agoWithExact(DateTime at, DateTime now) => '${agoWords(at, now)} (${unbroken(exactTime(at))})';
+String agoWithExact(DateTime at, DateTime now) => '${whenWords(at, now)} (${unbroken(exactTime(at))})';
 
 /// A list as a sentence would write it: "a", "a and b", "a, b and c".
 String listInWords(List<String> parts) {
@@ -92,6 +98,11 @@ String listInWords(List<String> parts) {
   if (parts.length == 1) return parts.single;
   return '${parts.sublist(0, parts.length - 1).join(', ')} and ${parts.last}';
 }
+
+/// [email] with a place to break after each "@" and each ".", so a long address wraps only there and never inside a
+/// word ("jordan.example@example.ed" / "u" was seen in the staff table, 2026-12-21). The marks are zero-width spaces:
+/// nothing shows. For display only: never store or send the marked text.
+String emailBreaks(String email) => email.replaceAllMapped(RegExp(r'[@.]'), (Match m) => '${m[0]}\u200B');
 
 /// Whether [words] already end a sentence: with ".", "!" or "?" (a closing quote after it allowed).
 bool endsSentence(String words) => RegExp('[.!?]["\u201D\']?\$').hasMatch(words.trimRight());

@@ -13,6 +13,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lcm/core/backend/backend.dart';
 import 'package:lcm/core/backend/server_bookmarks.dart';
 import 'package:lcm/core/backend/sign_in_gateway.dart';
+import 'package:lcm/core/demo/outcome.dart';
 import 'package:lcm/core/router/app_router.dart';
 import 'package:lcm/core/router/route_paths.dart';
 import 'package:lcm/core/router/server_gate.dart';
@@ -20,6 +21,7 @@ import 'package:lcm/features/admin/data/admin_providers.dart';
 import 'package:lcm/features/admin/data/demo_admin_api.dart';
 import 'package:lcm/features/auth/data/account.dart';
 import 'package:lcm/features/auth/data/server_session.dart';
+import 'package:lcm/features/bounties/data/server_bounties.dart';
 import 'package:lcm/features/auth/data/session.dart';
 import 'package:lcm/features/businesses/data/business.dart';
 import 'package:lcm/features/businesses/data/my_business.dart';
@@ -30,6 +32,8 @@ import 'package:lcm/features/businesses/data/serverpod_my_business.dart';
 import 'package:lcm/features/businesses/presentation/business_dashboard_screen.dart';
 import 'package:lcm/features/listings/data/server_listings.dart';
 import 'package:lcm/features/messages/data/server_chat.dart';
+import 'package:lcm/features/listings/meals/data/meals_providers.dart';
+import 'package:lcm/features/notifications/data/server_notifications.dart';
 import 'package:lcm_client/lcm_client.dart' as api;
 
 import '../test/support/pump_app.dart';
@@ -563,8 +567,11 @@ void main() {
         profileServiceProvider.overrideWithValue(FakeProfiles()),
         listingsApiProvider.overrideWithValue(FakeListings()),
         chatApiProvider.overrideWithValue(FakeChat()),
+        mealsApiProvider.overrideWithValue(NoMeals()),
+        notificationsApiProvider.overrideWithValue(NoNotifications()),
         servicesApiProvider.overrideWithValue(NoServices()),
         bookmarksApiProvider.overrideWithValue(NoBookmarks()),
+        lookingForApiProvider.overrideWithValue(NoLookingFor()),
         // Account asks what dashboards this person may open: a plain student, so none.
         adminApiProvider.overrideWithValue(
           DemoAdminApi.as(const DemoCaller(role: AccountRole.student, id: '12', username: 'sara_k'), clock: () => noon),
@@ -593,10 +600,11 @@ void main() {
 
   // Found in the browser runs of 2026-12-17: staff approved a service, its own page said it was on the Service Hub,
   // and the owner's Account still read "Waiting for review" until a full reload. The owner's list is asked for again
-  // each time Account opens.
-  testOnPhone('the owner\'s services are asked for again when Account opens',
+  // each time Account opens, and when a notice about a service arrives.
+  testOnPhone('the owner\'s services are asked for again when Account opens and when a notice about a service arrives',
       (WidgetTester tester) async {
     final _CountingApi counting = _CountingApi();
+    final _NoticesBox notices = _NoticesBox();
     await pumpApp(
       tester,
       overrides: <Override>[
@@ -604,8 +612,11 @@ void main() {
         profileServiceProvider.overrideWithValue(FakeProfiles()),
         listingsApiProvider.overrideWithValue(FakeListings()),
         chatApiProvider.overrideWithValue(FakeChat()),
+        mealsApiProvider.overrideWithValue(NoMeals()),
+        notificationsApiProvider.overrideWithValue(notices),
         servicesApiProvider.overrideWithValue(NoServices()),
         bookmarksApiProvider.overrideWithValue(NoBookmarks()),
+        lookingForApiProvider.overrideWithValue(NoLookingFor()),
         adminApiProvider.overrideWithValue(
           DemoAdminApi.as(const DemoCaller(role: AccountRole.student, id: '12', username: 'sara_k'), clock: () => noon),
         ),
@@ -624,6 +635,38 @@ void main() {
     router.go(RoutePaths.account);
     await tester.pumpAndSettle();
     expect(counting.loads, greaterThan(first), reason: 'a new opening of Account asks the server');
+
+    // A notice about a service comes in (staff reviewed it): asked again, with nobody reloading.
+    final int beforeNotice = counting.loads;
+    notices.views.add(
+      api.NotificationView(
+        id: 1,
+        kind: api.NotificationKind.service_reviewed,
+        subjectKind: api.NotificationSubjectKind.service,
+        subjectId: 7,
+        subjectTitle: 'Haircuts',
+        createdAt: _utcNoon,
+      ),
+    );
+    await containerOf(tester).read(serverNotificationsProvider.notifier).refresh();
+    await tester.pumpAndSettle();
+    expect(counting.loads, greaterThan(beforeNotice), reason: 'the notice about a service asks again');
+
+    // A notice about something else asks nothing.
+    final int afterNotice = counting.loads;
+    notices.views.add(
+      api.NotificationView(
+        id: 2,
+        kind: api.NotificationKind.bookmark,
+        subjectKind: api.NotificationSubjectKind.listing,
+        subjectId: 40,
+        subjectTitle: 'Desk lamp',
+        createdAt: _utcNoon,
+      ),
+    );
+    await containerOf(tester).read(serverNotificationsProvider.notifier).refresh();
+    await tester.pumpAndSettle();
+    expect(counting.loads, afterNotice);
   });
 
   test('the server build\'s provider is the real service, on the app\'s one Serverpod client', () {
@@ -633,4 +676,22 @@ void main() {
     addTearDown(container.dispose);
     expect(container.read(myBusinessApiProvider), isA<ServerpodMyBusinessApi>());
   });
+}
+
+/// The server's notices, which a test adds to.
+class _NoticesBox implements NotificationsApi {
+  final List<api.NotificationView> views = <api.NotificationView>[];
+
+  @override
+  Future<NotificationsPage> page({String? cursor}) async =>
+      NotificationsPage.page(List<api.NotificationView>.of(views.reversed));
+
+  @override
+  Future<Outcome> markRead(int id) async => const Succeeded();
+
+  @override
+  Future<Outcome> markAllRead() async => const Succeeded();
+
+  @override
+  Future<Set<int>?> myRequestIds() async => <int>{};
 }

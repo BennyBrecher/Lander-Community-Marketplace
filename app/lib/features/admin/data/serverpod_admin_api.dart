@@ -19,6 +19,7 @@ import '../../auth/data/account.dart';
 import '../../auth/data/serverpod_ratings_about_me.dart';
 import 'admin_api.dart';
 import 'admin_models.dart';
+import 'meal_menu_port.dart';
 import 'admin_words.dart';
 
 /// The marker the server puts in an outcome's `field` when the action needs a fresh sign-in (admin_gate.dart on the
@@ -166,6 +167,41 @@ SystemHealth healthFromApi(api.SystemHealth h) => SystemHealth(
   keycloakOk: h.keycloakOk,
   keycloakMs: h.keycloakMs,
   certificateExpiresAt: h.certificateExpiresAt?.toLocal(),
+);
+
+MatchingKind matchingKindFromApi(api.EmbeddingKind kind) => switch (kind) {
+  api.EmbeddingKind.listing => MatchingKind.listings,
+  api.EmbeddingKind.service => MatchingKind.services,
+  api.EmbeddingKind.looking_for => MatchingKind.requests,
+};
+
+MatchingStatus matchingStatusFromApi(api.MatchingStatus m) => MatchingStatus(
+  configured: m.configured,
+  answering: m.answering,
+  model: m.model,
+  kinds: <MatchingCount>[
+    for (final api.MatchingKindCount k in m.kinds)
+      MatchingCount(
+        kind: matchingKindFromApi(k.kind),
+        current: k.current,
+        outOfDate: k.outOfDate,
+        missing: k.missing,
+      ),
+  ],
+);
+
+MatchingFill matchingFillFromApi(api.MatchingFillReport r) => MatchingFill(
+  ran: r.ran,
+  milliseconds: r.milliseconds,
+  kinds: <MatchingFillLine>[
+    for (final api.MatchingKindFill k in r.kinds)
+      MatchingFillLine(
+        kind: matchingKindFromApi(k.kind),
+        checked: k.checked,
+        embedded: k.embedded,
+        failed: k.failed,
+      ),
+  ],
 );
 
 CollegeRow collegeFromApi(api.AdminCollegeRow c) => CollegeRow(
@@ -406,6 +442,29 @@ LoginRow loginFromApi(api.LoginRow l) => LoginRow(
   hasProfile: l.hasProfile,
 );
 
+StaffInviteState inviteStateFromApi(api.StaffInviteStatus status) => switch (status) {
+  api.StaffInviteStatus.waiting => StaffInviteState.waiting,
+  api.StaffInviteStatus.accepted => StaffInviteState.accepted,
+  api.StaffInviteStatus.expired => StaffInviteState.expired,
+  api.StaffInviteStatus.withdrawn => StaffInviteState.withdrawn,
+};
+
+StaffInviteRow inviteFromApi(api.StaffInviteRow r) => StaffInviteRow(
+  id: '${r.id}',
+  collegeId: '${r.collegeId}',
+  collegeName: r.collegeName,
+  name: r.name,
+  email: r.email,
+  state: inviteStateFromApi(r.status),
+  invitedByName: r.invitedByName,
+  createdAt: r.createdAt.toLocal(),
+  expiresAt: r.expiresAt.toLocal(),
+  lastSentAt: r.lastSentAt?.toLocal(),
+  sendCount: r.sendCount,
+  acceptedAt: r.acceptedAt?.toLocal(),
+  withdrawnAt: r.revokedAt?.toLocal(),
+);
+
 PurgeReport purgeFromApi(api.PurgeReport r) => PurgeReport(
   counts: <PurgeCount>[for (final api.PurgeCount c in r.counts) PurgeCount(c.what, c.rows)],
   preview: r.preview,
@@ -556,6 +615,20 @@ class ServerpodAdminApi implements AdminApi {
     _client.admin.getHealth,
     outcome: (api.SystemHealthResult r) => r.outcome,
     value: (api.SystemHealthResult r) => r.health == null ? null : healthFromApi(r.health!),
+  );
+
+  @override
+  Future<AdminAnswer<MatchingStatus>> matchingStatus() => _fetch<api.MatchingStatusResult, MatchingStatus>(
+    _client.admin.getMatchingStatus,
+    outcome: (api.MatchingStatusResult r) => r.outcome,
+    value: (api.MatchingStatusResult r) => r.status == null ? null : matchingStatusFromApi(r.status!),
+  );
+
+  @override
+  Future<AdminAnswer<MatchingFill>> runMatchingFill() => _fetch<api.MatchingFillResult, MatchingFill>(
+    _client.admin.runMatchingFill,
+    outcome: (api.MatchingFillResult r) => r.outcome,
+    value: (api.MatchingFillResult r) => r.report == null ? null : matchingFillFromApi(r.report!),
   );
 
   @override
@@ -804,6 +877,58 @@ class ServerpodAdminApi implements AdminApi {
   @override
   Future<AdminProblem?> resendVerification(String loginId) => _change(() => _client.admin.resendVerification(loginId));
 
+  static Future<AdminAnswer<StaffInviteDone>> _invite(Future<api.StaffInviteResult> Function() call) =>
+      _fetch<api.StaffInviteResult, StaffInviteDone>(
+        call,
+        outcome: (api.StaffInviteResult r) => r.outcome,
+        value: (api.StaffInviteResult r) =>
+            r.invite == null ? null : StaffInviteDone(inviteFromApi(r.invite!), note: r.note),
+      );
+
+  static const AdminRefused<StaffInviteDone> _noSuchInvite = AdminRefused<StaffInviteDone>(noSuchRecord);
+
+  @override
+  Future<AdminAnswer<List<StaffInviteRow>>> staffInvites({String? collegeId}) async {
+    final int? college = _number(collegeId);
+    if (collegeId != null && college == null) return const AdminRefused<List<StaffInviteRow>>(noSuchRecord);
+    return _fetch<api.StaffInvitesResult, List<StaffInviteRow>>(
+      () => _client.admin.listStaffInvites(collegeId: college),
+      outcome: (api.StaffInvitesResult r) => r.outcome,
+      value: (api.StaffInvitesResult r) => <StaffInviteRow>[
+        for (final api.StaffInviteRow i in r.invites) inviteFromApi(i),
+      ],
+    );
+  }
+
+  @override
+  Future<AdminAnswer<StaffInviteDone>> inviteStaff({
+    required String collegeId,
+    required String name,
+    required String email,
+  }) async {
+    final int? college = _number(collegeId);
+    if (college == null) {
+      return const AdminRefused<StaffInviteDone>(
+        AdminProblem(AdminProblemKind.invalid, 'No such college.', field: 'collegeId'),
+      );
+    }
+    return _invite(() => _client.admin.inviteStaff(college, name, email));
+  }
+
+  @override
+  Future<AdminAnswer<StaffInviteDone>> resendStaffInvite(String inviteId) async {
+    final int? id = _number(inviteId);
+    if (id == null) return _noSuchInvite;
+    return _invite(() => _client.admin.resendStaffInvite(id));
+  }
+
+  @override
+  Future<AdminAnswer<StaffInviteDone>> withdrawStaffInvite(String inviteId) async {
+    final int? id = _number(inviteId);
+    if (id == null) return _noSuchInvite;
+    return _invite(() => _client.admin.withdrawStaffInvite(id));
+  }
+
   @override
   Future<AdminAnswer<List<CategoryRow>>> categories(CategoryBoardKind board) =>
       _categories(() => _client.admin.listCategoriesAdmin(kind: boardToApi(board)));
@@ -848,6 +973,89 @@ class ServerpodAdminApi implements AdminApi {
     final int? number = _number(id);
     if (number == null) return _noSuchCategory;
     return _categories(() => _client.admin.setCategoryRetired(number, retired));
+  }
+
+  // ─── Meal menu ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+  static MealDishMeal _mealFromApi(api.MealType type) => switch (type) {
+        api.MealType.lunch => MealDishMeal.lunch,
+        api.MealType.dinner => MealDishMeal.dinner,
+      };
+
+  static api.MealType _mealToApi(MealDishMeal meal) => switch (meal) {
+        MealDishMeal.lunch => api.MealType.lunch,
+        MealDishMeal.dinner => api.MealType.dinner,
+      };
+
+  /// One dish as the dashboard lists it.
+  static MealDishRow mealDishFromApi(api.AdminMealDishRow row) => MealDishRow(
+        id: '${row.id}',
+        collegeId: '${row.collegeId}',
+        meal: _mealFromApi(row.type),
+        name: row.name,
+        weekdays: List<int>.unmodifiable(row.weekdays),
+        active: row.active,
+        order: row.sortOrder,
+      );
+
+  static Future<AdminAnswer<List<MealDishRow>>> _dishes(Future<api.AdminMealDishesResult> Function() call) =>
+      _fetch<api.AdminMealDishesResult, List<MealDishRow>>(
+        call,
+        outcome: (api.AdminMealDishesResult r) => r.outcome,
+        value: (api.AdminMealDishesResult r) => <MealDishRow>[
+          for (final api.AdminMealDishRow d in r.dishes) mealDishFromApi(d),
+        ],
+      );
+
+  static const AdminRefused<List<MealDishRow>> _noSuchDish = AdminRefused<List<MealDishRow>>(noSuchRecord);
+
+  @override
+  Future<AdminAnswer<List<MealDishRow>>> mealDishes(String collegeId) async {
+    final int? college = _number(collegeId);
+    if (college == null) return _noSuchDish;
+    return _dishes(() => _client.admin.listMealDishes(college));
+  }
+
+  @override
+  Future<AdminAnswer<List<MealDishRow>>> addMealDish({
+    required String collegeId,
+    required MealDishMeal meal,
+    required String name,
+    required List<int> weekdays,
+  }) async {
+    final int? college = _number(collegeId);
+    if (college == null) return _noSuchDish;
+    return _dishes(() => _client.admin.addMealDish(college, _mealToApi(meal), name, weekdays));
+  }
+
+  @override
+  Future<AdminAnswer<List<MealDishRow>>> updateMealDish(
+    String id, {
+    required String name,
+    required List<int> weekdays,
+  }) async {
+    final int? dish = _number(id);
+    if (dish == null) return _noSuchDish;
+    return _dishes(() => _client.admin.updateMealDish(dish, name, weekdays));
+  }
+
+  @override
+  Future<AdminAnswer<List<MealDishRow>>> setMealDishActive(String id, {required bool active}) async {
+    final int? dish = _number(id);
+    if (dish == null) return _noSuchDish;
+    return _dishes(() => _client.admin.setMealDishActive(dish, active));
+  }
+
+  @override
+  Future<AdminAnswer<List<MealDishRow>>> reorderMealDishes({
+    required String collegeId,
+    required MealDishMeal meal,
+    required List<String> orderedIds,
+  }) async {
+    final int? college = _number(collegeId);
+    final List<int?> ids = <int?>[for (final String id in orderedIds) _number(id)];
+    if (college == null || ids.contains(null)) return _noSuchDish;
+    return _dishes(() => _client.admin.reorderMealDishes(college, _mealToApi(meal), ids.cast<int>()));
   }
 
   @override

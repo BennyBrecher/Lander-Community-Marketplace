@@ -1,0 +1,7 @@
+# What one run of the filler did: for each kind, how many it checked, embedded and could not embed. ran is
+# false when no embedder is set up (nothing was tried).
+class: MatchingFillReport
+fields:
+  ran: bool
+  kinds: List<MatchingKindFill>
+  milliseconds: int

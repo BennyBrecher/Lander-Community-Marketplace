@@ -115,12 +115,12 @@ final Provider<String?> browsingCollegeNameProvider = Provider<String?>((Ref ref
   );
 });
 
-/// The account id of the STUDENT signed in now, or null (nobody, or an admin: admins have no bookmarks and no
-/// searches). Bookmarks, recent searches, the search box, the filters and the viewing history all belong to this
+/// The account id of the STUDENT signed in now, or null (nobody, or college staff: staff have no bookmarks and no
+/// searches; a developer is a student and has them). Bookmarks, recent searches, the search box, the filters and the viewing history all belong to this
 /// student (SRS 3.3: a bookmark is kept "in the user's archive collection"), so each of them watches this and starts
 /// again from the student's own data when it changes. It changes only when a different person signs in, not when
 /// the same student changes their picture.
 final Provider<String?> signedInStudentIdProvider = Provider<String?>((Ref ref) {
   final Account? me = ref.watch(currentAccountProvider);
-  return me == null || me.role.isAdmin ? null : me.id;
+  return me == null || me.role.usesDashboardOnly ? null : me.id;
 });

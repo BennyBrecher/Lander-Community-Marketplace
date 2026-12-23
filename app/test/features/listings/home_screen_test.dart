@@ -2,6 +2,7 @@
 //
 // The pretend phone is 440 x 956 with the clock frozen at noon on 29 September 2026 (see pump_app.dart), so a
 // countdown such as "3h 6m" reads the same on every run.
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/core/theme/app_tokens.dart';
@@ -218,6 +219,49 @@ void main() {
     await tester.tap(find.byKey(const Key('recent-fridge')));
     await tester.pumpAndSettle();
     expect(find.text('1 listing matches “fridge”'), findsOneWidget);
+  });
+
+  testOnPhone('a press on the search start list does not close it before the press is over', (
+    WidgetTester tester,
+  ) async {
+    // In a phone's browser a finger put down outside a text box takes the keyboard from it at once, before the finger
+    // lifts. Tests do not run in a browser, but a mouse on a phone meets the same rule here, so a mouse stands in.
+    Future<void> press(Finder target) async {
+      final TestGesture finger = await tester.startGesture(tester.getCenter(target), kind: PointerDeviceKind.mouse);
+      await tester.pump(const Duration(milliseconds: 90));
+      await finger.up();
+      await tester.pumpAndSettle();
+      await finger.removePointer();
+    }
+
+    await pumpApp(tester, signedIn: true);
+    Future<void> open() async {
+      containerOf(tester).read(recentSearchesProvider.notifier).record('fridge');
+      await tester.tap(find.byKey(const Key('home-search-field')));
+      await tester.pumpAndSettle();
+      expect(find.text('RECENT'), findsOneWidget);
+    }
+
+    // Anywhere else still closes the search.
+    await open();
+    await press(find.text('Home').first);
+    expect(find.text('RECENT'), findsNothing);
+    // "Clear" clears, and the list stays.
+    await open();
+    await press(find.text('Clear'));
+    expect(containerOf(tester).read(recentSearchesProvider), isEmpty);
+    expect(find.byKey(const Key('browse-housing')), findsOneWidget);
+    // A recent search runs.
+    containerOf(tester).read(recentSearchesProvider.notifier).record('fridge');
+    await tester.pumpAndSettle();
+    await press(find.byKey(const Key('recent-fridge')));
+    expect(find.text('1 listing matches “fridge”'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('home-search-back')));
+    await tester.pumpAndSettle();
+    // A category opens.
+    await open();
+    await press(find.byKey(const Key('browse-housing')));
+    expect(containerOf(tester).read(listingFiltersProvider).categories, <String>{'housing'});
   });
 
   testOnPhone('browsing a category from the search start turns that category\'s filter on', (

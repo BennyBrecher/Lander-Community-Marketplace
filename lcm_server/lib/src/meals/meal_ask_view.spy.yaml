@@ -1,0 +1,17 @@
+# One ask for a meal as one student sees it.
+class: MealAskView
+fields:
+  id: int
+  type: MealType
+  day: String
+  askerId: int
+  askerUsername: String
+  # Null for "Any dish".
+  dishId: int?
+  dishName: String?
+  note: String?
+  postedAt: DateTime
+  releaseAt: DateTime
+  state: MealAskState
+  # The meal the asker got: told to the asker only.
+  offerId: int?

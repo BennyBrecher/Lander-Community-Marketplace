@@ -1,0 +1,13 @@
+# Where a given meal stands. The table keeps it as status; every read works it out again from the clock, so a
+# meal past its release time reads "over" even before the sweep has marked its row.
+enum: MealOfferState
+serialized: byName
+values:
+  # Up for anyone of the college to claim.
+  - open
+  # Someone claimed it; the pass is good until the release time.
+  - claimed
+  # Its release time has passed, whether or not anyone claimed it.
+  - over
+  # Its giver took it back before anyone claimed it.
+  - withdrawn

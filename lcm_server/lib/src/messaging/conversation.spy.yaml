@@ -1,4 +1,5 @@
-# A chat between two students that began from a listing, service or Looking For post.
+# A chat between two students that began from a listing, service or Looking For post, or that LCM opened between
+# the giver of a hefker meal and the student who claimed it.
 # Server only: the app never receives this row; it gets the view classes instead.
 class: Conversation
 table: conversation

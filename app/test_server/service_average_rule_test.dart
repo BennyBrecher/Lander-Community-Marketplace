@@ -24,6 +24,7 @@ import 'package:lcm/features/admin/data/demo_admin_api.dart';
 import 'package:lcm/features/auth/data/account.dart';
 import 'package:lcm/features/auth/data/ratings.dart';
 import 'package:lcm/features/auth/data/server_session.dart';
+import 'package:lcm/features/bounties/data/server_bounties.dart';
 import 'package:lcm/features/businesses/data/my_business_providers.dart';
 import 'package:lcm/features/businesses/data/server_services.dart';
 import 'package:lcm/features/businesses/data/serverpod_my_business.dart';
@@ -33,6 +34,8 @@ import 'package:lcm/features/businesses/data/service_ratings_providers.dart';
 import 'package:lcm/features/businesses/presentation/service_ratings_section.dart';
 import 'package:lcm/features/listings/data/server_listings.dart';
 import 'package:lcm/features/messages/data/server_chat.dart';
+import 'package:lcm/features/listings/meals/data/meals_providers.dart';
+import 'package:lcm/features/notifications/data/server_notifications.dart';
 import 'package:lcm_client/lcm_client.dart' as api;
 
 import '../test/support/dashboard_driver.dart' show rowIds, testOnDesktop, typeIn, useWindow;
@@ -223,10 +226,13 @@ List<Override> _fakes(int count, {bool own = false, _Business? server}) {
     profileServiceProvider.overrideWithValue(FakeProfiles()),
     listingsApiProvider.overrideWithValue(FakeListings()),
     chatApiProvider.overrideWithValue(FakeChat()),
+    mealsApiProvider.overrideWithValue(NoMeals()),
+    notificationsApiProvider.overrideWithValue(NoNotifications()),
     servicesApiProvider.overrideWithValue(ServerpodServicesApi(business, _Categories())),
     myBusinessApiProvider.overrideWithValue(ServerpodMyBusinessApi(business)),
     bookmarksApiProvider.overrideWithValue(NoBookmarks()),
     serviceRatingsApiProvider.overrideWithValue(_Ratings(count)),
+    lookingForApiProvider.overrideWithValue(NoLookingFor()),
     adminApiProvider.overrideWithValue(
       DemoAdminApi.as(const DemoCaller(role: AccountRole.student, id: '12', username: 'sara_k'), clock: () => _now),
     ),

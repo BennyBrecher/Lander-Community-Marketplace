@@ -1,0 +1,46 @@
+# One hefker meal: a student on the meal plan gives away a meal they will not eat. A table of its own, not a
+# listing: nothing that reads listings (search, the Home feed, bookmarks, sale ratings, "Did it sell?", matching)
+# can pick one up by mistake. The first claim wins (meals/meals_service.dart).
+# Server only: the app never receives this row; it gets the view classes instead.
+class: MealOffer
+table: meal_offer
+serverOnly: true
+fields:
+  collegeId: int, relation(parent=college, onDelete=NoAction), column=college_id
+  giverId: int, relation(parent=student, onDelete=NoAction), column=giver_id
+  mealType: MealType, column=meal_type
+  # The college's own day the meal is of, as YYYY-MM-DD: New York's calendar, not UTC's (meals/college_time.dart).
+  day: String
+  # The meal's hefker (release) time as a moment: the offer ends by itself then. Worked out once, when the meal
+  # is given, from the rule in force (meals/meal_table.dart).
+  releaseAt: DateTime, column=release_at
+  status: MealOfferState, default=open
+  # Who holds it, since when, and the chat LCM's status line went into. All three are emptied when the claimer
+  # releases it; past the release time they stay, as the record behind the pass.
+  claimerId: int?, relation(parent=student, onDelete=NoAction), column=claimer_id
+  claimedAt: DateTime?, column=claimed_at
+  conversationId: int?, relation(parent=conversation, onDelete=NoAction), column=conversation_id
+  createdAt: DateTime, default=now, column=created_at
+  # The dish, when the giver said ("What did you order?"); null for "Not sure". The name is kept as it was.
+  dishId: int?, column=dish_id
+  dishName: String?, column=dish_name
+  # A trade pair is two meals given to each other: each names the other here; they stand or fall together.
+  pairedOfferId: int?, column=paired_offer_id
+  # The ask it was given straight to, or the trade post it came from (a pair). Plain numbers.
+  askId: int?, column=ask_id
+  tradeId: int?, column=trade_id
+indexes:
+  # "Today": one college's meals of one day.
+  meal_offer_today_idx:
+    fields: collegeId, day, status
+  # "Did I already give this meal today?"
+  meal_offer_giver_idx:
+    fields: giverId, day
+  # "Do I already hold a lunch today?"
+  meal_offer_claimer_idx:
+    fields: claimerId, day
+  # The sweep that marks meals past their release time.
+  meal_offer_release_idx:
+    fields: status, releaseAt
+  meal_offer_conversation_id_idx:
+    fields: conversationId

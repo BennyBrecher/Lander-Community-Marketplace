@@ -12,6 +12,7 @@ import 'package:lcm/features/admin/presentation/dashboard_screen.dart';
 import 'package:lcm/features/auth/data/people.dart';
 
 import '../../support/dashboard_driver.dart';
+import '../../support/developer_entry.dart';
 import '../../support/pump_app.dart';
 
 /// The words of the fact row with [key]: its label and its value.
@@ -162,7 +163,7 @@ void main() {
     testOnPhone('neither queue set up: one quiet line each, nothing red', (WidgetTester tester) async {
       await pumpApp(tester, sessionId: demoDeveloperId, clock: () => dashNow);
       demoApi(tester).queuesSetUp = false;
-      await tapKey(tester, 'admin-open-dev');
+      await openDeveloperEntry(tester);
       await showQueuesOnPhone(tester);
       expectNeitherSetUp(tester);
     });
@@ -172,7 +173,7 @@ void main() {
     ) async {
       await pumpApp(tester, sessionId: demoDeveloperId, clock: () => dashNow);
       demoApi(tester).queueProblem = refused;
-      await tapKey(tester, 'admin-open-dev');
+      await openDeveloperEntry(tester);
       await showQueuesOnPhone(tester);
       expectAProblem(tester, refused);
     });
@@ -182,7 +183,7 @@ void main() {
     ) async {
       await pumpApp(tester, sessionId: demoDeveloperId, clock: () => dashNow);
       demoApi(tester).queueProblem = '${deadLetterProblemLead}AWS did not answer in time.';
-      await tapKey(tester, 'admin-open-dev');
+      await openDeveloperEntry(tester);
       await showQueuesOnPhone(tester);
       expect(
         tester.widget<ErrorLine>(find.byKey(const Key('dash-queue-image-error'), skipOffstage: false)).message,
@@ -211,7 +212,7 @@ void main() {
       await pumpApp(tester, sessionId: demoDeveloperId, clock: () => dashNow);
       demoApi(tester).queuesSetUp = false;
       await useWindow(tester, laptopWindow);
-      await click(tester, 'admin-open-dev');
+      await openDeveloperEntry(tester);
       await go(tester, DeskSection.aws);
       expectNeitherSetUp(tester);
     });
@@ -222,7 +223,7 @@ void main() {
       await pumpApp(tester, sessionId: demoDeveloperId, clock: () => dashNow);
       demoApi(tester).queueProblem = refused;
       await useWindow(tester, laptopWindow);
-      await click(tester, 'admin-open-dev');
+      await openDeveloperEntry(tester);
       await go(tester, DeskSection.aws);
       expectAProblem(tester, refused);
     });
@@ -233,7 +234,7 @@ void main() {
       await pumpApp(tester, sessionId: demoDeveloperId, clock: () => dashNow);
       demoApi(tester).awsConfigured = false;
       await useWindow(tester, laptopWindow);
-      await click(tester, 'admin-open-dev');
+      await openDeveloperEntry(tester);
       await go(tester, DeskSection.aws);
       expect(find.byKey(const Key('dash-aws-off')), findsOneWidget);
       expect(find.byKey(const Key('dash-queues'), skipOffstage: false), findsNothing);

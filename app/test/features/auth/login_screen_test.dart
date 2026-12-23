@@ -4,13 +4,17 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/core/theme/app_tokens.dart';
+import 'package:lcm/core/widgets/brand_logo.dart';
+import 'package:lcm/features/auth/presentation/login_screen.dart' show signInTagline, signInTaglineLines;
 import 'package:lcm/core/widgets/account_avatar.dart';
 import 'package:lcm/features/auth/data/accounts_repository.dart';
 import 'package:lcm/features/auth/data/people.dart';
 import 'package:lcm/features/auth/data/session.dart';
 
 import '../../support/accounts.dart';
+import '../../support/dashboard_driver.dart' show testOnDesktop, useWindow;
 import '../../support/pump_app.dart';
+import '../../support/real_font.dart';
 
 /// The text field inside the field with [key].
 CupertinoTextField fieldOf(WidgetTester tester, String key) => tester.widget<CupertinoTextField>(
@@ -30,17 +34,85 @@ Future<void> typeAndSignIn(WidgetTester tester, {required String username, requi
   await tester.pumpAndSettle();
 }
 
+/// The name and the line under it (the owner's words, 2026-12-22): the cycle mark in place of the gold full stop,
+/// standing on the letters' line right after them, and a tagline that names no one college and has no dash.
+void expectNameAndTagline(WidgetTester tester) {
+  final Finder name = find.byKey(const Key('sign-in-wordmark'));
+  final TextSpan words = tester.widget<Text>(name).textSpan! as TextSpan;
+  expect(words.text, 'LCM');
+  expect(words.style, AppType.wordmark);
+  expect(words.toPlainText(includePlaceholders: false), 'LCM', reason: 'no full stop');
+  final Finder mark = find.byKey(const Key('sign-in-mark'));
+  expect((tester.widget<Image>(mark).image as AssetImage).assetName, brandCycleLightAsset);
+  // The letters alone, as they were before there was anything after them.
+  final TextPainter letters = TextPainter(
+    text: TextSpan(text: 'LCM', style: DefaultTextStyle.of(tester.element(name)).style.merge(AppType.wordmark)),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  final Rect line = tester.getRect(name);
+  final Rect at = tester.getRect(mark);
+  expect(line.height, letters.height, reason: 'the line is no taller');
+  // Close after the M: the picture's own empty columns make the gap.
+  expect(at.left - line.left - letters.width, inInclusiveRange(-2, 4));
+  // The arrows end 22 of the picture's 192 rows above its foot, and 2 points under the line the letters stand on.
+  final double foot = line.top + letters.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+  expect(at.bottom - at.height * 22 / 192, closeTo(foot + 2, 0.5));
+  letters.dispose();
+  // Heard as the name alone, a heading.
+  expect(tester.getSemantics(name), isSemantics(label: 'LCM', isHeader: true));
+
+  final Finder tagline = find.text('Buy, sell and find student-run services,\nall from within your own college.');
+  expect(tagline, findsOneWidget);
+  // Its second half is the whole of the last line, and is read with the first as one sentence.
+  final RenderParagraph lines = tester.renderObject<RenderParagraph>(find.descendant(
+    of: tagline,
+    matching: find.byType(RichText),
+  ));
+  final int second = signInTaglineLines.indexOf('all from');
+  double topOf(int at) =>
+      lines.getBoxesForSelection(TextSelection(baseOffset: at, extentOffset: at + 1)).single.top;
+  expect(topOf(second), greaterThan(topOf(second - 3)), reason: '"all" starts a line');
+  expect(topOf(signInTaglineLines.length - 1), topOf(second), reason: 'the second half is on one line');
+  expect(
+    tester.getSemantics(tagline).label,
+    'Buy, sell and find student-run services, all from within your own college.',
+  );
+  expect(signInTagline, isNot(matches(RegExp('[\u2010-\u2015]| - '))));
+  expect(find.textContaining('Lander community'), findsNothing);
+}
+
 void main() {
-  testOnPhone('the login screen: "LCM." with a flame full stop, and a card with username, password, Sign in, '
+  setUpAll(loadRealFontOnPhone);
+
+  for (final double width in <double>[320, 375, 390, 430]) {
+    testOnPhone('at ${width.toInt()} wide the tagline breaks after its comma, also at larger text', (
+      WidgetTester tester,
+    ) async {
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(tester);
+      tester.view.physicalSize = Size(width, 844) * phonePixelRatio;
+      for (final double text in <double>[1, 1.15, 1.3]) {
+        tester.platformDispatcher.textScaleFactorTestValue = text;
+        await tester.pumpAndSettle();
+        expectNameAndTagline(tester);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testOnDesktop('on a laptop: the same name with the cycle mark, and the same tagline', (WidgetTester tester) async {
+    await pumpApp(tester);
+    for (final Size window in const <Size>[Size(1280, 800), Size(1024, 640)]) {
+      await useWindow(tester, window);
+      expectNameAndTagline(tester);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testOnPhone('the login screen: "LCM" with the cycle mark, and a card with username, password, Sign in, '
       'Create an account and Try the demo', (WidgetTester tester) async {
     await pumpApp(tester);
-    // "LCM" then a full stop in flame, as one piece of text.
-    final Text wordmark = tester.widget<Text>(
-      find.byWidgetPredicate((Widget w) => w is Text && w.textSpan?.toPlainText() == 'LCM.'),
-    );
-    final TextSpan stop = (wordmark.textSpan! as TextSpan).children!.single as TextSpan; // ignore: unnecessary_cast
-    expect(stop.text, '.');
-    expect(stop.style!.color, AppColors.brandFlame);
+    expectNameAndTagline(tester);
     expect(find.byKey(const Key('sign-in-card')), findsOneWidget);
     expect(find.text('Sign in'), findsWidgets);
     expect(find.text('Students and alumni only.'), findsOneWidget);
@@ -147,7 +219,7 @@ void main() {
     final double lifted = tester.getRect(find.byKey(const Key('sign-in-card'))).bottom;
     expect(lifted, phoneSize.height - 336 - AppSpace.s12);
     expect(lifted, lessThan(resting));
-    final Finder wordmark = find.byWidgetPredicate((Widget w) => w is Text && w.textSpan?.toPlainText() == 'LCM.');
+    final Finder wordmark = find.byKey(const Key('sign-in-wordmark'));
     final AnimatedOpacity fade =
         tester.widget<AnimatedOpacity>(find.ancestor(of: wordmark, matching: find.byType(AnimatedOpacity)).first);
     expect(fade.opacity, 0);

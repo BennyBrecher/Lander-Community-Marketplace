@@ -2,7 +2,8 @@
 // pinned to a corkboard as sticky notes, on the same blue wall as the Service Hub (SRS 2.2: hosted "on this corkboard
 // environment"; the plan's section 2.2 puts the two boards side by side in the tab bar).
 //
-// Top to bottom: the shell's header (drawn by app_shell.dart), a glass strip of three chips (All · Items · Services),
+// Top to bottom: the shell's header (drawn by app_shell.dart), a glass strip of four chips (All · Items · Services ·
+// Meals),
 // then the board: the masthead, the card with the board's one main button, "Post what you're looking for" (SRS 3.7:
 // "an obvious indicator to press"), and a note for every open post, newest first. Tapping a note opens the post full
 // screen (bounty_detail.dart), where another student can claim it and its owner can settle it.
@@ -14,12 +15,23 @@
 // as the Service Hub is: the three chips are a line of their own under the page's name, drawn for a mouse; the board
 // fills the room and hangs as many columns of notes as fit, with the masthead and the "post a request" card side by
 // side at its top (bounty_board_layout.dart), the card's button as wide as its words. The same chips, notes and taps.
+//
+// MEALS (2026-12-20): students' asks for a meal and their trade posts hang on the board too, as notes tagged MEAL or
+// TRADE with no price. They are the meals' (features/listings/meals/), which this folder may not import: the router
+// hands the board them as notes ([BountyBoardScreen.mealNotes]) and answers a tap on one ([BountyBoardScreen.
+// onMealNote]: "Give my meal", "Trade", or the owner's "Delete"). The Meals chip shows them alone.
+//
+// The server build (features/bounties/data/server_bounties.dart): the notes are the server's open requests for the
+// chip chosen. Until the first answer the card on the cork says the requests are on their way; when they did not
+// load, a quiet note above the board says so, with "Try again" ([BountiesNotLoadedNote]), as on the Service Hub.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/backend/backend.dart';
+import '../../../core/demo/outcome.dart';
 import '../../../core/glass/lcm_glass.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -32,17 +44,29 @@ import '../../../core/widgets/tab_page.dart';
 import '../../auth/data/session.dart';
 import '../data/bounties_providers.dart';
 import '../data/bounty.dart';
+import '../data/server_bounties.dart';
 import 'bounty_board_layout.dart';
 import 'bounty_note.dart';
+import 'bounty_server_parts.dart';
 
-class BountyBoardScreen extends StatefulWidget {
-  const BountyBoardScreen({super.key});
+/// The meals' notes for the board, as the router builds them (each a [Bounty] with its meal tag): asks and trade posts
+/// that are up now. Called while the board builds, so it may watch what it reads.
+typedef MealBoardNotes = List<Bounty> Function(WidgetRef ref);
+
+/// A tap on a meals' note.
+typedef MealNoteTap = void Function(BuildContext context, WidgetRef ref, Bounty note);
+
+class BountyBoardScreen extends ConsumerStatefulWidget {
+  const BountyBoardScreen({this.mealNotes, this.onMealNote, super.key});
+
+  final MealBoardNotes? mealNotes;
+  final MealNoteTap? onMealNote;
 
   @override
-  State<BountyBoardScreen> createState() => _BountyBoardScreenState();
+  ConsumerState<BountyBoardScreen> createState() => _BountyBoardScreenState();
 }
 
-class _BountyBoardScreenState extends State<BountyBoardScreen> {
+class _BountyBoardScreenState extends ConsumerState<BountyBoardScreen> {
   /// The page's own scroll position, which the soft backing under the header follows.
   final ScrollController _scroll = ScrollController();
 
@@ -62,6 +86,14 @@ class _BountyBoardScreenState extends State<BountyBoardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // The server build: why the board's last fetch did not get through, or null. (The practice copy fetches nothing.)
+    final Failed? failure =
+        usesServer ? ref.watch(serverBountyBoardProvider.select((BountyListState s) => s.failure)) : null;
+    void tryAgain() {
+      playHaptic(ref, Haptic.selection);
+      unawaited(ref.read(serverBountyBoardProvider.notifier).refresh());
+    }
+
     // The laptop's layout (see the top of this file).
     final bool desk = StudentDesk.of(context);
     return TabPage(
@@ -72,7 +104,13 @@ class _BountyBoardScreenState extends State<BountyBoardScreen> {
       // The laptop's line under the page's name: the same chips. The board brings no phone margin there.
       deskUnder: desk ? const BountyFilterStrip() : null,
       deskInset: !desk,
-      slivers: <Widget>[SliverToBoxAdapter(child: BountyCorkboard(desk: desk))],
+      slivers: <Widget>[
+        if (failure != null)
+          SliverToBoxAdapter(child: BountiesNotLoadedNote(failure: failure, onRetry: tryAgain, desk: desk)),
+        SliverToBoxAdapter(
+          child: BountyCorkboard(desk: desk, mealNotes: widget.mealNotes, onMealNote: widget.onMealNote),
+        ),
+      ],
     );
   }
 }
@@ -118,7 +156,7 @@ class BountyFilterStrip extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: AppType.chromeMaxTextScale,
-          // At a large text size on a narrow phone the chips may be wider than it: the strip then scrolls sideways.
+          // At a large text size the four chips may be wider than the phone: the strip then scrolls sideways.
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -134,7 +172,7 @@ class BountyFilterStrip extends ConsumerWidget {
                     onTap: () => choose(filter),
                   ),
               ],
-            ),
+              ),
           ),
         ),
       ),
@@ -146,6 +184,7 @@ class BountyFilterStrip extends ConsumerWidget {
         BountyFilter.all => null,
         BountyFilter.items => AppIcons.items,
         BountyFilter.services => AppIcons.services,
+        BountyFilter.meals => AppIcons.lunch,
       };
 }
 
@@ -182,7 +221,9 @@ class _Chip extends StatelessWidget {
             duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : AppMotion.press,
             curve: AppMotion.pressCurve,
             height: height,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s12 + AppSpace.s2),
+            // Four chips since the Meals chip came (2026-12-20): a little closer together, and a chip not chosen
+            // shows its word only, so the four fit the 375-point phone.
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8),
             decoration: ShapeDecoration(
               color: selected ? AppColors.white : AppColors.transparent,
               shape: const StadiumBorder(),
@@ -193,9 +234,6 @@ class _Chip extends StatelessWidget {
                 if (selected) ...<Widget>[
                   Icon(AppIcons.tick, size: AppSpace.s16, color: words),
                   const SizedBox(width: AppSpace.s4),
-                ] else if (icon != null) ...<Widget>[
-                  Icon(icon, size: AppSpace.s16, color: words),
-                  const SizedBox(width: AppSpace.s4 + AppSpace.s2),
                 ],
                 Text(label, maxLines: 1, style: AppType.subheadStrong.copyWith(color: words)),
               ],
@@ -210,18 +248,30 @@ class _Chip extends StatelessWidget {
 /// The board: worked out by [BountyBoardLayout], drawn as a stack of positioned paper and painters, in the Service
 /// Hub's layers: the frame and the cork; the paper; the tape; the strings' shadows and the strings; the pins.
 class BountyCorkboard extends ConsumerWidget {
-  const BountyCorkboard({this.desk = false, super.key});
+  const BountyCorkboard({this.desk = false, this.mealNotes, this.onMealNote, super.key});
 
   /// True in the students' laptop frame: columns by the room's width, and no phone margin round the board.
   final bool desk;
 
+  /// The meals' notes and what a tap on one does (the top of this file).
+  final MealBoardNotes? mealNotes;
+  final MealNoteTap? onMealNote;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final List<Bounty> bounties = ref.watch(boardBountiesProvider);
     final BountyFilter filter = ref.watch(bountyFilterProvider);
+    // The meals' notes first: they last only until that meal's release time.
+    final List<Bounty> bounties = <Bounty>[
+      for (final Bounty note in mealNotes?.call(ref) ?? const <Bounty>[])
+        if (filter.lets(note)) note,
+      ...ref.watch(boardBountiesProvider),
+    ];
     final String? me = ref.watch(currentAccountProvider)?.id;
     final DateTime now = ref.watch(bountiesNowProvider);
     final double textScale = MediaQuery.textScalerOf(context).scale(1);
+    // The server build, before its first answer: the card on the cork says the requests are on their way.
+    final bool loading =
+        usesServer && ref.watch(serverBountyBoardProvider.select((BountyListState s) => s.loading));
 
     return Padding(
       padding: desk
@@ -234,6 +284,8 @@ class BountyCorkboard extends ConsumerWidget {
             ),
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
+          final String postSentence =
+              filter == BountyFilter.meals ? PostRequestCard.postMealSentence : PostRequestCard.postRequestSentence;
           final BountyBoardLayout layout = BountyBoardLayout.compute(
             bounties: bounties,
             width: constraints.maxWidth,
@@ -243,9 +295,11 @@ class BountyCorkboard extends ConsumerWidget {
               noteWidth: noteWidth,
               context: context,
               status: BountyNoteCard.statusWords(b, mine: b.ownerId == me),
+              ago: postedAgo(b.postedAt, now),
+              mine: b.ownerId == me,
             ),
             mastheadHeight: (double width) => BountyMasthead.heightFor(context, width),
-            postHeight: desk ? null : (double width) => PostRequestCard.heightFor(context, width),
+            postHeight: desk ? null : (double width) => PostRequestCard.heightFor(context, width, postSentence),
             mineId: me,
             desk: desk,
           );
@@ -266,6 +320,7 @@ class BountyCorkboard extends ConsumerWidget {
                 PostRequestCard(
                   rect: layout.postCard,
                   desk: desk,
+                  sentence: postSentence,
                   onPost: () {
                     playHaptic(ref, Haptic.medium);
                     unawaited(context.push(RoutePaths.newBounty));
@@ -278,19 +333,29 @@ class BountyCorkboard extends ConsumerWidget {
                     mine: box.bounty.ownerId == me,
                     onTap: () {
                       playHaptic(ref, Haptic.light);
-                      unawaited(context.push(RoutePaths.bounty(box.bounty.id)));
+                      final Bounty b = box.bounty;
+                      if (b.isMealNote) {
+                        onMealNote?.call(context, ref, b);
+                      } else {
+                        unawaited(context.push(RoutePaths.bounty(b.id)));
+                      }
                     },
                   ),
                 if (layout.emptyCard != null)
                   EmptyBountyCard(
                     rect: layout.emptyCard!,
-                    title: switch (filter) {
-                      BountyFilter.all => 'Nothing on the board yet',
-                      BountyFilter.items => 'No requests for items',
-                      BountyFilter.services => 'No requests for services',
-                    },
-                    message: 'When a student at your college needs something, their note goes up here. '
-                        'Need something yourself? Post it above.',
+                    title: loading
+                        ? 'Loading requests…'
+                        : switch (filter) {
+                            BountyFilter.all => 'Nothing on the board yet',
+                            BountyFilter.items => 'No requests for items',
+                            BountyFilter.services => 'No requests for services',
+                            BountyFilter.meals => 'No meals asked for or traded',
+                          },
+                    message: loading
+                        ? "Your college's requests are on their way to the board."
+                        : 'When a student at your college needs something, their note goes up here. '
+                            'Need something yourself? Post it above.',
                   ),
                 for (final BoardTape tape in layout.tapes) TapeStrip(tape: tape),
                 _painterLayer(ThreadPainter(threads: layout.threads, shadow: true)),

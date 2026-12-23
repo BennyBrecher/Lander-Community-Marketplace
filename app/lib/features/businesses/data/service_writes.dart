@@ -96,7 +96,7 @@ class DemoServiceWrites implements ServiceWrites {
     final Failed? down = _networkFailure;
     if (down != null) return down;
     final Account? me = _me;
-    if (me == null || me.role.isAdmin) {
+    if (me == null || me.role.usesDashboardOnly) {
       return const NotAllowed('Services are created by students. Sign in with a student account to make one.');
     }
     final Map<ServiceField, String> problems = draft.problems();
@@ -224,7 +224,7 @@ class DemoServiceWrites implements ServiceWrites {
   /// The waiting service [id] when the signed-in person may review it, or why not.
   (Business?, NotAllowed?) _reviewable(String id) {
     final Account? me = _me;
-    if (me == null || !me.role.isAdmin) {
+    if (me == null || !me.role.mayOpenDashboard) {
       return (null, const NotAllowed('Only college staff and developers review services.'));
     }
     final Business? b = _find(id);

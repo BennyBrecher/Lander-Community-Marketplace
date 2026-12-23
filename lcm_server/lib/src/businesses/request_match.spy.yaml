@@ -1,0 +1,11 @@
+# One open Looking For post that a listing or a service of the caller's may answer (findRequestsFor): the card
+# the Bounty Board shows, how well it matched, and whether the caller already answered it. The app starts the
+# chat with claimRequest(request.id, text, requestId).
+class: RequestMatch
+fields:
+  request: RequestCard
+  # How well it matched, higher is better, as AnswerEntry.score: the match score in hundredths from the meaning
+  # engine, the share of the request title's words found in hundredths from the word fallback.
+  score: int
+  # True when the caller already claimed this post.
+  claimedByMe: bool

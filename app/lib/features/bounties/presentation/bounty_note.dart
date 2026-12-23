@@ -6,6 +6,7 @@
 // A note shows what the post is about, its summary and its status (SRS 4.1.3, Looking For Listings: "Each Looking For
 // post shall show a summary and its current status"): ITEM or SERVICE, what they are looking for, the details, the
 // most they would pay, who asked and when, and "Open · 1 claim". Tapping it opens the post full screen.
+
 import 'package:flutter/widgets.dart';
 
 import '../../../core/theme/app_tokens.dart';
@@ -25,9 +26,19 @@ IconData bountyKindIcon(BountyKind kind) => switch (kind) {
     };
 
 /// One sentence a screen reader says for a note, so a note is one stop and not seven.
-String bountySentence(Bounty b, String ago, {required bool mine}) =>
-    '${mine ? 'Your request' : 'Looking for'}: ${b.title}. ${b.kind.label}. ${b.details} ${b.budgetWords}. '
-    'Asked by ${b.ownerName}, $ago. ${b.status.label}, ${b.claimWords}.';
+String bountySentence(Bounty b, String ago, {required bool mine}) => b.isMealNote
+    ? '${b.mealTag == 'TRADE' ? 'Trade' : 'Meal'}: ${b.title}.${b.details.isEmpty ? '' : ' ${b.details}'} '
+        'By ${mine ? 'you' : b.ownerName}, $ago. ${b.mealStatus}.'
+        '${mine || b.mealAction == null ? '' : ' ${b.mealAction}.'}'
+    : '${mine ? 'Your request' : 'Looking for'}: ${b.title}. ${b.kind.label}. ${b.details} ${b.budgetWords}. '
+        'Asked by ${b.ownerName}, $ago. ${b.status.label}, ${b.claimWords}.';
+
+/// A note's tag: ITEM or SERVICE, or a meal note's own ("MEAL", "TRADE").
+String bountyTag(Bounty b) => b.mealTag ?? b.kind.label.toUpperCase();
+
+/// A note's small icon: a meal note's is the sun for lunch and the moon for dinner, the same as Home's row.
+IconData bountyNoteIcon(Bounty b) =>
+    b.isMealNote ? (b.mealDinner ? AppIcons.dinner : AppIcons.lunch) : bountyKindIcon(b.kind);
 
 /// A sticky note on the board: one open Looking For post. As tall as its words (the screen measures them with
 /// [heightFor] before the board is laid out), never shorter than the smallest note.
@@ -39,6 +50,11 @@ class BountyNoteCard extends StatelessWidget {
   static final TextStyle kickerStyle = AppType.kicker.copyWith(color: AppColors.brandBlue);
 
   static const int titleMaxLines = 3;
+
+  /// A meal note's title (a trade's two dishes, "Teriyaki Salmon for 2 Slices of Pizza") takes the lines it needs:
+  /// in a narrow note it was cut with "…" after three (2026-12-21). Dish names are short, so this is a ceiling only.
+  static const int mealTitleMaxLines = 8;
+  static int titleLinesOf(Bounty b) => b.isMealNote ? mealTitleMaxLines : titleMaxLines;
   static const int detailsMaxLines = 4;
   static const double sidePadding = AppSpace.s12 + AppSpace.s2;
 
@@ -49,6 +65,8 @@ class BountyNoteCard extends StatelessWidget {
     required double noteWidth,
     required BuildContext context,
     required String status,
+    String ago = '',
+    bool mine = false,
   }) {
     final double width = noteWidth - 2 * sidePadding;
     final TextScaler scaler = MediaQuery.textScalerOf(context);
@@ -68,18 +86,56 @@ class BountyNoteCard extends StatelessWidget {
       return height;
     }
 
-    final double words = tall(b.kind.label.toUpperCase(), kickerStyle, 1) +
-        tall(b.title, titleStyle, titleMaxLines) +
-        tall(b.details, AppType.footnote, detailsMaxLines) +
-        tall(b.budgetWords, budgetStyle, 1) +
-        tall(b.ownerName, AppType.caption, 1) +
-        tall(status, AppType.caption, 1);
+    // A meal note has no price line (meals are free) and, in its place, its action at the foot ("Give my meal",
+    // "Trade", "Delete"); with no note its details line is left out, with the gap above it.
+    final bool noDetails = b.isMealNote && b.details.isEmpty;
+    final double words = tall(bountyTag(b), kickerStyle, 1) +
+        tall(b.title, titleStyle, titleLinesOf(b)) +
+        (noDetails ? -(AppSpace.s4 + AppSpace.s2) : tall(b.details, AppType.footnote, detailsMaxLines)) +
+        (b.isMealNote
+            ? (b.mealAction == null
+                ? -AppSpace.s2
+                // The owner's "Delete" sits straight under the status; its 44-point target reaches up over the status
+                // and down into the foot's padding, so it adds no room (round 4 R10).
+                : tall(b.mealAction!, actionStyle, 1))
+            : tall(b.budgetWords, budgetStyle, 1)) +
+        // A meal note's name line and status may each take a second line (see [whoLines]).
+        (b.isMealNote ? tall(whoWords(b, ago), AppType.caption, whoLines) : tall(b.ownerName, AppType.caption, 1)) +
+        tall(status, b.isMealNote ? statusStyle : AppType.caption, b.isMealNote ? whoLines : 1);
     return (BountyBoardMetrics.noteFixedHeight + words).ceilToDouble();
+  }
+
+  /// On a meal note, who posted it and when ("e2e.student.abcdefgh · just now"), and the status, each wrap to a second
+  /// line rather than end cut: a meal note shows a username, which can be 20 letters with no space, and at 375 wide a
+  /// note is one of two columns (found on the real local stack, 2026-12-20). Other notes keep one line each.
+  static const int whoLines = 2;
+  /// "1h ago" is never split ("1h" / "ago" was seen at 390, 2026-12-21).
+  static String whoWords(Bounty b, String ago) => '${b.ownerName} · ${ago.replaceAll(' ', '\u00A0')}';
+  static final TextStyle statusStyle = AppType.caption.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600);
+
+  /// A meal note's action at its foot, in the note's small words, in link blue.
+  static final TextStyle actionStyle =
+      AppType.caption.copyWith(color: AppColors.brandBlue, fontWeight: FontWeight.w700);
+
+  /// [status] as the note shows it on a line [width] wide: when "Your ask · ends 4:30 PM" must wrap before "ends", the
+  /// dot is dropped and "ends 4:30 PM" starts the second line ("Your ask" / "ends 4:30 PM", round 4 R10).
+  static String statusLines(String status, {required double width, required TextStyle style, TextScaler? scaler}) {
+    const String join = ' · ends\u00A0';
+    if (!status.contains(join)) return status;
+    final TextPainter painter = TextPainter(
+      text: TextSpan(text: status, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler ?? TextScaler.noScaling,
+      maxLines: 1,
+    )..layout(maxWidth: width);
+    final bool fits = !painter.didExceedMaxLines;
+    painter.dispose();
+    return fits ? status : status.replaceFirst(join, '\nends\u00A0');
   }
 
   /// The status line: "Open · 1 claim", or "Your request · 1 claim" on the student's own.
   static String statusWords(Bounty b, {required bool mine}) =>
-      '${mine ? 'Your request' : b.status.label} · ${b.claimWords}';
+      b.mealStatus ?? '${mine ? 'Your request' : b.status.label} · ${b.claimWords}';
 
   final BountyNoteBox box;
 
@@ -93,58 +149,138 @@ class BountyNoteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Bounty b = box.bounty;
+    // The student's own meal note: only its "Delete" acts; a tap elsewhere on it does nothing (it used to open
+    // "Delete your lunch ask?" at once).
+    final bool ownMeal = mine && b.isMealNote;
+    final String? action = b.mealAction;
+    final Widget status = Text(
+      statusLines(
+        statusWords(b, mine: mine),
+        width: box.rect.width - 2 * sidePadding,
+        style: DefaultTextStyle.of(context).style.merge(statusStyle),
+        scaler: MediaQuery.textScalerOf(context),
+      ),
+      key: Key('bounty-note-status-${b.id}'),
+      maxLines: b.isMealNote ? whoLines : 1,
+      overflow: TextOverflow.ellipsis,
+      style: statusStyle,
+    );
     return Positioned.fromRect(
       rect: box.rect,
       child: RepaintBoundary(
         child: Semantics(
-          button: true,
+          button: !ownMeal,
           label: bountySentence(b, ago, mine: mine),
-          excludeSemantics: true,
+          excludeSemantics: !ownMeal,
           child: PaperSheet(
             key: Key('bounty-note-${b.id}'),
             colour: AppBoard.paperYellow,
             tilt: box.tilt,
-            onTap: onTap,
+            onTap: ownMeal ? null : onTap,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(sidePadding, BountyBoardMetrics.clearBand, sidePadding, sidePadding),
+              // On the student's own meal note the foot's padding belongs to "Delete"'s target (below).
+              padding: EdgeInsets.fromLTRB(
+                sidePadding,
+                BountyBoardMetrics.clearBand,
+                sidePadding,
+                ownMeal && action != null ? 0 : sidePadding,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Row(
                     children: <Widget>[
-                      Icon(bountyKindIcon(b.kind), size: AppSpace.s12 + AppSpace.s2, color: AppColors.brandBlue),
+                      Icon(bountyNoteIcon(b), size: AppSpace.s12 + AppSpace.s2, color: AppColors.brandBlue),
                       const SizedBox(width: AppSpace.s4),
-                      Text(b.kind.label.toUpperCase(), style: kickerStyle),
+                      Text(bountyTag(b), style: kickerStyle),
                     ],
                   ),
                   const SizedBox(height: AppSpace.s4 + AppSpace.s2),
-                  WholeWordText(b.title, style: titleStyle, maxLines: titleMaxLines),
-                  const SizedBox(height: AppSpace.s4 + AppSpace.s2),
-                  WholeWordText(b.details, style: AppType.footnote, maxLines: detailsMaxLines),
+                  WholeWordText(b.title, style: titleStyle, maxLines: titleLinesOf(b)),
+                  if (!(b.isMealNote && b.details.isEmpty)) ...<Widget>[
+                    const SizedBox(height: AppSpace.s4 + AppSpace.s2),
+                    WholeWordText(b.details, style: AppType.footnote, maxLines: detailsMaxLines),
+                  ],
                   const SizedBox(height: AppSpace.s8 + AppSpace.s2),
                   const DottedRule(),
                   const SizedBox(height: AppSpace.s8 + AppSpace.s2),
-                  Text(b.budgetWords, maxLines: 1, overflow: TextOverflow.ellipsis, style: budgetStyle),
-                  const SizedBox(height: AppSpace.s2),
-                  // The age is always whole ("16h ago"); a long name gives way first.
-                  Row(
-                    key: Key('bounty-note-who-${b.id}'),
-                    children: <Widget>[
-                      Flexible(
-                        child: Text(b.ownerName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.caption),
-                      ),
-                      Text(' · $ago', maxLines: 1, softWrap: false, style: AppType.caption),
-                    ],
-                  ),
+                  // A request's price. A meal is free and shows no price line (its action is at the foot instead).
+                  if (!b.isMealNote) ...<Widget>[
+                    Text(b.budgetWords, maxLines: 1, overflow: TextOverflow.ellipsis, style: budgetStyle),
+                    const SizedBox(height: AppSpace.s2),
+                  ],
+                  if (b.isMealNote)
+                    Text(
+                      whoWords(b, ago),
+                      key: Key('bounty-note-who-${b.id}'),
+                      maxLines: whoLines,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.caption,
+                    )
+                  else
+                    // The age is always whole ("16h ago"); a long name gives way first.
+                    Row(
+                      key: Key('bounty-note-who-${b.id}'),
+                      children: <Widget>[
+                        Flexible(
+                          child:
+                              Text(b.ownerName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.caption),
+                        ),
+                        Text(' · $ago', maxLines: 1, softWrap: false, style: AppType.caption),
+                      ],
+                    ),
                   const SizedBox(height: AppSpace.s2),
                   const Spacer(),
-                  Text(
-                    statusWords(b, mine: mine),
-                    key: Key('bounty-note-status-${b.id}'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.caption.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600),
-                  ),
+                  if (ownMeal && action != null)
+                    // "Delete" straight under the status. Its target is the whole width of the note and 44 points
+                    // tall, from the note's bottom edge up: down over the foot's padding and up over the status
+                    // (round 4 R10; round 3 put the word at the foot of a 44-point box, 30 points under the status).
+                    SizedBox(
+                      width: double.infinity,
+                      child: Stack(
+                        children: <Widget>[
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: sidePadding),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                status,
+                                const SizedBox(height: AppSpace.s2),
+                                Text(
+                                  action,
+                                  key: Key('bounty-note-action-word-${b.id}'),
+                                  maxLines: 1,
+                                  style: actionStyle,
+                                ),
+                              ],
+                            ),
+                          ),
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            height: AppMetrics.minTapTarget,
+                            child: Semantics(
+                              button: true,
+                              label: '$action your ${b.mealTag == 'TRADE' ? 'trade' : 'ask'}',
+                              excludeSemantics: true,
+                              child: GestureDetector(
+                                key: Key('bounty-note-action-${b.id}'),
+                                behavior: HitTestBehavior.opaque,
+                                onTap: onTap,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else ...<Widget>[
+                    status,
+                    if (b.isMealNote && action != null) ...<Widget>[
+                      const SizedBox(height: AppSpace.s2),
+                      Text(action, key: Key('bounty-note-action-${b.id}'), maxLines: 1, style: actionStyle),
+                    ],
+                  ],
                 ],
               ),
             ),
@@ -268,14 +404,24 @@ class RoomyText extends StatelessWidget {
 /// On a laptop's board ([desk]) the card hangs beside the masthead and its button is as wide as its words, at the
 /// start of the line, drawn for a mouse.
 class PostRequestCard extends StatelessWidget {
-  const PostRequestCard({required this.rect, required this.onPost, this.desk = false, super.key});
+  const PostRequestCard({
+    required this.rect,
+    required this.onPost,
+    this.desk = false,
+    this.sentence = postRequestSentence,
+    super.key,
+  });
 
   final Rect rect;
   final VoidCallback onPost;
   final bool desk;
 
-  static const String _sentence =
+  /// Its one sentence: [postRequestSentence], or under the Meals filter [postMealSentence].
+  final String sentence;
+
+  static const String postRequestSentence =
       "Post what you need and what you'd pay. Students who can help will message you.";
+  static const String postMealSentence = 'Ask for a meal or trade yours. Meals are free.';
   static const String _title = 'Looking for something?';
   static const String _action = "Post what you're looking for";
   static const double _buttonHeight = 52;
@@ -284,9 +430,9 @@ class PostRequestCard extends StatelessWidget {
   static const int _titleLines = 3;
 
   /// How tall a phone's card [width] wide must be to show all of its words and its button, whose words take two lines
-  /// at a large text size (at 200 % on a 375-wide phone the button ran 8 points past the card, and the sentence had no
+  /// at a large text size (at 200 % on a 375-wide phone the button ran 8 points past the card, and [sentence] had no
   /// room at all: found 2026-12-21). At the usual sizes the card's own height is more than this.
-  static double heightFor(BuildContext context, double width) {
+  static double heightFor(BuildContext context, double width, String sentence) {
     final TextStyle base = DefaultTextStyle.of(context).style;
     final double inside = width - 2 * AppSpace.s20;
     double tall(String words, TextStyle style, double room, {int? lines}) {
@@ -305,7 +451,7 @@ class PostRequestCard extends StatelessWidget {
     return (BountyBoardMetrics.clearBand +
             tall(_title, AppType.title3, inside, lines: _titleLines) +
             AppSpace.s4 +
-            tall(_sentence, AppType.subhead, inside) +
+            tall(sentence, AppType.subhead, inside) +
             AppSpace.s16 +
             (button < _buttonHeight ? _buttonHeight : button) +
             AppSpace.s20)
@@ -331,7 +477,7 @@ class PostRequestCard extends StatelessWidget {
                 child: Align(
                   alignment: Alignment.topLeft,
                   child: RoomyText(
-                    _sentence,
+                    sentence,
                     style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
                   ),
                 ),

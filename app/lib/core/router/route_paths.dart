@@ -126,6 +126,14 @@ abstract final class RoutePaths {
   /// The Looking For form, empty: the Bounty Board's "Post what you're looking for" (SRS 3.7, Post A Bounty).
   static const String newBounty = '/bounty/new';
 
+  /// The same form started with Meal chosen (2026-12-20): Home's meals line "Post a request" and "Ask for a meal"
+  /// start on "Ask for a meal", "Trade my meal" on the trade. The query word is read by the form's route, not a page of
+  /// its own.
+  static const String mealRequestParam = 'for';
+  static const String newMealRequest = '/bounty/new?$mealRequestParam=meal';
+  static const String newMealAsk = newMealRequest;
+  static const String newMealTrade = '/bounty/new?$mealRequestParam=trade';
+
   /// One Looking For post, full screen (SRS 3.7, Claiming A Bounty: the post "expands to takeover the screen").
   static const String bountyPattern = '/bounty/:id';
 
@@ -143,6 +151,13 @@ abstract final class RoutePaths {
 
   /// The address of the page that settles the Looking For post [id].
   static String settleBounty(String id) => '/bounty/$id/settle';
+
+  /// The meal pass of one claimed hefker meal: what the student who claimed it shows at the cafeteria counter. Only
+  /// the two students on it can open it. `:id` is the meal's id.
+  static const String mealPassPattern = '/meal/:id';
+
+  /// The address of the pass of the meal [id] ("/meal/meal-3").
+  static String mealPass(String id) => '/meal/$id';
 
   /// The glass lab: a page for measuring glass. It exists only in debug builds (the ones made while developing).
   static const String debugGlass = '/debug/glass';

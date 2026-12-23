@@ -3,6 +3,12 @@
 //
 // Value-equal (its own `==` and `hashCode`) like every model a provider hands out, so a screen redraws only when a
 // message really changed.
+//
+// A STATUS LINE is a message nobody typed: LCM itself writes it into a conversation to say that something happened
+// between the two students ("Dov Brenner gave Tuesday's dinner to Ari Tennenbaum. Claimed 6:42 PM."). It is kept
+// with the messages, in their order, and the conversation shows it as a small centred line of plain text: no
+// bubble, no side. Any feature may have one written (MessagesWrites.statusLine); this feature does not know what
+// they are about.
 import 'package:flutter/foundation.dart';
 
 import '../../../core/demo/outcome.dart';
@@ -19,6 +25,9 @@ enum MessageStatus {
   failed,
 }
 
+/// The sender of a status line: LCM itself, which is nobody's account.
+const String lcmSenderId = 'lcm';
+
 @immutable
 class ChatMessage {
   const ChatMessage({
@@ -29,6 +38,7 @@ class ChatMessage {
     this.status = MessageStatus.sent,
     this.failure,
     this.bounty = false,
+    this.statusLine = false,
   });
 
   /// Never changes; the same on both students' copies of the conversation.
@@ -52,6 +62,9 @@ class ChatMessage {
   /// conversation shows a "Bounty" tag on it.
   final bool bounty;
 
+  /// True for a line LCM wrote itself (the top of this file): shown without a bubble, on neither student's side.
+  final bool statusLine;
+
   /// The same message at [status] (with [failure] saying why, when it failed), with [text] when it was edited
   /// before trying again.
   ChatMessage copyWith({required MessageStatus status, FailureReason? failure, String? text, DateTime? at}) =>
@@ -63,6 +76,7 @@ class ChatMessage {
         status: status,
         failure: status == MessageStatus.failed ? failure : null,
         bounty: bounty,
+        statusLine: statusLine,
       );
 
   @override
@@ -74,10 +88,11 @@ class ChatMessage {
       other.at == at &&
       other.status == status &&
       other.failure == failure &&
-      other.bounty == bounty;
+      other.bounty == bounty &&
+      other.statusLine == statusLine;
 
   @override
-  int get hashCode => Object.hash(id, senderId, text, at, status, failure, bounty);
+  int get hashCode => Object.hash(id, senderId, text, at, status, failure, bounty, statusLine);
 
   @override
   String toString() => 'ChatMessage($id, ${status.name}, "$text")';

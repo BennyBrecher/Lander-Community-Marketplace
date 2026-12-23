@@ -327,7 +327,8 @@ void main() {
         });
 
         test(
-          'then staff and students still in the wizard cannot bookmark',
+          'then staff and students still in the wizard cannot bookmark, and a '
+          'developer bookmarks like any student',
           () async {
             final shop = await service(owner, name: 'Staff test cuts');
             final staff = await promote(
@@ -355,6 +356,22 @@ void main() {
               true,
             );
             expect(asNewcomer.outcome.code, OutcomeCode.forbidden);
+            final developer = await promote(
+              sessionBuilder,
+              await makeStudent(sessionBuilder, collegeId: owner.row.collegeId),
+              StudentRole.developer,
+            );
+            final asDeveloper = await endpoints.bookmarks.setBookmark(
+              developer.calls,
+              BookmarkTargetKind.service,
+              shop.id!,
+              true,
+            );
+            expect(
+              asDeveloper.outcome.code,
+              OutcomeCode.success,
+              reason: asDeveloper.outcome.reason,
+            );
           },
         );
       });

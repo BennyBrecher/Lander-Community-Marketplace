@@ -39,7 +39,7 @@ void main() {
     expect(find.text('Dov Brenner'), findsOneWidget);
     expect(find.text('Computer Science · Class of 2026'), findsOneWidget);
     expect(find.text('Verified'), findsOneWidget);
-    expect(find.bySemanticsLabel('Verified Lander student'), findsWidgets);
+    expect(find.bySemanticsLabel('Verified student'), findsWidgets);
     // The picture at the very top, edge to edge, and the buttons floating on it.
     final Rect tile = tester.getRect(find.byKey(const Key('detail-tile')));
     expect(tile.top, 0);

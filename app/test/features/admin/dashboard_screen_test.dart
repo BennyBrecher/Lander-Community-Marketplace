@@ -21,6 +21,7 @@ import 'package:lcm/features/auth/data/account.dart';
 import 'package:lcm/features/auth/data/people.dart';
 import 'package:lcm/features/auth/data/session.dart';
 
+import '../../support/developer_entry.dart';
 import '../../support/pump_app.dart';
 
 /// The moment every test here starts at. A test that needs time to pass moves [now] and hands `() => now` to pumpApp.
@@ -62,10 +63,15 @@ Future<void> scrollAndTap(WidgetTester tester, String key, {Type page = Dashboar
   await tapKey(tester, key);
 }
 
-/// Signs in as the demo developer and opens the developer dashboard from the admin page's button.
-Future<void> openDeveloperDashboard(WidgetTester tester, {List<Object> overrides = const <Object>[]}) async {
+/// Signs in as the demo developer and opens the developer dashboard from Account's row (developer_entry.dart).
+/// [byAddress] types its address instead: for a test whose "server" refuses, so Account shows no row.
+Future<void> openDeveloperDashboard(
+  WidgetTester tester, {
+  List<Object> overrides = const <Object>[],
+  bool byAddress = false,
+}) async {
   await pumpApp(tester, sessionId: demoDeveloperId, clock: () => now, overrides: overrides.cast());
-  await tapKey(tester, 'admin-open-dev');
+  await (byAddress ? openDeveloperByAddress(tester) : openDeveloperEntry(tester));
   expect(titlePill('Developer dashboard'), findsOneWidget);
 }
 
@@ -183,7 +189,7 @@ void main() {
     tester.view.padding = FakeViewPadding.zero;
     tester.view.viewPadding = FakeViewPadding.zero;
     await tester.pumpAndSettle();
-    await tapKey(tester, 'admin-open-dev');
+    await openDeveloperEntry(tester);
 
     expect(find.byKey(const Key('dash-rail')), findsOneWidget);
     expect(find.byKey(const Key('dash-sections')), findsNothing, reason: 'the rail is the way between sections');
@@ -257,7 +263,7 @@ void main() {
       'offering it', (WidgetTester tester) async {
     await pumpApp(tester, sessionId: demoDeveloperId, clock: () => now);
     demoApi(tester).startPassphraseSet = false;
-    await tapKey(tester, 'admin-open-dev');
+    await openDeveloperEntry(tester);
     await openSection(tester, DashSection.aws);
     await scrollTo(tester, find.byKey(const Key('dash-database-stop-off')));
 
@@ -512,7 +518,7 @@ void main() {
     demoApi(tester)
       ..awsConfigured = false
       ..keycloakConfigured = false;
-    await tapKey(tester, 'admin-open-dev');
+    await openDeveloperEntry(tester);
     await openSection(tester, DashSection.aws);
     // One card stands in for the six, and nothing on it is red.
     expect(find.byKey(const Key('dash-aws-off')), findsOneWidget);
@@ -603,6 +609,7 @@ void main() {
     // page must do when the app and the server disagree.
     await openDeveloperDashboard(
       tester,
+      byAddress: true,
       overrides: <Object>[
         adminApiProvider.overrideWith(
           (Ref ref) => DemoAdminApi.as(
@@ -623,8 +630,8 @@ void main() {
     expect(find.byKey(const Key('dash-open-staff')), findsNothing);
     await tester.tap(find.text('Back to Home'));
     await tester.pumpAndSettle();
-    // The demo developer's home is the admin page.
-    expect(titlePill('Admin'), findsOneWidget);
+    // The demo developer is a student with the dashboard added (2026-12-17): their home is Home.
+    expect(containerOf(tester).read(appRouterProvider).routerDelegate.currentConfiguration.uri.path, RoutePaths.home);
   });
 
   testOnPhone('a developer in LCM whose sign-in lacks Keycloak\'s role is told exactly that', (
@@ -657,7 +664,8 @@ void main() {
   ) async {
     await pumpApp(tester, sessionId: demoDeveloperId, clock: () => now);
     containerOf(tester).read(demoConnectionProvider.notifier).choose(DemoConnection.none);
-    await tapKey(tester, 'admin-open-dev');
+    // Typed as an address: with no connection Account cannot learn that this is a developer, so it shows no row.
+    await openDeveloperByAddress(tester);
     expect(find.byKey(const Key('dash-unreachable')), findsOneWidget);
     expect(find.text('No connection. Check the network, then try again.'), findsOneWidget);
     expect(find.byKey(const Key('dash-open-status')), findsOneWidget);

@@ -1,7 +1,9 @@
 """The embedding test: asks a running embedder for vectors and scores them.
 
-It sends the 473 made-up listings of LCM's test-data college and 71 Looking For requests, one text per call,
-the way the server will, then answers three questions about the container it was pointed at:
+It sends the 473 made-up listings of LCM's test-data college and the first set of the Looking For requests of
+requests.json (the 132 its pass mark was set on; only the 64 of them that a listing answers are scored here; the
+293 added later are for the server's matching measurement), one text per call, then answers three questions about
+the container it was pointed at:
 
   1. Does it find the right listing?  For each of the 45 requests worded differently from the listing they
      want, is a right listing among the five nearest? (41 of 45 on the build Mac, 2026-12-12.)

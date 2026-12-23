@@ -40,6 +40,7 @@ import '../../features/account/presentation/ratings_about_me_screen.dart';
 import '../../features/admin/data/admin_models.dart';
 import '../../features/admin/data/admin_providers.dart';
 import '../../features/admin/data/category_port.dart';
+import '../../features/admin/data/meal_menu_port.dart';
 import '../../features/admin/data/ratings_port.dart';
 import '../../features/admin/presentation/admin_screen.dart';
 import '../../features/admin/presentation/browsing_banner.dart';
@@ -63,8 +64,11 @@ import '../../features/auth/presentation/onboarding/photo_step.dart';
 import '../../features/auth/presentation/onboarding/server_steps.dart';
 import '../../features/bookmarks/presentation/bookmarks_screen.dart';
 import '../../features/bounties/data/bounties_providers.dart';
+import '../../features/bounties/data/bounty.dart';
+import '../../features/bounties/data/match_words.dart';
 import '../../features/bounties/presentation/bounty_board_screen.dart';
 import '../../features/bounties/presentation/bounty_detail.dart';
+import '../../features/bounties/presentation/looking_for_this.dart';
 import '../../features/bounties/presentation/my_bounties_section.dart';
 import '../../features/bounties/presentation/post_bounty_screen.dart';
 import '../../features/bounties/presentation/settle_bounty_screen.dart';
@@ -87,8 +91,15 @@ import '../../features/listings/data/demo_category_store.dart';
 import '../../features/listings/data/home_feed.dart';
 import '../../features/listings/data/listing.dart';
 import '../../features/listings/data/listing_suggestions.dart';
+import '../../features/listings/data/listing_sales.dart';
 import '../../features/listings/data/listing_words.dart';
 import '../../features/listings/data/listings_providers.dart';
+import '../../features/listings/meals/data/meal.dart';
+import '../../features/listings/meals/data/meals_providers.dart';
+import '../../features/listings/meals/data/practice_menu_store.dart';
+import '../../features/listings/meals/presentation/meal_actions.dart';
+import '../../features/listings/meals/presentation/meal_pass_screen.dart';
+import '../../features/listings/meals/presentation/meal_request_page.dart';
 import '../../features/listings/presentation/admin_listings_section.dart';
 import '../../features/listings/presentation/bookmarked_items_tab.dart';
 import '../../features/listings/presentation/home_screen.dart';
@@ -111,7 +122,6 @@ import '../theme/app_tokens.dart';
 import '../widgets/account_avatar.dart';
 import '../widgets/discard_changes.dart';
 import '../widgets/haptics.dart';
-import '../widgets/not_connected.dart';
 import '../widgets/student_desk.dart';
 import 'app_shell.dart';
 import 'not_found_page.dart';
@@ -199,9 +209,9 @@ Widget _framed(GoRouterState state, Widget child, {bool onBoard = false}) =>
 
 /// A page opened over the tabs, in the students' laptop frame.
 ///
-/// It watches who is signed in and the two counts, as the shell's route does, so the frame imports no feature. An
-/// admin gets no students' rail (their Settings and a service's page are part of the dashboard's app, not the
-/// student's).
+/// It watches who is signed in and the two counts, as the shell's route does, so the frame imports no feature. College
+/// staff get no students' rail (their Settings and a service's page are part of the dashboard's app, not the
+/// student's). A developer is a student here, rail and all.
 class _FramedPage extends ConsumerStatefulWidget {
   const _FramedPage({required this.pageKey, required this.path, required this.onBoard, required this.child});
 
@@ -234,7 +244,7 @@ class _FramedPageState extends ConsumerState<_FramedPage> {
         _look;
     final RailLook look = _look ?? (spot: railSpotForPath(widget.path), onBoard: widget.onBoard);
     return StudentFrame(
-      show: account != null && !account.role.isAdmin,
+      show: account != null && !account.role.usesDashboardOnly,
       selected: look.spot,
       accountInitials: initialsFromName(account?.displayName ?? ''),
       accountPhoto: account?.photo,
@@ -401,6 +411,8 @@ String? pageNameFor(Uri address, WidgetRef ref) {
       if (third == 'edit') return 'Edit request';
       if (third == 'settle') return 'Settle Bounty';
       return (second == null ? null : ref.watch(bountyByIdProvider(second))?.title) ?? 'Looking For';
+    case 'meal':
+      return 'Meal pass';
     case 'admin':
       return 'Admin';
     case 'dev':
@@ -468,12 +480,22 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
   // this file hands its stand-in the way in. The server build has no such list: its categories are the server's.
   if (!usesServer) ref.read(demoAdminApiProvider).categoryPort = DemoCategoryDesk(ref.read);
 
+  // The same for the demo build's meal menu, which the meals keep (practice_menu_store.dart).
+  if (!usesServer) ref.read(demoAdminApiProvider).mealMenuPort = DemoMealMenuDesk(ref.read);
+
   // The same for the demo build's ratings: a service's are kept in the businesses world, a person's with the accounts
   // (features/admin/data/ratings_port.dart). Reading the services' store here also starts its watch for the asks to
   // rate a service (rule 9), from the moment the app opens.
   if (!usesServer) {
     ref.read(demoAdminApiProvider).ratingsPort = DemoRatingsDesk(ref.read);
     ref.read(demoServiceRatingsProvider);
+  }
+
+  // "Did it sell?" in the demo build lists the students whose Looking For request the listing answers too, and the
+  // rule for "answers" is the Bounty Board's, which the listings world may not import: this file hands it over.
+  if (!usesServer) {
+    final ListingSalesApi sales = ref.read(listingSalesApiProvider);
+    if (sales is DemoListingSalesApi) sales.requestRule = wordRuleScore;
   }
 
   // The app's one page stack, given a name so that a conversation's route, listed under the Chats tab below, can
@@ -504,6 +526,8 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
           at: at,
           resume: RoutePaths.onboarding(ref.read(onboardingDraftProvider.notifier).resumeStep().name),
           wanted: wanted,
+          // College staff (invited by a developer, 2026-12-20) live on their dashboard, as in the practice copy.
+          dashboardOnly: ref.read(serverSessionProvider).account?.role.usesDashboardOnly ?? false,
         );
         if (step != SignInStep.ready && to == RoutePaths.login && !at.startsWith(RoutePaths.onboardingPrefix)) {
           // Sent to the sign-in screen from a real page: remember the page for afterwards, here and in the browser.
@@ -528,15 +552,19 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
       final bool outside = at == RoutePaths.login || at.startsWith(RoutePaths.onboardingPrefix);
       final AccountRole? role = signedInAs.value;
       if (role == null) return outside ? null : RoutePaths.login; // not signed in: login (or the wizard)
-      // The developer and staff dashboards, opened from the admin page. Each asks what the account may open, so
-      // college staff who ask for the developer one are told it is not theirs.
+      // The developer and staff dashboards, opened from the admin page (college staff) or from Account (a
+      // developer). Each asks what the account may open, so college staff who ask for the developer one are told it
+      // is not theirs.
       final bool dashboard = at == RoutePaths.dev || at == RoutePaths.staff;
-      if (role.isAdmin) {
-        // An admin's app is the dashboard (SRS 2.3 C), plus Settings and a service's flyer (a preview from the
+      if (role.usesDashboardOnly) {
+        // College staff's app is the dashboard (SRS 2.3 C), plus Settings and a service's flyer (a preview from the
         // review queue). Everything else, the student app included, sends them back to the dashboard.
         final bool flyer = at.startsWith('/service/') && at != RoutePaths.newService && !at.endsWith('/edit');
         return at == RoutePaths.admin || at == RoutePaths.settings || flyer || dashboard ? null : RoutePaths.admin;
       }
+      // A developer is a student with the dashboards added (the owner's decision of 2026-12-17): the whole student
+      // app, and the dashboards too. The login screen and the wizard send them Home, as they do a student.
+      if (role.mayOpenDashboard) return outside ? RoutePaths.home : null;
       // A student never reaches the dashboard (SRS 5.2), the login screen or the wizard: Home instead.
       if (outside || at == RoutePaths.admin || dashboard) return RoutePaths.home;
       return null; // otherwise go where you asked
@@ -614,15 +642,13 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
           ),
           StatefulShellBranch(
             routes: <RouteBase>[
+              // The same Bounty Board in both builds: the practice copy's requests or the server's
+              // (features/bounties/data/server_bounties.dart).
+              // The meals' asks and trade posts hang on the board too: the meals world builds them as plain values,
+              // this file turns them into notes, and a tap on one is answered there (meal_actions.dart).
               GoRoute(
                 path: RoutePaths.bounties,
-                builder: (_, _) => usesServer
-                    ? const NotConnectedBoard(
-                        key: Key('bounties-not-connected'),
-                        board: 'THE BOUNTY BOARD',
-                        what: 'Looking For requests',
-                      )
-                    : const BountyBoardScreen(),
+                builder: (_, _) => const BountyBoardScreen(mealNotes: _mealNotes, onMealNote: _openMealNote),
               ),
             ],
           ),
@@ -693,23 +719,17 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
         path: RoutePaths.account,
         pageBuilder: (_, GoRouterState s) => _pushed(
           s,
-          // The server build hands in the student's items and services, without Looking For requests: those are not
-          // connected to the server yet (core/widgets/not_connected.dart), and the page leaves an absent section out.
-          // It also hands in the row that opens the staff or developer dashboard, which shows itself only when the
-          // server says this person may open one.
-          usesServer
-              ? const AccountScreen(
-                  itemsSection: MyItemsSection(),
-                  servicesSection: MyServicesSection(),
-                  ownerChip: BusinessOwnerChip(),
-                  dashboardSection: DashboardEntry(),
-                )
-              : const AccountScreen(
-                  itemsSection: MyItemsSection(),
-                  servicesSection: MyServicesSection(),
-                  requestsSection: MyBountiesSection(),
-                  ownerChip: BusinessOwnerChip(),
-                ),
+          // Both builds hand in the student's items, services and Looking For requests, and also the row that opens
+          // the staff or developer dashboard, which shows itself only when the server (the practice copy's
+          // stand-in, in that build) says this person may open one: a developer, who is a student with the
+          // dashboard added (2026-12-17). College staff never reach Account.
+          const AccountScreen(
+            itemsSection: MyItemsSection(),
+            servicesSection: MyServicesSection(),
+            requestsSection: MyBountiesSection(),
+            ownerChip: BusinessOwnerChip(),
+            dashboardSection: DashboardEntry(),
+          ),
         ),
       ),
       // The admin dashboard: a FRAME too. The frame chooses which college the sections cover (staff: their own;
@@ -735,7 +755,9 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
       ),
       GoRoute(
         path: RoutePaths.staff,
-        pageBuilder: (_, GoRouterState s) => _slideIn(s, const DashboardScreen(kind: DashboardKind.staff)),
+        // In the server build college staff live on this page (they never see the student app, 2026-12-20).
+        pageBuilder: (_, GoRouterState s) =>
+            _slideIn(s, const DashboardScreen(kind: DashboardKind.staff, standsAlone: usesServer)),
       ),
       // "Is LCM up?": the public status page. The redirect above lets it through in every sign-in state.
       GoRoute(path: RoutePaths.status, pageBuilder: (_, GoRouterState s) => _slideIn(s, const StatusScreen())),
@@ -751,8 +773,8 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
         leaveQuietly: signedOut,
         pageBuilder: (_, GoRouterState s) => _pushed(s, ServiceFormScreen(editingId: s.pathParameters['id'])),
       ),
-      // A student's business dashboard: everything about the services they run, in the businesses world. An admin
-      // account never reaches it (the redirect above sends an admin's every other address to their own dashboard).
+      // A student's business dashboard: everything about the services they run, in the businesses world. College
+      // staff never reach it (the redirect above sends staff's every other address to their own dashboard).
       GoRoute(
         path: RoutePaths.business,
         pageBuilder: (_, GoRouterState s) => _slideIn(s, const BusinessDashboardScreen()),
@@ -763,9 +785,9 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
         pageBuilder: (_, GoRouterState s) => ServiceFlyerPage(
           key: s.pageKey,
           // In a laptop-width window the rail stays beside the paper, in the colours of the page under it (the board's
-          // deep blue over the Service Hub, white over Account or Bookmarks). Not for an admin,
-          // who opens a flyer from the review queue: theirs arrives exactly as it did.
-          frame: (signedInAs.value?.isAdmin ?? true)
+          // deep blue over the Service Hub, white over Account or Bookmarks). Not for college staff,
+          // who open a flyer from the review queue: theirs arrives exactly as it did.
+          frame: (signedInAs.value?.usesDashboardOnly ?? true)
               ? null
               : (Widget flyer) => _framed(s, flyer, onBoard: true),
           businessId: s.pathParameters['id']!,
@@ -775,8 +797,10 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
           openRatings: s.uri.queryParameters['ratings'] == '1',
         ),
       ),
-      // The Bounty Board's pages (SRS 3.7). The new-request form gets two finders, one from each world, for its
-      // suggestions step (SRS 2.2: "the top 5 items/services already in our database"); the Bounty Board itself
+      // The Bounty Board's pages (SRS 3.7). In the practice copy the new-request form gets two finders, one from each
+      // world, for its suggestions step (SRS 2.2: "the top 5 items/services already in our database"); each is handed
+      // the form's own rule for a title and answers in plain values (bounty_suggestions.dart). The server build asks
+      // the server instead ("Already on LCM?", server_bounties.dart), so it hands in none. The Bounty Board itself
       // never sees a listing or a service. "/bounty/new" is listed before "/bounty/:id", so "new" is never read as
       // an id.
       AsksFirstRoute(
@@ -784,7 +808,19 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
         leaveQuietly: signedOut,
         pageBuilder: (_, GoRouterState s) => _pushed(
           s,
-          const PostBountyScreen(findItems: listingSuggestions, findServices: serviceSuggestions),
+          usesServer
+              ? PostBountyScreen(
+                  forMeal: _mealStart(s) != null,
+                  mealTrade: _mealStart(s) == 'trade',
+                  mealPage: _mealPage,
+                )
+              : PostBountyScreen(
+                  findItems: listingSuggestions,
+                  findServices: serviceSuggestions,
+                  forMeal: _mealStart(s) != null,
+                  mealTrade: _mealStart(s) == 'trade',
+                  mealPage: _mealPage,
+                ),
         ),
       ),
       AsksFirstRoute(
@@ -806,6 +842,16 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
           frame: (Widget note) => _framed(s, note, onBoard: true),
         ),
       ),
+      // The pass of a claimed hefker meal, over whatever page opened it (Home, a chat, the notifications). On a phone
+      // it fills the screen; in a laptop-width window it is a dialog over that page, with the rail beside it.
+      GoRoute(
+        path: RoutePaths.mealPassPattern,
+        pageBuilder: (_, GoRouterState s) => MealPassPage(
+          key: s.pageKey,
+          offerId: s.pathParameters['id']!,
+          frame: (Widget pass) => _framed(s, pass),
+        ),
+      ),
       GoRoute(path: RoutePaths.settings, pageBuilder: (_, GoRouterState s) => _pushed(s, const SettingsScreen())),
       // (One conversation, "/chats/<id>", is listed under the Chats tab above; its page still opens over the tabs.)
       // The ratings about the signed-in student, opened from their rating on the Account page (and from a "a student
@@ -814,24 +860,18 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
         path: RoutePaths.myRatings,
         pageBuilder: (_, GoRouterState s) => _pushed(s, const RatingsAboutMeScreen()),
       ),
-      // The bell's list (slice 4).
+      // The bell's list (slice 4). In the server build it is the server's
+      // (features/notifications/data/server_notifications.dart).
       GoRoute(
         path: RoutePaths.notifications,
-        pageBuilder: (_, GoRouterState s) => _pushed(
-          s,
-          usesServer
-              ? const NotConnectedPage(
-                  key: Key('notifications-not-connected'),
-                  pageTitle: 'Notifications',
-                  title: 'Notifications are not connected yet',
-                  what: 'the notifications list',
-                  icon: AppIcons.notifications,
-                )
-              : const NotificationsScreen(),
-        ),
+        // The meals as they stand, handed in: a notice about a meal says where the meal stands now.
+        pageBuilder: (_, GoRouterState s) => _pushed(s, NotificationsScreen(askAgainWhen: mealsStandingProvider)),
       ),
       // A listing's own page. `:id` in the address is filled in by go_router; what follows a "?" arrives
-      // in `uri.queryParameters` (which card was tapped, and which paper its picture used).
+      // in `uri.queryParameters` (which card was tapped, and which paper its picture used). The page is handed the
+      // Bounty Board's line for the student who posted the listing, "2 students may be looking for this"
+      // (features/bounties/presentation/looking_for_this.dart): listings and Looking For requests never import each
+      // other, so the page tells the line a listing's id and title and knows nothing more of requests.
       GoRoute(
         path: RoutePaths.listingPattern,
         pageBuilder: (_, GoRouterState s) => _pushed(
@@ -840,6 +880,7 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
             listingId: s.pathParameters['id']!,
             source: s.uri.queryParameters['from'],
             stockIndex: int.tryParse(s.uri.queryParameters['stock'] ?? ''),
+            requestsLine: listingRequestsLine,
           ),
         ),
       ),
@@ -873,6 +914,111 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
 /// every rule, and every refusal's sentence, is the store's.
 ///
 /// [read] reads a provider: the router's own `ref.read`, or a test's `container.read`.
+/// What the Looking For form starts on when opened from Home's meals ("?for=meal" or "?for=trade"), or null.
+String? _mealStart(GoRouterState s) => switch (s.uri.queryParameters[RoutePaths.mealRequestParam]) {
+      'meal' => 'ask',
+      'trade' => 'trade',
+      _ => null,
+    };
+
+/// The Looking For form's meal half (meal_request_page.dart), handed to the form, which may not import the meals.
+Widget _mealPage(Widget kindChoice, {required bool trade}) =>
+    MealRequestPage(kindChoice: kindChoice, startMode: trade ? MealRequestMode.trade : MealRequestMode.ask);
+
+/// The meals' notes for the Bounty Board, turned into the board's own notes (plain values both ways).
+List<Bounty> _mealNotes(WidgetRef ref) => <Bounty>[
+      for (final MealBoardEntry e in mealBoardEntries(ref))
+        Bounty(
+          id: e.id,
+          ownerId: e.ownerId,
+          ownerName: e.ownerName,
+          tenantId: '',
+          kind: BountyKind.item,
+          title: e.title,
+          details: e.details,
+          budget: 0,
+          postedAt: e.postedAt,
+          mealTag: e.tag,
+          mealLine: e.line,
+          mealStatus: e.status,
+          mealDinner: e.dinner,
+          mealAction: e.action,
+        ),
+    ];
+
+void _openMealNote(BuildContext context, WidgetRef ref, Bounty note) => openMealBoardNote(context, ref, note.id);
+
+/// The practice dashboard's way to the demo build's meal menu (features/admin/data/meal_menu_port.dart): the meals'
+/// own store (practice_menu_store.dart), in the dashboard's plain values. A college's id is its tenant id here.
+class DemoMealMenuDesk implements DemoMealMenuPort {
+  const DemoMealMenuDesk(this._read);
+
+  final T Function<T>(ProviderListenable<T> provider) _read;
+
+  PracticeMenu get _menu => _read(practiceMenuProvider.notifier);
+
+  static MealDishMeal _meal(MealType type) => type == MealType.lunch ? MealDishMeal.lunch : MealDishMeal.dinner;
+
+  static MealType _type(MealDishMeal meal) => meal == MealDishMeal.lunch ? MealType.lunch : MealType.dinner;
+
+  static MealDishRow _row(StoredDish d) => MealDishRow(
+        id: d.id,
+        collegeId: d.tenantId,
+        meal: _meal(d.type),
+        name: d.name,
+        weekdays: d.weekdays,
+        active: d.active,
+        order: d.order,
+      );
+
+  @override
+  List<MealDishRow> rows(String collegeId) => <MealDishRow>[for (final StoredDish d in _menu.of(collegeId)) _row(d)];
+
+  @override
+  MealDishRow? byId(String id) {
+    final StoredDish? d = _menu.byId(id);
+    return d == null ? null : _row(d);
+  }
+
+  @override
+  MealMenuPortAnswer add({
+    required String collegeId,
+    required MealDishMeal meal,
+    required String name,
+    required List<int> weekdays,
+  }) {
+    final ({String? id, String? refusal, String? field}) done =
+        _menu.add(tenantId: collegeId, type: _type(meal), name: name, weekdays: weekdays);
+    return done.refusal == null
+        ? MealMenuPortAnswer.done(done.id)
+        : MealMenuPortAnswer.refused(done.refusal!, field: done.field);
+  }
+
+  @override
+  MealMenuPortAnswer update(String id, {required String name, required List<int> weekdays}) {
+    final ({String? refusal, String? field}) done = _menu.update(id, name: name, weekdays: weekdays);
+    return done.refusal == null
+        ? MealMenuPortAnswer.done(id)
+        : MealMenuPortAnswer.refused(done.refusal!, field: done.field);
+  }
+
+  @override
+  MealMenuPortAnswer setActive(String id, {required bool active}) {
+    final String? refusal = _menu.setActive(id, active: active);
+    return refusal == null ? MealMenuPortAnswer.done(id) : MealMenuPortAnswer.refused(refusal);
+  }
+
+  @override
+  MealMenuPortAnswer reorder({
+    required String collegeId,
+    required MealDishMeal meal,
+    required List<String> orderedIds,
+  }) {
+    final String? refusal = _menu.reorder(tenantId: collegeId, type: _type(meal), orderedIds: orderedIds);
+    return refusal == null ? const MealMenuPortAnswer.done() : MealMenuPortAnswer.refused(refusal, field: 'orderedIds');
+  }
+}
+
 class DemoCategoryDesk implements DemoCategoryPort {
   const DemoCategoryDesk(this._read);
 

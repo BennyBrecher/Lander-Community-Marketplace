@@ -87,7 +87,10 @@ void main() {
       expect(cutInStaffTable(), isEmpty);
       // Below the split the college goes on the quiet line with "From ...", never on the bold one.
       expect(find.textContaining('Service: Calc Clinic · ', skipOffstage: false), findsNothing);
-      if (width < 1360) expect(find.textContaining(' · Lander College', skipOffstage: false), findsWidgets);
+      // (It is a quiet line of its own since the ratings review: the words "Lander College" alone. This line used to
+      // look for " · Lander College", which the practice admin page left under the dashboard drew; since
+      // 2026-12-17 the developer opens the dashboard from Account, so nothing else draws it.)
+      if (width < 1360) expect(find.text('Lander College', skipOffstage: false), findsWidgets);
     });
 
     testOnDesktop('at $width wide "Ratings about you" lays out, each request\'s title whole in For', (

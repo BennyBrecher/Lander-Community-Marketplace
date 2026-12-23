@@ -1,0 +1,5 @@
+# The answer of getMatchingStatus.
+class: MatchingStatusResult
+fields:
+  outcome: Outcome
+  status: MatchingStatus?

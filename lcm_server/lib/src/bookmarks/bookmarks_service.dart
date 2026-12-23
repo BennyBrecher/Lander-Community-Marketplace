@@ -5,12 +5,13 @@
 //
 // The practice copy's rules (app/lib/features/listings/data/listings_providers.dart, SavedListingIds.toggle;
 // businesses_providers.dart, BookmarkedBusinessIds.toggle; notifications_repository.dart, bookmarked):
-//   - only a plain student bookmarks (staff and developers have no bookmarks);
+//   - only a student bookmarks: a developer counts as one, college staff have no bookmarks;
 //   - a student may bookmark their own listing or service, and nobody is told;
 //   - bookmarking another student's post tells its owner, naming the student who bookmarked it, and only once:
 //     taking the bookmark off and putting it back later tells nobody again.
 import 'package:serverpod/serverpod.dart';
 
+import '../accounts/accounts_service.dart';
 import '../businesses/service_rows.dart';
 import '../generated/protocol.dart';
 import '../listings/listing_rows.dart';
@@ -30,7 +31,8 @@ class BookmarksService {
   /// The three read the same on purpose, so nobody can learn which ids exist.
   static const notBookmarkable = 'There is nothing here to bookmark.';
 
-  /// The refusal for staff and developers, who have no bookmarks in the practice copy either.
+  /// The refusal for college staff, who have no bookmarks. A developer counts as a student
+  /// (StudentMarket.usesMarketAsStudent).
   static const studentsOnly = 'Bookmarks are for students.';
 
   /// Turns [student]'s bookmark on [kind] [targetId] on or off. Idempotent by itself: on when already on, or off
@@ -59,7 +61,7 @@ class BookmarksService {
       );
       return;
     }
-    if (student.role != StudentRole.student) {
+    if (!student.usesMarketAsStudent) {
       throw RuleFailure.forbidden(studentsOnly);
     }
     final told = await session.db.transaction((tx) async {

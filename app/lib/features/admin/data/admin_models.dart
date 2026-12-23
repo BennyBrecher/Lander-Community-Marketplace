@@ -456,6 +456,83 @@ BuildFreshness buildFreshness(SystemHealth health) {
   return deployed == latest ? BuildFreshness.upToDate : BuildFreshness.newerOnGitHub;
 }
 
+// ─── Matching by meaning ──────────────────────────────────────────────────────────────────────────────────────────
+//
+// LCM compares what things MEAN, not only the words they share: a small model, the embedder, turns the words of a
+// listing, a service or a Looking For post into a list of numbers (its vector), and two things with close numbers
+// mean alike. "Is it already on LCM?" and the match alerts stand on it.
+
+/// The three kinds of thing matching compares.
+enum MatchingKind {
+  listings('Listings', 'listing', 'listings'),
+  services('Services', 'service', 'services'),
+  requests('Looking For posts', 'Looking For post', 'Looking For posts');
+
+  const MatchingKind(this.label, this.one, this.many);
+
+  /// The words of its row.
+  final String label;
+
+  /// One of them, and several, inside a sentence.
+  final String one;
+  final String many;
+}
+
+/// For one kind: how many of the things matching can search have a vector that is current, how many have one made
+/// from older words or by another model, and how many have none.
+@immutable
+class MatchingCount {
+  const MatchingCount({required this.kind, required this.current, required this.outOfDate, required this.missing});
+
+  final MatchingKind kind;
+  final int current;
+  final int outOfDate;
+  final int missing;
+
+  /// How many the button would embed.
+  int get due => outOfDate + missing;
+}
+
+/// The matching card: is an embedder set up, does it answer, which model, and the three kinds' counts.
+@immutable
+class MatchingStatus {
+  const MatchingStatus({required this.configured, required this.answering, required this.model, required this.kinds});
+
+  /// False on a server started without an embedder's address: LCM then compares words only.
+  final bool configured;
+  final bool answering;
+  final String model;
+  final List<MatchingCount> kinds;
+
+  /// How many things in all the button would embed.
+  int get due => kinds.fold(0, (int sum, MatchingCount k) => sum + k.due);
+}
+
+/// One kind's line of a run of "Embed what is missing": how many it looked at, how many vectors it made, and how
+/// many the embedder did not make.
+@immutable
+class MatchingFillLine {
+  const MatchingFillLine({required this.kind, required this.checked, required this.embedded, required this.failed});
+
+  final MatchingKind kind;
+  final int checked;
+  final int embedded;
+  final int failed;
+}
+
+/// What one run did. [ran] is false when no embedder is set up: nothing was tried.
+@immutable
+class MatchingFill {
+  const MatchingFill({required this.ran, required this.kinds, required this.milliseconds});
+
+  final bool ran;
+  final List<MatchingFillLine> kinds;
+  final int milliseconds;
+
+  int get embedded => kinds.fold(0, (int sum, MatchingFillLine k) => sum + k.embedded);
+  int get failed => kinds.fold(0, (int sum, MatchingFillLine k) => sum + k.failed);
+}
+
 // ─── Records ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 @immutable
@@ -902,6 +979,83 @@ class LoginsList {
 
   /// How many match and are not in [logins]; 0 when the count is not known.
   int get hidden => total == null || total! <= logins.length ? 0 : total! - logins.length;
+}
+
+// ─── College staff invitations ────────────────────────────────────────────────────────────────────────────────────
+
+/// Where a staff invitation stands (the owner's decision of 2026-12-20: college staff join only this way).
+enum StaffInviteState {
+  /// Sent, and its link still works.
+  waiting,
+
+  /// The person set a password and signed in: their staff account exists.
+  accepted,
+
+  /// Its days ran out before it was used. A developer may send it again.
+  expired,
+
+  /// A developer took it back. Its link no longer works.
+  withdrawn,
+}
+
+/// One staff invitation, as the developer dashboard lists it.
+@immutable
+class StaffInviteRow {
+  const StaffInviteRow({
+    required this.id,
+    required this.collegeId,
+    required this.collegeName,
+    required this.name,
+    required this.email,
+    required this.state,
+    required this.invitedByName,
+    required this.createdAt,
+    required this.expiresAt,
+    required this.sendCount,
+    this.lastSentAt,
+    this.acceptedAt,
+    this.withdrawnAt,
+  });
+
+  final String id;
+  final String collegeId;
+  final String collegeName;
+
+  /// The person's name, as the developer typed it.
+  final String name;
+  final String email;
+  final StaffInviteState state;
+
+  /// The username of the developer who sent it.
+  final String invitedByName;
+  final DateTime createdAt;
+
+  /// When its link stops working.
+  final DateTime expiresAt;
+
+  /// When its email last went out; null when it never did.
+  final DateTime? lastSentAt;
+
+  /// How many times its email went out.
+  final int sendCount;
+  final DateTime? acceptedAt;
+  final DateTime? withdrawnAt;
+
+  /// "Send again" is offered while it waits and once it expired.
+  bool get maySendAgain => state == StaffInviteState.waiting || state == StaffInviteState.expired;
+
+  /// "Withdraw" is offered unless it was accepted (and does nothing new once it was withdrawn).
+  bool get mayWithdraw => state == StaffInviteState.waiting || state == StaffInviteState.expired;
+}
+
+/// The answer to inviting, sending again or withdrawing: the invitation as it now stands, and, when something needs
+/// a follow-up ("The invitation is saved, but the email could not be sent."), the server's sentence.
+@immutable
+class StaffInviteDone {
+  const StaffInviteDone(this.invite, {this.note});
+
+  final StaffInviteRow invite;
+  final String? note;
 }
 
 /// How many rows of one kind a delete removes: "listings", 3.

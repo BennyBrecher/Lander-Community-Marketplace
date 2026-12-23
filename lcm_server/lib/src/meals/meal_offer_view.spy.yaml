@@ -1,0 +1,24 @@
+# One given meal as one student sees it.
+class: MealOfferView
+fields:
+  id: int
+  type: MealType
+  # The college's own day it is of, as YYYY-MM-DD (New York's calendar).
+  day: String
+  giverId: int
+  giverUsername: String
+  postedAt: DateTime
+  # When it ends by itself: its meal's release time.
+  releaseAt: DateTime
+  state: MealOfferState
+  # Who claimed it, when, and the chat between the two. Told to the giver and the claimer only: null for
+  # everyone else, and for a meal nobody holds.
+  claimerId: int?
+  claimerUsername: String?
+  claimedAt: DateTime?
+  conversationId: int?
+  # The dish, or null ("Not sure"). Shown on the card and the pass: "Lunch · Teriyaki Salmon".
+  dishId: int?
+  dishName: String?
+  # For the two sides of a trade pair only: the partner meal. The pass then offers "Cancel trade", not release.
+  pairedOfferId: int?

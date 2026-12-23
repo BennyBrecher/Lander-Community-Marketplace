@@ -9,6 +9,7 @@ import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
 import '../listings/category_seed.dart';
+import '../meals/dish_seed.dart';
 
 /// The college LCM starts with (SDD 5.3, college; constraint C5).
 const landerShortName = 'lander';
@@ -50,6 +51,7 @@ abstract final class SchemaExtras {
       await _syncCheckConstraints(session, tx);
       await _seedCollege(session, tx);
       await _seedCategories(session, tx);
+      await _seedDishes(session, tx);
     });
   }
 
@@ -167,6 +169,25 @@ WHERE NOT EXISTS (SELECT 1 FROM listing_search s WHERE s.listing_id = l.id);
       'rater_id IS NULL OR rated_student_id IS NULL '
           'OR rater_id <> rated_student_id',
     ),
+    // A hefker meal: nobody claims their own; a claimer and the time of the claim come and go together; a meal
+    // that is open or was taken back has no claimer, and one marked claimed has one.
+    (
+      'meal_offer',
+      'claimer_not_giver',
+      'claimer_id IS NULL OR claimer_id <> giver_id',
+    ),
+    (
+      'meal_offer',
+      'claimer_with_time',
+      '(claimer_id IS NULL) = (claimed_at IS NULL)',
+    ),
+    (
+      'meal_offer',
+      'claimer_fits_status',
+      "CASE status WHEN 'open' THEN claimer_id IS NULL "
+          "WHEN 'withdrawn' THEN claimer_id IS NULL "
+          "WHEN 'claimed' THEN claimer_id IS NOT NULL ELSE TRUE END",
+    ),
   ];
 
   /// Every column that holds one of a fixed set of words. The SDD draws these as PostgreSQL enum types;
@@ -201,6 +222,12 @@ WHERE NOT EXISTS (SELECT 1 FROM listing_search s WHERE s.listing_id = l.id);
       words('auction_follow', 'source', AuctionFollowSource.values),
       words('bid_request', 'status', BidRequestStatus.values),
       words('rating', 'based_on_kind', RatingBasisKind.values),
+      words('answer_check', 'wants_kind', CategoryKind.values),
+      words('answer_check', 'choice', AnswerChoice.values),
+      words('answer_check', 'choice_target_kind', AnswerTargetKind.values),
+      words('message', 'kind', MessageKind.values),
+      words('meal_offer', 'meal_type', MealType.values),
+      words('meal_offer', 'status', MealOfferState.values),
     ];
   }
 
@@ -290,6 +317,31 @@ WHERE NOT EXISTS (SELECT 1 FROM listing_search s WHERE s.listing_id = l.id);
         ),
         transaction: tx,
       );
+    }
+  }
+
+  /// Once, while the dish table is still empty (the first start after the meals menu arrived): gives every
+  /// college that exists then the dining sheets' dishes (meals/dish_seed.dart). That is Lander's one cafeteria
+  /// list, given to every college the same way every college shares Lander's meal table
+  /// (meals/meal_table.dart). From then on the menu belongs to the developer dashboard's Meal menu: dishes are
+  /// switched off there, never deleted, so the table never empties again, and a college added later starts
+  /// with no dishes (its students see no dish dropdowns until a developer adds some).
+  static Future<void> _seedDishes(Session session, Transaction tx) async {
+    if (await MealDish.db.count(session, transaction: tx) > 0) return;
+    final colleges = await College.db.find(session, transaction: tx);
+    for (final college in colleges) {
+      final place = <MealType, int>{};
+      await MealDish.db.insert(session, [
+        for (final seed in dishSeed)
+          MealDish(
+            collegeId: college.id!,
+            mealType: seed.meal,
+            name: seed.name,
+            weekdays: seed.weekdays,
+            active: true,
+            sortOrder: place[seed.meal] = (place[seed.meal] ?? 0) + 100,
+          ),
+      ], transaction: tx);
     }
   }
 }

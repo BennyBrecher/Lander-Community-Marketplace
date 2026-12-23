@@ -113,6 +113,7 @@ class ChatSummary {
     required this.pinned,
     this.lastText,
     this.lastSenderId,
+    this.lastIsStatusLine = false,
   });
 
   final String id;
@@ -124,6 +125,10 @@ class ChatSummary {
   final DateTime lastAt;
   final String? lastText;
   final String? lastSenderId;
+
+  /// True when the newest message is a status line (one LCM wrote itself, chat_message.dart): then nobody "said" its
+  /// words, and the row in Chat Archives shows them as they are.
+  final bool lastIsStatusLine;
 
   final int unread;
   final bool pinned;
@@ -391,6 +396,7 @@ class ServerChat {
       senderId: chat.lastSenderId ?? chat.peerId,
       text: text,
       at: chat.lastAt,
+      statusLine: chat.lastIsStatusLine,
     );
     if (newestHeld == null) return mergeMessages(held.where((ChatMessage m) => m.id != previewMessageId).toList(), <ChatMessage>[line]);
     // Real messages are held, and a newer one exists that is not: show its line last until the history is fetched.
@@ -483,7 +489,9 @@ class ServerChat {
 
   /// A message arrived on the stream.
   void _arrived(String conversationId, ChatMessage message) {
-    if (message.senderId == _me && (_sending[conversationId] ?? 0) > 0) {
+    // (A status line names the student whose doing it reports as its sender, but nobody typed it: it is never the
+    // echo of a message being sent.)
+    if (!message.statusLine && message.senderId == _me && (_sending[conversationId] ?? 0) > 0) {
       (_heldOwn[conversationId] ??= <ChatMessage>[]).add(message);
       return;
     }
@@ -837,4 +845,16 @@ class ServerMessagesWrites implements MessagesWrites {
     bool bounty = false,
   }) =>
       throw UnsupportedError('The server build simulates nobody: every message comes from a real student.');
+
+  @override
+  String statusLine({
+    required String firstId,
+    required String firstName,
+    required String secondId,
+    required String secondName,
+    required ChatSubject subject,
+    required String text,
+    String? causedBy,
+  }) =>
+      throw UnsupportedError('In the server build the server writes a status line itself; the app never does.');
 }

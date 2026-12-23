@@ -44,6 +44,7 @@ class DashCollegeChips extends ConsumerWidget {
     required this.onChanged,
     required this.keyPrefix,
     this.all = true,
+    this.realOnly = false,
     super.key,
   });
 
@@ -54,9 +55,16 @@ class DashCollegeChips extends ConsumerWidget {
   /// False leaves out "All colleges" (the figures card always shows exactly one).
   final bool all;
 
+  /// True leaves out the test-data college (a staff invitation is for a real one).
+  final bool realOnly;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final List<CollegeRow>? colleges = ref.watch(adminCollegesProvider)?.valueOrNull;
+    final List<CollegeRow>? colleges = ref
+        .watch(adminCollegesProvider)
+        ?.valueOrNull
+        ?.where((CollegeRow c) => !(realOnly && c.isDemo))
+        .toList();
     if (colleges == null || colleges.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpace.s4),
@@ -559,11 +567,13 @@ abstract class StudentsCore<W extends ConsumerStatefulWidget> extends DashLoadSt
     if (!s.onboarded) const DashChip('Has not finished setting up'),
   ];
 
-  /// One "Make ..." for each role the student does not hold. None for a made-up seller.
+  /// One "Make ..." for each role the student does not hold. None for a made-up seller, and none for a staff
+  /// account. College staff are never offered: they join by invitation only (2026-12-20), and the server refuses
+  /// both ways ([staffJoinByInvitationWords]).
   List<DashDo> roleActions(StudentRow s) => <DashDo>[
-    if (!s.seed)
+    if (!s.seed && s.role != AccountRole.collegeStaff)
       for (final AccountRole role in AccountRole.values)
-        if (role != s.role)
+        if (role != s.role && role != AccountRole.collegeStaff)
           DashDo(
             key: Key('dash-student-role-${role.name}-${s.id}'),
             label: 'Make ${roleInWords(role)}',
@@ -700,6 +710,7 @@ class _StudentsCardState extends StudentsCore<StudentsCard> {
     return DashCard(
       key: const Key('dash-students'),
       label: 'Students',
+      note: staffJoinByInvitationWords,
       children: <Widget>[
         DashFilters(
           search: DashSearch(

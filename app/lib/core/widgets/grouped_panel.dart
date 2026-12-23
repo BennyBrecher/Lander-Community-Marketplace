@@ -161,3 +161,42 @@ class FactRow extends StatelessWidget {
     );
   }
 }
+
+/// The two panel labels over a laptop form's two columns ("WHAT YOU NEED" over the fields, "PREVIEW" over the preview),
+/// set as a line that stays put above the scrolling area, so the two are level and neither scrolls away (round 4,
+/// 2026-12-21). Each sits where a [GroupedPanel]'s own label would: 4 points in from its box's left edge. [sideWidth]
+/// is the preview column's width, as given to the row beside it; [edge] is how far the boxes are set in from this
+/// line's ends.
+class PanelHeadings extends StatelessWidget {
+  const PanelHeadings({required this.main, required this.side, required this.sideWidth, this.edge = 0, super.key});
+
+  final String main;
+  final String side;
+  final double sideWidth;
+  final double edge;
+
+  @override
+  Widget build(BuildContext context) {
+    // No room under them: the page keeps 8 points under its line.
+    Widget label(String words, Key key) => Padding(
+          padding: const EdgeInsets.only(left: AppSpace.s4),
+          child: Semantics(header: true, child: Text(words.toUpperCase(), key: key, style: AppType.kicker)),
+        );
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: edge),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(child: label(main, const Key('form-heading-main'))),
+          SizedBox(
+            width: sideWidth - AppSpace.chromeInset,
+            child: Padding(
+              padding: const EdgeInsets.only(left: AppSpace.chromeInset),
+              child: label(side, const Key('form-heading-side')),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

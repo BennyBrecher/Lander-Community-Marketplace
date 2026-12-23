@@ -1,0 +1,48 @@
+# One showing of the "Already on LCM?" sheet: who pressed post, when, the words searched, which engine answered,
+# what was shown with its scores, and what they then did. Written only when at least one answer was shown. Says
+# whether the check stops redundant posts.
+# Server only: the app never receives this row.
+class: AnswerCheck
+table: answer_check
+serverOnly: true
+fields:
+  studentId: int, relation(parent=student, onDelete=NoAction), column=student_id
+  collegeId: int, relation(parent=college, onDelete=NoAction), column=college_id
+  # The board the student asked for first (item or service); null when they had not chosen.
+  wantsKind: CategoryKind?, column=wants_kind
+  # The meaningful words of the request title (titleWords). Rows before 2026-12-16 hold suggestionWords of the
+  # title and details, the any-word rule's words.
+  words: List<String>
+  # The ids shown, in the order shown within each kind.
+  listingIds: List<int>, column=listing_ids
+  serviceIds: List<int>, column=service_ids
+  # What the student then did (recordAnswerChoice); null until they say.
+  choice: AnswerChoice?
+  # For opened and messaged: which answer.
+  choiceTargetKind: AnswerTargetKind?, column=choice_target_kind
+  choiceTargetId: int?, column=choice_target_id
+  choiceAt: DateTime?, column=choice_at
+  # The post created after this check, when createRequest named it.
+  postId: int?, relation(parent=looking_for_post, onDelete=NoAction), column=post_id
+  createdAt: DateTime, default=now, column=created_at
+  # Which matching answered: meaning (the vectors) or words (the strict fallback). Null on the rows written
+  # before meaning-based matching, which all came from the any-word rule.
+  engine: AnswerEngine?
+  # The bar in force for the meaning engine (the rule matching.answer_score; rows of 2026-12-16 hold the first
+  # engine's bar on the raw closeness, 0.41), or the share of the title's words the word engine asked for. Null
+  # on the older rows.
+  bar: double?
+  # The score of each id shown, in the same order as listingIds and serviceIds: the match score for meaning
+  # (closeness minus the request's floor, with the category head start; the raw closeness on the rows of
+  # 2026-12-16), the share of the request title's words found for words. Null on the older rows.
+  listingScores: List<double>?, column=listing_scores
+  serviceScores: List<double>?, column=service_scores
+  # The category the student had picked on the form when the check ran; null when the app sent none.
+  categoryId: int?, column=category_id
+indexes:
+  answer_check_student_id_idx:
+    fields: studentId
+  answer_check_college_id_idx:
+    fields: collegeId
+  answer_check_post_id_idx:
+    fields: postId

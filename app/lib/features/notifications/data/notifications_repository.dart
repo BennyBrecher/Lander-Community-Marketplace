@@ -1,9 +1,11 @@
 // Every in-app notification, one list per student, and the one banner on screen (SRS 3.3, 3.5; plan rows 30 and 72).
 //
-// THERE IS NO SERVER YET, so this store plays its part: it keeps each student's notifications in the phone's memory
-// (gone when LCM closes, like posted listings; signing out does NOT clear them, so you can sign in as the other
-// student and find what they were sent). Device (push) notifications need Apple's push service and LCM's server;
-// they are optional in the SRS (4.3), and these in-app ones stand in for them.
+// In the practice copy there is no server, so this store plays its part: it keeps each student's notifications in the
+// phone's memory (gone when LCM closes, like posted listings; signing out does NOT clear them, so you can sign in as
+// the other student and find what they were sent). The server build's list comes from LCM's server instead
+// (server_notifications.dart); the two providers at the foot of this file read it there, so the screens are one.
+// Device (push) notifications need Apple's push service and LCM's server; they are optional in the SRS (4.3), and
+// these in-app ones stand in for them.
 //
 // Who raises what:
 //   - a message LCM accepted       → its recipient   (features/messages/data/messages_repository.dart)
@@ -16,6 +18,7 @@
 // bell (and, for messages, on the Chats tab), and the bell's list. A Settings switch turned off stops that kind's
 // banner and count; the list still keeps it.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lcm_client/lcm_client.dart' as api;
 
 import '../../../core/backend/backend.dart';
 import '../../../core/demo/demo_clock.dart';
@@ -28,6 +31,8 @@ import 'app_notification.dart';
 import 'demo_notifications.dart';
 import 'demo_rating_notifications.dart';
 import 'rating_notifications.dart';
+import 'server_notification_words.dart';
+import 'server_notifications.dart';
 
 class NotificationsStore extends Notifier<List<AppNotification>> {
   /// Counts up to give each notification its own id.
@@ -124,6 +129,34 @@ class NotificationsStore extends Notifier<List<AppNotification>> {
     if (showing != null && which(showing)) ref.read(notificationBannerProvider.notifier).hide();
   }
 
+  /// Gives every notification [which] picks a new second line and address, read or not: a notice whose subject
+  /// changed since (a trade it announced was canceled).
+  void rewrite(
+    bool Function(AppNotification n) which, {
+    required String body,
+    required String route,
+    String Function(String title)? retitle,
+  }) {
+    if (!state.any(which)) return;
+    state = List<AppNotification>.unmodifiable(<AppNotification>[
+      for (final AppNotification n in state)
+        which(n)
+            ? AppNotification(
+                id: n.id,
+                recipientId: n.recipientId,
+                kind: n.kind,
+                title: retitle == null ? n.title : retitle(n.title),
+                body: body,
+                route: route,
+                at: n.at,
+                actorId: n.actorId,
+                conversationId: n.conversationId,
+                read: n.read,
+              )
+            : n,
+    ]);
+  }
+
   /// Marks one notification read (the student opened it).
   void markRead(String id) => _mark((AppNotification n) => n.id == id);
 
@@ -147,8 +180,18 @@ class NotificationsStore extends Notifier<List<AppNotification>> {
 final NotifierProvider<NotificationsStore, List<AppNotification>> notificationsStoreProvider =
     NotifierProvider<NotificationsStore, List<AppNotification>>(NotificationsStore.new);
 
-/// The signed-in student's notifications, newest first: the bell's list. Empty when nobody is signed in.
+/// The signed-in student's notifications, newest first: the bell's list. Empty when nobody is signed in. In the server
+/// build, the pages fetched so far (server_notifications.dart), in the practice copy's words.
 final Provider<List<AppNotification>> myNotificationsProvider = Provider<List<AppNotification>>((Ref ref) {
+  if (usesServer) {
+    final String? student = ref.watch(signedInStudentIdProvider);
+    if (student == null) return const <AppNotification>[];
+    final ServerNotificationsState held = ref.watch(serverNotificationsProvider);
+    return List<AppNotification>.unmodifiable(<AppNotification>[
+      for (final api.NotificationView v in held.views)
+        notificationFromServer(v, recipientId: student, role: held.roleOf(v)),
+    ]);
+  }
   final String? me = ref.watch(currentAccountProvider)?.id;
   if (me == null) return const <AppNotification>[];
   return List<AppNotification>.unmodifiable(<AppNotification>[
@@ -157,8 +200,13 @@ final Provider<List<AppNotification>> myNotificationsProvider = Provider<List<Ap
   ]);
 });
 
-/// The number on the bell: the signed-in student's unread notifications, of the kinds switched on in Settings.
+/// The number on the bell: the signed-in student's unread notifications, of the kinds switched on in Settings. In the
+/// server build, the server's own count of every unread one (it does not know the switches, which live on the phone).
 final Provider<int> unreadNotificationCountProvider = Provider<int>((Ref ref) {
+  if (usesServer) {
+    if (ref.watch(signedInStudentIdProvider) == null) return 0;
+    return ref.watch(serverNotificationsProvider.select((ServerNotificationsState s) => s.unread));
+  }
   int count = 0;
   for (final AppNotification n in ref.watch(myNotificationsProvider)) {
     if (!n.read && ref.watch(notificationSwitchProvider(n.kind))) count += 1;
@@ -173,7 +221,8 @@ class NotificationBanner extends Notifier<AppNotification?> {
   AppNotification? build() => null;
 
   /// The address of the page in front, without its "?...", handed in by app.dart (the router's): a notice that opens
-  /// the very page in front shows no banner, which would only cover that page's header (2026-12-20).
+  /// the very page in front (the "trade is set" notice over the pass it announces) shows no banner, which used to
+  /// land on top of the pass's header (2026-12-20).
   static String Function()? pageInFront;
 
   void show(AppNotification note) {

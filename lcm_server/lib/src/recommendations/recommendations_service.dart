@@ -1,6 +1,6 @@
 // The Recommendations module's scoring: each action a student takes adds points to a category for that
-// student, and old points fade (SDD 4.7, table T-scoring). It owns user_category_interest, listing_view and
-// service_view.
+// student, and old points fade (SDD 4.7, table T-scoring). It owns user_category_interest, listing_view,
+// service_view and looking_for_view.
 //
 // Every action that earns points, and where the points are awarded. An action whose feature is not on the
 // server yet has its method ready here, so the feature adds one line inside its own transaction the day it
@@ -10,12 +10,15 @@
 //   Open a listing                             1       recordView, from getListing            live
 //   Start a chat about a listing               4       Messaging, through the chat's context  live
 //   Start a chat about a service               4       the same (ServiceContexts)             live
-//   Answer a Looking For post (the claim chat) 4       the same (LookingForContexts)          wired, no posts yet
+//   Answer a Looking For post (the claim chat) 4       the same (LookingForContexts)          live (claimRequest)
 //   Bookmark a listing or a service            3       recordBookmark, from setBookmark       live
 //   Place an accepted bid                      5       recordBid                              ready, no bidding yet
-//   Post a Looking For request                 5       recordRequestPost                      ready, no posting yet
+//   Post a Looking For request                 5       recordRequestPost, from createRequest  live
 //   Open a service                             1       recordServiceView, from getService     live
-//   Open a Looking For post                    1       needs its own once-a-day record        comes with that page
+//   Open a Looking For post                    1       recordRequestView, from getRequest     live
+//
+// A claim that goes into a chat the student already had about the post adds no chat points: points come only
+// with a new conversation (MessagingService.startLocked).
 //
 // Hefker meals earn nothing on purpose: a claimed dinner every night would drown out every other interest.
 //
@@ -163,6 +166,37 @@ ON CONFLICT (student_id, category_id) DO UPDATE SET
             viewedOn: today,
           ),
         ],
+        transaction: tx,
+        ignoreConflicts: true,
+      );
+      if (inserted.isEmpty) return false;
+      await addPoints(
+        session,
+        tx,
+        studentId: studentId,
+        categoryId: categoryId,
+        points: points,
+      );
+      return true;
+    });
+  }
+
+  /// Records that a student opened a Looking For post: the same once-a-day rule as [recordView], in
+  /// looking_for_view. The day's row is inserted first and the point is added only when that row is new. Returns
+  /// whether it was new. getRequest calls it for an open post that is not the caller's own.
+  Future<bool> recordRequestView(
+    Session session, {
+    required int studentId,
+    required int postId,
+    required int categoryId,
+  }) async {
+    final now = DateTime.now().toUtc();
+    final today = DateTime.utc(now.year, now.month, now.day);
+    final points = await _settings.decimal(session, SettingKeys.viewPoints);
+    return session.db.transaction((tx) async {
+      final inserted = await LookingForView.db.insert(
+        session,
+        [LookingForView(studentId: studentId, postId: postId, viewedOn: today)],
         transaction: tx,
         ignoreConflicts: true,
       );

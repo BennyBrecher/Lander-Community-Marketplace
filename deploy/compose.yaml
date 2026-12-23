@@ -2,6 +2,8 @@
 #
 # Three of the SDD's seven containers exist today: Caddy, Serverpod and Keycloak. The MCP adapter, the two general
 # workers and the image worker are not written yet, so they are not listed here; each gets its block when it exists.
+# A fourth container that is not one of the seven was added on 2026-12-16 for meaning-based matching: the embedder,
+# which turns listings and Looking For requests into vectors on this machine (deploy/embedder/README.md).
 #
 # On the machine this file sits in the folder ~/lcm next to one more file named .env, which holds the passwords.
 # Docker Compose reads .env by itself and puts each value where this file says ${NAME}. A line written
@@ -100,6 +102,10 @@ services:
       LCM_NOTIFICATION_DLQ_URL: ${LCM_NOTIFICATION_DLQ_URL:-}
       LCM_IMAGE_QUEUE_URL: ${LCM_IMAGE_QUEUE_URL:-}
       LCM_IMAGE_DLQ_URL: ${LCM_IMAGE_DLQ_URL:-}
+      # The embedder below, over the private network, for the "Already on LCM?" check's meaning-based matching.
+      # If it is down, posting still works: the check falls back to a strict word rule and a sweep fills in the
+      # missing vectors later.
+      LCM_EMBEDDER_URL: http://embedder:7070
     healthcheck:
       # /readyz is Serverpod's own check: it answers OK only when the server is up and can reach the database.
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:43891/readyz"]
@@ -155,6 +161,32 @@ services:
       retries: 5
       # The first start creates Keycloak's tables on RDS and can take a few minutes on this small machine.
       start_period: 240s
+    logging: *logging
+
+  # Meaning-based matching: Hugging Face's Text Embeddings Inference with the model inside the image, so it
+  # downloads nothing at start and calls nothing outside this machine. Reached only by Serverpod, at
+  # http://embedder:7070 on the private network; it has no port on the machine and none on the internet.
+  embedder:
+    image: ghcr.io/bennybrecher/lcm-embedder:${LCM_TAG:-latest}
+    restart: unless-stopped
+    # The embedding test measured about 110 MB in use and a clean start inside this cap (deploy/embedder/README.md).
+    mem_limit: 300m
+    healthcheck:
+      # The same shell trick as Keycloak's: open the container's own port 7070, ask for /health and read the
+      # first line of the answer, which says 200 when the model is loaded.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/7070 &&
+          printf 'GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          read -r status <&3 &&
+          [[ "$$status" == *" 200 "* ]]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     logging: *logging
 
 volumes:

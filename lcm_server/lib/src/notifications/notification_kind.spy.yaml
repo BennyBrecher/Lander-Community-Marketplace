@@ -20,3 +20,24 @@ values:
   # a listing you bought (subject: the listing), when the seller names you, or for an auction you won, when the
   # seller marks it handed over or three days after it closed.
   - rating_ask
+  # A listing or a service posted after the recipient's open Looking For request may answer it (subject: the
+  # listing or the service; the view names the request). At most once per request and thing.
+  - request_match
+  # A student claimed the meal the recipient gave (actor: the claimer; subject: the chat between the two, where
+  # LCM's status line says the same; the view carries the meal).
+  - meal_claimed
+  # The student who claimed the recipient's meal gave it back, so it is up for a claim again (actor, subject and
+  # view as for meal_claimed).
+  - meal_released
+  # A meal was just given at the recipient's college while they have an open Looking For request in the Meals
+  # category (actor: the giver; subject: the meal; the view carries it). Once per meal and student.
+  - meal_offered
+  # A student gave their meal straight to the recipient's ask (actor: the giver; subject: the meal, which the
+  # recipient now holds; the view carries it).
+  - meal_given_to_you
+  # The recipient's trade paired: LCM found a fitting post, or someone tapped Trade (actor: the other student;
+  # subject: the meal the recipient gets, which they now hold).
+  - meal_trade_paired
+  # The other side cancelled the recipient's paired trade; both meals went back (actor: the canceller; subject:
+  # the meal the recipient was getting).
+  - meal_trade_canceled

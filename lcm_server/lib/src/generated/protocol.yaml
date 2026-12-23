@@ -42,6 +42,10 @@ admin:
   - listLogins:
   - deleteLogin:
   - resendVerification:
+  - inviteStaff:
+  - listStaffInvites:
+  - resendStaffInvite:
+  - withdrawStaffInvite:
   - getDemoStatus:
   - populateDemo:
   - clearDemo:
@@ -51,6 +55,13 @@ admin:
   - updateCategory:
   - reorderCategories:
   - setCategoryRetired:
+  - listMealDishes:
+  - addMealDish:
+  - updateMealDish:
+  - setMealDishActive:
+  - reorderMealDishes:
+  - getMatchingStatus:
+  - runMatchingFill:
   - listSettings:
   - setSetting:
   - resetSetting:
@@ -67,6 +78,19 @@ business:
   - getMyBusiness:
   - getMyBusinessHistory:
   - delistMyService:
+lookingFor:
+  - searchRequests:
+  - getRequest:
+  - listMyRequests:
+  - findAnswers:
+  - findRequestsFor:
+  - recordAnswerChoice:
+  - createRequest:
+  - updateMyRequest:
+  - claimRequest:
+  - settleMyRequest:
+  - closeMyRequest:
+  - renewMyRequest:
 listings:
   - listCategories:
   - searchListings:
@@ -78,6 +102,20 @@ listings:
   - getMyListingSale:
   - listMyTakenDownListings:
   - setMyListingSale:
+meals:
+  - getMealsToday:
+  - offerMeal:
+  - withdrawMeal:
+  - claimMeal:
+  - releaseMeal:
+  - getMealPass:
+  - postMealAsk:
+  - deleteMealAsk:
+  - giveMealToAsk:
+  - postMealTrade:
+  - deleteMealTrade:
+  - takeMealTrade:
+  - cancelMealTrade:
 chat:
   - listMyConversations:
   - startConversation:
@@ -91,6 +129,7 @@ chat:
 notifications:
   - listMyNotifications:
   - markNotificationRead:
+  - markAllMyNotificationsRead:
   - registerPushSubscription:
   - setNotificationSetting:
 operations:

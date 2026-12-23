@@ -435,7 +435,9 @@ class _StudentFrameState extends ConsumerState<StudentFrame>
             decoration: ShapeDecoration(
               color: onBoard
                   ? (s.pressed || s.hovered ? AppGlassTints.solidOutlineBoard : AppGlassTints.solidBoard)
-                  : (s.pressed ? AppColors.separator : (s.hovered ? AppColors.surfaceSunken : AppColors.quietFill)),
+                  : s.pressed
+                      ? AppColors.quietFillPressed
+                      : (s.hovered ? AppColors.quietFillHover : AppColors.quietFill),
               shape: CircleBorder(
                 side: onBoard ? const BorderSide(color: AppGlassTints.solidOutlineBoard) : BorderSide.none,
               ),

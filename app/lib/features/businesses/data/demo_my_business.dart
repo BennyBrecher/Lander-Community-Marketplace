@@ -41,14 +41,14 @@ import 'demo_service_ratings.dart';
 import 'my_business.dart';
 import 'service_writes.dart';
 
-/// What the demo says to someone who is not signed in, and to an admin account (which runs no services).
+/// What the demo says to someone who is not signed in, and to a college staff account (which runs no services).
 const MyBusinessProblem demoSignedOut = MyBusinessProblem(
   MyBusinessProblemKind.signedOut,
   'Sign in to see your business dashboard.',
 );
-const MyBusinessProblem demoAdminsRunNoServices = MyBusinessProblem(
+const MyBusinessProblem demoStaffRunNoServices = MyBusinessProblem(
   MyBusinessProblemKind.refused,
-  'Admin accounts review LCM; they do not run services.',
+  'College staff accounts review LCM; they do not run services.',
 );
 
 /// What the demo says when the history of a service that is not the student's is asked for.
@@ -107,7 +107,7 @@ class DemoMyBusinessApi implements MyBusinessApi {
     }
     final Account? me = _ref.read(currentAccountProvider);
     if (me == null) return const MyBusinessNotLoaded(demoSignedOut);
-    if (me.role.isAdmin) return const MyBusinessNotLoaded(demoAdminsRunNoServices);
+    if (me.role.usesDashboardOnly) return const MyBusinessNotLoaded(demoStaffRunNoServices);
     return MyBusinessLoaded(_read(me, _ref.read(demoClockProvider)()));
   }
 
@@ -132,7 +132,7 @@ class DemoMyBusinessApi implements MyBusinessApi {
     }
     final Account? me = _ref.read(currentAccountProvider);
     if (me == null) return const MyBusinessHistoryNotLoaded(demoSignedOut);
-    if (me.role.isAdmin) return const MyBusinessHistoryNotLoaded(demoAdminsRunNoServices);
+    if (me.role.usesDashboardOnly) return const MyBusinessHistoryNotLoaded(demoStaffRunNoServices);
     final DateTime now = _ref.read(demoClockProvider)();
     final _Mine mine = _gather(me, now);
     final List<Business> counted = <Business>[

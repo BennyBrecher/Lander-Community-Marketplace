@@ -24,6 +24,11 @@ class ServerSignInCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final String? setupProblem = backendSetupProblem;
+    final ServerSessionState session = ref.watch(serverSessionProvider);
+    // A staff invitation's own answer (expired, withdrawn, already used) is not about students: the card leaves out
+    // "Students and alumni only." then (2026-12-20).
+    final bool aboutInvitation =
+        session.step == SignInStep.refused && (session.message ?? '').toLowerCase().contains('invitation');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -32,13 +37,15 @@ class ServerSignInCard extends ConsumerWidget {
           header: true,
           child: const Text('Sign in', key: Key('sign-in-title'), style: AppType.title3),
         ),
-        const SizedBox(height: AppSpace.s4),
-        const Text('Students and alumni only.', style: AppType.footnote),
+        if (!aboutInvitation) ...<Widget>[
+          const SizedBox(height: AppSpace.s4),
+          const Text('Students and alumni only.', key: Key('login-who-for'), style: AppType.footnote),
+        ],
         const SizedBox(height: AppSpace.s16),
         if (setupProblem != null)
           GateError(setupProblem, key: const Key('login-setup-error'))
         else
-          ..._forStep(context, ref, ref.watch(serverSessionProvider)),
+          ..._forStep(context, ref, session),
       ],
     );
   }

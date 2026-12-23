@@ -1,5 +1,6 @@
 // The calm banner that slides down under the header row when a notification arrives for the student signed in now (a new
-// message, a bookmark on their post, their service reviewed). Spec 4.14, added by the SRS on 2026-10-25 (slice 4).
+// message, a bookmark on their post, their service reviewed). Spec 4.14, added by the SRS on 2026-10-25 (slice 4). In
+// the server build it shows the newest notification a refresh of the bell's list brought (server_notifications.dart).
 //
 // It wraps every page of the app (app.dart puts it around the router), so it shows over a tab, a listing's page or
 // a sheet alike. It stays five seconds (spec 7: nothing vanishes in under four), then slides away; tapping it opens
@@ -27,6 +28,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/backend/backend.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/util/words.dart';
@@ -39,6 +41,7 @@ import '../../auth/data/account.dart';
 import '../../auth/data/session.dart';
 import '../data/app_notification.dart';
 import '../data/notifications_repository.dart';
+import '../data/server_notifications.dart';
 
 /// How long the banner stays before it slides away by itself.
 const Duration bannerStay = Duration(seconds: 5);
@@ -63,8 +66,8 @@ class NotificationBannerHost extends ConsumerStatefulWidget {
   final String Function()? pageInFront;
 
   /// Tells when the page in front changes (the router's): a banner showing for the page that has just come to the
-  /// front goes. A notice can arrive a moment BEFORE its page is opened (2026-12-21: the banner then sat on the page's
-  /// header for seconds).
+  /// front goes. The notice of a trade often arrives a moment BEFORE its pass is opened (2026-12-21: the banner then
+  /// sat on the pass's header for seconds).
   final Listenable? pageChanges;
 
   /// The app underneath.
@@ -135,9 +138,16 @@ class _NotificationBannerHostState extends ConsumerState<NotificationBannerHost>
   void _open(AppNotification note) {
     _away?.cancel();
     playHaptic(ref, Haptic.selection);
-    ref.read(notificationsStoreProvider.notifier).markRead(note.id);
+    // In the server build it is marked read on the server (put back if the server refuses; the host sits above the
+    // pages, where no toast can be drawn, so the bell's count coming back is what says so).
+    if (usesServer) {
+      unawaited(ref.read(serverNotificationsProvider.notifier).markRead(note.id));
+    } else {
+      ref.read(notificationsStoreProvider.notifier).markRead(note.id);
+    }
     ref.read(notificationBannerProvider.notifier).hide();
-    widget.onOpen(note.route);
+    // Something not on LCM yet (an auction) has no page to open.
+    if (note.route.isNotEmpty) widget.onOpen(note.route);
   }
 
   @override

@@ -38,6 +38,7 @@ import 'package:lcm/features/listings/data/listing.dart';
 import 'package:lcm/features/listings/data/listing_filters.dart';
 import 'package:lcm/features/listings/data/listing_words.dart';
 import 'package:lcm/features/listings/data/listings_providers.dart';
+import 'package:lcm/features/listings/meals/data/college_time.dart';
 import 'package:lcm/features/listings/presentation/amount_sheet.dart';
 import 'package:lcm/features/listings/presentation/filters_sheet.dart';
 import 'package:lcm/features/listings/presentation/listing_card.dart';
@@ -735,7 +736,11 @@ void main() {
     testOnDesktop('at 1024 by 768 the first window holds a line of four cards and the next line\'s pictures', (
       WidgetTester tester,
     ) async {
-      await pumpApp(tester, sessionId: demoStudentId);
+      // At nine in the morning: nobody is giving a meal yet, so nothing stands above the first section. (The test
+      // ran at noon until 2026-12-17. At noon a lunch is up, and since that day the "Meals today" strip then comes
+      // first: the next test.)
+      final DateTime morning = collegeInstant(2026, 9, 29, 9);
+      await pumpApp(tester, sessionId: demoStudentId, now: morning, clock: () => morning);
       await useWindow(tester, const Size(1024, 768));
       final List<Rect> first = cardRects(tester, within: keyed('home-row-history'));
       expect(first.length, 4);
@@ -749,6 +754,20 @@ void main() {
       expect(second.first.top + picture, lessThanOrEqualTo(768));
     });
 
+    testOnDesktop('at 1024 by 768, with a meal to claim: the "Meals today" strip, then the line of four cards whole, '
+        'and the next line begun', (WidgetTester tester) async {
+      await openStudent(tester, const Size(1024, 768));
+      final Rect strip = tester.getRect(keyed('meals-today'));
+      expect(strip.top, tester.getRect(keyed('home-categories')).bottom + AppSpace.s16);
+      expect(tester.getRect(keyed('home-row-history')).top, strip.bottom);
+      final List<Rect> first = cardRects(tester, within: keyed('home-row-history'));
+      expect(first.length, 4);
+      for (final Rect card in first) {
+        expect(card.bottom, lessThanOrEqualTo(768));
+      }
+      // (Until asks and trades joined the strip, 2026-12-20, the next section's pictures also began on the window. At
+      // noon, when the strip is fullest, they now start just under its edge: the four cards above still fit whole.)
+    });
   });
 
   group('24: the create-an-account wizard', () {

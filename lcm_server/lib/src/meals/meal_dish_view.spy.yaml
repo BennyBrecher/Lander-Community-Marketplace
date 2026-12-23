@@ -1,0 +1,8 @@
+# One dish of today's menu, as the give, ask and trade forms list it.
+class: MealDishView
+fields:
+  id: int
+  type: MealType
+  name: String
+  # Monday 1 to Sunday 7.
+  weekdays: List<int>

@@ -247,6 +247,10 @@ void main() {
     WidgetTester tester,
   ) async {
     await pumpApp(tester, sessionId: demoDeveloperId);
+    // A developer is a student with the dashboards added (2026-12-17): they land on Home, and the practice admin page
+    // still opens by its address.
+    expect(titlePill('Home'), findsOneWidget);
+    await goTo(tester, RoutePaths.admin);
     expect(titlePill('Admin'), findsOneWidget);
     expect(find.descendant(of: find.byKey(const Key('admin-context')), matching: find.text('Developer · All colleges')),
         findsOneWidget);

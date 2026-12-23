@@ -4,7 +4,7 @@
 // Four people anyone can sign in as, from "Try the demo": Yoni Adler, the demo student, who owns three of the demo
 // listings (e8, e9, o8) because his id is the one those listings name as their seller; Noam Sternberg, a student who
 // runs services, for the business dashboard; and the two demo admins of SRS 2.3 C (slice 3): a Lander College staff
-// member, who sees Lander's data only, and a developer, who sees every college's.
+// member, who sees Lander's data only, and a developer, a student who also sees every college's data.
 //
 // Since slice 4 the directory also holds the SIMULATED students: the 14 demo sellers and the 28 demo service owners.
 // Nobody can sign in as them. They exist so that a message sent to one of them has someone to answer it (SRS 3.5;
@@ -64,14 +64,18 @@ const Account demoStaff = Account(
 /// The demo developer's account id.
 const String demoDeveloperId = 'demo-developer';
 
-/// An LCM developer: sees every college's data, and can narrow the dashboard to one college at a time.
+/// An LCM developer: a Lander student like any other (the owner's decision of 2026-12-17: "full regular student
+/// capabilities PLUS dev stuff"), who also opens the developer dashboard from Account. That dashboard sees every
+/// college's data, and can narrow itself to one college at a time. The major and year are made up, like every other
+/// demo student's.
 const Account demoDeveloper = Account(
   id: demoDeveloperId,
   username: 'lcm.developer',
   name: 'LCM developer',
   tenantId: landerCollegeId,
   email: 'developer@lcm.test',
-  major: '',
+  major: 'Computer Science',
+  classYear: 2027,
   role: AccountRole.developer,
 );
 

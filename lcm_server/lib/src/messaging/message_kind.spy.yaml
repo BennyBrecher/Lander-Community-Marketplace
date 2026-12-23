@@ -1,0 +1,8 @@
+# What a saved chat message is: one a student typed, or a status line LCM itself wrote into the chat to say that
+# something happened between the two ("Dov gave Tuesday's dinner to Ari. Claimed 6:42 PM."). Only the server
+# writes a status line (MessagingService.statusLineLocked); no call a student can make does.
+enum: MessageKind
+serialized: byName
+values:
+  - text
+  - status

@@ -1,0 +1,34 @@
+# One invitation for a college staff member to join LCM (developer dashboard). Staff never sign up: a developer
+# invites them by email, the server makes their Keycloak sign-in, and Keycloak emails them a link to set a
+# password. Their LCM profile is made at their first sign-in, from this row.
+# Who invited is a plain number with the name beside it, like the audit log, so the row outlives that account.
+# Server only: the app gets the StaffInviteRow view instead.
+class: StaffInvite
+table: staff_invite
+serverOnly: true
+fields:
+  collegeId: int, relation(parent=college, onDelete=NoAction), column=college_id
+  # Stored lower-case.
+  email: String
+  # The person's name as the developer typed it.
+  name: String
+  # The Keycloak sign-in this invitation made.
+  keycloakUserId: UuidValue, column=keycloak_user_id
+  invitedById: int, column=invited_by_id
+  # The inviter's username at the time.
+  invitedByName: String, column=invited_by_name
+  createdAt: DateTime, default=now, column=created_at
+  # The emailed link stops working at this time; sending it again moves it out.
+  expiresAt: DateTime, column=expires_at
+  # Null while the email has never gone out (Keycloak could not send it).
+  lastSentAt: DateTime?, column=last_sent_at
+  sendCount: int, default=0, column=send_count
+  acceptedAt: DateTime?, column=accepted_at
+  revokedAt: DateTime?, column=revoked_at
+indexes:
+  staff_invite_email_idx:
+    fields: email
+  staff_invite_keycloak_user_id_idx:
+    fields: keycloakUserId
+  staff_invite_college_id_idx:
+    fields: collegeId

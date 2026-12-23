@@ -41,6 +41,7 @@ class SaleRecord {
     required this.outcome,
     required this.markedAt,
     this.buyerId,
+    this.viaChatId,
   });
 
   final String listingId;
@@ -59,6 +60,11 @@ class SaleRecord {
   /// When the seller last said so.
   final DateTime markedAt;
 
+  /// When the buyer was named through a chat on their Looking For request (the second way a buyer and a seller
+  /// meet), that chat's id: the buyer's copy of it then offers "rate the seller" (the server's sale_via_post_id).
+  /// Null when the two chatted about the listing itself.
+  final String? viaChatId;
+
   @override
   bool operator ==(Object other) =>
       other is SaleRecord &&
@@ -68,10 +74,24 @@ class SaleRecord {
       other.sellerName == sellerName &&
       other.outcome == outcome &&
       other.buyerId == buyerId &&
-      other.markedAt == markedAt;
+      other.markedAt == markedAt &&
+      other.viaChatId == viaChatId;
 
   @override
-  int get hashCode => Object.hash(listingId, title, sellerId, sellerName, outcome, buyerId, markedAt);
+  int get hashCode => Object.hash(listingId, title, sellerId, sellerName, outcome, buyerId, markedAt, viaChatId);
+}
+
+/// The listing sold to [buyerId] through the Looking For chat [chatId] (its seller named them there), or null: the
+/// listing whose seller that chat lets the buyer rate. The newest such sale when there are several. Practice copy
+/// only; the server build's chat names it itself (ChatSubject.saleListingId).
+String? saleThroughChat(List<SaleRecord> sales, {required String chatId, required String buyerId}) {
+  SaleRecord? found;
+  for (final SaleRecord s in sales) {
+    if (s.viaChatId == chatId && s.buyerId == buyerId && s.outcome == SaleOutcome.soldToStudent) {
+      if (found == null || s.markedAt.isAfter(found.markedAt)) found = s;
+    }
+  }
+  return found?.listingId;
 }
 
 /// The rating that locks the sale of the listing [listingId]: its seller [sellerId]'s rating by the buyer for that

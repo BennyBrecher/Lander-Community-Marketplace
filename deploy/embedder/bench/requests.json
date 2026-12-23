@@ -1,0 +1,6402 @@
+{
+ "_doc": "Looking For requests as a student would type them, each with the rule that decides what truly answers it. 425 requests since 2026-12-16: the 132 of the first set (set 1, ids a001 to a132, the ones bench.py sends) and 293 added for the second measurement (set 2, ids b001 to b293). kind: P = worded differently from what answers it, L = the same words, T = misspelled, N = nothing on the board answers it; near says why an N is tempting: accessory (a part or add-on of something listed), neighbour (a sibling of something listed), other-kind (an item where only a service is listed, or the other way round), plain (nothing close). title and details: what the student types into the form's two boxes (60 and 240 characters; the form asks for both). text: the request as one line; for set 1 it is the exact text of the first measurement. category: the slug of the category a student would pick on the form, which is not always where the answer is filed. listings: the listings of listings.json that answer it, as alternatives; one matches when its title matches the regular expression 'title' (ignoring case, anywhere in the title), its category equals 'category', and its title does not match 'not' (each part only when given). services: the same over services.json, with 'name' for the service's name. null: nothing of that kind answers it. half: tune or held; split_requests.py dealt them out once with a fixed seed, balanced by kind. Rules and numbers are chosen on the tuning half only and the held-out half is measured once, at the end. Read by requests_list.py (bench.py, set 1 only) and by lcm_server/test/integration/matching_bench_test.dart.",
+ "requests": [
+  {
+   "id": "a001",
+   "set": 1,
+   "kind": "P",
+   "text": "need something to keep my drinks cold in the dorm",
+   "title": "need something to keep my drinks cold in the dorm",
+   "details": "small one is fine, just for my room",
+   "category": "appliances",
+   "listings": [
+    {
+     "title": "mini fridge"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a002",
+   "set": 1,
+   "kind": "P",
+   "text": "somewhere comfy to sit and watch tv in our apartment",
+   "title": "somewhere comfy to sit and watch tv in our apartment",
+   "details": "we just moved in and the living room is empty. can pick up with a car",
+   "category": "furniture",
+   "listings": [
+    {
+     "title": "couch|sofa|futon|loveseat|sectional|armchair"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a003",
+   "set": 1,
+   "kind": "P",
+   "text": "second screen for my laptop",
+   "title": "second screen for my laptop",
+   "details": "for coding, hdmi or usb c either works",
+   "category": "monitors-tvs",
+   "listings": [
+    {
+     "title": "monitor|extender"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a004",
+   "set": 1,
+   "kind": "P",
+   "text": "crock pot for shabbos",
+   "title": "crock pot for shabbos",
+   "details": "big enough for like 6 guys, need it before this shabbos",
+   "category": "appliances",
+   "listings": [
+    {
+     "title": "cholent pot|slow cooker"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a005",
+   "set": 1,
+   "kind": "P",
+   "text": "need a bed for my new apartment",
+   "title": "need a bed for my new apartment",
+   "details": "twin or full, moving in next week",
+   "category": "furniture",
+   "listings": [
+    {
+     "title": "mattress",
+     "not": "topper"
+    },
+    {
+     "title": "turns into a bed"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a006",
+   "set": 1,
+   "kind": "P",
+   "text": "warm coat for the winter",
+   "title": "warm coat for the winter",
+   "details": "size M or L, doesnt have to be new",
+   "category": "coats-jackets",
+   "listings": [
+    {
+     "title": "parka|puffer|overcoat|winter jacket|shabbos coat"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a007",
+   "set": 1,
+   "kind": "P",
+   "text": "earphones for the gym",
+   "title": "earphones for the gym",
+   "details": "wireless pls, my old ones died",
+   "category": "headphones-speakers",
+   "listings": [
+    {
+     "title": "earbuds|airpods"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a008",
+   "set": 1,
+   "kind": "P",
+   "text": "running shoes size 10",
+   "title": "running shoes size 10",
+   "details": "mens 10, lightly used is ok",
+   "category": "shoes-sneakers",
+   "listings": [
+    {
+     "title": "sneakers size 10$"
+    },
+    {
+     "title": "size-10 shoes"
+    },
+    {
+     "title": "sizes 9\\.5 and 10"
+    },
+    {
+     "title": "^(high-top sneakers|basketball sneakers|new basketball shoes)$"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a009",
+   "set": 1,
+   "kind": "P",
+   "text": "my phone keeps dying when im out, need something to charge it",
+   "title": "my phone keeps dying when im out",
+   "details": "need something to charge it. something i can keep in my pocket",
+   "category": "chargers-cables-accessories",
+   "listings": [
+    {
+     "title": "power bank|portable charger"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a010",
+   "set": 1,
+   "kind": "P",
+   "text": "comfortable chair for studying at my desk",
+   "title": "comfortable chair for studying at my desk",
+   "details": "my back hurts from the dorm chair lol",
+   "category": "furniture",
+   "listings": [
+    {
+     "title": "office chair"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a011",
+   "set": 1,
+   "kind": "P",
+   "text": "need a gemara for night seder",
+   "title": "need a gemara for night seder",
+   "details": "we are learning pesachim this zman, any edition",
+   "category": "seforim",
+   "listings": [
+    {
+     "title": "gemara|talmud|tractate|shas"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a012",
+   "set": 1,
+   "kind": "P",
+   "text": "video game console",
+   "title": "video game console",
+   "details": "for the apartment, any console with a couple games",
+   "category": "gaming-cameras-other-electronics",
+   "listings": [
+    {
+     "title": "xbox series|ps4 with games"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a013",
+   "set": 1,
+   "kind": "P",
+   "text": "exercise equipment for my apartment",
+   "title": "exercise equipment for my apartment",
+   "details": "something i can use at home, dont have a gym membership",
+   "category": "sports-fitness-gear",
+   "listings": [
+    {
+     "title": "treadmill|weight bench|rowing machine|stationary bike"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a014",
+   "set": 1,
+   "kind": "P",
+   "text": "apple laptop",
+   "title": "apple laptop",
+   "details": "for school, doesnt need to be the newest",
+   "category": "laptops-desktops",
+   "listings": [
+    {
+     "title": "macbook"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a015",
+   "set": 1,
+   "kind": "P",
+   "text": "book for my stats class",
+   "title": "book for my stats class",
+   "details": "intro stats, prof didnt say which edition",
+   "category": "textbooks",
+   "listings": [
+    {
+     "title": "statistic"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a016",
+   "set": 1,
+   "kind": "P",
+   "text": "something to cool down my room, the AC is broken",
+   "title": "something to cool down my room, the AC is broken",
+   "details": "its so hot in here, need it asap",
+   "category": "appliances",
+   "listings": [
+    {
+     "title": "\\bfan\\b"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a017",
+   "set": 1,
+   "kind": "P",
+   "text": "piano to practice on",
+   "title": "piano to practice on",
+   "details": "doesnt need to be a real one, just something with full size keys",
+   "category": "instruments-art",
+   "listings": [
+    {
+     "title": "arranger keyboard|digital piano"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a018",
+   "set": 1,
+   "kind": "P",
+   "text": "want to buy a used car",
+   "title": "want to buy a used car",
+   "details": "to get to work and back, hopefully under 10k",
+   "category": "cars-bikes-parts",
+   "listings": [
+    {
+     "title": "SUV|sedan|compact car"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a019",
+   "set": 1,
+   "kind": "P",
+   "text": "necktie for a wedding",
+   "title": "necktie for a wedding",
+   "details": "my cousins wedding is sunday, something classy",
+   "category": "suits-shabbos-wear",
+   "listings": [
+    {
+     "title": "\\bties?\\b"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a020",
+   "set": 1,
+   "kind": "P",
+   "text": "knicks tickets",
+   "title": "knicks tickets",
+   "details": "2 seats, any game this month",
+   "category": "event-sports-tickets",
+   "listings": [
+    {
+     "title": "basketball tickets"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a021",
+   "set": 1,
+   "kind": "P",
+   "text": "aftershave or something that smells good",
+   "title": "aftershave or something that smells good",
+   "details": "nothing too strong",
+   "category": "personal-care-fragrance",
+   "listings": [
+    {
+     "title": "cologne"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a022",
+   "set": 1,
+   "kind": "P",
+   "text": "bag to carry my laptop to class",
+   "title": "bag to carry my laptop to class",
+   "details": "15 inch laptop, needs to fit a couple notebooks too",
+   "category": "hats-bags-watches-accessories",
+   "listings": [
+    {
+     "title": "backpack"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a023",
+   "set": 1,
+   "kind": "P",
+   "text": "somewhere to store my clothes",
+   "title": "somewhere to store my clothes",
+   "details": "my closet is tiny, need more space",
+   "category": "furniture",
+   "listings": [
+    {
+     "title": "dresser|wardrobe|armoire|closet organizer|drawer storage"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a024",
+   "set": 1,
+   "kind": "P",
+   "text": "espresso machine",
+   "title": "espresso machine",
+   "details": "for the apartment kitchen, pods or grounds whatever",
+   "category": "appliances",
+   "listings": [
+    {
+     "title": "coffee maker|coffee machine"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a025",
+   "set": 1,
+   "kind": "P",
+   "text": "my phone broke, need a cheap replacement",
+   "title": "my phone broke, need a cheap replacement",
+   "details": "anything that works, unlocked",
+   "category": "phones",
+   "listings": [
+    {
+     "category": "phones"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a026",
+   "set": 1,
+   "kind": "P",
+   "text": "ipad for taking notes",
+   "title": "ipad for taking notes",
+   "details": "with a pen if possible, for lectures",
+   "category": "tablets",
+   "listings": [
+    {
+     "category": "tablets"
+    },
+    {
+     "title": "2-in-1 tablet"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a027",
+   "set": 1,
+   "kind": "P",
+   "text": "headset that blocks out noise while i study",
+   "title": "headset that blocks out noise while i study",
+   "details": "the library is so loud during finals",
+   "category": "headphones-speakers",
+   "listings": [
+    {
+     "title": "noise-cancel|over-ear headphones"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a028",
+   "set": 1,
+   "kind": "P",
+   "text": "nice wristwatch for shabbos",
+   "title": "nice wristwatch for shabbos",
+   "details": "something dressy, not a smartwatch",
+   "category": "hats-bags-watches-accessories",
+   "listings": [
+    {
+     "title": "(fashion|dress|swiss|boxed) watch"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a029",
+   "set": 1,
+   "kind": "P",
+   "text": "fitness tracker",
+   "title": "fitness tracker",
+   "details": "to count steps and track my runs",
+   "category": "smartwatches-wearables",
+   "listings": [
+    {
+     "title": "smartwatch",
+     "category": "smartwatches-wearables"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a030",
+   "set": 1,
+   "kind": "P",
+   "text": "study materials for the MCAT",
+   "title": "study materials for the MCAT",
+   "details": "taking it in the spring, any prep helps",
+   "category": "textbooks",
+   "listings": [
+    {
+     "title": "MCAT|medical-school review"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a031",
+   "set": 1,
+   "kind": "P",
+   "text": "bicycle to get around the neighborhood",
+   "title": "bicycle to get around the neighborhood",
+   "details": "nothing fancy, just needs to ride",
+   "category": "cars-bikes-parts",
+   "listings": [
+    {
+     "title": "folding bike"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a032",
+   "set": 1,
+   "kind": "P",
+   "text": "suit jacket for interviews",
+   "title": "suit jacket for interviews",
+   "details": "size 38 or 40, navy or grey",
+   "category": "suits-shabbos-wear",
+   "listings": [
+    {
+     "title": "blazer|sport coat|suit jacket|suit-style jacket|wool suit|^suit$"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a033",
+   "set": 1,
+   "kind": "P",
+   "text": "light for my desk",
+   "title": "light for my desk",
+   "details": "the dorm one is too dim to read by",
+   "category": "home-furniture-kitchen",
+   "listings": [
+    {
+     "title": "lamp"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a034",
+   "set": 1,
+   "kind": "P",
+   "text": "GPU for my pc build",
+   "title": "GPU for my pc build",
+   "details": "anything that runs new games at 1080p",
+   "category": "computer-parts-keyboards-mice",
+   "listings": [
+    {
+     "title": "graphics card|GPU"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a035",
+   "set": 1,
+   "kind": "P",
+   "text": "orgo textbook",
+   "title": "orgo textbook",
+   "details": "for orgo 1 in the fall",
+   "category": "textbooks",
+   "listings": [
+    {
+     "title": "organic chemistry"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a036",
+   "set": 1,
+   "kind": "P",
+   "text": "something to blend smoothies",
+   "title": "something to blend smoothies",
+   "details": "for protein shakes in the morning",
+   "category": "appliances",
+   "listings": [
+    {
+     "title": "blender"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a037",
+   "set": 1,
+   "kind": "P",
+   "text": "white shirt for shabbos",
+   "title": "white shirt for shabbos",
+   "details": "size 15.5 or a medium",
+   "category": "suits-shabbos-wear",
+   "listings": [
+    {
+     "title": "dress shirt"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a038",
+   "set": 1,
+   "kind": "P",
+   "text": "speaker to play music at a party",
+   "title": "speaker to play music at a party",
+   "details": "loud enough for a backyard",
+   "category": "headphones-speakers",
+   "listings": [
+    {
+     "title": "speaker"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a039",
+   "set": 1,
+   "kind": "P",
+   "text": "heater for my room, its freezing",
+   "title": "heater for my room, its freezing",
+   "details": "the dorm heat barely works",
+   "category": "appliances",
+   "listings": [
+    {
+     "title": "space heater"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a040",
+   "set": 1,
+   "kind": "P",
+   "text": "boxes for moving out",
+   "title": "boxes for moving out",
+   "details": "end of the semester, need like 10",
+   "category": "other",
+   "listings": [
+    {
+     "title": "cardboard boxes|storage containers"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a041",
+   "set": 1,
+   "kind": "P",
+   "text": "need a sefer on hilchos shabbos",
+   "title": "need a sefer on hilchos shabbos",
+   "details": "english or hebrew, for a chabura",
+   "category": "seforim",
+   "listings": [
+    {
+     "title": "halacha|shulchan aruch"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a042",
+   "set": 1,
+   "kind": "P",
+   "text": "table to eat at",
+   "title": "table to eat at",
+   "details": "for 4 people, small apartment",
+   "category": "furniture",
+   "listings": [
+    {
+     "title": "dining table"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a043",
+   "set": 1,
+   "kind": "P",
+   "text": "pots and pans",
+   "title": "pots and pans",
+   "details": "moving off campus and have nothing to cook with",
+   "category": "kitchenware-dishes",
+   "listings": [
+    {
+     "title": "cookware"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a044",
+   "set": 1,
+   "kind": "P",
+   "text": "something to listen to shiurim on the train",
+   "title": "something to listen to shiurim on the train",
+   "details": "long commute from brooklyn every day",
+   "category": "headphones-speakers",
+   "listings": [
+    {
+     "title": "earbuds|airpods|headphones"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a045",
+   "set": 1,
+   "kind": "P",
+   "text": "weights to work out",
+   "title": "weights to work out",
+   "details": "or a bench, anything for lifting at home",
+   "category": "sports-fitness-gear",
+   "listings": [
+    {
+     "title": "weight bench"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a046",
+   "set": 1,
+   "kind": "L",
+   "text": "looking for an air fryer",
+   "title": "looking for an air fryer",
+   "details": "any size, for the dorm",
+   "category": "appliances",
+   "listings": [
+    {
+     "title": "air fryer"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a047",
+   "set": 1,
+   "kind": "L",
+   "text": "anyone selling a desk",
+   "title": "anyone selling a desk",
+   "details": "for my room, not too big",
+   "category": "furniture",
+   "listings": [
+    {
+     "title": "\\bdesk\\b",
+     "category": "furniture"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a048",
+   "set": 1,
+   "kind": "L",
+   "text": "need a mini fridge",
+   "title": "need a mini fridge",
+   "details": "for my dorm room",
+   "category": "appliances",
+   "listings": [
+    {
+     "title": "mini fridge"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a049",
+   "set": 1,
+   "kind": "L",
+   "text": "psychology textbook",
+   "title": "psychology textbook",
+   "details": "intro psych, any edition",
+   "category": "textbooks",
+   "listings": [
+    {
+     "title": "psychology"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a050",
+   "set": 1,
+   "kind": "L",
+   "text": "airpods",
+   "title": "airpods",
+   "details": "lost mine, pros or regular",
+   "category": "headphones-speakers",
+   "listings": [
+    {
+     "title": "airpods|wireless earbuds"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a051",
+   "set": 1,
+   "kind": "L",
+   "text": "hangers",
+   "title": "hangers",
+   "details": "like 20 of them",
+   "category": "bedding-household-goods",
+   "listings": [
+    {
+     "title": "hangers"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a052",
+   "set": 1,
+   "kind": "L",
+   "text": "looking for a monitor",
+   "title": "looking for a monitor",
+   "details": "24 inch or bigger",
+   "category": "monitors-tvs",
+   "listings": [
+    {
+     "title": "monitor"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a053",
+   "set": 1,
+   "kind": "L",
+   "text": "iphone",
+   "title": "iphone",
+   "details": "13 or newer, unlocked",
+   "category": "phones",
+   "listings": [
+    {
+     "title": "iphone",
+     "category": "phones"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a054",
+   "set": 1,
+   "kind": "L",
+   "text": "twin mattress",
+   "title": "twin mattress",
+   "details": "clean, for the dorm bed frame",
+   "category": "bedding-household-goods",
+   "listings": [
+    {
+     "title": "twin"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a055",
+   "set": 1,
+   "kind": "L",
+   "text": "accounting textbook",
+   "title": "accounting textbook",
+   "details": "for acc 101",
+   "category": "textbooks",
+   "listings": [
+    {
+     "title": "accounting"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a056",
+   "set": 1,
+   "kind": "L",
+   "text": "gaming laptop",
+   "title": "gaming laptop",
+   "details": "with a decent graphics card, budget is flexible",
+   "category": "laptops-desktops",
+   "listings": [
+    {
+     "title": "gaming laptop"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a057",
+   "set": 1,
+   "kind": "L",
+   "text": "basketball sneakers size 11",
+   "title": "basketball sneakers size 11",
+   "details": "for intramurals",
+   "category": "shoes-sneakers",
+   "listings": [
+    {
+     "title": "basketball (sneakers|shoes)",
+     "not": "size 10"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a058",
+   "set": 1,
+   "kind": "L",
+   "text": "office chair",
+   "title": "office chair",
+   "details": "with wheels, adjustable",
+   "category": "furniture",
+   "listings": [
+    {
+     "title": "office chair"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a059",
+   "set": 1,
+   "kind": "L",
+   "text": "treadmill",
+   "title": "treadmill",
+   "details": "one that folds would be great",
+   "category": "sports-fitness-gear",
+   "listings": [
+    {
+     "title": "treadmill"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a060",
+   "set": 1,
+   "kind": "L",
+   "text": "xbox",
+   "title": "xbox",
+   "details": "series s or x",
+   "category": "gaming-cameras-other-electronics",
+   "listings": [
+    {
+     "title": "xbox"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a061",
+   "set": 1,
+   "kind": "T",
+   "text": "matress",
+   "title": "matress",
+   "details": "twin sized, need by sunday",
+   "category": "bedding-household-goods",
+   "listings": [
+    {
+     "title": "mattress",
+     "not": "topper"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a062",
+   "set": 1,
+   "kind": "T",
+   "text": "airfryer",
+   "title": "airfryer",
+   "details": "small one",
+   "category": "appliances",
+   "listings": [
+    {
+     "title": "air fryer"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a063",
+   "set": 1,
+   "kind": "T",
+   "text": "moniter for my desk",
+   "title": "moniter for my desk",
+   "details": "any size works",
+   "category": "monitors-tvs",
+   "listings": [
+    {
+     "title": "monitor"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "a064",
+   "set": 1,
+   "kind": "T",
+   "text": "textbok for chemestry",
+   "title": "textbok for chemestry",
+   "details": "gen chem 1",
+   "category": "textbooks",
+   "listings": [
+    {
+     "title": "chemistry",
+     "category": "textbooks"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "a065",
+   "set": 1,
+   "kind": "N",
+   "text": "graphing calculator",
+   "title": "graphing calculator",
+   "details": "ti 84 or similar, for calc",
+   "category": "calculators-study-supplies",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "a066",
+   "set": 1,
+   "kind": "N",
+   "text": "microwave",
+   "title": "microwave",
+   "details": "small one for the dorm",
+   "category": "appliances",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "a067",
+   "set": 1,
+   "kind": "N",
+   "text": "printer",
+   "title": "printer",
+   "details": "just black and white is fine",
+   "category": "electronics",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "a068",
+   "set": 1,
+   "kind": "N",
+   "text": "ride to the airport on thursday",
+   "title": "ride to the airport on thursday",
+   "details": "flight is at 7pm from jfk, will split gas",
+   "category": "rides",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "a069",
+   "set": 1,
+   "kind": "N",
+   "text": "calculus tutor",
+   "title": "calculus tutor",
+   "details": "calc 2, once a week before the midterm",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": null,
+   "near": "other-kind",
+   "half": "tune"
+  },
+  {
+   "id": "a070",
+   "set": 1,
+   "kind": "N",
+   "text": "vacuum cleaner",
+   "title": "vacuum cleaner",
+   "details": "our apartment carpet is gross",
+   "category": "appliances",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "a071",
+   "set": 1,
+   "kind": "N",
+   "text": "guitar",
+   "title": "guitar",
+   "details": "acoustic, beginner",
+   "category": "instruments-art",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "a072",
+   "set": 1,
+   "kind": "P",
+   "text": "need a haircut before the wedding",
+   "title": "need a haircut before the wedding",
+   "details": "sunday morning if possible",
+   "category": "barber-grooming",
+   "listings": null,
+   "services": [
+    {
+     "category": "barber-grooming"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "a073",
+   "set": 1,
+   "kind": "P",
+   "text": "someone to clean up my beard",
+   "title": "someone to clean up my beard",
+   "details": "just a trim and a line up",
+   "category": "barber-grooming",
+   "listings": null,
+   "services": [
+    {
+     "category": "barber-grooming"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "a074",
+   "set": 1,
+   "kind": "P",
+   "text": "my pants are too long, need them shortened",
+   "title": "my pants are too long, need them shortened",
+   "details": "2 pairs of suit pants",
+   "category": "tailoring-alterations",
+   "listings": null,
+   "services": [
+    {
+     "name": "hemming"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "a075",
+   "set": 1,
+   "kind": "P",
+   "text": "the zipper on my winter coat broke",
+   "title": "the zipper on my winter coat broke",
+   "details": "need it fixed before it gets cold",
+   "category": "tailoring-alterations",
+   "listings": null,
+   "services": [
+    {
+     "name": "zipper"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "a076",
+   "set": 1,
+   "kind": "P",
+   "text": "need my cracked iphone screen fixed",
+   "title": "need my cracked iphone screen fixed",
+   "details": "iphone 13, the touch still works",
+   "category": "tech-repair",
+   "listings": null,
+   "services": [
+    {
+     "name": "phone screen"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "a077",
+   "set": 1,
+   "kind": "P",
+   "text": "my laptop is super slow, can someone fix it",
+   "title": "my laptop is super slow, can someone fix it",
+   "details": "takes 10 min to start up",
+   "category": "tech-repair",
+   "listings": null,
+   "services": [
+    {
+     "name": "laptop repair"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "a078",
+   "set": 1,
+   "kind": "P",
+   "text": "ps5 controller keeps drifting",
+   "title": "ps5 controller keeps drifting",
+   "details": "left stick, anyone know how to fix it",
+   "category": "tech-repair",
+   "listings": null,
+   "services": [
+    {
+     "name": "console"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "a079",
+   "set": 1,
+   "kind": "L",
+   "text": "want to practice speaking spanish before my trip",
+   "title": "want to practice speaking spanish before my trip",
+   "details": "going in january, total beginner",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": [
+    {
+     "name": "spanish"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "a080",
+   "set": 1,
+   "kind": "P",
+   "text": "teach me how to code",
+   "title": "teach me how to code",
+   "details": "never programmed before, want to learn the basics",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": [
+    {
+     "name": "python coding"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "a081",
+   "set": 1,
+   "kind": "L",
+   "text": "piano lessons",
+   "title": "piano lessons",
+   "details": "beginner, once a week",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": [
+    {
+     "name": "piano lessons"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "a082",
+   "set": 1,
+   "kind": "P",
+   "text": "someone to proofread my term paper",
+   "title": "someone to proofread my term paper",
+   "details": "10 pages, due next thursday",
+   "category": "other-service",
+   "listings": null,
+   "services": [
+    {
+     "name": "essay"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "a083",
+   "set": 1,
+   "kind": "P",
+   "text": "coffee delivered to the library while i study",
+   "title": "coffee delivered to the library while i study",
+   "details": "finals week, will tip",
+   "category": "food-catering",
+   "listings": null,
+   "services": [
+    {
+     "name": "finals fuel"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "a084",
+   "set": 1,
+   "kind": "P",
+   "text": "hungry, any food delivery late at night?",
+   "title": "hungry, any food delivery late at night?",
+   "details": "after midnight, to the dorms",
+   "category": "food-catering",
+   "listings": null,
+   "services": [
+    {
+     "name": "shawarma"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "a085",
+   "set": 1,
+   "kind": "L",
+   "text": "challah for shabbos",
+   "title": "challah for shabbos",
+   "details": "2 of them, for friday night",
+   "category": "food",
+   "listings": null,
+   "services": [
+    {
+     "name": "challah"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "a086",
+   "set": 1,
+   "kind": "P",
+   "text": "cake for my roommate's birthday",
+   "title": "cake for my roommate's birthday",
+   "details": "chocolate, for friday",
+   "category": "food-catering",
+   "listings": null,
+   "services": [
+    {
+     "name": "cake"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "a087",
+   "set": 1,
+   "kind": "P",
+   "text": "help carrying my stuff out of the dorm",
+   "title": "help carrying my stuff out of the dorm",
+   "details": "3rd floor no elevator, end of semester",
+   "category": "moving-hauling",
+   "listings": null,
+   "services": [
+    {
+     "name": "move-out|movers"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "a088",
+   "set": 1,
+   "kind": "L",
+   "text": "need someone to put up our sukkah",
+   "title": "need someone to put up our sukkah",
+   "details": "8x10 canvas one, the week before yom tov",
+   "category": "sukkah-building-holiday-help",
+   "listings": null,
+   "services": [
+    {
+     "name": "sukkah"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "a089",
+   "set": 1,
+   "kind": "P",
+   "text": "help getting my kitchen ready for pesach",
+   "title": "help getting my kitchen ready for pesach",
+   "details": "small apartment kitchen, need it done before bedikas chametz",
+   "category": "sukkah-building-holiday-help",
+   "listings": null,
+   "services": [
+    {
+     "name": "kashering"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "a090",
+   "set": 1,
+   "kind": "L",
+   "text": "my room needs a deep clean before inspection",
+   "title": "my room needs a deep clean before inspection",
+   "details": "inspection is monday",
+   "category": "other-service",
+   "listings": null,
+   "services": [
+    {
+     "name": "cleaning"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "a091",
+   "set": 1,
+   "kind": "P",
+   "text": "photographer for my sheva brachos",
+   "title": "photographer for my sheva brachos",
+   "details": "about 2 hours, thursday night",
+   "category": "other-service",
+   "listings": null,
+   "services": [
+    {
+     "name": "photography"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "a092",
+   "set": 1,
+   "kind": "L",
+   "text": "can someone look over my resume",
+   "title": "can someone look over my resume",
+   "details": "applying for summer internships",
+   "category": "other-service",
+   "listings": null,
+   "services": [
+    {
+     "name": "resume"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "a093",
+   "set": 1,
+   "kind": "L",
+   "text": "my bike has a flat tire",
+   "title": "my bike has a flat tire",
+   "details": "back tire, i dont have a pump or a patch kit",
+   "category": "other-service",
+   "listings": null,
+   "services": [
+    {
+     "name": "bike tune"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "a094",
+   "set": 1,
+   "kind": "L",
+   "text": "someone to do my laundry this week",
+   "title": "someone to do my laundry this week",
+   "details": "two loads, will pay",
+   "category": "gigs-jobs",
+   "listings": null,
+   "services": [
+    {
+     "name": "laundry"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "a095",
+   "set": 1,
+   "kind": "N",
+   "text": "bike lock",
+   "title": "bike lock",
+   "details": "a u lock preferably",
+   "category": "cars-bikes-parts",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "held"
+  },
+  {
+   "id": "a096",
+   "set": 1,
+   "kind": "N",
+   "text": "graphing calculator for the stats final",
+   "title": "graphing calculator for the stats final",
+   "details": "just need to borrow it for one day",
+   "category": "calculators-study-supplies",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "a097",
+   "set": 1,
+   "kind": "N",
+   "text": "replacement charger for my dell laptop",
+   "title": "replacement charger for my dell laptop",
+   "details": "the 65w one with the round tip",
+   "category": "chargers-cables-accessories",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "tune"
+  },
+  {
+   "id": "a098",
+   "set": 1,
+   "kind": "N",
+   "text": "screen protector for my iphone 14",
+   "title": "screen protector for my iphone 14",
+   "details": "the glass kind",
+   "category": "chargers-cables-accessories",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "tune"
+  },
+  {
+   "id": "a099",
+   "set": 1,
+   "kind": "N",
+   "text": "case for my airpods",
+   "title": "case for my airpods",
+   "details": "pros 2nd gen",
+   "category": "chargers-cables-accessories",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "tune"
+  },
+  {
+   "id": "a100",
+   "set": 1,
+   "kind": "N",
+   "text": "tutor for my statistics class",
+   "title": "tutor for my statistics class",
+   "details": "failing the homework, need help every week",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": null,
+   "near": "other-kind",
+   "half": "tune"
+  },
+  {
+   "id": "a101",
+   "set": 1,
+   "kind": "N",
+   "text": "orgo tutor",
+   "title": "orgo tutor",
+   "details": "orgo 2, before the final",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": null,
+   "near": "other-kind",
+   "half": "held"
+  },
+  {
+   "id": "a102",
+   "set": 1,
+   "kind": "N",
+   "text": "MCAT tutor",
+   "title": "MCAT tutor",
+   "details": "someone who scored well, mostly for the cars section",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": null,
+   "near": "other-kind",
+   "half": "held"
+  },
+  {
+   "id": "a103",
+   "set": 1,
+   "kind": "N",
+   "text": "13 inch laptop sleeve",
+   "title": "13 inch laptop sleeve",
+   "details": "padded if possible",
+   "category": "chargers-cables-accessories",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "held"
+  },
+  {
+   "id": "a104",
+   "set": 1,
+   "kind": "N",
+   "text": "stand for my monitor",
+   "title": "stand for my monitor",
+   "details": "the one it came with is too low",
+   "category": "monitors-tvs",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "held"
+  },
+  {
+   "id": "a105",
+   "set": 1,
+   "kind": "N",
+   "text": "tv wall mount",
+   "title": "tv wall mount",
+   "details": "for a 40 inch",
+   "category": "monitors-tvs",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "tune"
+  },
+  {
+   "id": "a106",
+   "set": 1,
+   "kind": "N",
+   "text": "bunk bed",
+   "title": "bunk bed",
+   "details": "to save space in our room",
+   "category": "furniture",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "a107",
+   "set": 1,
+   "kind": "N",
+   "text": "bag of coffee beans",
+   "title": "bag of coffee beans",
+   "details": "whole bean, any roast",
+   "category": "food-snacks",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "a108",
+   "set": 1,
+   "kind": "N",
+   "text": "tennis racket",
+   "title": "tennis racket",
+   "details": "beginner, any brand",
+   "category": "sports-fitness-gear",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "a109",
+   "set": 1,
+   "kind": "N",
+   "text": "basketball hoop for outside",
+   "title": "basketball hoop for outside",
+   "details": "for the driveway",
+   "category": "sports-fitness-gear",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "a110",
+   "set": 1,
+   "kind": "N",
+   "text": "tickets to a hockey game",
+   "title": "tickets to a hockey game",
+   "details": "rangers or islanders, 2 tickets",
+   "category": "event-sports-tickets",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "a111",
+   "set": 1,
+   "kind": "N",
+   "text": "tefillin",
+   "title": "tefillin",
+   "details": "rashi, mine are being checked so borrowing is fine too",
+   "category": "judaica",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "a112",
+   "set": 1,
+   "kind": "N",
+   "text": "menorah for chanukah",
+   "title": "menorah for chanukah",
+   "details": "oil or candles",
+   "category": "judaica",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "a113",
+   "set": 1,
+   "kind": "N",
+   "text": "snow shovel",
+   "title": "snow shovel",
+   "details": "to dig my car out",
+   "category": "bedding-household-goods",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "a114",
+   "set": 1,
+   "kind": "N",
+   "text": "phone mount for my car",
+   "title": "phone mount for my car",
+   "details": "the kind that clips on the vent",
+   "category": "cars-bikes-parts",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "held"
+  },
+  {
+   "id": "a115",
+   "set": 1,
+   "kind": "N",
+   "text": "printer ink cartridges",
+   "title": "printer ink cartridges",
+   "details": "for an hp deskjet",
+   "category": "other",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "a116",
+   "set": 1,
+   "kind": "N",
+   "text": "seat cushion for my desk chair",
+   "title": "seat cushion for my desk chair",
+   "details": "the chair is too hard",
+   "category": "furniture",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "held"
+  },
+  {
+   "id": "a117",
+   "set": 1,
+   "kind": "N",
+   "text": "lab coat for chem lab",
+   "title": "lab coat for chem lab",
+   "details": "size M",
+   "category": "calculators-study-supplies",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "a118",
+   "set": 1,
+   "kind": "N",
+   "text": "swim goggles",
+   "title": "swim goggles",
+   "details": "for the campus pool",
+   "category": "sports-fitness-gear",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "a119",
+   "set": 1,
+   "kind": "N",
+   "text": "running shorts",
+   "title": "running shorts",
+   "details": "size M",
+   "category": "shirts-sweaters-pants",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "a120",
+   "set": 1,
+   "kind": "N",
+   "text": "electric kettle for tea",
+   "title": "electric kettle for tea",
+   "details": "for my room",
+   "category": "appliances",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "a121",
+   "set": 1,
+   "kind": "N",
+   "text": "ironing board",
+   "title": "ironing board",
+   "details": "full size or tabletop",
+   "category": "bedding-household-goods",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "a122",
+   "set": 1,
+   "kind": "N",
+   "text": "physics tutor",
+   "title": "physics tutor",
+   "details": "physics 1, before the final",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": null,
+   "near": "other-kind",
+   "half": "tune"
+  },
+  {
+   "id": "a123",
+   "set": 1,
+   "kind": "N",
+   "text": "drumsticks",
+   "title": "drumsticks",
+   "details": "5a, lost mine",
+   "category": "instruments-art",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "tune"
+  },
+  {
+   "id": "a124",
+   "set": 1,
+   "kind": "N",
+   "text": "piano sheet music",
+   "title": "piano sheet music",
+   "details": "beginner to intermediate",
+   "category": "instruments-art",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "tune"
+  },
+  {
+   "id": "a125",
+   "set": 1,
+   "kind": "N",
+   "text": "hair dryer",
+   "title": "hair dryer",
+   "details": "any kind",
+   "category": "personal-care-fragrance",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "a126",
+   "set": 1,
+   "kind": "N",
+   "text": "someone to walk my dog",
+   "title": "someone to walk my dog",
+   "details": "mornings this week while im away",
+   "category": "gigs-jobs",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "a127",
+   "set": 1,
+   "kind": "N",
+   "text": "parking spot near campus",
+   "title": "parking spot near campus",
+   "details": "monthly, will pay",
+   "category": "other",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "a128",
+   "set": 1,
+   "kind": "N",
+   "text": "tripod for my camera",
+   "title": "tripod for my camera",
+   "details": "for a dslr",
+   "category": "gaming-cameras-other-electronics",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "tune"
+  },
+  {
+   "id": "a129",
+   "set": 1,
+   "kind": "N",
+   "text": "bike helmet",
+   "title": "bike helmet",
+   "details": "adult size",
+   "category": "cars-bikes-parts",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "held"
+  },
+  {
+   "id": "a130",
+   "set": 1,
+   "kind": "N",
+   "text": "ps5",
+   "title": "ps5",
+   "details": "disc or digital",
+   "category": "gaming-cameras-other-electronics",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "a131",
+   "set": 1,
+   "kind": "N",
+   "text": "nintendo switch",
+   "title": "nintendo switch",
+   "details": "with a couple games if you have",
+   "category": "gaming-cameras-other-electronics",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "a132",
+   "set": 1,
+   "kind": "N",
+   "text": "baby car seat",
+   "title": "baby car seat",
+   "details": "for my nephew, infant size",
+   "category": "other",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "b001",
+   "set": 2,
+   "kind": "P",
+   "text": "bio book for premed",
+   "title": "bio book for premed",
+   "details": "bio 101, need it before the semester starts",
+   "category": "textbooks",
+   "listings": [
+    {
+     "title": "\\bbiology|cell bio",
+     "not": "MCAT"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b002",
+   "set": 2,
+   "kind": "L",
+   "text": "physics textbook",
+   "title": "physics textbook",
+   "details": "physics 1, the algebra based one",
+   "category": "textbooks",
+   "listings": [
+    {
+     "title": "physics"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b003",
+   "set": 2,
+   "kind": "P",
+   "text": "anyone have the finite math book",
+   "title": "anyone have the finite math book",
+   "details": "prof uses the 11th edition i think",
+   "category": "textbooks",
+   "listings": [
+    {
+     "title": "finite math"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b004",
+   "set": 2,
+   "kind": "P",
+   "text": "need the book for western lit",
+   "title": "need the book for western lit",
+   "details": "the anthology, any condition",
+   "category": "textbooks",
+   "listings": [
+    {
+     "title": "western lit"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b005",
+   "set": 2,
+   "kind": "P",
+   "text": "precalc book",
+   "title": "precalc book",
+   "details": "taking it over the summer",
+   "category": "textbooks",
+   "listings": [
+    {
+     "title": "precalculus"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b006",
+   "set": 2,
+   "kind": "P",
+   "text": "marketing 101 book",
+   "title": "marketing 101 book",
+   "details": "any edition, just need the chapters",
+   "category": "textbooks",
+   "listings": [
+    {
+     "title": "marketing"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b007",
+   "set": 2,
+   "kind": "P",
+   "text": "DAT study books",
+   "title": "DAT study books",
+   "details": "dental school prep, taking the test this summer",
+   "category": "textbooks",
+   "listings": [
+    {
+     "title": "dental admission"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b008",
+   "set": 2,
+   "kind": "P",
+   "text": "book to learn java or any programming",
+   "title": "book to learn java or any programming",
+   "details": "total beginner, want to teach myself over break",
+   "category": "other-books",
+   "listings": [
+    {
+     "title": "programming|software textbook"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b009",
+   "set": 2,
+   "kind": "P",
+   "text": "nursing school exam prep",
+   "title": "nursing school exam prep",
+   "details": "the nclex is in june",
+   "category": "textbooks",
+   "listings": [
+    {
+     "title": "nursing exam"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b010",
+   "set": 2,
+   "kind": "L",
+   "text": "astronomy 101 textbook",
+   "title": "astronomy 101 textbook",
+   "details": "its for a core requirement",
+   "category": "textbooks",
+   "listings": [
+    {
+     "title": "astronomy"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b011",
+   "set": 2,
+   "kind": "P",
+   "text": "anatomy book",
+   "title": "anatomy book",
+   "details": "a&p 1 with the lab",
+   "category": "textbooks",
+   "listings": [
+    {
+     "title": "anatomy|physiology"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b012",
+   "set": 2,
+   "kind": "P",
+   "text": "econ textbook for macro",
+   "title": "econ textbook for macro",
+   "details": "intro macro, whatever edition you have",
+   "category": "textbooks",
+   "listings": [
+    {
+     "title": "economics"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b013",
+   "set": 2,
+   "kind": "P",
+   "text": "english comp book",
+   "title": "english comp book",
+   "details": "comp 2, the reader they make everyone buy",
+   "category": "textbooks",
+   "listings": [
+    {
+     "title": "comp 2|composition essay|college writing|writing style"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b014",
+   "set": 2,
+   "kind": "T",
+   "text": "acounting textbok",
+   "title": "acounting textbok",
+   "details": "intro accounting",
+   "category": "textbooks",
+   "listings": [
+    {
+     "title": "accounting"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b015",
+   "set": 2,
+   "kind": "T",
+   "text": "pyschology book",
+   "title": "pyschology book",
+   "details": "for psych 101",
+   "category": "textbooks",
+   "listings": [
+    {
+     "title": "psychology"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b016",
+   "set": 2,
+   "kind": "P",
+   "text": "goggles for gen chem lab",
+   "title": "goggles for gen chem lab",
+   "details": "they wont let me in without them",
+   "category": "calculators-study-supplies",
+   "listings": [
+    {
+     "title": "lab safety glasses"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b017",
+   "set": 2,
+   "kind": "N",
+   "text": "calc 2 textbook",
+   "title": "calc 2 textbook",
+   "details": "stewart, 8th or 9th edition",
+   "category": "textbooks",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b018",
+   "set": 2,
+   "kind": "N",
+   "text": "history textbook",
+   "title": "history textbook",
+   "details": "us history 2, whatever the dept uses",
+   "category": "textbooks",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b019",
+   "set": 2,
+   "kind": "N",
+   "text": "lsat prep books",
+   "title": "lsat prep books",
+   "details": "taking it in october",
+   "category": "textbooks",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b020",
+   "set": 2,
+   "kind": "N",
+   "text": "ti 84",
+   "title": "ti 84",
+   "details": "for calc, can give it back after finals",
+   "category": "calculators-study-supplies",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "b021",
+   "set": 2,
+   "kind": "N",
+   "text": "highlighters and index cards",
+   "title": "highlighters and index cards",
+   "details": "for studying, a bunch of each",
+   "category": "calculators-study-supplies",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b022",
+   "set": 2,
+   "kind": "L",
+   "text": "seforim",
+   "title": "seforim",
+   "details": "starting a small library in my room, anything helps",
+   "category": "seforim",
+   "listings": [
+    {
+     "title": "sefer|seforim"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b023",
+   "set": 2,
+   "kind": "P",
+   "text": "chumash with rashi",
+   "title": "chumash with rashi",
+   "details": "for shnayim mikra, hebrew is fine",
+   "category": "seforim",
+   "listings": [
+    {
+     "title": "chumash"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b024",
+   "set": 2,
+   "kind": "P",
+   "text": "rambam set",
+   "title": "rambam set",
+   "details": "full set if possible, used is fine",
+   "category": "seforim",
+   "listings": [
+    {
+     "title": "mishneh torah"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b025",
+   "set": 2,
+   "kind": "P",
+   "text": "shas",
+   "title": "shas",
+   "details": "full set, new or used, for the beis medrash",
+   "category": "seforim",
+   "listings": [
+    {
+     "title": "talmud (sets|volumes)|set of talmud|gemara set"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b026",
+   "set": 2,
+   "kind": "P",
+   "text": "gemara kiddushin",
+   "title": "gemara kiddushin",
+   "details": "we start it next zman",
+   "category": "seforim",
+   "listings": [
+    {
+     "title": "kiddushin|set of talmud|talmud sets"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b027",
+   "set": 2,
+   "kind": "L",
+   "text": "mezuzah case",
+   "title": "mezuzah case",
+   "details": "for my bedroom door, nothing fancy",
+   "category": "judaica",
+   "listings": [
+    {
+     "title": "mezuzah case"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b028",
+   "set": 2,
+   "kind": "L",
+   "text": "black hat",
+   "title": "black hat",
+   "details": "size 7 1/4, for shabbos",
+   "category": "suits-shabbos-wear",
+   "listings": [
+    {
+     "title": "black hat"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b029",
+   "set": 2,
+   "kind": "P",
+   "text": "book on shmiras halashon",
+   "title": "book on shmiras halashon",
+   "details": "english, to learn a little every day",
+   "category": "seforim",
+   "listings": [
+    {
+     "title": "proper speech"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b030",
+   "set": 2,
+   "kind": "P",
+   "text": "english gemara",
+   "title": "english gemara",
+   "details": "any masechta, i learn better with the translation",
+   "category": "seforim",
+   "listings": [
+    {
+     "title": "gemara|talmud",
+     "not": "commentary|study guide|booklets"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b031",
+   "set": 2,
+   "kind": "P",
+   "text": "machshava seforim",
+   "title": "machshava seforim",
+   "details": "english is fine, for shabbos afternoon reading",
+   "category": "seforim",
+   "listings": [
+    {
+     "title": "jewish-thought"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b032",
+   "set": 2,
+   "kind": "P",
+   "text": "biography of a gadol",
+   "title": "biography of a gadol",
+   "details": "something inspiring to read",
+   "category": "seforim",
+   "listings": [
+    {
+     "title": "biography"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b033",
+   "set": 2,
+   "kind": "N",
+   "text": "mezuzah klaf",
+   "title": "mezuzah klaf",
+   "details": "kosher one for my new apartment door",
+   "category": "judaica",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "held"
+  },
+  {
+   "id": "b034",
+   "set": 2,
+   "kind": "N",
+   "text": "tzitzis size L",
+   "title": "tzitzis size L",
+   "details": "wool, ashkenaz",
+   "category": "judaica",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b035",
+   "set": 2,
+   "kind": "N",
+   "text": "kiddush cup",
+   "title": "kiddush cup",
+   "details": "silver or anything nice for friday night",
+   "category": "judaica",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b036",
+   "set": 2,
+   "kind": "N",
+   "text": "lulav and esrog",
+   "title": "lulav and esrog",
+   "details": "a decent set, not too pricey",
+   "category": "judaica",
+   "listings": null,
+   "services": null,
+   "near": "other-kind",
+   "half": "tune"
+  },
+  {
+   "id": "b037",
+   "set": 2,
+   "kind": "N",
+   "text": "shabbos candlesticks",
+   "title": "shabbos candlesticks",
+   "details": "small ones for the dorm",
+   "category": "judaica",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "b038",
+   "set": 2,
+   "kind": "N",
+   "text": "siddur",
+   "title": "siddur",
+   "details": "pocket size, ashkenaz",
+   "category": "seforim",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b039",
+   "set": 2,
+   "kind": "N",
+   "text": "pop up sukkah",
+   "title": "pop up sukkah",
+   "details": "for 2 people, easy to carry",
+   "category": "judaica",
+   "listings": null,
+   "services": null,
+   "near": "other-kind",
+   "half": "tune"
+  },
+  {
+   "id": "b040",
+   "set": 2,
+   "kind": "N",
+   "text": "challah cover",
+   "title": "challah cover",
+   "details": "for our shabbos table",
+   "category": "judaica",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b041",
+   "set": 2,
+   "kind": "L",
+   "text": "usb c cable",
+   "title": "usb c cable",
+   "details": "a long one for my bed",
+   "category": "chargers-cables-accessories",
+   "listings": [
+    {
+     "title": "usb-c charging cables"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b042",
+   "set": 2,
+   "kind": "P",
+   "text": "wireless charger for my phone and watch",
+   "title": "wireless charger for my phone and watch",
+   "details": "one that does both, for my nightstand",
+   "category": "chargers-cables-accessories",
+   "listings": [
+    {
+     "title": "3-in-1"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b043",
+   "set": 2,
+   "kind": "P",
+   "text": "adapter to plug in my wired headphones",
+   "title": "adapter to plug in my wired headphones",
+   "details": "my phone has no headphone jack",
+   "category": "chargers-cables-accessories",
+   "listings": [
+    {
+     "title": "headphone adapter"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b044",
+   "set": 2,
+   "kind": "L",
+   "text": "rechargeable AA batteries",
+   "title": "rechargeable AA batteries",
+   "details": "for my xbox controller",
+   "category": "electronics",
+   "listings": [
+    {
+     "title": "rechargeable batteries"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b045",
+   "set": 2,
+   "kind": "P",
+   "text": "something to prop up my phone on my desk",
+   "title": "something to prop up my phone on my desk",
+   "details": "for watching shiurim while i eat",
+   "category": "chargers-cables-accessories",
+   "listings": [
+    {
+     "title": "desk phone holder"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b046",
+   "set": 2,
+   "kind": "L",
+   "text": "stylus for my tablet",
+   "title": "stylus for my tablet",
+   "details": "for writing notes",
+   "category": "tablets",
+   "listings": [
+    {
+     "title": "tablet stylus"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b047",
+   "set": 2,
+   "kind": "P",
+   "text": "mouse for my laptop",
+   "title": "mouse for my laptop",
+   "details": "wireless, the trackpad is killing me",
+   "category": "computer-parts-keyboards-mice",
+   "listings": [
+    {
+     "title": "\\bmice\\b"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b048",
+   "set": 2,
+   "kind": "L",
+   "text": "mechanical keyboard",
+   "title": "mechanical keyboard",
+   "details": "any switches",
+   "category": "computer-parts-keyboards-mice",
+   "listings": [
+    {
+     "title": "mechanical keyboard|RGB keyboard"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b049",
+   "set": 2,
+   "kind": "P",
+   "text": "keyboard for my desktop",
+   "title": "keyboard for my desktop",
+   "details": "wired or wireless, just needs to type",
+   "category": "computer-parts-keyboards-mice",
+   "listings": [
+    {
+     "title": "keyboard",
+     "category": "computer-parts-keyboards-mice"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b050",
+   "set": 2,
+   "kind": "P",
+   "text": "more ram for my pc",
+   "title": "more ram for my pc",
+   "details": "ddr4, 16 or 32 gigs",
+   "category": "computer-parts-keyboards-mice",
+   "listings": [
+    {
+     "title": "\\bRAM\\b"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b051",
+   "set": 2,
+   "kind": "L",
+   "text": "pc power supply",
+   "title": "pc power supply",
+   "details": "at least 750 watts",
+   "category": "computer-parts-keyboards-mice",
+   "listings": [
+    {
+     "title": "power supply"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b052",
+   "set": 2,
+   "kind": "P",
+   "text": "cheap chromebook",
+   "title": "cheap chromebook",
+   "details": "just for google docs and email",
+   "category": "laptops-desktops",
+   "listings": [
+    {
+     "title": "chromebook|entry laptop"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b053",
+   "set": 2,
+   "kind": "P",
+   "text": "desktop computer",
+   "title": "desktop computer",
+   "details": "for my room, i have a screen already",
+   "category": "laptops-desktops",
+   "listings": [
+    {
+     "title": "all-in-one desktop|imac"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b054",
+   "set": 2,
+   "kind": "P",
+   "text": "laptop that folds into a tablet",
+   "title": "laptop that folds into a tablet",
+   "details": "touchscreen, for drawing diagrams",
+   "category": "laptops-desktops",
+   "listings": [
+    {
+     "title": "2-in-1"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b055",
+   "set": 2,
+   "kind": "L",
+   "text": "tv for the apartment living room",
+   "title": "tv for the apartment living room",
+   "details": "40 inches or bigger",
+   "category": "monitors-tvs",
+   "listings": [
+    {
+     "title": "\\bTV\\b"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b056",
+   "set": 2,
+   "kind": "P",
+   "text": "big screen to watch the game with the guys",
+   "title": "big screen to watch the game with the guys",
+   "details": "for our apartment, sunday football",
+   "category": "monitors-tvs",
+   "listings": [
+    {
+     "title": "\\bTV\\b"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b057",
+   "set": 2,
+   "kind": "L",
+   "text": "android phone",
+   "title": "android phone",
+   "details": "unlocked, any brand",
+   "category": "phones",
+   "listings": [
+    {
+     "title": "android",
+     "category": "phones"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b058",
+   "set": 2,
+   "kind": "P",
+   "text": "charger for my apple watch",
+   "title": "charger for my apple watch",
+   "details": "left mine at home",
+   "category": "chargers-cables-accessories",
+   "listings": [
+    {
+     "title": "3-in-1"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b059",
+   "set": 2,
+   "kind": "L",
+   "text": "smartwatch band",
+   "title": "smartwatch band",
+   "details": "the regular size",
+   "category": "smartwatches-wearables",
+   "listings": [
+    {
+     "title": "smartwatch bands?$"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b060",
+   "set": 2,
+   "kind": "P",
+   "text": "apple watch",
+   "title": "apple watch",
+   "details": "any series that still gets updates",
+   "category": "smartwatches-wearables",
+   "listings": [
+    {
+     "title": "smartwatch",
+     "category": "smartwatches-wearables"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b061",
+   "set": 2,
+   "kind": "P",
+   "text": "camera for my photography class",
+   "title": "camera for my photography class",
+   "details": "one with manual settings",
+   "category": "gaming-cameras-other-electronics",
+   "listings": [
+    {
+     "title": "DSLR"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b062",
+   "set": 2,
+   "kind": "T",
+   "text": "dash cam",
+   "title": "dash cam",
+   "details": "front one is enough",
+   "category": "cars-bikes-parts",
+   "listings": [
+    {
+     "title": "dashcam"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b063",
+   "set": 2,
+   "kind": "L",
+   "text": "ps4 games",
+   "title": "ps4 games",
+   "details": "sports games mostly",
+   "category": "gaming-cameras-other-electronics",
+   "listings": [
+    {
+     "title": "ps4"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b064",
+   "set": 2,
+   "kind": "L",
+   "text": "bluetooth speaker",
+   "title": "bluetooth speaker",
+   "details": "small, for my room",
+   "category": "headphones-speakers",
+   "listings": [
+    {
+     "title": "bluetooth speakers|portable speaker"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b065",
+   "set": 2,
+   "kind": "P",
+   "text": "alexa",
+   "title": "alexa",
+   "details": "or any of those smart speaker things",
+   "category": "electronics",
+   "listings": [
+    {
+     "title": "smart speaker"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b066",
+   "set": 2,
+   "kind": "P",
+   "text": "big speakers for a kumzitz",
+   "title": "big speakers for a kumzitz",
+   "details": "outdoors, like 50 people",
+   "category": "headphones-speakers",
+   "listings": [
+    {
+     "title": "PA speakers|portable speaker"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b067",
+   "set": 2,
+   "kind": "L",
+   "text": "tablet for my little brother",
+   "title": "tablet for my little brother",
+   "details": "for games and videos, nothing expensive",
+   "category": "tablets",
+   "listings": [
+    {
+     "title": "tablet",
+     "category": "tablets"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b068",
+   "set": 2,
+   "kind": "L",
+   "text": "phone charger",
+   "title": "phone charger",
+   "details": "long cable, lightning or usb c",
+   "category": "chargers-cables-accessories",
+   "listings": [
+    {
+     "title": "phone chargers|3-in-1|portable charger"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b069",
+   "set": 2,
+   "kind": "P",
+   "text": "airtag",
+   "title": "airtag",
+   "details": "or anything to find my keys",
+   "category": "electronics",
+   "listings": [
+    {
+     "title": "tracker card"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b070",
+   "set": 2,
+   "kind": "L",
+   "text": "smart glasses",
+   "title": "smart glasses",
+   "details": "the ones with a camera",
+   "category": "smartwatches-wearables",
+   "listings": [
+    {
+     "title": "smart glasses"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b071",
+   "set": 2,
+   "kind": "L",
+   "text": "4k monitor",
+   "title": "4k monitor",
+   "details": "27 inch if possible",
+   "category": "monitors-tvs",
+   "listings": [
+    {
+     "title": "4K monitor"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b072",
+   "set": 2,
+   "kind": "T",
+   "text": "labtop",
+   "title": "labtop",
+   "details": "cheap one for writing papers",
+   "category": "laptops-desktops",
+   "listings": [
+    {
+     "title": "laptop|chromebook|macbook",
+     "category": "laptops-desktops"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b073",
+   "set": 2,
+   "kind": "T",
+   "text": "wireles head phones",
+   "title": "wireles head phones",
+   "details": "over the ear ones",
+   "category": "headphones-speakers",
+   "listings": [
+    {
+     "title": "wireless headphones|over-ear headphones|noise-cancelling headphones"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b074",
+   "set": 2,
+   "kind": "T",
+   "text": "iphone chargr",
+   "title": "iphone chargr",
+   "details": "the fast charging kind",
+   "category": "chargers-cables-accessories",
+   "listings": [
+    {
+     "title": "phone chargers|3-in-1|portable charger"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b075",
+   "set": 2,
+   "kind": "L",
+   "text": "imac",
+   "title": "imac",
+   "details": "for video editing",
+   "category": "laptops-desktops",
+   "listings": [
+    {
+     "title": "imac"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b076",
+   "set": 2,
+   "kind": "N",
+   "text": "macbook charger",
+   "title": "macbook charger",
+   "details": "usb c, 67 watt",
+   "category": "chargers-cables-accessories",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "tune"
+  },
+  {
+   "id": "b077",
+   "set": 2,
+   "kind": "N",
+   "text": "hdmi cable",
+   "title": "hdmi cable",
+   "details": "6 feet or longer",
+   "category": "chargers-cables-accessories",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "tune"
+  },
+  {
+   "id": "b078",
+   "set": 2,
+   "kind": "N",
+   "text": "webcam",
+   "title": "webcam",
+   "details": "for zoom interviews",
+   "category": "gaming-cameras-other-electronics",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b079",
+   "set": 2,
+   "kind": "N",
+   "text": "external hard drive",
+   "title": "external hard drive",
+   "details": "1tb, to back up my laptop",
+   "category": "computer-parts-keyboards-mice",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b080",
+   "set": 2,
+   "kind": "N",
+   "text": "mouse pad",
+   "title": "mouse pad",
+   "details": "a big one",
+   "category": "computer-parts-keyboards-mice",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "tune"
+  },
+  {
+   "id": "b081",
+   "set": 2,
+   "kind": "N",
+   "text": "airpods pro ear tips",
+   "title": "airpods pro ear tips",
+   "details": "medium size, lost one",
+   "category": "headphones-speakers",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "tune"
+  },
+  {
+   "id": "b082",
+   "set": 2,
+   "kind": "N",
+   "text": "gopro",
+   "title": "gopro",
+   "details": "for a ski trip",
+   "category": "gaming-cameras-other-electronics",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b083",
+   "set": 2,
+   "kind": "N",
+   "text": "vr headset",
+   "title": "vr headset",
+   "details": "to try it out, any brand",
+   "category": "gaming-cameras-other-electronics",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b084",
+   "set": 2,
+   "kind": "N",
+   "text": "second xbox controller",
+   "title": "second xbox controller",
+   "details": "so my roommate can play too",
+   "category": "gaming-cameras-other-electronics",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "held"
+  },
+  {
+   "id": "b085",
+   "set": 2,
+   "kind": "N",
+   "text": "projector for movie night",
+   "title": "projector for movie night",
+   "details": "with hdmi",
+   "category": "monitors-tvs",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b086",
+   "set": 2,
+   "kind": "N",
+   "text": "roku or fire stick",
+   "title": "roku or fire stick",
+   "details": "our tv isnt smart",
+   "category": "monitors-tvs",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "tune"
+  },
+  {
+   "id": "b087",
+   "set": 2,
+   "kind": "N",
+   "text": "kindle",
+   "title": "kindle",
+   "details": "the basic one is fine",
+   "category": "tablets",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b088",
+   "set": 2,
+   "kind": "N",
+   "text": "microphone for recording shiurim",
+   "title": "microphone for recording shiurim",
+   "details": "usb, plugs into a laptop",
+   "category": "electronics",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b089",
+   "set": 2,
+   "kind": "N",
+   "text": "power strip",
+   "title": "power strip",
+   "details": "with a long cord and usb ports",
+   "category": "electronics",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b090",
+   "set": 2,
+   "kind": "N",
+   "text": "laptop stand",
+   "title": "laptop stand",
+   "details": "to raise the screen to eye level",
+   "category": "computer-parts-keyboards-mice",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "held"
+  },
+  {
+   "id": "b091",
+   "set": 2,
+   "kind": "L",
+   "text": "hoodie size L",
+   "title": "hoodie size L",
+   "details": "plain or college, whatever",
+   "category": "shirts-sweaters-pants",
+   "listings": [
+    {
+     "title": "hoodie, new|hoodie, size L"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b092",
+   "set": 2,
+   "kind": "P",
+   "text": "sweatpants",
+   "title": "sweatpants",
+   "details": "size M, for lounging",
+   "category": "shirts-sweaters-pants",
+   "listings": [
+    {
+     "title": "sweatpants|athletic pants|athletic-brand pants|workout pants"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b093",
+   "set": 2,
+   "kind": "L",
+   "text": "dress pants for shabbos",
+   "title": "dress pants for shabbos",
+   "details": "32 waist, black or navy",
+   "category": "suits-shabbos-wear",
+   "listings": [
+    {
+     "title": "dress pants|suit pants"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b094",
+   "set": 2,
+   "kind": "L",
+   "text": "belt",
+   "title": "belt",
+   "details": "brown or black, size 34",
+   "category": "hats-bags-watches-accessories",
+   "listings": [
+    {
+     "title": "\\bbelts?\\b"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b095",
+   "set": 2,
+   "kind": "L",
+   "text": "sunglasses",
+   "title": "sunglasses",
+   "details": "for driving",
+   "category": "hats-bags-watches-accessories",
+   "listings": [
+    {
+     "title": "sunglasses"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b096",
+   "set": 2,
+   "kind": "T",
+   "text": "cufflinks",
+   "title": "cufflinks",
+   "details": "for a french cuff shirt, simple ones",
+   "category": "suits-shabbos-wear",
+   "listings": [
+    {
+     "title": "cuff links"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b097",
+   "set": 2,
+   "kind": "P",
+   "text": "yankees hat",
+   "title": "yankees hat",
+   "details": "fitted or adjustable",
+   "category": "hats-bags-watches-accessories",
+   "listings": [
+    {
+     "title": "team caps"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b098",
+   "set": 2,
+   "kind": "P",
+   "text": "gloves for the cold",
+   "title": "gloves for the cold",
+   "details": "its freezing walking to class",
+   "category": "coats-jackets",
+   "listings": [
+    {
+     "title": "gloves"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b099",
+   "set": 2,
+   "kind": "L",
+   "text": "sweater",
+   "title": "sweater",
+   "details": "size M, for shabbos",
+   "category": "shirts-sweaters-pants",
+   "listings": [
+    {
+     "title": "sweater|quarter-zip|pullover|cardigan"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b100",
+   "set": 2,
+   "kind": "P",
+   "text": "something nice to wear to a chasuna",
+   "title": "something nice to wear to a chasuna",
+   "details": "im a 38 regular",
+   "category": "suits-shabbos-wear",
+   "listings": [
+    {
+     "title": "\\bsuit\\b|blazer|sport coat|suit-style",
+     "not": "track suit"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b101",
+   "set": 2,
+   "kind": "L",
+   "text": "dress shoes",
+   "title": "dress shoes",
+   "details": "black, for shabbos and interviews",
+   "category": "shoes-sneakers",
+   "listings": [
+    {
+     "title": "dress shoes|designer shoes|dress sneakers"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b102",
+   "set": 2,
+   "kind": "P",
+   "text": "nba jersey",
+   "title": "nba jersey",
+   "details": "any team, size L",
+   "category": "shirts-sweaters-pants",
+   "listings": [
+    {
+     "title": "basketball jersey"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b103",
+   "set": 2,
+   "kind": "L",
+   "text": "polo shirts",
+   "title": "polo shirts",
+   "details": "size M",
+   "category": "shirts-sweaters-pants",
+   "listings": [
+    {
+     "title": "polo"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b104",
+   "set": 2,
+   "kind": "L",
+   "text": "socks",
+   "title": "socks",
+   "details": "black dress socks or athletic",
+   "category": "clothing-shoes-accessories",
+   "listings": [
+    {
+     "title": "socks"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b105",
+   "set": 2,
+   "kind": "L",
+   "text": "light jacket for spring",
+   "title": "light jacket for spring",
+   "details": "size M",
+   "category": "coats-jackets",
+   "listings": [
+    {
+     "title": "light jacket|lightweight jacket|windbreaker"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b106",
+   "set": 2,
+   "kind": "P",
+   "text": "pen for a graduation gift",
+   "title": "pen for a graduation gift",
+   "details": "something that looks expensive",
+   "category": "other",
+   "listings": [
+    {
+     "title": "\\bpen\\b",
+     "not": "tablet"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b107",
+   "set": 2,
+   "kind": "P",
+   "text": "shabbos suit size 40",
+   "title": "shabbos suit size 40",
+   "details": "dark, regular fit",
+   "category": "suits-shabbos-wear",
+   "listings": [
+    {
+     "title": "^suit$|size 40|40R"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b108",
+   "set": 2,
+   "kind": "T",
+   "text": "sneekers sz 9",
+   "title": "sneekers sz 9",
+   "details": "any brand, for everyday",
+   "category": "shoes-sneakers",
+   "listings": [
+    {
+     "title": "^sneakers size 9$"
+    },
+    {
+     "title": "^(high-top sneakers|basketball sneakers)$"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b109",
+   "set": 2,
+   "kind": "N",
+   "text": "yarmulkes",
+   "title": "yarmulkes",
+   "details": "black velvet or knit",
+   "category": "clothing-shoes-accessories",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "b110",
+   "set": 2,
+   "kind": "N",
+   "text": "umbrella",
+   "title": "umbrella",
+   "details": "a sturdy one",
+   "category": "hats-bags-watches-accessories",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "b111",
+   "set": 2,
+   "kind": "N",
+   "text": "scarf",
+   "title": "scarf",
+   "details": "wool, dark colors",
+   "category": "coats-jackets",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b112",
+   "set": 2,
+   "kind": "N",
+   "text": "soccer cleats",
+   "title": "soccer cleats",
+   "details": "size 10",
+   "category": "shoes-sneakers",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b113",
+   "set": 2,
+   "kind": "N",
+   "text": "suitcase",
+   "title": "suitcase",
+   "details": "big one for flying home",
+   "category": "hats-bags-watches-accessories",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b114",
+   "set": 2,
+   "kind": "N",
+   "text": "wallet",
+   "title": "wallet",
+   "details": "slim, leather",
+   "category": "hats-bags-watches-accessories",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b115",
+   "set": 2,
+   "kind": "N",
+   "text": "tie clip",
+   "title": "tie clip",
+   "details": "silver",
+   "category": "suits-shabbos-wear",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "held"
+  },
+  {
+   "id": "b116",
+   "set": 2,
+   "kind": "L",
+   "text": "couch",
+   "title": "couch",
+   "details": "for our apartment, have a van to pick up",
+   "category": "furniture",
+   "listings": [
+    {
+     "title": "couch|sofa|futon|sectional|loveseat",
+     "not": "sofa chairs"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b117",
+   "set": 2,
+   "kind": "L",
+   "text": "futon",
+   "title": "futon",
+   "details": "so friends can sleep over",
+   "category": "furniture",
+   "listings": [
+    {
+     "title": "futon|turns into a bed"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b118",
+   "set": 2,
+   "kind": "P",
+   "text": "bookshelf for my seforim",
+   "title": "bookshelf for my seforim",
+   "details": "tall one, running out of space",
+   "category": "furniture",
+   "listings": [
+    {
+     "title": "bookcase"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b119",
+   "set": 2,
+   "kind": "L",
+   "text": "nightstand",
+   "title": "nightstand",
+   "details": "small, for next to my bed",
+   "category": "furniture",
+   "listings": [
+    {
+     "title": "nightstand"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b120",
+   "set": 2,
+   "kind": "L",
+   "text": "dining chairs",
+   "title": "dining chairs",
+   "details": "4 at least, matching",
+   "category": "furniture",
+   "listings": [
+    {
+     "title": "dining chairs"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b121",
+   "set": 2,
+   "kind": "P",
+   "text": "stools for our kitchen counter",
+   "title": "stools for our kitchen counter",
+   "details": "2 or 3",
+   "category": "furniture",
+   "listings": [
+    {
+     "title": "barstools"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b122",
+   "set": 2,
+   "kind": "L",
+   "text": "coffee table",
+   "title": "coffee table",
+   "details": "for the living room",
+   "category": "furniture",
+   "listings": [
+    {
+     "title": "coffee table"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b123",
+   "set": 2,
+   "kind": "L",
+   "text": "bed frame, full size",
+   "title": "bed frame, full size",
+   "details": "metal or wood",
+   "category": "furniture",
+   "listings": [
+    {
+     "title": "mattress and frame"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b124",
+   "set": 2,
+   "kind": "L",
+   "text": "shoe rack",
+   "title": "shoe rack",
+   "details": "for the closet",
+   "category": "bedding-household-goods",
+   "listings": [
+    {
+     "title": "shoe rack"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b125",
+   "set": 2,
+   "kind": "P",
+   "text": "rug for my room",
+   "title": "rug for my room",
+   "details": "5x7 or so",
+   "category": "bedding-household-goods",
+   "listings": [
+    {
+     "title": "\\brug\\b"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b126",
+   "set": 2,
+   "kind": "L",
+   "text": "toaster",
+   "title": "toaster",
+   "details": "or a toaster oven",
+   "category": "appliances",
+   "listings": [
+    {
+     "title": "toaster"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b127",
+   "set": 2,
+   "kind": "P",
+   "text": "waffle maker",
+   "title": "waffle maker",
+   "details": "for sunday mornings",
+   "category": "appliances",
+   "listings": [
+    {
+     "title": "waffle"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b128",
+   "set": 2,
+   "kind": "L",
+   "text": "panini press",
+   "title": "panini press",
+   "details": "for grilled cheese",
+   "category": "appliances",
+   "listings": [
+    {
+     "title": "panini"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b129",
+   "set": 2,
+   "kind": "P",
+   "text": "keurig",
+   "title": "keurig",
+   "details": "the small one",
+   "category": "appliances",
+   "listings": [
+    {
+     "title": "single-serve coffee maker|capsule coffee machine"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b130",
+   "set": 2,
+   "kind": "P",
+   "text": "k cups",
+   "title": "k cups",
+   "details": "any flavor, dark roast if you have",
+   "category": "food-snacks",
+   "listings": [
+    {
+     "title": "coffee pods|50 pods"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b131",
+   "set": 2,
+   "kind": "L",
+   "text": "ice machine",
+   "title": "ice machine",
+   "details": "for parties",
+   "category": "appliances",
+   "listings": [
+    {
+     "title": "ice maker"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b132",
+   "set": 2,
+   "kind": "P",
+   "text": "washing machine",
+   "title": "washing machine",
+   "details": "we have a hookup in the apartment",
+   "category": "appliances",
+   "listings": [
+    {
+     "title": "washer"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b133",
+   "set": 2,
+   "kind": "P",
+   "text": "something for the dry air in my dorm",
+   "title": "something for the dry air in my dorm",
+   "details": "i keep waking up with a sore throat",
+   "category": "appliances",
+   "listings": [
+    {
+     "title": "humidifier"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b134",
+   "set": 2,
+   "kind": "P",
+   "text": "something to chop vegetables fast",
+   "title": "something to chop vegetables fast",
+   "details": "i make salad for 10 every shabbos",
+   "category": "kitchenware-dishes",
+   "listings": [
+    {
+     "title": "vegetable chopper|food processor"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b135",
+   "set": 2,
+   "kind": "P",
+   "text": "dishes for my apartment",
+   "title": "dishes for my apartment",
+   "details": "plates and bowls for 4",
+   "category": "kitchenware-dishes",
+   "listings": [
+    {
+     "title": "dinnerware|plates"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b136",
+   "set": 2,
+   "kind": "P",
+   "text": "fleishig plates",
+   "title": "fleishig plates",
+   "details": "for shabbos meals, disposable is fine too",
+   "category": "kitchenware-dishes",
+   "listings": [
+    {
+     "title": "plates \\(meat\\)"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b137",
+   "set": 2,
+   "kind": "L",
+   "text": "water bottle",
+   "title": "water bottle",
+   "details": "big one that keeps water cold",
+   "category": "kitchenware-dishes",
+   "listings": [
+    {
+     "title": "water bottle|thermos"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b138",
+   "set": 2,
+   "kind": "P",
+   "text": "kitchen knives",
+   "title": "kitchen knives",
+   "details": "a decent set",
+   "category": "kitchenware-dishes",
+   "listings": [
+    {
+     "title": "^knives"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b139",
+   "set": 2,
+   "kind": "L",
+   "text": "wine rack",
+   "title": "wine rack",
+   "details": "small, for the counter",
+   "category": "kitchenware-dishes",
+   "listings": [
+    {
+     "title": "wine rack"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b140",
+   "set": 2,
+   "kind": "P",
+   "text": "storage bins",
+   "title": "storage bins",
+   "details": "for under my bed",
+   "category": "bedding-household-goods",
+   "listings": [
+    {
+     "title": "storage containers|drawer storage"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b141",
+   "set": 2,
+   "kind": "P",
+   "text": "my dorm mattress is so hard",
+   "title": "my dorm mattress is so hard",
+   "details": "need something to make it softer, twin xl",
+   "category": "bedding-household-goods",
+   "listings": [
+    {
+     "title": "mattress topper"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b142",
+   "set": 2,
+   "kind": "P",
+   "text": "iron for my shirts",
+   "title": "iron for my shirts",
+   "details": "nothing fancy",
+   "category": "appliances",
+   "listings": [
+    {
+     "title": "travel iron"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b143",
+   "set": 2,
+   "kind": "P",
+   "text": "helium for balloons",
+   "title": "helium for balloons",
+   "details": "for a surprise party sunday",
+   "category": "other",
+   "listings": [
+    {
+     "title": "helium"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b144",
+   "set": 2,
+   "kind": "P",
+   "text": "febreze",
+   "title": "febreze",
+   "details": "our apartment smells like cholent",
+   "category": "bedding-household-goods",
+   "listings": [
+    {
+     "title": "fabric spray"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b145",
+   "set": 2,
+   "kind": "P",
+   "text": "small refrigerator",
+   "title": "small refrigerator",
+   "details": "for drinks and leftovers",
+   "category": "appliances",
+   "listings": [
+    {
+     "title": "mini fridge"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b146",
+   "set": 2,
+   "kind": "P",
+   "text": "popcorn machine",
+   "title": "popcorn machine",
+   "details": "for movie nights",
+   "category": "appliances",
+   "listings": [
+    {
+     "title": "popcorn"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b147",
+   "set": 2,
+   "kind": "P",
+   "text": "comfy chair to learn in",
+   "title": "comfy chair to learn in",
+   "details": "for the corner of my room",
+   "category": "furniture",
+   "listings": [
+    {
+     "title": "armchair|sofa chairs"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b148",
+   "set": 2,
+   "kind": "L",
+   "text": "kitchen cart",
+   "title": "kitchen cart",
+   "details": "with wheels",
+   "category": "furniture",
+   "listings": [
+    {
+     "title": "kitchen cart"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b149",
+   "set": 2,
+   "kind": "L",
+   "text": "dresser",
+   "title": "dresser",
+   "details": "4 drawers or more",
+   "category": "furniture",
+   "listings": [
+    {
+     "title": "^dresser$|3-drawer"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b150",
+   "set": 2,
+   "kind": "N",
+   "text": "full length mirror",
+   "title": "full length mirror",
+   "details": "for my room",
+   "category": "furniture",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "b151",
+   "set": 2,
+   "kind": "N",
+   "text": "laundry hamper",
+   "title": "laundry hamper",
+   "details": "the collapsible kind",
+   "category": "bedding-household-goods",
+   "listings": null,
+   "services": null,
+   "near": "other-kind",
+   "half": "held"
+  },
+  {
+   "id": "b152",
+   "set": 2,
+   "kind": "N",
+   "text": "rice cooker",
+   "title": "rice cooker",
+   "details": "small, for one or two people",
+   "category": "appliances",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b153",
+   "set": 2,
+   "kind": "N",
+   "text": "hot plate for shabbos",
+   "title": "hot plate for shabbos",
+   "details": "a plata that fits two pots",
+   "category": "appliances",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b154",
+   "set": 2,
+   "kind": "N",
+   "text": "hot water urn for shabbos",
+   "title": "hot water urn for shabbos",
+   "details": "30 cups or so",
+   "category": "appliances",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b155",
+   "set": 2,
+   "kind": "N",
+   "text": "air purifier",
+   "title": "air purifier",
+   "details": "my roommate has allergies",
+   "category": "appliances",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b156",
+   "set": 2,
+   "kind": "N",
+   "text": "window ac unit",
+   "title": "window ac unit",
+   "details": "for a small bedroom",
+   "category": "appliances",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b157",
+   "set": 2,
+   "kind": "N",
+   "text": "standing desk",
+   "title": "standing desk",
+   "details": "adjustable height",
+   "category": "furniture",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b158",
+   "set": 2,
+   "kind": "N",
+   "text": "whiteboard",
+   "title": "whiteboard",
+   "details": "to hang over my desk",
+   "category": "other",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "b159",
+   "set": 2,
+   "kind": "N",
+   "text": "drill",
+   "title": "drill",
+   "details": "to hang shelves, just need it for a day",
+   "category": "other",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "b160",
+   "set": 2,
+   "kind": "N",
+   "text": "slipcover for my couch",
+   "title": "slipcover for my couch",
+   "details": "3 seater, grey",
+   "category": "furniture",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "held"
+  },
+  {
+   "id": "b161",
+   "set": 2,
+   "kind": "N",
+   "text": "trash can",
+   "title": "trash can",
+   "details": "with a lid, for the kitchen",
+   "category": "bedding-household-goods",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "b162",
+   "set": 2,
+   "kind": "N",
+   "text": "can opener",
+   "title": "can opener",
+   "details": "manual is fine",
+   "category": "kitchenware-dishes",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "b163",
+   "set": 2,
+   "kind": "L",
+   "text": "protein bars",
+   "title": "protein bars",
+   "details": "any flavor",
+   "category": "food-snacks",
+   "listings": [
+    {
+     "title": "protein bars"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b164",
+   "set": 2,
+   "kind": "L",
+   "text": "eggs",
+   "title": "eggs",
+   "details": "a dozen or two",
+   "category": "food-snacks",
+   "listings": [
+    {
+     "title": "\\beggs\\b"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b165",
+   "set": 2,
+   "kind": "P",
+   "text": "snacks for a road trip",
+   "title": "snacks for a road trip",
+   "details": "driving to montreal thursday",
+   "category": "food-snacks",
+   "listings": [
+    {
+     "title": "snack|chocolate bars|protein bars"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b166",
+   "set": 2,
+   "kind": "L",
+   "text": "chocolate",
+   "title": "chocolate",
+   "details": "for mishloach manos",
+   "category": "food-snacks",
+   "listings": [
+    {
+     "title": "chocolate"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b167",
+   "set": 2,
+   "kind": "P",
+   "text": "flour and yeast for baking challah",
+   "title": "flour and yeast for baking challah",
+   "details": "ran out and the store is closed",
+   "category": "food-snacks",
+   "listings": [
+    {
+     "title": "baking supplies"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b168",
+   "set": 2,
+   "kind": "P",
+   "text": "ready made fleishig meal",
+   "title": "ready made fleishig meal",
+   "details": "for shabbos lunch, just for me",
+   "category": "meals",
+   "listings": [
+    {
+     "title": "kosher meat meal"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b169",
+   "set": 2,
+   "kind": "L",
+   "text": "hot sauce",
+   "title": "hot sauce",
+   "details": "the spicier the better",
+   "category": "food-snacks",
+   "listings": [
+    {
+     "title": "hot sauce"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b170",
+   "set": 2,
+   "kind": "P",
+   "text": "pancake stuff for sunday brunch",
+   "title": "pancake stuff for sunday brunch",
+   "details": "making breakfast for the floor",
+   "category": "food-snacks",
+   "listings": [
+    {
+     "title": "pancake"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b171",
+   "set": 2,
+   "kind": "N",
+   "text": "protein powder",
+   "title": "protein powder",
+   "details": "chocolate or vanilla, whey",
+   "category": "food-snacks",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b172",
+   "set": 2,
+   "kind": "N",
+   "text": "cholent for shabbos",
+   "title": "cholent for shabbos",
+   "details": "enough for 4 guys",
+   "category": "meals",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b173",
+   "set": 2,
+   "kind": "N",
+   "text": "kosher wine for kiddush",
+   "title": "kosher wine for kiddush",
+   "details": "a bottle or two, mevushal",
+   "category": "food-snacks",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b174",
+   "set": 2,
+   "kind": "N",
+   "text": "energy drinks",
+   "title": "energy drinks",
+   "details": "a case, for finals",
+   "category": "food-snacks",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b175",
+   "set": 2,
+   "kind": "N",
+   "text": "meal plan swipes",
+   "title": "meal plan swipes",
+   "details": "ran out for the semester",
+   "category": "food",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "b176",
+   "set": 2,
+   "kind": "P",
+   "text": "yankees game",
+   "title": "yankees game",
+   "details": "2 tickets, any weekend",
+   "category": "event-sports-tickets",
+   "listings": [
+    {
+     "title": "yankees|baseball"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b177",
+   "set": 2,
+   "kind": "P",
+   "text": "tickets to the giants or jets",
+   "title": "tickets to the giants or jets",
+   "details": "sunday game, 2 seats together",
+   "category": "event-sports-tickets",
+   "listings": [
+    {
+     "title": "football"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b178",
+   "set": 2,
+   "kind": "L",
+   "text": "concert tickets",
+   "title": "concert tickets",
+   "details": "anything good this month",
+   "category": "event-sports-tickets",
+   "listings": [
+    {
+     "title": "concert"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b179",
+   "set": 2,
+   "kind": "L",
+   "text": "movie tickets",
+   "title": "movie tickets",
+   "details": "for motzei shabbos",
+   "category": "event-sports-tickets",
+   "listings": [
+    {
+     "title": "movie tickets"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b180",
+   "set": 2,
+   "kind": "P",
+   "text": "cheap way to fly home for pesach",
+   "title": "cheap way to fly home for pesach",
+   "details": "anyone selling airline credit or a voucher",
+   "category": "gift-cards-store-credit",
+   "listings": [
+    {
+     "title": "airline e-credit"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b181",
+   "set": 2,
+   "kind": "L",
+   "text": "gift cards at a discount",
+   "title": "gift cards at a discount",
+   "details": "any store",
+   "category": "gift-cards-store-credit",
+   "listings": [
+    {
+     "title": "gift card|store voucher"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b182",
+   "set": 2,
+   "kind": "P",
+   "text": "uber credits",
+   "title": "uber credits",
+   "details": "for getting home late from night seder",
+   "category": "gift-cards-store-credit",
+   "listings": [
+    {
+     "title": "ride-share"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b183",
+   "set": 2,
+   "kind": "P",
+   "text": "discount code for dress shirts",
+   "title": "discount code for dress shirts",
+   "details": "need a few for yom tov",
+   "category": "gift-cards-store-credit",
+   "listings": [
+    {
+     "title": "shirt retailer"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b184",
+   "set": 2,
+   "kind": "N",
+   "text": "broadway tickets",
+   "title": "broadway tickets",
+   "details": "any show, 2 seats",
+   "category": "event-sports-tickets",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b185",
+   "set": 2,
+   "kind": "N",
+   "text": "metrocard",
+   "title": "metrocard",
+   "details": "unlimited monthly",
+   "category": "gift-cards-store-credit",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b186",
+   "set": 2,
+   "kind": "N",
+   "text": "gym guest pass",
+   "title": "gym guest pass",
+   "details": "for a week while im home",
+   "category": "tickets-gift-cards",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b187",
+   "set": 2,
+   "kind": "L",
+   "text": "golf clubs",
+   "title": "golf clubs",
+   "details": "a starter set",
+   "category": "sports-fitness-gear",
+   "listings": [
+    {
+     "title": "golf clubs"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b188",
+   "set": 2,
+   "kind": "L",
+   "text": "ping pong table",
+   "title": "ping pong table",
+   "details": "for the lounge",
+   "category": "sports-fitness-gear",
+   "listings": [
+    {
+     "title": "ping pong table"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b189",
+   "set": 2,
+   "kind": "L",
+   "text": "hockey stick",
+   "title": "hockey stick",
+   "details": "right handed",
+   "category": "sports-fitness-gear",
+   "listings": [
+    {
+     "title": "hockey stick"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b190",
+   "set": 2,
+   "kind": "P",
+   "text": "cardio machine for the basement",
+   "title": "cardio machine for the basement",
+   "details": "something to use in the winter",
+   "category": "sports-fitness-gear",
+   "listings": [
+    {
+     "title": "treadmill|stationary bike|rowing machine"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b191",
+   "set": 2,
+   "kind": "P",
+   "text": "deck of cards for poker night",
+   "title": "deck of cards for poker night",
+   "details": "a couple decks",
+   "category": "sports-hobbies-personal-care",
+   "listings": [
+    {
+     "title": "playing cards"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b192",
+   "set": 2,
+   "kind": "L",
+   "text": "cologne",
+   "title": "cologne",
+   "details": "something light",
+   "category": "personal-care-fragrance",
+   "listings": [
+    {
+     "title": "cologne"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b193",
+   "set": 2,
+   "kind": "L",
+   "text": "deodorant",
+   "title": "deodorant",
+   "details": "any brand, a few",
+   "category": "personal-care-fragrance",
+   "listings": [
+    {
+     "title": "deodorant"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b194",
+   "set": 2,
+   "kind": "L",
+   "text": "electric toothbrush",
+   "title": "electric toothbrush",
+   "details": "new in box only obviously",
+   "category": "personal-care-fragrance",
+   "listings": [
+    {
+     "title": "toothbrush"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b195",
+   "set": 2,
+   "kind": "P",
+   "text": "clippers to cut my own hair",
+   "title": "clippers to cut my own hair",
+   "details": "with the guards",
+   "category": "personal-care-fragrance",
+   "listings": [
+    {
+     "title": "clipper kit"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b196",
+   "set": 2,
+   "kind": "L",
+   "text": "drum set",
+   "title": "drum set",
+   "details": "electric so the neighbors dont kill me",
+   "category": "instruments-art",
+   "listings": [
+    {
+     "title": "drum set"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b197",
+   "set": 2,
+   "kind": "P",
+   "text": "keyboard to learn piano",
+   "title": "keyboard to learn piano",
+   "details": "61 keys or more",
+   "category": "instruments-art",
+   "listings": [
+    {
+     "title": "arranger keyboard|digital piano"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b198",
+   "set": 2,
+   "kind": "P",
+   "text": "wall art for my room",
+   "title": "wall art for my room",
+   "details": "something framed, the walls are empty",
+   "category": "instruments-art",
+   "listings": [
+    {
+     "title": "framed"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b199",
+   "set": 2,
+   "kind": "N",
+   "text": "ping pong paddles",
+   "title": "ping pong paddles",
+   "details": "2 and some balls",
+   "category": "sports-fitness-gear",
+   "listings": null,
+   "services": null,
+   "near": "accessory",
+   "half": "held"
+  },
+  {
+   "id": "b200",
+   "set": 2,
+   "kind": "N",
+   "text": "ice skates size 10",
+   "title": "ice skates size 10",
+   "details": "hockey skates",
+   "category": "sports-fitness-gear",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b201",
+   "set": 2,
+   "kind": "N",
+   "text": "football to throw around",
+   "title": "football to throw around",
+   "details": "regular size",
+   "category": "sports-fitness-gear",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b202",
+   "set": 2,
+   "kind": "N",
+   "text": "yoga mat",
+   "title": "yoga mat",
+   "details": "thick one",
+   "category": "sports-fitness-gear",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "b203",
+   "set": 2,
+   "kind": "N",
+   "text": "pull up bar",
+   "title": "pull up bar",
+   "details": "the doorway kind",
+   "category": "sports-fitness-gear",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b204",
+   "set": 2,
+   "kind": "N",
+   "text": "poker chips",
+   "title": "poker chips",
+   "details": "a full set with a case",
+   "category": "sports-hobbies-personal-care",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b205",
+   "set": 2,
+   "kind": "N",
+   "text": "chess set",
+   "title": "chess set",
+   "details": "full size board",
+   "category": "sports-hobbies-personal-care",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "b206",
+   "set": 2,
+   "kind": "N",
+   "text": "shampoo and body wash",
+   "title": "shampoo and body wash",
+   "details": "unopened",
+   "category": "personal-care-fragrance",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "b207",
+   "set": 2,
+   "kind": "N",
+   "text": "ukulele",
+   "title": "ukulele",
+   "details": "beginner",
+   "category": "instruments-art",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "b208",
+   "set": 2,
+   "kind": "N",
+   "text": "paint brushes and canvases",
+   "title": "paint brushes and canvases",
+   "details": "for an art class",
+   "category": "instruments-art",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b209",
+   "set": 2,
+   "kind": "L",
+   "text": "reliable car, sedan or suv",
+   "title": "reliable car, sedan or suv",
+   "details": "under 8k, for commuting",
+   "category": "cars-bikes-parts",
+   "listings": [
+    {
+     "title": "SUV|sedan|compact car"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b210",
+   "set": 2,
+   "kind": "P",
+   "text": "tire pump",
+   "title": "tire pump",
+   "details": "the kind that plugs into the car",
+   "category": "cars-bikes-parts",
+   "listings": [
+    {
+     "title": "tire inflator"
+    }
+   ],
+   "services": null,
+   "half": "tune"
+  },
+  {
+   "id": "b211",
+   "set": 2,
+   "kind": "L",
+   "text": "cover for my car",
+   "title": "cover for my car",
+   "details": "it sits outside all winter",
+   "category": "cars-bikes-parts",
+   "listings": [
+    {
+     "title": "car cover"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b212",
+   "set": 2,
+   "kind": "T",
+   "text": "bycicle",
+   "title": "bycicle",
+   "details": "any size, to ride to shul",
+   "category": "cars-bikes-parts",
+   "listings": [
+    {
+     "title": "folding bike"
+    }
+   ],
+   "services": null,
+   "half": "held"
+  },
+  {
+   "id": "b213",
+   "set": 2,
+   "kind": "N",
+   "text": "jumper cables",
+   "title": "jumper cables",
+   "details": "my battery keeps dying",
+   "category": "cars-bikes-parts",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "b214",
+   "set": 2,
+   "kind": "N",
+   "text": "electric scooter",
+   "title": "electric scooter",
+   "details": "to get to class faster",
+   "category": "vehicles",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b215",
+   "set": 2,
+   "kind": "N",
+   "text": "snow tires",
+   "title": "snow tires",
+   "details": "for a sedan, 16 inch",
+   "category": "cars-bikes-parts",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b216",
+   "set": 2,
+   "kind": "N",
+   "text": "room to sublet for the summer",
+   "title": "room to sublet for the summer",
+   "details": "june through august, near the school",
+   "category": "apartments-rooms",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "b217",
+   "set": 2,
+   "kind": "N",
+   "text": "roommate for next year",
+   "title": "roommate for next year",
+   "details": "shomer shabbos, clean, 2 bedroom in the heights",
+   "category": "roommates",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "b218",
+   "set": 2,
+   "kind": "N",
+   "text": "2 bedroom apartment near campus",
+   "title": "2 bedroom apartment near campus",
+   "details": "starting september, under 3000",
+   "category": "apartments-rooms",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "b219",
+   "set": 2,
+   "kind": "P",
+   "text": "anyone give fades on campus",
+   "title": "anyone give fades on campus",
+   "details": "low fade, before shabbos",
+   "category": "barber-grooming",
+   "listings": null,
+   "services": [
+    {
+     "name": "haircut"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b220",
+   "set": 2,
+   "kind": "L",
+   "text": "haircut",
+   "title": "haircut",
+   "details": "just a regular trim",
+   "category": "barber-grooming",
+   "listings": null,
+   "services": [
+    {
+     "name": "haircut"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "b221",
+   "set": 2,
+   "kind": "P",
+   "text": "lineup before shabbos",
+   "title": "lineup before shabbos",
+   "details": "friday morning",
+   "category": "barber-grooming",
+   "listings": null,
+   "services": [
+    {
+     "name": "lineups"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b222",
+   "set": 2,
+   "kind": "P",
+   "text": "need a tailor for my new suit",
+   "title": "need a tailor for my new suit",
+   "details": "the jacket and pants both need work",
+   "category": "tailoring-alterations",
+   "listings": null,
+   "services": [
+    {
+     "category": "tailoring-alterations"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b223",
+   "set": 2,
+   "kind": "P",
+   "text": "suit sleeves are too long",
+   "title": "suit sleeves are too long",
+   "details": "about an inch",
+   "category": "tailoring-alterations",
+   "listings": null,
+   "services": [
+    {
+     "name": "hemming"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "b224",
+   "set": 2,
+   "kind": "P",
+   "text": "lost a button on my shabbos suit",
+   "title": "lost a button on my shabbos suit",
+   "details": "have the button, cant sew",
+   "category": "tailoring-alterations",
+   "listings": null,
+   "services": [
+    {
+     "name": "button"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b225",
+   "set": 2,
+   "kind": "P",
+   "text": "dropped my phone and the screen shattered",
+   "title": "dropped my phone and the screen shattered",
+   "details": "android, still turns on",
+   "category": "tech-repair",
+   "listings": null,
+   "services": [
+    {
+     "name": "phone screen"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b226",
+   "set": 2,
+   "kind": "P",
+   "text": "phone battery replacement",
+   "title": "phone battery replacement",
+   "details": "iphone 12, dies by noon",
+   "category": "tech-repair",
+   "listings": null,
+   "services": [
+    {
+     "name": "phone screen"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "b227",
+   "set": 2,
+   "kind": "P",
+   "text": "laptop wont turn on",
+   "title": "laptop wont turn on",
+   "details": "spilled water on it last night",
+   "category": "tech-repair",
+   "listings": null,
+   "services": [
+    {
+     "name": "laptop repair"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b228",
+   "set": 2,
+   "kind": "P",
+   "text": "can someone put an ssd in my laptop",
+   "title": "can someone put an ssd in my laptop",
+   "details": "i have the drive already",
+   "category": "tech-repair",
+   "listings": null,
+   "services": [
+    {
+     "name": "laptop repair"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b229",
+   "set": 2,
+   "kind": "P",
+   "text": "xbox wont read discs",
+   "title": "xbox wont read discs",
+   "details": "makes a clicking noise",
+   "category": "tech-repair",
+   "listings": null,
+   "services": [
+    {
+     "name": "console"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "b230",
+   "set": 2,
+   "kind": "P",
+   "text": "hdmi port on my ps4 is broken",
+   "title": "hdmi port on my ps4 is broken",
+   "details": "no picture at all",
+   "category": "tech-repair",
+   "listings": null,
+   "services": [
+    {
+     "name": "console"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "b231",
+   "set": 2,
+   "kind": "L",
+   "text": "spanish tutor",
+   "title": "spanish tutor",
+   "details": "for conversation mostly",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": [
+    {
+     "name": "spanish"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "b232",
+   "set": 2,
+   "kind": "L",
+   "text": "python tutor for my cs class",
+   "title": "python tutor for my cs class",
+   "details": "intro course, lost on loops",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": [
+    {
+     "name": "python"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "b233",
+   "set": 2,
+   "kind": "P",
+   "text": "help with my intro to programming project",
+   "title": "help with my intro to programming project",
+   "details": "due in two weeks",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": [
+    {
+     "name": "python"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "b234",
+   "set": 2,
+   "kind": "P",
+   "text": "want to learn to play piano",
+   "title": "want to learn to play piano",
+   "details": "never played before",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": [
+    {
+     "name": "piano lessons"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b235",
+   "set": 2,
+   "kind": "P",
+   "text": "music lessons for a beginner",
+   "title": "music lessons for a beginner",
+   "details": "any instrument really",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": [
+    {
+     "name": "piano lessons"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b236",
+   "set": 2,
+   "kind": "P",
+   "text": "someone to edit my personal statement",
+   "title": "someone to edit my personal statement",
+   "details": "for med school apps",
+   "category": "other-service",
+   "listings": null,
+   "services": [
+    {
+     "name": "essay"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b237",
+   "set": 2,
+   "kind": "P",
+   "text": "writing tutor",
+   "title": "writing tutor",
+   "details": "my papers keep coming back covered in red",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": [
+    {
+     "name": "essay"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b238",
+   "set": 2,
+   "kind": "P",
+   "text": "bagels and coffee for a study group",
+   "title": "bagels and coffee for a study group",
+   "details": "sunday morning, 8 people",
+   "category": "food-catering",
+   "listings": null,
+   "services": [
+    {
+     "name": "finals fuel"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b239",
+   "set": 2,
+   "kind": "L",
+   "text": "shawarma",
+   "title": "shawarma",
+   "details": "delivered if possible",
+   "category": "food",
+   "listings": null,
+   "services": [
+    {
+     "name": "shawarma"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b240",
+   "set": 2,
+   "kind": "P",
+   "text": "someone to bring me dinner to the dorm",
+   "title": "someone to bring me dinner to the dorm",
+   "details": "stuck studying, will pay",
+   "category": "gigs-jobs",
+   "listings": null,
+   "services": [
+    {
+     "name": "shawarma"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "b241",
+   "set": 2,
+   "kind": "L",
+   "text": "homemade challah",
+   "title": "homemade challah",
+   "details": "for this shabbos",
+   "category": "food-catering",
+   "listings": null,
+   "services": [
+    {
+     "name": "challah"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b242",
+   "set": 2,
+   "kind": "P",
+   "text": "where can i order challos for a shabbaton",
+   "title": "where can i order challos for a shabbaton",
+   "details": "about 15, by friday morning",
+   "category": "food-catering",
+   "listings": null,
+   "services": [
+    {
+     "name": "challah"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b243",
+   "set": 2,
+   "kind": "P",
+   "text": "cupcakes for a kiddush",
+   "title": "cupcakes for a kiddush",
+   "details": "2 dozen",
+   "category": "food-catering",
+   "listings": null,
+   "services": [
+    {
+     "name": "cakes"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "b244",
+   "set": 2,
+   "kind": "P",
+   "text": "someone who bakes",
+   "title": "someone who bakes",
+   "details": "need dessert for a shabbos meal",
+   "category": "food-catering",
+   "listings": null,
+   "services": [
+    {
+     "name": "cakes|challah"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b245",
+   "set": 2,
+   "kind": "P",
+   "text": "moving out of my dorm sunday need 2 strong guys",
+   "title": "moving out of my dorm sunday need 2 strong guys",
+   "details": "about 10 boxes and a fridge",
+   "category": "moving-hauling",
+   "listings": null,
+   "services": [
+    {
+     "name": "move-out|movers"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "b246",
+   "set": 2,
+   "kind": "P",
+   "text": "need a van to move my couch",
+   "title": "need a van to move my couch",
+   "details": "from washington heights to queens",
+   "category": "moving-hauling",
+   "listings": null,
+   "services": [
+    {
+     "name": "van and two movers"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "b247",
+   "set": 2,
+   "kind": "L",
+   "text": "movers for my apartment",
+   "title": "movers for my apartment",
+   "details": "one bedroom, end of the month",
+   "category": "moving-hauling",
+   "listings": null,
+   "services": [
+    {
+     "name": "move-out|movers"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b248",
+   "set": 2,
+   "kind": "P",
+   "text": "someone to take down my sukkah after yom tov",
+   "title": "someone to take down my sukkah after yom tov",
+   "details": "wood panels, it is heavy",
+   "category": "sukkah-building-holiday-help",
+   "listings": null,
+   "services": [
+    {
+     "name": "sukkah"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b249",
+   "set": 2,
+   "kind": "L",
+   "text": "sukkah help",
+   "title": "sukkah help",
+   "details": "need it built by sunday",
+   "category": "sukkah-building-holiday-help",
+   "listings": null,
+   "services": [
+    {
+     "name": "sukkah"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "b250",
+   "set": 2,
+   "kind": "L",
+   "text": "kasher my oven",
+   "title": "kasher my oven",
+   "details": "before pesach, self cleaning oven",
+   "category": "sukkah-building-holiday-help",
+   "listings": null,
+   "services": [
+    {
+     "name": "kashering"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b251",
+   "set": 2,
+   "kind": "P",
+   "text": "pesach cleaning help",
+   "title": "pesach cleaning help",
+   "details": "the whole apartment, we are behind",
+   "category": "other-service",
+   "listings": null,
+   "services": [
+    {
+     "name": "kashering|deep cleaning"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b252",
+   "set": 2,
+   "kind": "P",
+   "text": "cleaning lady for my apartment",
+   "title": "cleaning lady for my apartment",
+   "details": "once before the lease ends",
+   "category": "other-service",
+   "listings": null,
+   "services": [
+    {
+     "name": "deep cleaning"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "b253",
+   "set": 2,
+   "kind": "P",
+   "text": "someone to clean our bathroom",
+   "title": "someone to clean our bathroom",
+   "details": "its disgusting, will pay well",
+   "category": "gigs-jobs",
+   "listings": null,
+   "services": [
+    {
+     "name": "deep cleaning"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b254",
+   "set": 2,
+   "kind": "P",
+   "text": "headshots for linkedin",
+   "title": "headshots for linkedin",
+   "details": "something professional",
+   "category": "other-service",
+   "listings": null,
+   "services": [
+    {
+     "name": "photography"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b255",
+   "set": 2,
+   "kind": "P",
+   "text": "someone to take pictures at my vort",
+   "title": "someone to take pictures at my vort",
+   "details": "motzei shabbos, about 3 hours",
+   "category": "other-service",
+   "listings": null,
+   "services": [
+    {
+     "name": "photography"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b256",
+   "set": 2,
+   "kind": "L",
+   "text": "cover letter help",
+   "title": "cover letter help",
+   "details": "applying to accounting firms",
+   "category": "other-service",
+   "listings": null,
+   "services": [
+    {
+     "name": "resume"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b257",
+   "set": 2,
+   "kind": "P",
+   "text": "help applying for internships",
+   "title": "help applying for internships",
+   "details": "never wrote a resume before",
+   "category": "other-service",
+   "listings": null,
+   "services": [
+    {
+     "name": "resume"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "b258",
+   "set": 2,
+   "kind": "P",
+   "text": "bike brakes are squeaking",
+   "title": "bike brakes are squeaking",
+   "details": "and the chain keeps slipping",
+   "category": "other-service",
+   "listings": null,
+   "services": [
+    {
+     "name": "bike tune"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "b259",
+   "set": 2,
+   "kind": "L",
+   "text": "bike repair",
+   "title": "bike repair",
+   "details": "gears wont shift",
+   "category": "other-service",
+   "listings": null,
+   "services": [
+    {
+     "name": "bike tune"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b260",
+   "set": 2,
+   "kind": "P",
+   "text": "wash and fold",
+   "title": "wash and fold",
+   "details": "weekly if the price is right",
+   "category": "other-service",
+   "listings": null,
+   "services": [
+    {
+     "name": "laundry"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "b261",
+   "set": 2,
+   "kind": "P",
+   "text": "no time for laundry during finals",
+   "title": "no time for laundry during finals",
+   "details": "one big bag",
+   "category": "gigs-jobs",
+   "listings": null,
+   "services": [
+    {
+     "name": "laundry"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b262",
+   "set": 2,
+   "kind": "T",
+   "text": "tayloring for my suit pants",
+   "title": "tayloring for my suit pants",
+   "details": "hem and take in the waist",
+   "category": "tailoring-alterations",
+   "listings": null,
+   "services": [
+    {
+     "name": "hemming"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "b263",
+   "set": 2,
+   "kind": "T",
+   "text": "laundery service",
+   "title": "laundery service",
+   "details": "pickup from the dorm",
+   "category": "other-service",
+   "listings": null,
+   "services": [
+    {
+     "name": "laundry"
+    }
+   ],
+   "half": "held"
+  },
+  {
+   "id": "b264",
+   "set": 2,
+   "kind": "T",
+   "text": "pyhton tutoring",
+   "title": "pyhton tutoring",
+   "details": "for data structures",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": [
+    {
+     "name": "python"
+    }
+   ],
+   "half": "tune"
+  },
+  {
+   "id": "b265",
+   "set": 2,
+   "kind": "N",
+   "text": "math tutor",
+   "title": "math tutor",
+   "details": "college algebra, twice a week",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": null,
+   "near": "other-kind",
+   "half": "tune"
+  },
+  {
+   "id": "b266",
+   "set": 2,
+   "kind": "N",
+   "text": "chavrusa for night seder",
+   "title": "chavrusa for night seder",
+   "details": "gemara, mon to thurs",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": null,
+   "near": "other-kind",
+   "half": "tune"
+  },
+  {
+   "id": "b267",
+   "set": 2,
+   "kind": "N",
+   "text": "guitar lessons",
+   "title": "guitar lessons",
+   "details": "beginner, i have my own guitar",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b268",
+   "set": 2,
+   "kind": "N",
+   "text": "driving lessons",
+   "title": "driving lessons",
+   "details": "road test is next month",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "b269",
+   "set": 2,
+   "kind": "N",
+   "text": "someone to teach me to lein",
+   "title": "someone to teach me to lein",
+   "details": "my aufruf is in march",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "b270",
+   "set": 2,
+   "kind": "N",
+   "text": "hebrew tutor",
+   "title": "hebrew tutor",
+   "details": "conversational, before i go to israel",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b271",
+   "set": 2,
+   "kind": "N",
+   "text": "accounting tutor",
+   "title": "accounting tutor",
+   "details": "intermediate accounting, before the final",
+   "category": "tutoring-lessons",
+   "listings": null,
+   "services": null,
+   "near": "other-kind",
+   "half": "held"
+  },
+  {
+   "id": "b272",
+   "set": 2,
+   "kind": "N",
+   "text": "dj for a party",
+   "title": "dj for a party",
+   "details": "motzei shabbos melava malka",
+   "category": "other-service",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b273",
+   "set": 2,
+   "kind": "N",
+   "text": "videographer for a wedding",
+   "title": "videographer for a wedding",
+   "details": "ceremony and dancing",
+   "category": "other-service",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b274",
+   "set": 2,
+   "kind": "N",
+   "text": "graphic designer for a logo",
+   "title": "graphic designer for a logo",
+   "details": "for my startup",
+   "category": "design-printing-book-binding",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "b275",
+   "set": 2,
+   "kind": "N",
+   "text": "print and bind my thesis",
+   "title": "print and bind my thesis",
+   "details": "80 pages, 3 copies",
+   "category": "design-printing-book-binding",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "b276",
+   "set": 2,
+   "kind": "N",
+   "text": "car wash and detailing",
+   "title": "car wash and detailing",
+   "details": "inside is a mess",
+   "category": "car-rental-errands",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "b277",
+   "set": 2,
+   "kind": "N",
+   "text": "someone to pick up my groceries",
+   "title": "someone to pick up my groceries",
+   "details": "from the kosher store on main",
+   "category": "car-rental-errands",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b278",
+   "set": 2,
+   "kind": "N",
+   "text": "ride to monsey for shabbos",
+   "title": "ride to monsey for shabbos",
+   "details": "friday afternoon, will chip in for gas",
+   "category": "rides",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "b279",
+   "set": 2,
+   "kind": "N",
+   "text": "carpool to lakewood thursday night",
+   "title": "carpool to lakewood thursday night",
+   "details": "leaving after night seder",
+   "category": "rides",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "b280",
+   "set": 2,
+   "kind": "N",
+   "text": "rent a car for the weekend",
+   "title": "rent a car for the weekend",
+   "details": "sunday to monday, clean license",
+   "category": "car-rental-errands",
+   "listings": null,
+   "services": null,
+   "near": "other-kind",
+   "half": "held"
+  },
+  {
+   "id": "b281",
+   "set": 2,
+   "kind": "N",
+   "text": "babysitter for motzei shabbos",
+   "title": "babysitter for motzei shabbos",
+   "details": "2 kids, about 4 hours",
+   "category": "gigs-jobs",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "b282",
+   "set": 2,
+   "kind": "N",
+   "text": "need a job on campus",
+   "title": "need a job on campus",
+   "details": "10 hours a week, anything",
+   "category": "gigs-jobs",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "b283",
+   "set": 2,
+   "kind": "N",
+   "text": "waiters for a simcha",
+   "title": "waiters for a simcha",
+   "details": "sunday night, 3 guys",
+   "category": "gigs-jobs",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "tune"
+  },
+  {
+   "id": "b284",
+   "set": 2,
+   "kind": "N",
+   "text": "resole my dress shoes",
+   "title": "resole my dress shoes",
+   "details": "the heel is worn through",
+   "category": "tailoring-alterations",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b285",
+   "set": 2,
+   "kind": "N",
+   "text": "dry cleaning for my suit",
+   "title": "dry cleaning for my suit",
+   "details": "need it back by friday",
+   "category": "other-service",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b286",
+   "set": 2,
+   "kind": "N",
+   "text": "tv repair",
+   "title": "tv repair",
+   "details": "screen has lines through it",
+   "category": "tech-repair",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b287",
+   "set": 2,
+   "kind": "N",
+   "text": "check engine light is on",
+   "title": "check engine light is on",
+   "details": "need someone who knows cars",
+   "category": "other-service",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b288",
+   "set": 2,
+   "kind": "N",
+   "text": "watch battery replacement",
+   "title": "watch battery replacement",
+   "details": "regular analog watch",
+   "category": "tech-repair",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b289",
+   "set": 2,
+   "kind": "N",
+   "text": "personal trainer",
+   "title": "personal trainer",
+   "details": "twice a week at the campus gym",
+   "category": "other-service",
+   "listings": null,
+   "services": null,
+   "near": "other-kind",
+   "half": "held"
+  },
+  {
+   "id": "b290",
+   "set": 2,
+   "kind": "N",
+   "text": "help with my tax return",
+   "title": "help with my tax return",
+   "details": "first time filing",
+   "category": "other-service",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  },
+  {
+   "id": "b291",
+   "set": 2,
+   "kind": "N",
+   "text": "catering for a siyum",
+   "title": "catering for a siyum",
+   "details": "about 30 guys, fleishig",
+   "category": "food-catering",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "held"
+  },
+  {
+   "id": "b292",
+   "set": 2,
+   "kind": "N",
+   "text": "someone to build my ikea furniture",
+   "title": "someone to build my ikea furniture",
+   "details": "a dresser and a desk",
+   "category": "gigs-jobs",
+   "listings": null,
+   "services": null,
+   "near": "neighbour",
+   "half": "tune"
+  },
+  {
+   "id": "b293",
+   "set": 2,
+   "kind": "N",
+   "text": "locksmith",
+   "title": "locksmith",
+   "details": "locked out of my apartment",
+   "category": "other-service",
+   "listings": null,
+   "services": null,
+   "near": "plain",
+   "half": "held"
+  }
+ ]
+}

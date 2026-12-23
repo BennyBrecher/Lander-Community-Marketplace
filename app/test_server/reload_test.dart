@@ -11,8 +11,11 @@ import 'package:lcm/core/storage/preferences.dart';
 import 'package:lcm/features/auth/data/server_session.dart';
 import 'package:lcm/features/listings/data/server_listings.dart';
 import 'package:lcm/features/messages/data/server_chat.dart';
+import 'package:lcm/features/listings/meals/data/meals_providers.dart';
+import 'package:lcm/features/notifications/data/server_notifications.dart';
 
 import '../test/support/pump_app.dart';
+import 'connected_fakes.dart';
 import 'fakes.dart';
 
 void main() {
@@ -29,6 +32,8 @@ void main() {
         profileServiceProvider.overrideWithValue(FakeProfiles()),
         listingsApiProvider.overrideWithValue(FakeListings()),
         chatApiProvider.overrideWithValue(FakeChat()),
+        mealsApiProvider.overrideWithValue(NoMeals()),
+        notificationsApiProvider.overrideWithValue(NoNotifications()),
       ],
     );
     await tester.pumpAndSettle();
@@ -51,6 +56,8 @@ void main() {
         profileServiceProvider.overrideWithValue(FakeProfiles()),
         listingsApiProvider.overrideWithValue(FakeListings()),
         chatApiProvider.overrideWithValue(FakeChat()),
+        mealsApiProvider.overrideWithValue(NoMeals()),
+        notificationsApiProvider.overrideWithValue(NoNotifications()),
       ],
     );
     await tester.pumpAndSettle();
@@ -72,6 +79,8 @@ void wantedPageTests() {
         profileServiceProvider.overrideWithValue(profiles ?? FakeProfiles()),
         listingsApiProvider.overrideWithValue(FakeListings()),
         chatApiProvider.overrideWithValue(FakeChat()),
+        mealsApiProvider.overrideWithValue(NoMeals()),
+        notificationsApiProvider.overrideWithValue(NoNotifications()),
       ];
 
   String addressOf(WidgetTester tester) =>

@@ -1,0 +1,13 @@
+# One "Already on LCM?" answer: a listing (in the listings search's card shape) or a service (as a Service Hub card).
+class: AnswerEntry
+fields:
+  kind: AnswerTargetKind
+  listing: ListingCard?
+  service: ServiceCard?
+  # How well it matched, higher is better, as a whole number the app has always read: the match score in
+  # hundredths when the meaning engine answered (closeness minus the request's floor, with the category head
+  # start; about 20 to 60), the share of the request title's words found in hundredths when the word fallback
+  # answered.
+  score: int
+  # The raw closeness in meaning (0 to 1) when the meaning engine answered; null from the word fallback.
+  closeness: double?

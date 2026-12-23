@@ -126,7 +126,7 @@ void main() {
           endpoints.admin.setStudentRole(
             first.calls,
             target.id,
-            StudentRole.college_staff,
+            StudentRole.developer,
           ),
         );
         // The same role again changes nothing and says nothing.
@@ -134,7 +134,7 @@ void main() {
           endpoints.admin.setStudentRole(
             first.calls,
             target.id,
-            StudentRole.college_staff,
+            StudentRole.developer,
           ),
         );
         await sentAfter(
@@ -153,7 +153,7 @@ void main() {
         final subjects = mailer.sent.map((e) => e.subject).toList();
         expect(subjects, [
           'LCM: ${first.row.username} made ${target.row.username} '
-              'college_staff',
+              'developer',
           'LCM: ${first.row.username} closed the account of '
               '${target.row.username}',
           'LCM: ${first.row.username} reopened the account of '

@@ -8,6 +8,9 @@ abstract final class Reasons {
   static const notAllowedHere = "You can't do that here.";
   static const didNotGoThrough = "Didn't go through.";
   static const tooManyRequests = 'Too many requests; try again in a minute.';
+  static const staffInviteExpired =
+      'This invitation has expired. Ask a developer to send it again.';
+  static const staffInviteWithdrawn = 'This invitation was withdrawn.';
 }
 
 /// Thrown by a service when a marketplace rule refuses the request. It is not a crash: it carries the outcome

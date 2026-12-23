@@ -303,7 +303,7 @@ class DemoServiceRatingsStore extends Notifier<List<DemoServiceRating>> {
   void askWhenDue() {
     if (!ref.mounted) return;
     final Account? me = ref.read(currentAccountProvider);
-    if (me == null || me.role.isAdmin) return;
+    if (me == null || me.role.usesDashboardOnly) return;
     final DateTime now = _now;
     final List<AppNotification> notes = ref.read(notificationsStoreProvider);
     for (final Conversation c in ref.read(messagesStoreProvider)) {
@@ -346,7 +346,7 @@ bool bothWrote(Conversation c, String a, String b) =>
 
 /// What the demo says to someone who is not signed in, and to an admin account (which rates nothing).
 const String demoRatingsSignedOutWords = 'Sign in to rate services.';
-const String demoAdminsRateNothingWords = 'Admin accounts review LCM; they do not rate services.';
+const String demoStaffRateNothingWords = 'College staff accounts review LCM; they do not rate services.';
 
 class DemoServiceRatingsApi implements ServiceRatingsApi {
   DemoServiceRatingsApi(this._ref);
@@ -408,7 +408,7 @@ class DemoServiceRatingsApi implements ServiceRatingsApi {
     final List<DemoServiceRating> page = shown.skip(start).take(serviceRatingsPageSize).toList();
     final int next = start + page.length;
     final DemoServiceRating? mine = _store.between(me.id, serviceId);
-    final RateRefusal? refusal = me.role.isAdmin ? null : _refusal(me, service);
+    final RateRefusal? refusal = me.role.usesDashboardOnly ? null : _refusal(me, service);
     return ServiceRatingsLoaded(
       ServiceRatingsPage(
         serviceId: serviceId,
@@ -416,7 +416,7 @@ class DemoServiceRatingsApi implements ServiceRatingsApi {
         ratings: <ServiceRating>[for (final DemoServiceRating r in page) _view(r, owner: owner)],
         nextCursor: next < shown.length ? '$next' : null,
         mine: mine == null || mine.removed ? null : _view(mine, owner: false),
-        mayRate: !me.role.isAdmin && refusal == null,
+        mayRate: !me.role.usesDashboardOnly && refusal == null,
         refusal: refusal,
         mayReport: owner,
         removedReason: mine != null && mine.removed ? mine.removedReason : null,
@@ -430,7 +430,7 @@ class DemoServiceRatingsApi implements ServiceRatingsApi {
     if (down != null) return down;
     final Account? me = _ref.read(currentAccountProvider);
     if (me == null) return const NotAllowed(demoRatingsSignedOutWords);
-    if (me.role.isAdmin) return const NotAllowed(demoAdminsRateNothingWords);
+    if (me.role.usesDashboardOnly) return const NotAllowed(demoStaffRateNothingWords);
     // The entries first, as the server checks them first.
     if (stars < lowestStars || stars > highestStars) {
       return const Invalid(<String, String>{ratingStarsField: chooseStarsWords});

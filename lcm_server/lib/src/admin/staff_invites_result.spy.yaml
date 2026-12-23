@@ -1,0 +1,5 @@
+# The answer of listStaffInvites: newest first.
+class: StaffInvitesResult
+fields:
+  outcome: Outcome
+  invites: List<StaffInviteRow>

@@ -98,6 +98,7 @@ m AS (
   SELECT date_trunc('day', m.created_at) AS day, count(*) AS n
   FROM message m JOIN conversation c ON c.id = m.conversation_id
   WHERE c.college_id = @college::bigint AND m.created_at >= @since::timestamp AND m.created_at < @until::timestamp
+    AND m.kind = 'text' -- messages students wrote; a status line LCM wrote is not one
   GROUP BY 1
 )
 INSERT INTO activity_day (college_id, day, sign_ups, listings, messages, created_at)
@@ -128,6 +129,7 @@ ON CONFLICT (college_id, day) DO NOTHING
       ' UNION ALL SELECT min(m.created_at) FROM message m'
       '  JOIN conversation v ON v.id = m.conversation_id'
       '  JOIN college c ON c.id = v.college_id WHERE NOT c.is_demo'
+      "  AND m.kind = 'text'"
       ') AS firsts',
       transaction: tx,
     );
@@ -246,9 +248,10 @@ ON CONFLICT (college_id, day) DO NOTHING
       '   AND created_at >= @from::timestamp),'
       ' (SELECT count(*) FROM listing WHERE college_id IN ($colleges)'
       '   AND created_at >= @from::timestamp),'
+      // Messages students wrote: a status line LCM wrote (kind status) is not one.
       ' (SELECT count(*) FROM message m JOIN conversation c'
       '   ON c.id = m.conversation_id WHERE c.college_id IN ($colleges)'
-      '   AND m.created_at >= @from::timestamp)',
+      "   AND m.created_at >= @from::timestamp AND m.kind = 'text')",
       parameters: QueryParameters.named({'from': _sqlTime(from)}),
     );
     final row = rows.first;

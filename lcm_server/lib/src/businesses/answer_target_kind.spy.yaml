@@ -1,0 +1,6 @@
+# What one "Already on LCM?" answer is: a listing or a service.
+enum: AnswerTargetKind
+serialized: byName
+values:
+  - listing
+  - service

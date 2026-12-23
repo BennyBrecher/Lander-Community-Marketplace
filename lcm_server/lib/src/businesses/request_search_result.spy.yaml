@@ -1,0 +1,6 @@
+# One page of the Bounty Board and the cursor for the next page (null on the last page).
+class: RequestSearchResult
+fields:
+  outcome: Outcome
+  items: List<RequestCard>
+  nextCursor: String?

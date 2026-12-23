@@ -40,12 +40,14 @@ import '../data/admin_models.dart';
 import '../data/admin_providers.dart';
 import 'dashboard_desktop_log.dart';
 import 'dashboard_desktop_marketplace.dart';
+import 'dashboard_meal_menu.dart';
 import 'dashboard_desktop_overview.dart';
 import 'dashboard_desktop_ratings.dart';
 import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/dashboard/dashboard_desktop_shell.dart';
 import '../../../core/widgets/dashboard/dashboard_notice.dart';
 import 'dashboard_desktop_records.dart';
+import 'dashboard_desktop_staff.dart';
 import 'dashboard_desktop_system.dart';
 import 'dashboard_screen.dart';
 
@@ -64,7 +66,9 @@ enum DeskSection {
   review(AppIcons.reviewQueue, phone: DashSection.review, group: 'Records'),
   ratings(AppIcons.rating, phone: DashSection.ratings, group: 'Records'),
   logins(AppIcons.signIns, phone: DashSection.logins, group: 'Records'),
+  staff(AppIcons.staffInvite, phone: DashSection.staff, group: 'Records'),
   categories(AppIcons.categories, phone: DashSection.categories, group: 'Marketplace'),
+  mealMenu(AppIcons.mealMenu, phone: DashSection.mealMenu, group: 'Marketplace'),
   rules(AppIcons.rules, phone: DashSection.rules, group: 'Marketplace'),
   demo(AppIcons.demoData, phone: DashSection.demo, group: 'Tools'),
   log(AppIcons.recent, phone: DashSection.log, group: 'Tools'),
@@ -99,7 +103,9 @@ enum DeskSection {
     review,
     ratings,
     logins,
+    staff,
     categories,
+    mealMenu,
     rules,
     demo,
     log,
@@ -116,6 +122,8 @@ class DashDesktopShell extends ConsumerStatefulWidget {
     required this.awsOff,
     required this.onBack,
     this.instead,
+    this.onSettings,
+    this.onSignOut,
     super.key,
   });
 
@@ -126,6 +134,11 @@ class DashDesktopShell extends ConsumerStatefulWidget {
   final bool awsOff;
   final VoidCallback onBack;
   final Widget? instead;
+
+  /// Given when the dashboard is the account's whole app (college staff in the server build): the rail's foot then
+  /// offers Settings and Sign out instead of the way back to LCM.
+  final VoidCallback? onSettings;
+  final VoidCallback? onSignOut;
 
   @override
   ConsumerState<DashDesktopShell> createState() => _DashDesktopShellState();
@@ -218,7 +231,12 @@ class _DashDesktopShellState extends ConsumerState<DashDesktopShell> {
               label: 'Open the public status page',
               onTap: () => unawaited(context.push(RoutePaths.status)),
             ),
-          DeskRailEntry(key: const Key('page-back'), icon: AppIcons.back, label: 'Back to LCM', onTap: widget.onBack),
+          if (widget.onSettings case final VoidCallback settings?)
+            DeskRailEntry(key: const Key('dash-settings'), icon: AppIcons.settings, label: 'Settings', onTap: settings),
+          if (widget.onSignOut case final VoidCallback signOut?)
+            DeskRailEntry(key: const Key('admin-sign-out'), icon: AppIcons.signOut, label: 'Sign out', onTap: signOut)
+          else
+            DeskRailEntry(key: const Key('page-back'), icon: AppIcons.back, label: 'Back to LCM', onTap: widget.onBack),
         ],
       ),
       // With the rail down to icons, who is looking is said across the top of the page instead.
@@ -251,7 +269,9 @@ class _DashDesktopShellState extends ConsumerState<DashDesktopShell> {
       DeskSection.review => const DeskReviewPage(),
       DeskSection.ratings => const DeskRatingsPage(),
       DeskSection.logins => const DeskLoginsPage(),
+      DeskSection.staff => const DeskStaffPage(),
       DeskSection.categories => const DeskCategoriesPage(),
+      DeskSection.mealMenu => const DeskMealMenuPage(),
       DeskSection.rules => const DeskRulesPage(),
       DeskSection.demo => const DeskDemoPage(),
       DeskSection.log => const DeskLogPage(),

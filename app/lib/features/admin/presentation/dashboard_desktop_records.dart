@@ -78,6 +78,7 @@ class DeskCollegeMenu extends ConsumerWidget {
     required this.onChanged,
     required this.keyPrefix,
     this.all = true,
+    this.realOnly = false,
     super.key,
   });
 
@@ -88,9 +89,16 @@ class DeskCollegeMenu extends ConsumerWidget {
   /// False leaves out "All colleges" (the figures always show exactly one).
   final bool all;
 
+  /// True leaves out the test-data college (a staff invitation is for a real one).
+  final bool realOnly;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final List<CollegeRow>? colleges = ref.watch(adminCollegesProvider)?.valueOrNull;
+    final List<CollegeRow>? colleges = ref
+        .watch(adminCollegesProvider)
+        ?.valueOrNull
+        ?.where((CollegeRow c) => !(realOnly && c.isDemo))
+        .toList();
     if (colleges == null || colleges.isEmpty) return const SizedBox.shrink();
     String chosen = 'All colleges';
     for (final CollegeRow c in colleges) {
@@ -395,7 +403,7 @@ class _DeskStudentsPageState extends StudentsCore<DeskStudentsPage> {
     final List<StudentRow> students = found?.rows ?? const <StudentRow>[];
     return DeskPage(
       title: DashSection.students.label,
-      sentence: 'Find a student, change a role, close an account, or delete one for good.',
+      sentence: 'Find a student, change a role, close an account, or delete one for good. $staffJoinByInvitationWords',
       scrolls: false,
       child: KeyedSubtree(
         key: const Key('dash-students'),

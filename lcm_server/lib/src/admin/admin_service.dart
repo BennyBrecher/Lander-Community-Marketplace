@@ -10,6 +10,7 @@ import '../accounts/school_email.dart';
 import '../businesses/business_service.dart';
 import '../generated/protocol.dart';
 import '../listings/listings_service.dart';
+import '../matching/embedding_store.dart';
 import '../notifications/notifications_service.dart';
 import '../settings/settings_registry.dart';
 import '../settings/settings_service.dart';
@@ -184,13 +185,15 @@ class AdminService {
       session,
       where: (t) => t.collegeId.equals(id) & (t.createdAt >= firstDay),
     );
-    // Only the time of each recent message is read here, never its text.
+    // Only the time of each recent message is read here, never its text. Messages students wrote: a status
+    // line LCM wrote (kind status) is not one.
     final messageTimes = conversationIds.isEmpty
         ? const <DateTime>[]
         : (await session.db.unsafeQuery(
             'SELECT m.created_at FROM message m '
             'JOIN conversation c ON c.id = m.conversation_id '
-            'WHERE c.college_id = @college AND m.created_at >= @since',
+            'WHERE c.college_id = @college AND m.created_at >= @since '
+            "AND m.kind = 'text'",
             parameters: QueryParameters.named({
               'college': id,
               'since': firstDay,
@@ -259,7 +262,9 @@ class AdminService {
           ? 0
           : await Message.db.count(
               session,
-              where: (t) => t.conversationId.inSet(conversationIds),
+              where: (t) =>
+                  t.conversationId.inSet(conversationIds) &
+                  t.kind.equals(MessageKind.text),
             ),
       servicesPending: await Service.db.count(
         session,
@@ -342,7 +347,8 @@ class AdminService {
   }
 
   /// Changes key one of a student. Nobody changes their own role, the last developer cannot be demoted, and
-  /// a made-up demo seller cannot be given any power. Key two is never touched from here.
+  /// a made-up demo seller cannot be given any power. Key two is never touched from here. Nobody is made college
+  /// staff here, and a staff account is not changed here: staff join only by invitation.
   Future<void> setRole(
     Session session, {
     required Student actor,
@@ -351,6 +357,10 @@ class AdminService {
   }) async {
     if (studentId == actor.id) {
       throw RuleFailure.forbidden('Nobody changes their own role.');
+    }
+    // College staff join only by invitation (staff_invite_service.dart), so this door is shut both ways.
+    if (role == StudentRole.college_staff) {
+      throw RuleFailure.forbidden('College staff join by invitation.');
     }
     final changed = await session.db.transaction<Student?>((tx) async {
       // Lock every developer's row and the target's, lowest ID first, before deciding anything. Two
@@ -376,6 +386,9 @@ class AdminService {
         throw RuleFailure.forbidden(
           'That is a made-up demo seller, not a person.',
         );
+      }
+      if (student.role == StudentRole.college_staff) {
+        throw RuleFailure.forbidden('A staff account is closed, not changed.');
       }
       if (student.role == role) return null;
       if (student.role == StudentRole.developer && developers.length <= 1) {
@@ -882,6 +895,12 @@ class AdminService {
       );
     });
     await _notifications.queuePushIfWanted(session, notification);
+    // Committed: an approved service is on the board now. Its vector was made when it was sent in; the match
+    // alert for the students looking for such a service runs in the background, and a failure there never
+    // reaches the reviewer.
+    if (approve) {
+      EmbeddingKeeper.afterWrite(session, EmbeddingKind.service, serviceId);
+    }
   }
 
   /// The reason for turning a service down, trimmed, or a refusal naming the field.

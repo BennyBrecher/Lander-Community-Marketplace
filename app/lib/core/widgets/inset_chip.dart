@@ -15,8 +15,18 @@ class InsetChip extends StatelessWidget {
     required this.onTap,
     this.onRemove = false,
     this.oneOf = false,
+    this.dense = false,
+    this.stretch = false,
     super.key,
   });
+
+  /// True makes the chip as wide as the room it is given, its words in its middle: the chips of [EvenChipRow], which
+  /// keep one width ticked or not and equal gaps between them (2026-12-21).
+  final bool stretch;
+
+  /// True sets the words in by 8 each side instead of 14: for a row of seven short chips (the days of the week) that
+  /// must fit one line of a laptop's dialog.
+  final bool dense;
 
   final String label;
   final bool selected;
@@ -52,15 +62,20 @@ class InsetChip extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget),
           child: Center(
-            widthFactor: 1,
+            widthFactor: stretch ? null : 1,
             // A stop for the Tab key, pressed by Enter and Space, with the ring round the pill while the keyboard is
             // on it (2026-12-17: the forms' chips answered taps only). Nothing shows without a keyboard.
             child: KeyboardReach(
               onPressed: onTap,
               child: AnimatedContainer(
                 duration: AppMotion.press,
+                width: stretch ? double.infinity : null,
+                alignment: stretch ? Alignment.center : null,
                 constraints: const BoxConstraints(minHeight: AppCards.insetChipHeight),
-                padding: const EdgeInsets.symmetric(horizontal: AppCards.insetChipPadding, vertical: AppSpace.s8),
+                padding: EdgeInsets.symmetric(
+                  horizontal: dense ? AppSpace.s8 : AppCards.insetChipPadding,
+                  vertical: AppSpace.s8,
+                ),
                 decoration: ShapeDecoration(color: fill, shape: const StadiumBorder()),
                 child: laptop && !onRemove
                     ? SameWidthChosen(
@@ -142,4 +157,45 @@ class InsetChipWrap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Wrap(spacing: AppSpace.s8, children: children);
+}
+
+
+/// A row of short chips of one width with equal gaps (the seven days of the week): on one line when they all fit, else
+/// four to a line (four and three), never six and one. Each chip should be made with `stretch: true` and `dense: true`;
+/// [labels] are their words, to measure the widest. Used by the dish form and by Demo controls' Time of day.
+class EvenChipRow extends StatelessWidget {
+  const EvenChipRow({required this.chips, required this.labels, super.key});
+
+  final List<Widget> chips;
+  final List<String> labels;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints room) {
+          final TextStyle style = DefaultTextStyle.of(context).style.merge(AppType.subhead);
+          final TextScaler scaler = MediaQuery.textScalerOf(context);
+          double widest = 0;
+          for (final String label in labels) {
+            final TextPainter painter = TextPainter(
+              text: TextSpan(text: label, style: style),
+              textDirection: TextDirection.ltr,
+              textScaler: scaler,
+              maxLines: 1,
+            )..layout();
+            if (painter.width > widest) widest = painter.width;
+            painter.dispose();
+          }
+          // A chip: its words, its padding each side, and room for the tick a chosen one shows.
+          final double chip = widest + 2 * AppSpace.s8 + AppSpace.s16 + AppSpace.s4;
+          const double gap = AppSpace.s8;
+          final int perLine = chip * chips.length + gap * (chips.length - 1) <= room.maxWidth ? chips.length : 4;
+          final double cell = (room.maxWidth - gap * (perLine - 1)) / perLine;
+          return Wrap(
+            spacing: gap,
+            children: <Widget>[
+              for (final Widget c in chips) SizedBox(width: cell, child: c),
+            ],
+          );
+        },
+      );
 }

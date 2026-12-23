@@ -12,6 +12,7 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod/serverpod.dart' as _is;
 import '../messaging/conversation_context_kind.dart' as _iv56mrk0;
+import '../messaging/message_kind.dart' as _ic1a4zzs;
 
 abstract class ConversationView
     implements _is.SerializableModel, _is.ProtocolSerialization {
@@ -26,8 +27,10 @@ abstract class ConversationView
     required this.lastMessageAt,
     this.lastMessagePreview,
     this.lastMessageSenderId,
+    this.lastMessageKind,
     required this.unreadCount,
     this.pinnedAt,
+    this.saleListingId,
   });
 
   factory ConversationView({
@@ -41,8 +44,10 @@ abstract class ConversationView
     required DateTime lastMessageAt,
     String? lastMessagePreview,
     int? lastMessageSenderId,
+    _ic1a4zzs.MessageKind? lastMessageKind,
     required int unreadCount,
     DateTime? pinnedAt,
+    int? saleListingId,
   }) = _ConversationViewImpl;
 
   factory ConversationView.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -63,10 +68,16 @@ abstract class ConversationView
       ),
       lastMessagePreview: jsonSerialization['lastMessagePreview'] as String?,
       lastMessageSenderId: jsonSerialization['lastMessageSenderId'] as int?,
+      lastMessageKind: jsonSerialization['lastMessageKind'] == null
+          ? null
+          : _ic1a4zzs.MessageKind.fromJson(
+              (jsonSerialization['lastMessageKind'] as String),
+            ),
       unreadCount: jsonSerialization['unreadCount'] as int,
       pinnedAt: jsonSerialization['pinnedAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['pinnedAt']),
+      saleListingId: jsonSerialization['saleListingId'] as int?,
     );
   }
 
@@ -90,9 +101,13 @@ abstract class ConversationView
 
   int? lastMessageSenderId;
 
+  _ic1a4zzs.MessageKind? lastMessageKind;
+
   int unreadCount;
 
   DateTime? pinnedAt;
+
+  int? saleListingId;
 
   /// Returns a shallow copy of this [ConversationView]
   /// with some or all fields replaced by the given arguments.
@@ -108,8 +123,10 @@ abstract class ConversationView
     DateTime? lastMessageAt,
     String? lastMessagePreview,
     int? lastMessageSenderId,
+    _ic1a4zzs.MessageKind? lastMessageKind,
     int? unreadCount,
     DateTime? pinnedAt = const _is.$UndefinedDateTime(),
+    int? saleListingId,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -126,8 +143,10 @@ abstract class ConversationView
       if (lastMessagePreview != null) 'lastMessagePreview': lastMessagePreview,
       if (lastMessageSenderId != null)
         'lastMessageSenderId': lastMessageSenderId,
+      if (lastMessageKind != null) 'lastMessageKind': lastMessageKind?.toJson(),
       'unreadCount': unreadCount,
       if (pinnedAt != null) 'pinnedAt': pinnedAt?.toJson(),
+      if (saleListingId != null) 'saleListingId': saleListingId,
     };
   }
 
@@ -146,8 +165,10 @@ abstract class ConversationView
       if (lastMessagePreview != null) 'lastMessagePreview': lastMessagePreview,
       if (lastMessageSenderId != null)
         'lastMessageSenderId': lastMessageSenderId,
+      if (lastMessageKind != null) 'lastMessageKind': lastMessageKind?.toJson(),
       'unreadCount': unreadCount,
       if (pinnedAt != null) 'pinnedAt': pinnedAt?.toJson(),
+      if (saleListingId != null) 'saleListingId': saleListingId,
     };
   }
 
@@ -171,8 +192,10 @@ class _ConversationViewImpl extends ConversationView {
     required DateTime lastMessageAt,
     String? lastMessagePreview,
     int? lastMessageSenderId,
+    _ic1a4zzs.MessageKind? lastMessageKind,
     required int unreadCount,
     DateTime? pinnedAt,
+    int? saleListingId,
   }) : super._(
          id: id,
          contextKind: contextKind,
@@ -184,8 +207,10 @@ class _ConversationViewImpl extends ConversationView {
          lastMessageAt: lastMessageAt,
          lastMessagePreview: lastMessagePreview,
          lastMessageSenderId: lastMessageSenderId,
+         lastMessageKind: lastMessageKind,
          unreadCount: unreadCount,
          pinnedAt: pinnedAt,
+         saleListingId: saleListingId,
        );
 
   /// Returns a shallow copy of this [ConversationView]
@@ -203,8 +228,10 @@ class _ConversationViewImpl extends ConversationView {
     DateTime? lastMessageAt,
     Object? lastMessagePreview = _Undefined,
     Object? lastMessageSenderId = _Undefined,
+    Object? lastMessageKind = _Undefined,
     int? unreadCount,
     DateTime? pinnedAt = const _is.$UndefinedDateTime(),
+    Object? saleListingId = _Undefined,
   }) {
     return ConversationView(
       id: id ?? this.id,
@@ -221,8 +248,12 @@ class _ConversationViewImpl extends ConversationView {
       lastMessageSenderId: lastMessageSenderId is int?
           ? lastMessageSenderId
           : this.lastMessageSenderId,
+      lastMessageKind: lastMessageKind is _ic1a4zzs.MessageKind?
+          ? lastMessageKind
+          : this.lastMessageKind,
       unreadCount: unreadCount ?? this.unreadCount,
       pinnedAt: pinnedAt is _is.UndefinedSentinel ? this.pinnedAt : pinnedAt,
+      saleListingId: saleListingId is int? ? saleListingId : this.saleListingId,
     );
   }
 }

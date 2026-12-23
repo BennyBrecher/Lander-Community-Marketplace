@@ -11,8 +11,11 @@ import 'package:lcm/features/listings/data/category_providers.dart';
 import 'package:lcm/features/listings/data/listing.dart';
 import 'package:lcm/features/listings/data/server_listings.dart';
 import 'package:lcm/features/messages/data/server_chat.dart';
+import 'package:lcm/features/listings/meals/data/meals_providers.dart';
+import 'package:lcm/features/notifications/data/server_notifications.dart';
 
 import '../test/support/pump_app.dart';
+import 'connected_fakes.dart';
 import 'fakes.dart';
 
 List<Override> _fakes(FakeListings listings) => <Override>[
@@ -20,6 +23,8 @@ List<Override> _fakes(FakeListings listings) => <Override>[
       profileServiceProvider.overrideWithValue(FakeProfiles()),
       listingsApiProvider.overrideWithValue(listings),
       chatApiProvider.overrideWithValue(FakeChat()),
+      mealsApiProvider.overrideWithValue(NoMeals()),
+      notificationsApiProvider.overrideWithValue(NoNotifications()),
     ];
 
 /// The built-in list with Electronics renamed [name] (and, as the server marks it, every row's own flags).

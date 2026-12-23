@@ -49,28 +49,29 @@ void main() {
     expect(go(SignInStep.ready, RoutePaths.login, wanted: RoutePaths.login), RoutePaths.home);
     expect(go(SignInStep.ready, RoutePaths.login, wanted: RoutePaths.onboarding('major')), RoutePaths.home);
     expect(go(SignInStep.ready, RoutePaths.login, wanted: RoutePaths.admin), RoutePaths.home);
-    // A service's page and the business dashboard are connected: a shared link to one is where they land.
+    // A service's page, the business dashboard and a Looking For request are connected: a shared link to one is
+    // where they land.
     expect(go(SignInStep.ready, RoutePaths.login, wanted: RoutePaths.service('7')), RoutePaths.service('7'));
     expect(go(SignInStep.ready, RoutePaths.login, wanted: RoutePaths.business), RoutePaths.business);
-    expect(go(SignInStep.ready, RoutePaths.login, wanted: RoutePaths.bounty('lf-1')), RoutePaths.home);
+    expect(go(SignInStep.ready, RoutePaths.login, wanted: RoutePaths.bounty('42')), RoutePaths.bounty('42'));
   });
 
   test('pages whose server part is not connected yet send an onboarded student Home', () {
     for (final String page in <String>[
-      RoutePaths.newBounty,
-      RoutePaths.bounty('lf-1'),
-      RoutePaths.settleBounty('lf-1'),
-      RoutePaths.editBounty('lf-1'),
       RoutePaths.admin,
     ]) {
       expect(isNotConnectedYet(page), isTrue, reason: page);
       expect(go(SignInStep.ready, page), RoutePaths.home, reason: page);
     }
-    // The Bounties tab itself stays (it says "not connected yet"), and the connected pages open: the Services and
-    // Bookmarks tabs, a service's page, the service form and the business dashboard among them.
+    // The connected pages open: the Services, Bounties and Bookmarks tabs, a service's page, the service form, the
+    // business dashboard and every page of the Bounty Board among them (opened 2026-12-15).
     for (final String page in <String>[
       RoutePaths.services,
       RoutePaths.bounties,
+      RoutePaths.newBounty,
+      RoutePaths.bounty('42'),
+      RoutePaths.settleBounty('42'),
+      RoutePaths.editBounty('42'),
       RoutePaths.bookmarks,
       RoutePaths.postListing,
       RoutePaths.newService,
@@ -105,5 +106,46 @@ void main() {
     }
     // The demo build's admin page stays closed in the server build, as before.
     expect(go(SignInStep.ready, RoutePaths.admin), RoutePaths.home);
+  });
+
+  test('college staff (invited by a developer, 2026-12-20) live on their dashboard: no wizard, no student app', () {
+    String? staff(String at, {String? wanted}) => serverRedirect(
+      step: SignInStep.ready,
+      at: at,
+      resume: wizardAtMajor,
+      wanted: wanted,
+      dashboardOnly: true,
+    );
+    // Straight from signing in, and never into the wizard.
+    expect(staff(RoutePaths.login), RoutePaths.staff);
+    expect(staff(RoutePaths.onboarding('college')), RoutePaths.staff);
+    // A pasted student address goes to the dashboard, the developer one too.
+    for (final String page in <String>[
+      RoutePaths.home,
+      RoutePaths.account,
+      RoutePaths.chats,
+      RoutePaths.bookmarks,
+      RoutePaths.listing('12'),
+      RoutePaths.postListing,
+      RoutePaths.newService,
+      RoutePaths.business,
+      RoutePaths.dev,
+      RoutePaths.admin,
+    ]) {
+      expect(staff(page), RoutePaths.staff, reason: page);
+    }
+    // Their own pages open: the dashboard, Settings, a service's page from the review queue, and the status page.
+    expect(staff(RoutePaths.staff), isNull);
+    expect(staff(RoutePaths.settings), isNull);
+    expect(staff(RoutePaths.service('7')), isNull);
+    expect(staff(RoutePaths.status), isNull);
+    // A link kept from before the sign-in is used only when it is one of their pages.
+    expect(staff(RoutePaths.login, wanted: RoutePaths.service('7')), RoutePaths.service('7'));
+    expect(staff(RoutePaths.login, wanted: RoutePaths.listing('12')), RoutePaths.staff);
+    // Before the sign-in finishes, staff are like anyone else: the sign-in screen.
+    expect(
+      serverRedirect(step: SignInStep.loading, at: RoutePaths.staff, resume: wizardAtMajor, dashboardOnly: true),
+      RoutePaths.login,
+    );
   });
 }

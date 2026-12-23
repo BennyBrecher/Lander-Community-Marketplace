@@ -49,6 +49,59 @@ const double toastDeskGap = AppSpace.s32;
 /// The new-message card listens to it and stands above a toast, never on one (notification_banner.dart).
 final ValueNotifier<double> toastReach = ValueNotifier<double>(0);
 
+/// How far above the window's bottom edge a toast must stay while a page's pinned buttons are on screen (a meal's
+/// pass: "Open chat", "Cancel trade"), or 0. Set by [KeepToastsAbove]; a toast never covers those buttons (round 4,
+/// 2026-12-21: on the pass it lay over "Open chat" at 390 and over "Cancel trade" at 1280).
+final ValueNotifier<double> toastFloor = ValueNotifier<double>(0);
+
+/// Keeps every toast above [child] while it is on screen: it tells [toastFloor] how far up from the window's bottom
+/// edge [child]'s top is, plus a little room.
+class KeepToastsAbove extends StatefulWidget {
+  const KeepToastsAbove({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  State<KeepToastsAbove> createState() => _KeepToastsAboveState();
+}
+
+class _KeepToastsAboveState extends State<KeepToastsAbove> {
+  ScrollPosition? _position;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final ScrollPosition? position = Scrollable.maybeOf(context)?.position;
+    if (position != _position) {
+      _position?.removeListener(_measure);
+      _position = position?..addListener(_measure);
+    }
+  }
+
+  @override
+  void dispose() {
+    _position?.removeListener(_measure);
+    // Just after this frame's work: a toast listening may not be rebuilt while this is being taken down.
+    scheduleMicrotask(() => toastFloor.value = 0);
+    super.dispose();
+  }
+
+  void _measure() {
+    if (!mounted) return;
+    final RenderObject? box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || !box.attached) return;
+    final double top = box.localToGlobal(Offset.zero).dy;
+    final double floor = math.max(0, MediaQuery.sizeOf(context).height - top + AppSpace.s8);
+    if (toastFloor.value != floor) toastFloor.value = floor;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    return widget.child;
+  }
+}
+
 /// About how much of the bottom of a page a low toast takes (a one-line toast and a little room above it): a page
 /// keeps what was just done that far above its bottom edge, so the toast saying so does not sit on it.
 const double toastRoom = AppMetrics.minTapTarget + AppSpace.s16;
@@ -165,6 +218,11 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
     super.initState();
     _controller.forward();
     _timer = Timer(widget.duration, leave);
+    toastFloor.addListener(_floorMoved);
+  }
+
+  void _floorMoved() {
+    if (mounted) setState(() {});
   }
 
   /// Fades the toast out, then takes it off the overlay.
@@ -177,6 +235,7 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
   @override
   void dispose() {
     _timer?.cancel();
+    toastFloor.removeListener(_floorMoved);
     _controller.dispose();
     _reaches.remove(this);
     // Just after this frame's work: what listens may not be rebuilt while the toast is being taken down.
@@ -205,8 +264,12 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
     final double? gap = widget.bottomGap;
     // On a phone: above the tab bar, never over it, unless the page said how far up. In a laptop's window: low, but
     // never lower than its page asked (a chat keeps it above the message box).
-    final double bottom = MediaQuery.paddingOf(context).bottom +
-        (desk ? math.max(gap ?? 0, toastDeskGap) : (gap ?? AppMetrics.contentBottomAllowance));
+    // Never on a page's pinned buttons ([toastFloor]).
+    final double bottom = math.max(
+      toastFloor.value,
+      MediaQuery.paddingOf(context).bottom +
+          (desk ? math.max(gap ?? 0, toastDeskGap) : (gap ?? AppMetrics.contentBottomAllowance)),
+    );
     _measure(bottom);
 
     // It rises 12 points as it arrives; with Reduce Motion on it only fades.

@@ -23,6 +23,11 @@ const Map<ChatSubjectKind, List<String>> simulatedReplies = <ChatSubjectKind, Li
     'That sounds like what I need. When can we meet?',
     'Sounds good.',
   ],
+  // A conversation LCM opened with a status line (chat_message.dart): the lines fit whatever it is about.
+  ChatSubjectKind.other: <String>[
+    'Sure thing!',
+    'Sounds good.',
+  ],
 };
 
 /// What a simulated student who CLAIMED your Looking For post writes (slice 5): the first line is their claim, the

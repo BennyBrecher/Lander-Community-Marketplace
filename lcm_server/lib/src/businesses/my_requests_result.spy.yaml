@@ -1,0 +1,5 @@
+# The caller's own Looking For posts in every state, newest first, for the Account page.
+class: MyRequestsResult
+fields:
+  outcome: Outcome
+  items: List<RequestCard>

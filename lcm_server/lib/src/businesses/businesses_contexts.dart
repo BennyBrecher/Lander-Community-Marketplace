@@ -1,6 +1,6 @@
 // What a chat needs to know about a student business or a Looking For post. Besides this, the Student businesses
-// and Looking For module has its tables and the business endpoints (business_endpoint.dart); the endpoints that
-// create Looking For posts (createRequest and the rest) are not built.
+// and Looking For module has its tables, the business endpoints (business_endpoint.dart) and the Looking For
+// endpoints (looking_for_endpoint.dart).
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
@@ -44,7 +44,8 @@ class ServiceContexts implements ConversationContextSource {
   );
 }
 
-/// A chat about a Looking For post: the other side is the requester, and the post must still be open.
+/// A chat about a Looking For post: the other side is the requester, and the post must still be open and not past
+/// its expiry (an open post past expires_at counts as expired even before the sweep marks it).
 class LookingForContexts implements ConversationContextSource {
   const LookingForContexts();
 
@@ -60,7 +61,7 @@ class LookingForContexts implements ConversationContextSource {
       transaction: tx,
       lockMode: LockMode.forUpdate,
     );
-    return post == null ? null : _contextOf(post);
+    return post == null ? null : contextOf(post);
   }
 
   @override
@@ -73,14 +74,18 @@ class LookingForContexts implements ConversationContextSource {
       session,
       where: (t) => t.id.inSet(ids),
     );
-    return {for (final row in rows) row.id!: _contextOf(row)};
+    return {for (final row in rows) row.id!: contextOf(row)};
   }
 
-  ConversationContext _contextOf(LookingForPost post) => ConversationContext(
-    ownerId: post.requesterId,
-    collegeId: post.collegeId,
-    available: post.status == LookingForStatus.open,
-    title: post.title,
-    interestCategoryId: post.categoryId,
-  );
+  /// What the chat rules need to know about [post]; claimRequest reads it too, under its own lock.
+  static ConversationContext contextOf(LookingForPost post) =>
+      ConversationContext(
+        ownerId: post.requesterId,
+        collegeId: post.collegeId,
+        available:
+            post.status == LookingForStatus.open &&
+            post.expiresAt.isAfter(DateTime.now().toUtc()),
+        title: post.title,
+        interestCategoryId: post.categoryId,
+      );
 }

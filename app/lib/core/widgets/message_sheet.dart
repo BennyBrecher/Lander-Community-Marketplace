@@ -36,7 +36,9 @@ import 'sheet_measure.dart';
 /// Dell monitor"); [note] is the quiet demo line above the button ("Demo: Dov Brenner is a simulated student ...").
 /// [onSend] sends the words and answers once LCM accepted or refused them; a [Succeeded] carries the conversation's
 /// id, which [onOpenChat] opens. [heading] replaces "Message Dov Brenner" and [sentTitle] "Message sent" (a Looking
-/// For claim says "Claim Bounty" and "Claim sent", slice 5).
+/// For claim says "Claim Bounty" and "Claim sent", slice 5). [initialText] is already in the box when the sheet
+/// opens, for the student to change or send as it is (a seller answering a Looking For request starts with a line
+/// that names their listing).
 Future<void> showMessageSheet(
   BuildContext context, {
   required String to,
@@ -46,6 +48,7 @@ Future<void> showMessageSheet(
   ValueChanged<String>? onOpenChat,
   String? heading,
   String sentTitle = 'Message sent',
+  String initialText = '',
 }) {
   Widget sheet(BuildContext sheetContext, {ValueChanged<Succeeded>? onSent}) => MessageSheet(
         to: to,
@@ -54,6 +57,7 @@ Future<void> showMessageSheet(
         onSend: onSend,
         heading: heading,
         sentTitle: sentTitle,
+        initialText: initialText,
         onSent: onSent,
         onOpenChat: onOpenChat == null
             ? null
@@ -121,6 +125,7 @@ class MessageSheet extends ConsumerStatefulWidget {
     this.onOpenChat,
     this.heading,
     this.sentTitle = 'Message sent',
+    this.initialText = '',
     this.onSent,
     super.key,
   });
@@ -143,6 +148,9 @@ class MessageSheet extends ConsumerStatefulWidget {
   /// The title once LCM accepted the message.
   final String sentTitle;
 
+  /// The words already in the box when the sheet opens (empty: the box starts empty). The student may change them.
+  final String initialText;
+
   /// Called once LCM accepted the message, in place of showing the answer in this sheet (the phone shows it in a
   /// sheet of its own, as tall as it).
   final ValueChanged<Succeeded>? onSent;
@@ -152,7 +160,8 @@ class MessageSheet extends ConsumerStatefulWidget {
 }
 
 class _MessageSheetState extends ConsumerState<MessageSheet> {
-  final TextEditingController _text = TextEditingController();
+  // The box starts with the words handed in, the cursor after the last of them.
+  late final TextEditingController _text = TextEditingController(text: widget.initialText);
   final FocusNode _focus = FocusNode();
 
   /// True from pressing Send until LCM answers.

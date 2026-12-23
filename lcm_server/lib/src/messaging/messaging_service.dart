@@ -2,12 +2,20 @@
 // participant's pin, read position and delete-for-me (SDD table T-server, Messaging; UC-1; 5.4).
 // It owns conversation, conversation_participant and message.
 // Serverpod's web layer also has a class called Message; LCM's is the chat message row.
+//
+// A message has a KIND (message_kind.spy.yaml): text, which a student typed, or status, a line LCM itself wrote
+// to say that something happened between the two. Every write a student can reach (start, send) saves a text
+// message and has no way to say otherwise; the only writer of a status line is [MessagingService.statusLineLocked],
+// which other server code calls from inside its own transaction. A status line notifies nobody as a "message" and
+// never counts as someone having written: every rule that asks whether a student wrote in a chat (the ratings'
+// "both wrote", a business's "who wrote last", the dashboard's message counts) reads kind = 'text' only.
 import 'package:serverpod/serverpod.dart' hide Message;
 
 import '../accounts/accounts_service.dart';
 import '../businesses/businesses_contexts.dart';
 import '../generated/protocol.dart';
 import '../listings/listings_service.dart';
+import '../meals/meal_contexts.dart';
 import '../notifications/notifications_service.dart';
 import '../recommendations/recommendations_service.dart';
 import '../requests/requests_service.dart';
@@ -27,6 +35,7 @@ class MessagingService {
   static const _requests = RequestsService();
   static const _notifications = NotificationsService();
   static const _recommendations = RecommendationsService();
+  static const _listings = ListingsService();
   static const _startOperation = 'startConversation';
   static const _sendOperation = 'sendMessage';
 
@@ -36,6 +45,7 @@ class MessagingService {
     ConversationContextKind.listing: ListingsService(),
     ConversationContextKind.service: ServiceContexts(),
     ConversationContextKind.looking_for: LookingForContexts(),
+    ConversationContextKind.meal: MealContexts(),
   };
 
   /// The channel an open conversation screen listens on.
@@ -88,64 +98,19 @@ class MessagingService {
           throw RuleFailure.forbidden("You can't message yourself.");
         }
 
-        var conversation = await _between(
+        final started = await startLocked(
           session,
           tx,
-          contextKind,
-          contextId,
-          sender.id!,
-        );
-        if (conversation == null) {
-          if (!context.available) {
-            throw RuleFailure.forbidden('This is no longer available.');
-          }
-          conversation = await Conversation.db.insertRow(
-            session,
-            Conversation(
-              collegeId: sender.collegeId,
-              contextKind: contextKind,
-              contextId: contextId,
-            ),
-            transaction: tx,
-          );
-          await ConversationParticipant.db.insert(
-            session,
-            [
-              ConversationParticipant(
-                conversationId: conversation.id!,
-                studentId: sender.id!,
-              ),
-              ConversationParticipant(
-                conversationId: conversation.id!,
-                studentId: context.ownerId,
-              ),
-            ],
-            transaction: tx,
-          );
-          final categoryId = context.interestCategoryId;
-          if (categoryId != null) {
-            await _recommendations.addPoints(
-              session,
-              tx,
-              studentId: sender.id!,
-              categoryId: categoryId,
-              points: await _recommendations.conversationPointsNow(session),
-            );
-          }
-        }
-
-        final (message, notification) = await _save(
-          session,
-          tx,
-          conversation: conversation,
-          senderId: sender.id!,
-          recipientId: context.ownerId,
+          sender,
+          contextKind: contextKind,
+          contextId: contextId,
+          context: context,
           body: body,
         );
         final result = StartConversationResult(
           outcome: successOutcome(),
-          conversationId: conversation.id,
-          message: message,
+          conversationId: started.conversationId,
+          message: started.message,
         );
         await _requests.store(
           session,
@@ -155,7 +120,7 @@ class MessagingService {
           requestId: requestId,
           result: result.toJson(),
         );
-        return _Saved(result, message, notification, [
+        return _Saved(result, started.message, started.notification, [
           sender.id!,
           context.ownerId,
         ]);
@@ -174,6 +139,184 @@ class MessagingService {
     await _afterCommit(session, saved);
     return saved.result;
   }
+
+  /// The heart of [start], for a caller that already holds the lock on the context's row in [tx] and has
+  /// checked who may write (claimRequest is the other caller). Reuses the sender's conversation about this
+  /// listing, service or post, or creates it with both participant rows and the sender's interest points;
+  /// then saves [body] as a message. Interest points come only with a new conversation, so a later message
+  /// about the same thing never scores twice. Call [publishStarted] after the commit.
+  Future<StartedConversation> startLocked(
+    Session session,
+    Transaction tx,
+    Student sender, {
+    required ConversationContextKind contextKind,
+    required int contextId,
+    required ConversationContext context,
+    required String body,
+  }) async {
+    var conversation = await _between(
+      session,
+      tx,
+      contextKind,
+      contextId,
+      sender.id!,
+    );
+    if (conversation == null) {
+      if (!context.available) {
+        throw RuleFailure.forbidden('This is no longer available.');
+      }
+      conversation = await Conversation.db.insertRow(
+        session,
+        Conversation(
+          collegeId: sender.collegeId,
+          contextKind: contextKind,
+          contextId: contextId,
+        ),
+        transaction: tx,
+      );
+      await ConversationParticipant.db.insert(
+        session,
+        [
+          ConversationParticipant(
+            conversationId: conversation.id!,
+            studentId: sender.id!,
+          ),
+          ConversationParticipant(
+            conversationId: conversation.id!,
+            studentId: context.ownerId,
+          ),
+        ],
+        transaction: tx,
+      );
+      final categoryId = context.interestCategoryId;
+      if (categoryId != null) {
+        await _recommendations.addPoints(
+          session,
+          tx,
+          studentId: sender.id!,
+          categoryId: categoryId,
+          points: await _recommendations.conversationPointsNow(session),
+        );
+      }
+    }
+
+    final (message, notification) = await _save(
+      session,
+      tx,
+      conversation: conversation,
+      senderId: sender.id!,
+      recipientId: context.ownerId,
+      body: body,
+    );
+    return StartedConversation(
+      conversationId: conversation.id!,
+      message: message,
+      notification: notification,
+      participantIds: [sender.id!, context.ownerId],
+    );
+  }
+
+  /// What [startLocked] publishes once its transaction committed: the stream events and the message's push.
+  Future<void> publishStarted(Session session, StartedConversation started) =>
+      _afterCommit(
+        session,
+        _Saved(
+          started,
+          started.message,
+          started.notification,
+          started.participantIds,
+        ),
+      );
+
+  /// LCM itself writes [body] as a STATUS LINE in the chat between [ownerId] (the owner of the thing the chat is
+  /// about) and [otherId] about [contextKind] [contextId], inside the caller's transaction [tx]. The caller holds
+  /// the lock on that thing's row, which is what keeps two of these from making two chats. The chat is the one
+  /// [otherId] already has about the thing, or a new one with both students in it.
+  ///
+  /// This is the only code that saves a message of kind status, and no endpoint leads here with words of a
+  /// student's: the callers are server rules (a claimed meal), and [body] is a sentence the server put together.
+  /// [causedById], one of the two, is the student whose action the line reports: the row keeps them as its
+  /// sender so the line counts as unread for the other student only. Nobody typed it, so it earns no interest
+  /// points and raises no "message" notification; the caller tells whoever should hear of it. [at] is the
+  /// caller's clock. Call [publishStatusLine] after the commit.
+  Future<StatusLine> statusLineLocked(
+    Session session,
+    Transaction tx, {
+    required ConversationContextKind contextKind,
+    required int contextId,
+    required int collegeId,
+    required int ownerId,
+    required int otherId,
+    required int causedById,
+    required String body,
+    required DateTime at,
+  }) async {
+    assert(causedById == ownerId || causedById == otherId);
+    var conversation = await _between(
+      session,
+      tx,
+      contextKind,
+      contextId,
+      otherId,
+    );
+    if (conversation == null) {
+      conversation = await Conversation.db.insertRow(
+        session,
+        Conversation(
+          collegeId: collegeId,
+          contextKind: contextKind,
+          contextId: contextId,
+          lastMessageAt: at,
+          createdAt: at,
+        ),
+        transaction: tx,
+      );
+      await ConversationParticipant.db.insert(
+        session,
+        [
+          ConversationParticipant(
+            conversationId: conversation.id!,
+            studentId: otherId,
+          ),
+          ConversationParticipant(
+            conversationId: conversation.id!,
+            studentId: ownerId,
+          ),
+        ],
+        transaction: tx,
+      );
+    }
+    final message = await Message.db.insertRow(
+      session,
+      Message(
+        conversationId: conversation.id!,
+        senderId: causedById,
+        body: body,
+        kind: MessageKind.status,
+        createdAt: at,
+      ),
+      transaction: tx,
+    );
+    await Conversation.db.updateRow(
+      session,
+      conversation.copyWith(lastMessageAt: message.createdAt),
+      columns: (t) => [t.lastMessageAt],
+      transaction: tx,
+    );
+    return StatusLine(
+      conversationId: conversation.id!,
+      message: _view(message),
+      participantIds: [otherId, ownerId],
+    );
+  }
+
+  /// What [statusLineLocked] publishes once its transaction committed: the stream events, so an open chat and
+  /// both Chats lists show the line at once. There is no push: a status line is not a message from anyone.
+  Future<void> publishStatusLine(Session session, StatusLine line) =>
+      _afterCommit(
+        session,
+        _Saved(line, line.message, null, line.participantIds),
+      );
 
   /// Saves one more message in a conversation the sender takes part in. The message, the conversation's
   /// last-message time, the recipient's notification and the request ID commit together (SDD 5.4).
@@ -258,7 +401,8 @@ class MessagingService {
     return saved.result;
   }
 
-  /// The rows every message writes: the message, the conversation's last-message time, and the recipient's
+  /// The rows every message a student typed writes: the message (kind text, the column's default: this is the
+  /// path of every call a student can make), the conversation's last-message time, and the recipient's
   /// notification (through the Notifications service).
   Future<(MessageView, Notification)> _save(
     Session session,
@@ -317,7 +461,9 @@ class MessagingService {
     }
   }
 
-  /// A message is 1 to 2,000 characters, not counting spaces around it.
+  /// A message is 1 to 2,000 characters, not counting spaces around it. Returns the text as saved.
+  String validText(String text) => _validText(text);
+
   String _validText(String text) {
     final body = text.trim();
     if (body.isEmpty) {
@@ -553,14 +699,16 @@ class MessagingService {
     }
 
     // rank is 0 for a pinned conversation and 1 otherwise; sort_time is when it was pinned, or its newest
-    // message. unread counts the other person's messages past the caller's read position.
+    // message. unread counts the other person's messages past the caller's read position; a status line counts
+    // for the student whose action it does not report (its sender_id is the one who acted).
     final rows = await session.db.unsafeQuery('''
 SELECT v.id, v.context_kind, v.context_id, v.last_message_at, v.pinned_at, v.other_id,
        v.last_sender_id, v.last_body, v.unread, v.rank,
-       to_char(v.sort_time, 'YYYY-MM-DD HH24:MI:SS.US') AS sort_key
+       to_char(v.sort_time, 'YYYY-MM-DD HH24:MI:SS.US') AS sort_key, v.last_kind
 FROM (
   SELECT c.id, c.context_kind, c.context_id, c.last_message_at, p.pinned_at,
          o.student_id AS other_id, lm.sender_id AS last_sender_id, lm.body AS last_body,
+         lm.kind AS last_kind,
          (SELECT count(*) FROM message m
            WHERE m.conversation_id = c.id AND m.sender_id <> @me
              AND m.id > COALESCE(p.last_read_message_id, 0)
@@ -572,7 +720,7 @@ FROM (
   JOIN conversation_participant o
     ON o.conversation_id = c.id AND o.student_id <> @me
   JOIN LATERAL (
-    SELECT m.id, m.sender_id, m.body FROM message m
+    SELECT m.id, m.sender_id, m.body, m.kind FROM message m
     WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1
   ) lm ON TRUE
   WHERE p.student_id = @me
@@ -599,6 +747,20 @@ LIMIT ${size + 1}
       };
       contexts[kind] = await contextSources[kind]!.describe(session, ids);
     }
+    // A request chat in which the other student sold the caller a listing through the caller's request: the
+    // chat where the caller rates that seller (Listings answers; Messaging reads no listing table).
+    final requestSales = await _listings.salesThroughRequests(
+      session,
+      buyerId: owner.id!,
+      chats: {
+        for (final row in shown)
+          if (row[1] == ConversationContextKind.looking_for.name &&
+              contexts[ConversationContextKind.looking_for]![row[2] as int]
+                      ?.ownerId ==
+                  owner.id)
+            (postId: row[2] as int, sellerId: row[5] as int),
+      },
+    );
 
     final items = <ConversationView>[];
     for (final row in shown) {
@@ -620,8 +782,12 @@ LIMIT ${size + 1}
               ? '${body.substring(0, previewLength)}…'
               : body,
           lastMessageSenderId: row[6] as int,
+          lastMessageKind: MessageKind.fromJson(row[11] as String),
           unreadCount: row[8] as int,
           pinnedAt: (row[4] as DateTime?)?.toUtc(),
+          saleListingId: kind == ConversationContextKind.looking_for
+              ? requestSales[(postId: contextId, sellerId: row[5] as int)]
+              : null,
         ),
       );
     }
@@ -635,16 +801,91 @@ LIMIT ${size + 1}
     );
   }
 
+  /// The title each conversation shows in the Chats list, for the notification list: the title of the listing,
+  /// service or post it began from. Conversations missing, or whose context is gone, are left out.
+  Future<Map<int, String>> conversationTitles(
+    Session session,
+    Set<int> conversationIds,
+  ) async {
+    if (conversationIds.isEmpty) return const {};
+    final conversations = await Conversation.db.find(
+      session,
+      where: (t) => t.id.inSet(conversationIds),
+    );
+    final titles = <int, String>{};
+    for (final kind in ConversationContextKind.values) {
+      final ofKind = [
+        for (final c in conversations)
+          if (c.contextKind == kind) c,
+      ];
+      if (ofKind.isEmpty) continue;
+      final contexts = await contextSources[kind]!.describe(session, {
+        for (final c in ofKind) c.contextId,
+      });
+      for (final c in ofKind) {
+        final title = contexts[c.contextId]?.title;
+        if (title != null) titles[c.id!] = title;
+      }
+    }
+    return titles;
+  }
+
+  /// For each of [conversationIds] that is about a thing of [kind]: that thing's id, by conversation id. The
+  /// bell's list reads it to find the meal a meal notice's chat is about.
+  Future<Map<int, int>> contextIdsOf(
+    Session session,
+    Set<int> conversationIds,
+    ConversationContextKind kind,
+  ) async {
+    if (conversationIds.isEmpty) return const {};
+    final rows = await Conversation.db.find(
+      session,
+      where: (t) => t.id.inSet(conversationIds) & t.contextKind.equals(kind),
+    );
+    return {for (final row in rows) row.id!: row.contextId};
+  }
+
   MessageView _view(Message message) => MessageView(
     id: message.id!,
     conversationId: message.conversationId,
     senderId: message.senderId,
     body: message.body,
     createdAt: message.createdAt,
+    kind: message.kind,
   );
 }
 
 /// What a write hands from inside its transaction to the code that runs after the commit.
+/// What [MessagingService.startLocked] saved: the conversation, the message and its notification, and the two
+/// students whose Chats lists hear about it.
+class StartedConversation {
+  const StartedConversation({
+    required this.conversationId,
+    required this.message,
+    required this.notification,
+    required this.participantIds,
+  });
+
+  final int conversationId;
+  final MessageView message;
+  final Notification notification;
+  final List<int> participantIds;
+}
+
+/// What [MessagingService.statusLineLocked] saved: the chat, the line, and the two students whose Chats lists
+/// hear about it.
+class StatusLine {
+  const StatusLine({
+    required this.conversationId,
+    required this.message,
+    required this.participantIds,
+  });
+
+  final int conversationId;
+  final MessageView message;
+  final List<int> participantIds;
+}
+
 class _Saved<R extends Object> {
   const _Saved(
     this.result,

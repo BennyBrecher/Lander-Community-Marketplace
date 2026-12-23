@@ -153,6 +153,94 @@ String queueStateWords(QueueFigures queue) {
   return queue.hasFailedJobs ? 'Needs a look' : 'OK';
 }
 
+// ─── Matching by meaning ──────────────────────────────────────────────────────────────────────────────────────────
+
+/// What the Matching card is for, in one sentence.
+const String matchingPurposeWords =
+    'This is what lets “Is it already on LCM?” and the match alerts compare what things mean, not only the words '
+    'they share.';
+
+/// The quiet sentences at the card's foot: what its two words (embedder, vector) mean, what "out of date" means, and
+/// that the button is not the only way a vector gets made.
+const String matchingNoteWords =
+    'A small model, the embedder, turns the words of each listing, service and Looking For post into a list of '
+    'numbers, its vector; two things with close numbers mean alike. A vector is out of date when its words, or the '
+    'model, changed after it was made. LCM embeds new and changed things by itself; the button does it now for '
+    'whatever is left.';
+
+/// The card on a server with no embedder: what LCM does instead.
+const String matchingNotSetUpWords =
+    'No embedder is set up on this server. Until one is, LCM compares the words themselves, not their meaning.';
+
+/// The card while the embedder is set up but silent.
+const String matchingNotAnsweringWords =
+    'The embedder is set up but did not answer just now. Nothing is lost: what is missing is embedded once it '
+    'answers again.';
+
+/// The embedder's state in a word or two: for its fact row and its chip.
+String embedderStateWords(MatchingStatus status) =>
+    !status.configured ? 'Not set up' : (status.answering ? 'Answering' : 'Not answering');
+
+/// The headings of the counts: what the rows count ("Vectors"), then its three states.
+const String matchingCountsHeading = 'Vectors';
+const String matchingCurrentHeading = 'Up to date';
+const String matchingOutOfDateHeading = 'Out of date';
+const String matchingMissingHeading = 'Missing';
+
+/// One kind's three counts in words: "10 vectors up to date, 1 out of date, 2 missing." What a screen reader says
+/// after the kind's name, and what its row says at text sizes too large for three columns.
+String matchingCountWords(MatchingCount c) =>
+    '${plural(c.current, 'vector')} up to date, ${countWords(c.outOfDate)} out of date, '
+    '${countWords(c.missing)} missing.';
+
+/// The button, at rest and while its run is on its way. It redoes out-of-date vectors too, and says so (2026-12-17).
+const String matchingFillLabel = 'Embed what is missing or out of date';
+const String matchingFillRunningLabel = 'Embedding…';
+
+/// The line under the counts while a run is on its way.
+const String matchingFillRunningWords =
+    'Embedding what is missing or out of date. A long list can take a minute or two.';
+
+/// How long a run took: "under a second", "1.4 seconds", "12 seconds", "2 minutes".
+String tookWords(int milliseconds) {
+  if (milliseconds < 1000) return 'under a second';
+  if (milliseconds < 10000) {
+    final double seconds = milliseconds / 1000;
+    final String text = seconds == seconds.roundToDouble() ? seconds.toStringAsFixed(0) : seconds.toStringAsFixed(1);
+    return text == '1' ? '1 second' : '$text seconds';
+  }
+  if (milliseconds < 90000) return plural((milliseconds / 1000).round(), 'second');
+  return plural((milliseconds / 60000).round(), 'minute');
+}
+
+/// What a run of the button did, in one sentence: "Embedded 4 in 1.1 seconds: 2 listings, 1 service and 1 Looking
+/// For post." Nothing to do, and no embedder, each have a sentence of their own.
+String matchingFillWords(MatchingFill fill) {
+  if (!fill.ran) return 'Nothing was embedded: no embedder is set up on this server.';
+  final int made = fill.embedded;
+  if (made == 0 && fill.failed == 0) {
+    return 'Nothing was missing: every listing, service and Looking For post already has an up-to-date vector.';
+  }
+  if (made == 0) return 'Nothing was embedded.';
+  final List<String> parts = <String>[
+    for (final MatchingFillLine k in fill.kinds)
+      if (k.embedded > 0) plural(k.embedded, k.kind.one, k.kind.many),
+  ];
+  return 'Embedded ${countWords(made)} in ${tookWords(fill.milliseconds)}: ${listInWords(parts)}.';
+}
+
+/// The red sentence when a run left some unmade, or null when it left none.
+String? matchingFillFailedWords(MatchingFill fill) => fill.failed == 0
+    ? null
+    : '${countWords(fill.failed)} could not be embedded: the embedder did not answer. Press the button to try '
+          '${fill.failed == 1 ? 'it' : 'them'} again.';
+
+/// The activity log's sentence for a run, word for word the server's.
+String matchingFillLogWords(MatchingFill fill) => fill.ran
+    ? 'Embedded what was missing or out of date: ${fill.embedded} vectors made'
+          '${fill.failed == 0 ? '' : ', ${fill.failed} not made (the embedder did not answer)'}.'
+    : 'Embedded nothing: no embedder is set up.';
+
 /// A number without a pointless ".0", as the rules write theirs: 20.0 is "20", 2.5 is "2.5".
 String ruleNumberWords(num n) => n == n.roundToDouble() ? n.round().toString() : n.toString();
 
@@ -195,6 +283,34 @@ const List<String> turnDownReasons = <String>[
   'This is not allowed on LCM.',
 ];
 
+// ─── College staff invitations ────────────────────────────────────────────────────────────────────────────────────
+
+/// The activity log's words for the four invitation actions, the server's own (staff_invite_service.dart). The
+/// practice copy writes the same ones, through these names.
+const String staffInviteAction = 'staff.invite';
+const String staffInviteResendAction = 'staff.invite_resend';
+const String staffInviteWithdrawAction = 'staff.invite_withdraw';
+const String staffInviteAcceptAction = 'staff.invite_accept';
+
+/// The line beside the role control: staff are never made from a student (the server refuses it in these words).
+const String staffJoinByInvitationWords = 'College staff join by invitation.';
+
+/// The sentence under the invitation form.
+const String staffInviteFormNoteWords =
+    'They get an email with a link to set a password. Staff review services and ratings; they do not buy, sell or '
+    'post.';
+
+/// An invitation's state as one word, for its chip.
+String staffInviteStateWords(StaffInviteState state) => switch (state) {
+  StaffInviteState.waiting => 'Waiting',
+  StaffInviteState.accepted => 'Accepted',
+  StaffInviteState.expired => 'Expired',
+  StaffInviteState.withdrawn => 'Withdrawn',
+};
+
+/// What the list says in place of when an invitation was last sent, when its email never went out.
+const String staffInviteNotSentWords = 'Email not sent';
+
 /// What an activity-log line did, in words. The log keeps a fixed word per action ("database.stop"); one the app
 /// does not know yet is shown as it is.
 String auditActionWords(String action) => switch (action) {
@@ -220,15 +336,25 @@ String auditActionWords(String action) => switch (action) {
   'request.delete' => 'Deleted a Looking For post',
   'login.delete' => 'Removed a sign-in',
   'login.resend_verification' => 'Sent a verification email again',
+  staffInviteAction => 'Invited a staff member',
+  staffInviteResendAction => 'Sent a staff invitation again',
+  staffInviteWithdrawAction => 'Withdrew a staff invitation',
+  staffInviteAcceptAction => 'Accepted a staff invitation',
   'category.add' => 'Added a category',
   'category.update' => 'Changed a category',
   'category.reorder' => 'Reordered categories',
   'category.retire' => 'Retired a category',
   'category.reopen' => 'Brought a category back',
+  'meal_dish.add' => 'Added a dish to the meal menu',
+  'meal_dish.update' => 'Changed a dish on the meal menu',
+  'meal_dish.on' => 'Switched a dish on',
+  'meal_dish.off' => 'Switched a dish off',
+  'meal_dish.reorder' => 'Reordered the meal menu',
   'setting.change' => 'Changed a rule',
   'setting.reset' => 'Put a rule back to its default',
   'activity.reset' => 'Emptied the all-time activity chart',
   'email.failed' => 'Could not email the developers',
+  'matching.fill' => 'Embedded what was missing',
   'demo.populate' => 'Loaded the test-data college',
   'demo.clear' => 'Cleared the test-data college',
   _ => action,

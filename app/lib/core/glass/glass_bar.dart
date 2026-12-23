@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -427,7 +428,7 @@ class LcmGlassTabBar extends ConsumerWidget implements PreferredSizeWidget {
             shifts: shifts,
           );
         }
-        Widget glass({required bool resting}) => GlassTabBar.bottom(
+        Widget glass({bool resting = false, bool clear = false}) => GlassTabBar.bottom(
           tabs: <GlassTab>[
             // The icon and the word are handed over together as the tab's picture: the package puts a tab's own label
             // in the middle of its equal slot, and a label has to be able to move out of it ([tabLabelShifts]).
@@ -453,13 +454,17 @@ class LcmGlassTabBar extends ConsumerWidget implements PreferredSizeWidget {
           iconSize: AppMetrics.tabIcon,
           indicatorColor: pill,
           indicatorBorderRadius: AppMetrics.tabIndicatorRadius,
-          selectedIconColor: selected,
+          // Under the clear glass of a moving pill (Frosted only) the tab has the pill's own colour ([_PillAtRest]).
+          selectedIconColor: clear ? pill : selected,
           unselectedIconColor: unselected,
           settings: lcmGlassBetween(GlassTier.chrome, mode, boardAmount),
           quality: lcmGlassQuality(mode),
         );
-        if (mode != GlassMode.frosted) return glass(resting: false);
-        return _PillAtRest(selectedIndex: selectedIndex, builder: (bool resting) => glass(resting: resting));
+        if (mode != GlassMode.frosted) return glass();
+        return _PillAtRest(
+          selectedIndex: selectedIndex,
+          builder: ({required bool resting, required bool clear}) => glass(resting: resting, clear: clear),
+        );
       },
     );
 
@@ -597,58 +602,98 @@ class _SolidTabBar extends StatelessWidget {
   }
 }
 
-/// Says whether the glass bar's pill lies still under the selected tab: not while a finger is on the bar (it drags the
-/// pill along), nor for a moment after that or after another tab was selected (the pill is on its way).
+/// Says what the glass bar's pill is doing, for the two things the package gets wrong about the tab under it (Frosted).
 ///
-/// WHY (2026-12-22): the package draws every label twice, in the selected colour inside a shape round the pill and in
-/// the other colour outside it. That shape's corners are twice as round as the pill's, so they cut across the ends of
-/// the two widest labels: the foot of the "r" of "Looking For" was gone, the foot of the "B" of "Bookmarks" dark.
-/// While the pill lies still, both copies of the selected tab are therefore drawn alike.
+/// AT REST ([resting]; 2026-12-22): the package draws every label twice, in the selected colour inside a shape round
+/// the pill and in the other colour outside it. That shape's corners are twice as round as the pill's, so they cut
+/// across the ends of the two widest labels: the foot of the "r" of "Looking For" was gone, the foot of the "B" of
+/// "Bookmarks" dark. While the pill lies still, both copies of the selected tab are therefore drawn alike.
+///
+/// MOVING ([clear]; 2026-12-23): as soon as the pill moves the package fades its colour out and draws plain glass, and
+/// the white name of the tab under it could not be read on the white bar (nor a blue one on the blue bar) until it
+/// arrived. (Tinting that glass does not help: it lies over the names, not under them.) Then the tab under it has the
+/// pill's own colour. How clear the pill is differs from one move to the next, so it is not timed but read, once a
+/// frame while it moves, off the package's own shape round the pill ([JellyClipper.thickness]: 0 at rest, 1 plain
+/// glass).
 class _PillAtRest extends StatefulWidget {
   const _PillAtRest({required this.selectedIndex, required this.builder});
 
   final int selectedIndex;
-  final Widget Function(bool resting) builder;
+  final Widget Function({required bool resting, required bool clear}) builder;
 
-  /// A little longer than the package's pill takes to arrive (350 ms).
-  static const Duration arrival = Duration(milliseconds: 450);
+  /// The package's pill has lost its colour at 0.15; half of it is gone here.
+  static const double halfClear = 0.075;
+
+  /// How long after a touch or a change of tab the pill may still not have started.
+  static const Duration starts = Duration(milliseconds: 100);
 
   @override
   State<_PillAtRest> createState() => _PillAtRestState();
 }
 
-class _PillAtRestState extends State<_PillAtRest> {
+class _PillAtRestState extends State<_PillAtRest> with SingleTickerProviderStateMixin {
   bool _resting = true;
+  bool _clear = false;
   int _fingers = 0;
-  Timer? _arrives;
+  late final Ticker _watch = createTicker(_look);
+  Duration _now = Duration.zero;
+  Duration _since = Duration.zero;
 
+  /// The pill is about to move: watch it until it lies still again.
   void _move() {
-    _arrives?.cancel();
-    if (_resting) setState(() => _resting = false);
+    _resting = false;
+    if (_watch.isActive) {
+      _since = _now;
+    } else {
+      _now = _since = Duration.zero;
+      unawaited(_watch.start());
+    }
   }
 
-  void _settle() {
-    _arrives?.cancel();
-    if (_fingers > 0) return;
-    _arrives = Timer(_PillAtRest.arrival, () => setState(() => _resting = true));
+  void _look(Duration now) {
+    _now = now;
+    final double thickness = _thickness();
+    final bool clear = thickness > _PillAtRest.halfClear;
+    final bool resting = _fingers == 0 && thickness < 0.01 && now - _since > _PillAtRest.starts;
+    if (resting) _watch.stop();
+    if (clear != _clear || resting != _resting) {
+      setState(() {
+        _clear = clear;
+        _resting = resting;
+      });
+    }
+  }
+
+  /// How clear the pill is as last drawn; 0 when the package draws no such shape.
+  double _thickness() {
+    double? found;
+    void visit(Element element) {
+      if (found != null) return;
+      if (element.widget case ClipPath(clipper: JellyClipper(:final double thickness))) {
+        found = thickness;
+      } else {
+        element.visitChildElements(visit);
+      }
+    }
+
+    context.visitChildElements(visit);
+    return found ?? 0;
   }
 
   void _lifted() {
     _fingers = math.max(0, _fingers - 1);
-    _settle();
+    _since = _now;
   }
 
   @override
   void didUpdateWidget(_PillAtRest old) {
     super.didUpdateWidget(old);
-    if (old.selectedIndex == widget.selectedIndex) return;
-    _resting = false;
-    _settle();
+    if (old.selectedIndex != widget.selectedIndex) _move();
   }
 
   @override
   void dispose() {
-    _arrives?.cancel();
+    _watch.dispose();
     super.dispose();
   }
 
@@ -656,11 +701,11 @@ class _PillAtRestState extends State<_PillAtRest> {
   Widget build(BuildContext context) => Listener(
         onPointerDown: (_) {
           _fingers++;
-          _move();
+          setState(_move);
         },
         onPointerUp: (_) => _lifted(),
         onPointerCancel: (_) => _lifted(),
-        child: widget.builder(_resting),
+        child: widget.builder(resting: _resting, clear: _clear),
       );
 }
 

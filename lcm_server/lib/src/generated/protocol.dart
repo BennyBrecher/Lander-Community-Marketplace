@@ -48,6 +48,11 @@ import 'admin/purge_count.dart' as _ialal72z;
 import 'admin/purge_report.dart' as _ilv1t6yq;
 import 'admin/review_queue_result.dart' as _iysoqd3v;
 import 'admin/review_service_row.dart' as _il46wtko;
+import 'admin/staff_invite.dart' as _i0ib5vuk;
+import 'admin/staff_invite_result.dart' as _i6ggtmwy;
+import 'admin/staff_invite_row.dart' as _idfl4y1y;
+import 'admin/staff_invite_status.dart' as _i0k6bdpk;
+import 'admin/staff_invites_result.dart' as _infd41gw;
 import 'agents/agent_audit.dart' as _i6441epm;
 import 'agents/agent_connection.dart' as _iyzx3v88;
 import 'agents/auction_bid_grant.dart' as _ituadgc7;
@@ -58,17 +63,35 @@ import 'bookmarks/bookmark_entry.dart' as _irg4fz7g;
 import 'bookmarks/bookmark_ids_result.dart' as _i4mxvy5p;
 import 'bookmarks/bookmark_target_kind.dart' as _ifljhz6n;
 import 'bookmarks/my_bookmarks_result.dart' as _ixhn6gbw;
+import 'businesses/answer_check.dart' as _i1ru33l3;
+import 'businesses/answer_choice.dart' as _ivryottj;
+import 'businesses/answer_engine.dart' as _ix7375x8;
+import 'businesses/answer_entry.dart' as _ijvhl5m0;
+import 'businesses/answer_target_kind.dart' as _i4onowgj;
 import 'businesses/bounty_claim.dart' as _im0dobe4;
+import 'businesses/claim_request_result.dart' as _i78mfthj;
+import 'businesses/create_request_result.dart' as _iz8zo4w0;
+import 'businesses/find_answers_result.dart' as _isxbvftx;
 import 'businesses/looking_for_post.dart' as _i72n78kj;
 import 'businesses/looking_for_status.dart' as _ik6o21dl;
+import 'businesses/looking_for_view.dart' as _iolskz1g;
 import 'businesses/my_business.dart' as _irejowj6;
 import 'businesses/my_business_history.dart' as _ikprke15;
 import 'businesses/my_business_history_result.dart' as _idxo7mrz;
 import 'businesses/my_business_result.dart' as _idp9blpl;
+import 'businesses/my_requests_result.dart' as _ikbhvwpz;
 import 'businesses/my_service_chat.dart' as _iv495axd;
 import 'businesses/my_service_day.dart' as _iyc928bj;
 import 'businesses/my_service_event.dart' as _i71m8snr;
 import 'businesses/my_service_row.dart' as _iubkja83;
+import 'businesses/request_card.dart' as _ijnx3y4h;
+import 'businesses/request_claim_view.dart' as _i08cdwf9;
+import 'businesses/request_detail.dart' as _id70y8li;
+import 'businesses/request_draft.dart' as _irx75y75;
+import 'businesses/request_match.dart' as _i18p07lg;
+import 'businesses/request_matches_result.dart' as _ixi1oitd;
+import 'businesses/request_result.dart' as _ivz8mg5v;
+import 'businesses/request_search_result.dart' as _ihlcriku;
 import 'businesses/service.dart' as _ip3yjp2m;
 import 'businesses/service_card.dart' as _il23z3hs;
 import 'businesses/service_detail.dart' as _i442y4bm;
@@ -76,6 +99,7 @@ import 'businesses/service_draft.dart' as _irnkjocb;
 import 'businesses/service_result.dart' as _i82zjzgr;
 import 'businesses/service_search_result.dart' as _iuivqpjh;
 import 'businesses/service_status.dart' as _i8a1nub1;
+import 'businesses/settle_request_result.dart' as _i7cydsmp;
 import 'businesses/submit_service_result.dart' as _i55y8d6i;
 import 'demo/demo_status.dart' as _irx6y4ay;
 import 'demo/demo_status_result.dart' as _iwy1aicm;
@@ -105,6 +129,36 @@ import 'listings/my_taken_down_listings_result.dart' as _i83a8p76;
 import 'listings/sale_candidate.dart' as _ip7pd4jc;
 import 'listings/sale_candidates_result.dart' as _i42h0t82;
 import 'listings/sale_format.dart' as _i3mfd3q0;
+import 'matching/embedding.dart' as _i2l87nvb;
+import 'matching/embedding_kind.dart' as _i2mktkv4;
+import 'matching/match_alert.dart' as _iy2f8dwt;
+import 'matching/matching_fill_report.dart' as _ixggd7ka;
+import 'matching/matching_fill_result.dart' as _isla6w3g;
+import 'matching/matching_kind_count.dart' as _ip0ta1wj;
+import 'matching/matching_kind_fill.dart' as _i015cfq7;
+import 'matching/matching_status.dart' as _ixcqbrsz;
+import 'matching/matching_status_result.dart' as _i0gtp9nx;
+import 'meals/admin_meal_dish_row.dart' as _iv0yxre5;
+import 'meals/admin_meal_dishes_result.dart' as _il1r0njd;
+import 'meals/meal_ask.dart' as _i6vjv1tx;
+import 'meals/meal_ask_result.dart' as _ilutsqjb;
+import 'meals/meal_ask_state.dart' as _i3qupw0w;
+import 'meals/meal_ask_view.dart' as _i3f4iw3z;
+import 'meals/meal_dish.dart' as _i73jvvym;
+import 'meals/meal_dish_view.dart' as _i27vjm97;
+import 'meals/meal_offer.dart' as _ii79dlzl;
+import 'meals/meal_offer_result.dart' as _ipis6dez;
+import 'meals/meal_offer_state.dart' as _i5ct8ccb;
+import 'meals/meal_offer_view.dart' as _i4q6ol24;
+import 'meals/meal_pass_result.dart' as _i9zj1tfz;
+import 'meals/meal_pass_view.dart' as _ia0vn2uu;
+import 'meals/meal_period_view.dart' as _ihh9vwna;
+import 'meals/meal_trade.dart' as _ilze854t;
+import 'meals/meal_trade_result.dart' as _iryeilkq;
+import 'meals/meal_trade_state.dart' as _i7o6uqny;
+import 'meals/meal_trade_view.dart' as _ioz4cx58;
+import 'meals/meal_type.dart' as _ixf7ygm9;
+import 'meals/meals_today_result.dart' as _imlp01fi;
 import 'messaging/conversation.dart' as _iv449end;
 import 'messaging/conversation_context_kind.dart' as _ieb9jydl;
 import 'messaging/conversation_event.dart' as _ixyfm4me;
@@ -112,6 +166,7 @@ import 'messaging/conversation_list_result.dart' as _ib3lslba;
 import 'messaging/conversation_participant.dart' as _iy5mf3wc;
 import 'messaging/conversation_view.dart' as _ii3y65f1;
 import 'messaging/message.dart' as _iehwo93n;
+import 'messaging/message_kind.dart' as _in2a6trn;
 import 'messaging/message_view.dart' as _ihqd1ayt;
 import 'messaging/messages_result.dart' as _i9xjigu6;
 import 'messaging/send_message_result.dart' as _ibdlmd0d;
@@ -203,6 +258,11 @@ export 'admin/purge_count.dart';
 export 'admin/purge_report.dart';
 export 'admin/review_queue_result.dart';
 export 'admin/review_service_row.dart';
+export 'admin/staff_invite.dart';
+export 'admin/staff_invite_result.dart';
+export 'admin/staff_invite_row.dart';
+export 'admin/staff_invite_status.dart';
+export 'admin/staff_invites_result.dart';
 export 'agents/agent_audit.dart';
 export 'agents/agent_connection.dart';
 export 'agents/auction_bid_grant.dart';
@@ -213,17 +273,35 @@ export 'bookmarks/bookmark_entry.dart';
 export 'bookmarks/bookmark_ids_result.dart';
 export 'bookmarks/bookmark_target_kind.dart';
 export 'bookmarks/my_bookmarks_result.dart';
+export 'businesses/answer_check.dart';
+export 'businesses/answer_choice.dart';
+export 'businesses/answer_engine.dart';
+export 'businesses/answer_entry.dart';
+export 'businesses/answer_target_kind.dart';
 export 'businesses/bounty_claim.dart';
+export 'businesses/claim_request_result.dart';
+export 'businesses/create_request_result.dart';
+export 'businesses/find_answers_result.dart';
 export 'businesses/looking_for_post.dart';
 export 'businesses/looking_for_status.dart';
+export 'businesses/looking_for_view.dart';
 export 'businesses/my_business.dart';
 export 'businesses/my_business_history.dart';
 export 'businesses/my_business_history_result.dart';
 export 'businesses/my_business_result.dart';
+export 'businesses/my_requests_result.dart';
 export 'businesses/my_service_chat.dart';
 export 'businesses/my_service_day.dart';
 export 'businesses/my_service_event.dart';
 export 'businesses/my_service_row.dart';
+export 'businesses/request_card.dart';
+export 'businesses/request_claim_view.dart';
+export 'businesses/request_detail.dart';
+export 'businesses/request_draft.dart';
+export 'businesses/request_match.dart';
+export 'businesses/request_matches_result.dart';
+export 'businesses/request_result.dart';
+export 'businesses/request_search_result.dart';
 export 'businesses/service.dart';
 export 'businesses/service_card.dart';
 export 'businesses/service_detail.dart';
@@ -231,6 +309,7 @@ export 'businesses/service_draft.dart';
 export 'businesses/service_result.dart';
 export 'businesses/service_search_result.dart';
 export 'businesses/service_status.dart';
+export 'businesses/settle_request_result.dart';
 export 'businesses/submit_service_result.dart';
 export 'demo/demo_status.dart';
 export 'demo/demo_status_result.dart';
@@ -260,6 +339,36 @@ export 'listings/my_taken_down_listings_result.dart';
 export 'listings/sale_candidate.dart';
 export 'listings/sale_candidates_result.dart';
 export 'listings/sale_format.dart';
+export 'matching/embedding.dart';
+export 'matching/embedding_kind.dart';
+export 'matching/match_alert.dart';
+export 'matching/matching_fill_report.dart';
+export 'matching/matching_fill_result.dart';
+export 'matching/matching_kind_count.dart';
+export 'matching/matching_kind_fill.dart';
+export 'matching/matching_status.dart';
+export 'matching/matching_status_result.dart';
+export 'meals/admin_meal_dish_row.dart';
+export 'meals/admin_meal_dishes_result.dart';
+export 'meals/meal_ask.dart';
+export 'meals/meal_ask_result.dart';
+export 'meals/meal_ask_state.dart';
+export 'meals/meal_ask_view.dart';
+export 'meals/meal_dish.dart';
+export 'meals/meal_dish_view.dart';
+export 'meals/meal_offer.dart';
+export 'meals/meal_offer_result.dart';
+export 'meals/meal_offer_state.dart';
+export 'meals/meal_offer_view.dart';
+export 'meals/meal_pass_result.dart';
+export 'meals/meal_pass_view.dart';
+export 'meals/meal_period_view.dart';
+export 'meals/meal_trade.dart';
+export 'meals/meal_trade_result.dart';
+export 'meals/meal_trade_state.dart';
+export 'meals/meal_trade_view.dart';
+export 'meals/meal_type.dart';
+export 'meals/meals_today_result.dart';
 export 'messaging/conversation.dart';
 export 'messaging/conversation_context_kind.dart';
 export 'messaging/conversation_event.dart';
@@ -267,6 +376,7 @@ export 'messaging/conversation_list_result.dart';
 export 'messaging/conversation_participant.dart';
 export 'messaging/conversation_view.dart';
 export 'messaging/message.dart';
+export 'messaging/message_kind.dart';
 export 'messaging/message_view.dart';
 export 'messaging/messages_result.dart';
 export 'messaging/send_message_result.dart';
@@ -372,6 +482,11 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_ilv1t6yq.PurgeReport>,
           _is.getType<_iysoqd3v.ReviewQueueResult>,
           _is.getType<_il46wtko.ReviewServiceRow>,
+          _is.getType<_i0ib5vuk.StaffInvite>,
+          _is.getType<_i6ggtmwy.StaffInviteResult>,
+          _is.getType<_idfl4y1y.StaffInviteRow>,
+          _is.getType<_i0k6bdpk.StaffInviteStatus>,
+          _is.getType<_infd41gw.StaffInvitesResult>,
           _is.getType<_i6441epm.AgentAudit>,
           _is.getType<_iyzx3v88.AgentConnection>,
           _is.getType<_ituadgc7.AuctionBidGrant>,
@@ -382,17 +497,35 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i4mxvy5p.BookmarkIdsResult>,
           _is.getType<_ifljhz6n.BookmarkTargetKind>,
           _is.getType<_ixhn6gbw.MyBookmarksResult>,
+          _is.getType<_i1ru33l3.AnswerCheck>,
+          _is.getType<_ivryottj.AnswerChoice>,
+          _is.getType<_ix7375x8.AnswerEngine>,
+          _is.getType<_ijvhl5m0.AnswerEntry>,
+          _is.getType<_i4onowgj.AnswerTargetKind>,
           _is.getType<_im0dobe4.BountyClaim>,
+          _is.getType<_i78mfthj.ClaimRequestResult>,
+          _is.getType<_iz8zo4w0.CreateRequestResult>,
+          _is.getType<_isxbvftx.FindAnswersResult>,
           _is.getType<_i72n78kj.LookingForPost>,
           _is.getType<_ik6o21dl.LookingForStatus>,
+          _is.getType<_iolskz1g.LookingForView>,
           _is.getType<_irejowj6.MyBusiness>,
           _is.getType<_ikprke15.MyBusinessHistory>,
           _is.getType<_idxo7mrz.MyBusinessHistoryResult>,
           _is.getType<_idp9blpl.MyBusinessResult>,
+          _is.getType<_ikbhvwpz.MyRequestsResult>,
           _is.getType<_iv495axd.MyServiceChat>,
           _is.getType<_iyc928bj.MyServiceDay>,
           _is.getType<_i71m8snr.MyServiceEvent>,
           _is.getType<_iubkja83.MyServiceRow>,
+          _is.getType<_ijnx3y4h.RequestCard>,
+          _is.getType<_i08cdwf9.RequestClaimView>,
+          _is.getType<_id70y8li.RequestDetail>,
+          _is.getType<_irx75y75.RequestDraft>,
+          _is.getType<_i18p07lg.RequestMatch>,
+          _is.getType<_ixi1oitd.RequestMatchesResult>,
+          _is.getType<_ivz8mg5v.RequestResult>,
+          _is.getType<_ihlcriku.RequestSearchResult>,
           _is.getType<_ip3yjp2m.Service>,
           _is.getType<_il23z3hs.ServiceCard>,
           _is.getType<_i442y4bm.ServiceDetail>,
@@ -400,6 +533,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i82zjzgr.ServiceResult>,
           _is.getType<_iuivqpjh.ServiceSearchResult>,
           _is.getType<_i8a1nub1.ServiceStatus>,
+          _is.getType<_i7cydsmp.SettleRequestResult>,
           _is.getType<_i55y8d6i.SubmitServiceResult>,
           _is.getType<_irx6y4ay.DemoStatus>,
           _is.getType<_iwy1aicm.DemoStatusResult>,
@@ -429,6 +563,36 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_ip7pd4jc.SaleCandidate>,
           _is.getType<_i42h0t82.SaleCandidatesResult>,
           _is.getType<_i3mfd3q0.SaleFormat>,
+          _is.getType<_i2l87nvb.Embedding>,
+          _is.getType<_i2mktkv4.EmbeddingKind>,
+          _is.getType<_iy2f8dwt.MatchAlert>,
+          _is.getType<_ixggd7ka.MatchingFillReport>,
+          _is.getType<_isla6w3g.MatchingFillResult>,
+          _is.getType<_ip0ta1wj.MatchingKindCount>,
+          _is.getType<_i015cfq7.MatchingKindFill>,
+          _is.getType<_ixcqbrsz.MatchingStatus>,
+          _is.getType<_i0gtp9nx.MatchingStatusResult>,
+          _is.getType<_iv0yxre5.AdminMealDishRow>,
+          _is.getType<_il1r0njd.AdminMealDishesResult>,
+          _is.getType<_i6vjv1tx.MealAsk>,
+          _is.getType<_ilutsqjb.MealAskResult>,
+          _is.getType<_i3qupw0w.MealAskState>,
+          _is.getType<_i3f4iw3z.MealAskView>,
+          _is.getType<_i73jvvym.MealDish>,
+          _is.getType<_i27vjm97.MealDishView>,
+          _is.getType<_ii79dlzl.MealOffer>,
+          _is.getType<_ipis6dez.MealOfferResult>,
+          _is.getType<_i5ct8ccb.MealOfferState>,
+          _is.getType<_i4q6ol24.MealOfferView>,
+          _is.getType<_i9zj1tfz.MealPassResult>,
+          _is.getType<_ia0vn2uu.MealPassView>,
+          _is.getType<_ihh9vwna.MealPeriodView>,
+          _is.getType<_ilze854t.MealTrade>,
+          _is.getType<_iryeilkq.MealTradeResult>,
+          _is.getType<_i7o6uqny.MealTradeState>,
+          _is.getType<_ioz4cx58.MealTradeView>,
+          _is.getType<_ixf7ygm9.MealType>,
+          _is.getType<_imlp01fi.MealsTodayResult>,
           _is.getType<_iv449end.Conversation>,
           _is.getType<_ieb9jydl.ConversationContextKind>,
           _is.getType<_ixyfm4me.ConversationEvent>,
@@ -436,6 +600,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_iy5mf3wc.ConversationParticipant>,
           _is.getType<_ii3y65f1.ConversationView>,
           _is.getType<_iehwo93n.Message>,
+          _is.getType<_in2a6trn.MessageKind>,
           _is.getType<_ihqd1ayt.MessageView>,
           _is.getType<_i9xjigu6.MessagesResult>,
           _is.getType<_ibdlmd0d.SendMessageResult>,
@@ -527,6 +692,11 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_ilv1t6yq.PurgeReport?>,
           _is.getType<_iysoqd3v.ReviewQueueResult?>,
           _is.getType<_il46wtko.ReviewServiceRow?>,
+          _is.getType<_i0ib5vuk.StaffInvite?>,
+          _is.getType<_i6ggtmwy.StaffInviteResult?>,
+          _is.getType<_idfl4y1y.StaffInviteRow?>,
+          _is.getType<_i0k6bdpk.StaffInviteStatus?>,
+          _is.getType<_infd41gw.StaffInvitesResult?>,
           _is.getType<_i6441epm.AgentAudit?>,
           _is.getType<_iyzx3v88.AgentConnection?>,
           _is.getType<_ituadgc7.AuctionBidGrant?>,
@@ -537,17 +707,35 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i4mxvy5p.BookmarkIdsResult?>,
           _is.getType<_ifljhz6n.BookmarkTargetKind?>,
           _is.getType<_ixhn6gbw.MyBookmarksResult?>,
+          _is.getType<_i1ru33l3.AnswerCheck?>,
+          _is.getType<_ivryottj.AnswerChoice?>,
+          _is.getType<_ix7375x8.AnswerEngine?>,
+          _is.getType<_ijvhl5m0.AnswerEntry?>,
+          _is.getType<_i4onowgj.AnswerTargetKind?>,
           _is.getType<_im0dobe4.BountyClaim?>,
+          _is.getType<_i78mfthj.ClaimRequestResult?>,
+          _is.getType<_iz8zo4w0.CreateRequestResult?>,
+          _is.getType<_isxbvftx.FindAnswersResult?>,
           _is.getType<_i72n78kj.LookingForPost?>,
           _is.getType<_ik6o21dl.LookingForStatus?>,
+          _is.getType<_iolskz1g.LookingForView?>,
           _is.getType<_irejowj6.MyBusiness?>,
           _is.getType<_ikprke15.MyBusinessHistory?>,
           _is.getType<_idxo7mrz.MyBusinessHistoryResult?>,
           _is.getType<_idp9blpl.MyBusinessResult?>,
+          _is.getType<_ikbhvwpz.MyRequestsResult?>,
           _is.getType<_iv495axd.MyServiceChat?>,
           _is.getType<_iyc928bj.MyServiceDay?>,
           _is.getType<_i71m8snr.MyServiceEvent?>,
           _is.getType<_iubkja83.MyServiceRow?>,
+          _is.getType<_ijnx3y4h.RequestCard?>,
+          _is.getType<_i08cdwf9.RequestClaimView?>,
+          _is.getType<_id70y8li.RequestDetail?>,
+          _is.getType<_irx75y75.RequestDraft?>,
+          _is.getType<_i18p07lg.RequestMatch?>,
+          _is.getType<_ixi1oitd.RequestMatchesResult?>,
+          _is.getType<_ivz8mg5v.RequestResult?>,
+          _is.getType<_ihlcriku.RequestSearchResult?>,
           _is.getType<_ip3yjp2m.Service?>,
           _is.getType<_il23z3hs.ServiceCard?>,
           _is.getType<_i442y4bm.ServiceDetail?>,
@@ -555,6 +743,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_i82zjzgr.ServiceResult?>,
           _is.getType<_iuivqpjh.ServiceSearchResult?>,
           _is.getType<_i8a1nub1.ServiceStatus?>,
+          _is.getType<_i7cydsmp.SettleRequestResult?>,
           _is.getType<_i55y8d6i.SubmitServiceResult?>,
           _is.getType<_irx6y4ay.DemoStatus?>,
           _is.getType<_iwy1aicm.DemoStatusResult?>,
@@ -584,6 +773,36 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_ip7pd4jc.SaleCandidate?>,
           _is.getType<_i42h0t82.SaleCandidatesResult?>,
           _is.getType<_i3mfd3q0.SaleFormat?>,
+          _is.getType<_i2l87nvb.Embedding?>,
+          _is.getType<_i2mktkv4.EmbeddingKind?>,
+          _is.getType<_iy2f8dwt.MatchAlert?>,
+          _is.getType<_ixggd7ka.MatchingFillReport?>,
+          _is.getType<_isla6w3g.MatchingFillResult?>,
+          _is.getType<_ip0ta1wj.MatchingKindCount?>,
+          _is.getType<_i015cfq7.MatchingKindFill?>,
+          _is.getType<_ixcqbrsz.MatchingStatus?>,
+          _is.getType<_i0gtp9nx.MatchingStatusResult?>,
+          _is.getType<_iv0yxre5.AdminMealDishRow?>,
+          _is.getType<_il1r0njd.AdminMealDishesResult?>,
+          _is.getType<_i6vjv1tx.MealAsk?>,
+          _is.getType<_ilutsqjb.MealAskResult?>,
+          _is.getType<_i3qupw0w.MealAskState?>,
+          _is.getType<_i3f4iw3z.MealAskView?>,
+          _is.getType<_i73jvvym.MealDish?>,
+          _is.getType<_i27vjm97.MealDishView?>,
+          _is.getType<_ii79dlzl.MealOffer?>,
+          _is.getType<_ipis6dez.MealOfferResult?>,
+          _is.getType<_i5ct8ccb.MealOfferState?>,
+          _is.getType<_i4q6ol24.MealOfferView?>,
+          _is.getType<_i9zj1tfz.MealPassResult?>,
+          _is.getType<_ia0vn2uu.MealPassView?>,
+          _is.getType<_ihh9vwna.MealPeriodView?>,
+          _is.getType<_ilze854t.MealTrade?>,
+          _is.getType<_iryeilkq.MealTradeResult?>,
+          _is.getType<_i7o6uqny.MealTradeState?>,
+          _is.getType<_ioz4cx58.MealTradeView?>,
+          _is.getType<_ixf7ygm9.MealType?>,
+          _is.getType<_imlp01fi.MealsTodayResult?>,
           _is.getType<_iv449end.Conversation?>,
           _is.getType<_ieb9jydl.ConversationContextKind?>,
           _is.getType<_ixyfm4me.ConversationEvent?>,
@@ -591,6 +810,7 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<_iy5mf3wc.ConversationParticipant?>,
           _is.getType<_ii3y65f1.ConversationView?>,
           _is.getType<_iehwo93n.Message?>,
+          _is.getType<_in2a6trn.MessageKind?>,
           _is.getType<_ihqd1ayt.MessageView?>,
           _is.getType<_i9xjigu6.MessagesResult?>,
           _is.getType<_ibdlmd0d.SendMessageResult?>,
@@ -660,16 +880,35 @@ class Protocol extends _is.DatabaseSerializationManager
           _is.getType<List<_i8mekzzt.LoginRow>>,
           _is.getType<List<_ialal72z.PurgeCount>>,
           _is.getType<List<_il46wtko.ReviewServiceRow>>,
+          _is.getType<List<_idfl4y1y.StaffInviteRow>>,
           _is.getType<List<int>>,
           _is.getType<List<_irg4fz7g.BookmarkEntry>>,
+          _is.getType<List<double>>,
+          _is.getType<List<double>?>,
+          _is.getType<List<_ijvhl5m0.AnswerEntry>>,
           _is.getType<List<_iubkja83.MyServiceRow>>,
           _is.getType<List<_iv495axd.MyServiceChat>>,
           _is.getType<List<_i71m8snr.MyServiceEvent>>,
           _is.getType<List<_iyc928bj.MyServiceDay>>,
+          _is.getType<List<_ijnx3y4h.RequestCard>>,
+          _is.getType<List<_i08cdwf9.RequestClaimView>>,
+          _is.getType<List<_i08cdwf9.RequestClaimView>?>,
+          _is.getType<List<_i18p07lg.RequestMatch>>,
           _is.getType<List<_il23z3hs.ServiceCard>>,
           _is.getType<List<_itj1uida.CategoryView>>,
           _is.getType<List<_io8q3w39.MyTakenDownListing>>,
           _is.getType<List<_ip7pd4jc.SaleCandidate>>,
+          _is.getType<List<_i015cfq7.MatchingKindFill>>,
+          _is.getType<List<_ip0ta1wj.MatchingKindCount>>,
+          _is.getType<List<_iv0yxre5.AdminMealDishRow>>,
+          _is.getType<List<_ihh9vwna.MealPeriodView>>,
+          _is.getType<List<_i4q6ol24.MealOfferView>>,
+          _is.getType<List<_i27vjm97.MealDishView>>,
+          _is.getType<List<_i27vjm97.MealDishView>?>,
+          _is.getType<List<_i3f4iw3z.MealAskView>>,
+          _is.getType<List<_i3f4iw3z.MealAskView>?>,
+          _is.getType<List<_ioz4cx58.MealTradeView>>,
+          _is.getType<List<_ioz4cx58.MealTradeView>?>,
           _is.getType<List<_ii3y65f1.ConversationView>>,
           _is.getType<List<_ihqd1ayt.MessageView>>,
           _is.getType<List<_ic8owd4q.NotificationView>>,
@@ -722,6 +961,11 @@ class Protocol extends _is.DatabaseSerializationManager
           'PurgeReport',
           'ReviewQueueResult',
           'ReviewServiceRow',
+          'StaffInvite',
+          'StaffInviteResult',
+          'StaffInviteRow',
+          'StaffInviteStatus',
+          'StaffInvitesResult',
           'AgentAudit',
           'AgentConnection',
           'AuctionBidGrant',
@@ -732,17 +976,35 @@ class Protocol extends _is.DatabaseSerializationManager
           'BookmarkIdsResult',
           'BookmarkTargetKind',
           'MyBookmarksResult',
+          'AnswerCheck',
+          'AnswerChoice',
+          'AnswerEngine',
+          'AnswerEntry',
+          'AnswerTargetKind',
           'BountyClaim',
+          'ClaimRequestResult',
+          'CreateRequestResult',
+          'FindAnswersResult',
           'LookingForPost',
           'LookingForStatus',
+          'LookingForView',
           'MyBusiness',
           'MyBusinessHistory',
           'MyBusinessHistoryResult',
           'MyBusinessResult',
+          'MyRequestsResult',
           'MyServiceChat',
           'MyServiceDay',
           'MyServiceEvent',
           'MyServiceRow',
+          'RequestCard',
+          'RequestClaimView',
+          'RequestDetail',
+          'RequestDraft',
+          'RequestMatch',
+          'RequestMatchesResult',
+          'RequestResult',
+          'RequestSearchResult',
           'Service',
           'ServiceCard',
           'ServiceDetail',
@@ -750,6 +1012,7 @@ class Protocol extends _is.DatabaseSerializationManager
           'ServiceResult',
           'ServiceSearchResult',
           'ServiceStatus',
+          'SettleRequestResult',
           'SubmitServiceResult',
           'DemoStatus',
           'DemoStatusResult',
@@ -779,6 +1042,36 @@ class Protocol extends _is.DatabaseSerializationManager
           'SaleCandidate',
           'SaleCandidatesResult',
           'SaleFormat',
+          'Embedding',
+          'EmbeddingKind',
+          'MatchAlert',
+          'MatchingFillReport',
+          'MatchingFillResult',
+          'MatchingKindCount',
+          'MatchingKindFill',
+          'MatchingStatus',
+          'MatchingStatusResult',
+          'AdminMealDishRow',
+          'AdminMealDishesResult',
+          'MealAsk',
+          'MealAskResult',
+          'MealAskState',
+          'MealAskView',
+          'MealDish',
+          'MealDishView',
+          'MealOffer',
+          'MealOfferResult',
+          'MealOfferState',
+          'MealOfferView',
+          'MealPassResult',
+          'MealPassView',
+          'MealPeriodView',
+          'MealTrade',
+          'MealTradeResult',
+          'MealTradeState',
+          'MealTradeView',
+          'MealType',
+          'MealsTodayResult',
           'Conversation',
           'ConversationContextKind',
           'ConversationEvent',
@@ -786,6 +1079,7 @@ class Protocol extends _is.DatabaseSerializationManager
           'ConversationParticipant',
           'ConversationView',
           'Message',
+          'MessageKind',
           'MessageView',
           'MessagesResult',
           'SendMessageResult',
@@ -1210,6 +1504,198 @@ class Protocol extends _is.DatabaseSerializationManager
             _isp.IndexElementDefinition(
               type: _isp.IndexElementDefinitionType.column,
               definition: 'revoked_at',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'answer_check',
+      dartName: 'AnswerCheck',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'student_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'college_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'wants_kind',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'protocol:CategoryKind?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'words',
+          columnType: _isp.ColumnType.json,
+          isNullable: false,
+          dartType: 'List<String>',
+        ),
+        _isp.ColumnDefinition(
+          name: 'listing_ids',
+          columnType: _isp.ColumnType.json,
+          isNullable: false,
+          dartType: 'List<int>',
+        ),
+        _isp.ColumnDefinition(
+          name: 'service_ids',
+          columnType: _isp.ColumnType.json,
+          isNullable: false,
+          dartType: 'List<int>',
+        ),
+        _isp.ColumnDefinition(
+          name: 'choice',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'protocol:AnswerChoice?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'choice_target_kind',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'protocol:AnswerTargetKind?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'choice_target_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'choice_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'post_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+        _isp.ColumnDefinition(
+          name: 'engine',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'protocol:AnswerEngine?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'bar',
+          columnType: _isp.ColumnType.doublePrecision,
+          isNullable: true,
+          dartType: 'double?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'listing_scores',
+          columnType: _isp.ColumnType.json,
+          isNullable: true,
+          dartType: 'List<double>?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'service_scores',
+          columnType: _isp.ColumnType.json,
+          isNullable: true,
+          dartType: 'List<double>?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'category_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'answer_check_fk_0',
+          columns: ['student_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'answer_check_fk_1',
+          columns: ['college_id'],
+          referenceTable: 'college',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'answer_check_fk_2',
+          columns: ['post_id'],
+          referenceTable: 'looking_for_post',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'answer_check_student_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'student_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'answer_check_college_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'college_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'answer_check_post_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'post_id',
             ),
           ],
           type: 'btree',
@@ -2517,6 +3003,120 @@ class Protocol extends _is.DatabaseSerializationManager
       managed: true,
     ),
     _isp.TableDefinition(
+      name: 'embedding',
+      dartName: 'Embedding',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'college_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'kind',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:EmbeddingKind',
+        ),
+        _isp.ColumnDefinition(
+          name: 'target_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'model',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'embedding',
+          columnType: _isp.ColumnType.vector,
+          isNullable: false,
+          dartType: 'Vector(768)',
+          vectorDimension: 768,
+        ),
+        _isp.ColumnDefinition(
+          name: 'fingerprint',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'embedded_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+        _isp.ColumnDefinition(
+          name: 'alert_checked_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'embedding_fk_0',
+          columns: ['college_id'],
+          referenceTable: 'college',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'embedding_target_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'kind',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'target_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'embedding_college_kind_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'college_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'kind',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
       name: 'idempotency_record',
       dartName: 'IdempotencyRecord',
       schema: 'public',
@@ -2722,6 +3322,12 @@ class Protocol extends _is.DatabaseSerializationManager
           columnType: _isp.ColumnType.timestampWithoutTimeZone,
           isNullable: true,
           dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'sale_via_post_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
         ),
       ],
       foreignKeys: [
@@ -3156,6 +3762,940 @@ class Protocol extends _is.DatabaseSerializationManager
       managed: true,
     ),
     _isp.TableDefinition(
+      name: 'looking_for_view',
+      dartName: 'LookingForView',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'student_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'post_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'viewed_on',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'looking_for_view_fk_0',
+          columns: ['student_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'looking_for_view_fk_1',
+          columns: ['post_id'],
+          referenceTable: 'looking_for_post',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'looking_for_view_day_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'student_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'post_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'viewed_on',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'looking_for_view_post_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'post_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'match_alert',
+      dartName: 'MatchAlert',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'post_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'recipient_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'target_kind',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:AnswerTargetKind',
+        ),
+        _isp.ColumnDefinition(
+          name: 'target_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'notification_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'score',
+          columnType: _isp.ColumnType.doublePrecision,
+          isNullable: false,
+          dartType: 'double',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'match_alert_fk_0',
+          columns: ['post_id'],
+          referenceTable: 'looking_for_post',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'match_alert_fk_1',
+          columns: ['recipient_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'match_alert_pair_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'post_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'target_kind',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'target_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'match_alert_recipient_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'recipient_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'created_at',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'match_alert_notification_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'notification_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'meal_ask',
+      dartName: 'MealAsk',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'college_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'asker_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'meal_type',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:MealType',
+        ),
+        _isp.ColumnDefinition(
+          name: 'day',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'release_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _isp.ColumnDefinition(
+          name: 'dish_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'dish_name',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'note',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'status',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:MealAskState',
+          columnDefault: '\'open\'',
+        ),
+        _isp.ColumnDefinition(
+          name: 'offer_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'closed_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'meal_ask_fk_0',
+          columns: ['college_id'],
+          referenceTable: 'college',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'meal_ask_fk_1',
+          columns: ['asker_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'meal_ask_today_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'college_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'day',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'status',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'meal_ask_asker_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'asker_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'day',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'meal_dish',
+      dartName: 'MealDish',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'college_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'meal_type',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:MealType',
+        ),
+        _isp.ColumnDefinition(
+          name: 'name',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'weekdays',
+          columnType: _isp.ColumnType.json,
+          isNullable: false,
+          dartType: 'List<int>',
+        ),
+        _isp.ColumnDefinition(
+          name: 'active',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+          columnDefault: 'true',
+        ),
+        _isp.ColumnDefinition(
+          name: 'sort_order',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'meal_dish_fk_0',
+          columns: ['college_id'],
+          referenceTable: 'college',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'meal_dish_menu_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'college_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'meal_type',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'sort_order',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'meal_dish_name_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'college_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'meal_type',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'name',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'meal_offer',
+      dartName: 'MealOffer',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'college_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'giver_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'meal_type',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:MealType',
+        ),
+        _isp.ColumnDefinition(
+          name: 'day',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'release_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _isp.ColumnDefinition(
+          name: 'status',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:MealOfferState',
+          columnDefault: '\'open\'',
+        ),
+        _isp.ColumnDefinition(
+          name: 'claimer_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'claimed_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'conversation_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+        _isp.ColumnDefinition(
+          name: 'dish_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'dish_name',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'paired_offer_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'ask_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'trade_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'meal_offer_fk_0',
+          columns: ['college_id'],
+          referenceTable: 'college',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'meal_offer_fk_1',
+          columns: ['giver_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'meal_offer_fk_2',
+          columns: ['claimer_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'meal_offer_fk_3',
+          columns: ['conversation_id'],
+          referenceTable: 'conversation',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'meal_offer_today_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'college_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'day',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'status',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'meal_offer_giver_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'giver_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'day',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'meal_offer_claimer_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'claimer_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'day',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'meal_offer_release_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'status',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'release_at',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'meal_offer_conversation_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'conversation_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'meal_trade',
+      dartName: 'MealTrade',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'college_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'owner_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'meal_type',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:MealType',
+        ),
+        _isp.ColumnDefinition(
+          name: 'day',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'release_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _isp.ColumnDefinition(
+          name: 'have_dish_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'have_dish_name',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'want_dish_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'want_dish_name',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'status',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:MealTradeState',
+          columnDefault: '\'open\'',
+        ),
+        _isp.ColumnDefinition(
+          name: 'partner_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'paired_trade_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'give_offer_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'get_offer_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'paired_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'closed_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'meal_trade_fk_0',
+          columns: ['college_id'],
+          referenceTable: 'college',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'meal_trade_fk_1',
+          columns: ['owner_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'meal_trade_fk_2',
+          columns: ['partner_id'],
+          referenceTable: 'student',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'meal_trade_today_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'college_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'day',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'meal_type',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'status',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'meal_trade_owner_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'owner_id',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'day',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
       name: 'message',
       dartName: 'Message',
       schema: 'public',
@@ -3185,6 +4725,13 @@ class Protocol extends _is.DatabaseSerializationManager
           columnType: _isp.ColumnType.text,
           isNullable: false,
           dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'kind',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:MessageKind',
+          columnDefault: '\'text\'',
         ),
         _isp.ColumnDefinition(
           name: 'created_at',
@@ -4449,6 +5996,149 @@ class Protocol extends _is.DatabaseSerializationManager
       managed: true,
     ),
     _isp.TableDefinition(
+      name: 'staff_invite',
+      dartName: 'StaffInvite',
+      schema: 'public',
+      module: 'lcm',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int?',
+          columnDefault: 'serial',
+        ),
+        _isp.ColumnDefinition(
+          name: 'college_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'email',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'name',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'keycloak_user_id',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _isp.ColumnDefinition(
+          name: 'invited_by_id',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'invited_by_name',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'created_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+        _isp.ColumnDefinition(
+          name: 'expires_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _isp.ColumnDefinition(
+          name: 'last_sent_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'send_count',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
+        _isp.ColumnDefinition(
+          name: 'accepted_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'revoked_at',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'staff_invite_fk_0',
+          columns: ['college_id'],
+          referenceTable: 'college',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.noAction,
+          onDelete: _isp.ForeignKeyAction.noAction,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'staff_invite_email_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'email',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'staff_invite_keycloak_user_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'keycloak_user_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'staff_invite_college_id_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'college_id',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
       name: 'student',
       dartName: 'Student',
       schema: 'public',
@@ -4887,6 +6577,21 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _il46wtko.ReviewServiceRow) {
       return _il46wtko.ReviewServiceRow.fromJson(data) as T;
     }
+    if (t == _i0ib5vuk.StaffInvite) {
+      return _i0ib5vuk.StaffInvite.fromJson(data) as T;
+    }
+    if (t == _i6ggtmwy.StaffInviteResult) {
+      return _i6ggtmwy.StaffInviteResult.fromJson(data) as T;
+    }
+    if (t == _idfl4y1y.StaffInviteRow) {
+      return _idfl4y1y.StaffInviteRow.fromJson(data) as T;
+    }
+    if (t == _i0k6bdpk.StaffInviteStatus) {
+      return _i0k6bdpk.StaffInviteStatus.fromJson(data) as T;
+    }
+    if (t == _infd41gw.StaffInvitesResult) {
+      return _infd41gw.StaffInvitesResult.fromJson(data) as T;
+    }
     if (t == _i6441epm.AgentAudit) {
       return _i6441epm.AgentAudit.fromJson(data) as T;
     }
@@ -4917,14 +6622,41 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _ixhn6gbw.MyBookmarksResult) {
       return _ixhn6gbw.MyBookmarksResult.fromJson(data) as T;
     }
+    if (t == _i1ru33l3.AnswerCheck) {
+      return _i1ru33l3.AnswerCheck.fromJson(data) as T;
+    }
+    if (t == _ivryottj.AnswerChoice) {
+      return _ivryottj.AnswerChoice.fromJson(data) as T;
+    }
+    if (t == _ix7375x8.AnswerEngine) {
+      return _ix7375x8.AnswerEngine.fromJson(data) as T;
+    }
+    if (t == _ijvhl5m0.AnswerEntry) {
+      return _ijvhl5m0.AnswerEntry.fromJson(data) as T;
+    }
+    if (t == _i4onowgj.AnswerTargetKind) {
+      return _i4onowgj.AnswerTargetKind.fromJson(data) as T;
+    }
     if (t == _im0dobe4.BountyClaim) {
       return _im0dobe4.BountyClaim.fromJson(data) as T;
+    }
+    if (t == _i78mfthj.ClaimRequestResult) {
+      return _i78mfthj.ClaimRequestResult.fromJson(data) as T;
+    }
+    if (t == _iz8zo4w0.CreateRequestResult) {
+      return _iz8zo4w0.CreateRequestResult.fromJson(data) as T;
+    }
+    if (t == _isxbvftx.FindAnswersResult) {
+      return _isxbvftx.FindAnswersResult.fromJson(data) as T;
     }
     if (t == _i72n78kj.LookingForPost) {
       return _i72n78kj.LookingForPost.fromJson(data) as T;
     }
     if (t == _ik6o21dl.LookingForStatus) {
       return _ik6o21dl.LookingForStatus.fromJson(data) as T;
+    }
+    if (t == _iolskz1g.LookingForView) {
+      return _iolskz1g.LookingForView.fromJson(data) as T;
     }
     if (t == _irejowj6.MyBusiness) {
       return _irejowj6.MyBusiness.fromJson(data) as T;
@@ -4938,6 +6670,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _idp9blpl.MyBusinessResult) {
       return _idp9blpl.MyBusinessResult.fromJson(data) as T;
     }
+    if (t == _ikbhvwpz.MyRequestsResult) {
+      return _ikbhvwpz.MyRequestsResult.fromJson(data) as T;
+    }
     if (t == _iv495axd.MyServiceChat) {
       return _iv495axd.MyServiceChat.fromJson(data) as T;
     }
@@ -4949,6 +6684,30 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _iubkja83.MyServiceRow) {
       return _iubkja83.MyServiceRow.fromJson(data) as T;
+    }
+    if (t == _ijnx3y4h.RequestCard) {
+      return _ijnx3y4h.RequestCard.fromJson(data) as T;
+    }
+    if (t == _i08cdwf9.RequestClaimView) {
+      return _i08cdwf9.RequestClaimView.fromJson(data) as T;
+    }
+    if (t == _id70y8li.RequestDetail) {
+      return _id70y8li.RequestDetail.fromJson(data) as T;
+    }
+    if (t == _irx75y75.RequestDraft) {
+      return _irx75y75.RequestDraft.fromJson(data) as T;
+    }
+    if (t == _i18p07lg.RequestMatch) {
+      return _i18p07lg.RequestMatch.fromJson(data) as T;
+    }
+    if (t == _ixi1oitd.RequestMatchesResult) {
+      return _ixi1oitd.RequestMatchesResult.fromJson(data) as T;
+    }
+    if (t == _ivz8mg5v.RequestResult) {
+      return _ivz8mg5v.RequestResult.fromJson(data) as T;
+    }
+    if (t == _ihlcriku.RequestSearchResult) {
+      return _ihlcriku.RequestSearchResult.fromJson(data) as T;
     }
     if (t == _ip3yjp2m.Service) {
       return _ip3yjp2m.Service.fromJson(data) as T;
@@ -4970,6 +6729,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _i8a1nub1.ServiceStatus) {
       return _i8a1nub1.ServiceStatus.fromJson(data) as T;
+    }
+    if (t == _i7cydsmp.SettleRequestResult) {
+      return _i7cydsmp.SettleRequestResult.fromJson(data) as T;
     }
     if (t == _i55y8d6i.SubmitServiceResult) {
       return _i55y8d6i.SubmitServiceResult.fromJson(data) as T;
@@ -5058,6 +6820,96 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _i3mfd3q0.SaleFormat) {
       return _i3mfd3q0.SaleFormat.fromJson(data) as T;
     }
+    if (t == _i2l87nvb.Embedding) {
+      return _i2l87nvb.Embedding.fromJson(data) as T;
+    }
+    if (t == _i2mktkv4.EmbeddingKind) {
+      return _i2mktkv4.EmbeddingKind.fromJson(data) as T;
+    }
+    if (t == _iy2f8dwt.MatchAlert) {
+      return _iy2f8dwt.MatchAlert.fromJson(data) as T;
+    }
+    if (t == _ixggd7ka.MatchingFillReport) {
+      return _ixggd7ka.MatchingFillReport.fromJson(data) as T;
+    }
+    if (t == _isla6w3g.MatchingFillResult) {
+      return _isla6w3g.MatchingFillResult.fromJson(data) as T;
+    }
+    if (t == _ip0ta1wj.MatchingKindCount) {
+      return _ip0ta1wj.MatchingKindCount.fromJson(data) as T;
+    }
+    if (t == _i015cfq7.MatchingKindFill) {
+      return _i015cfq7.MatchingKindFill.fromJson(data) as T;
+    }
+    if (t == _ixcqbrsz.MatchingStatus) {
+      return _ixcqbrsz.MatchingStatus.fromJson(data) as T;
+    }
+    if (t == _i0gtp9nx.MatchingStatusResult) {
+      return _i0gtp9nx.MatchingStatusResult.fromJson(data) as T;
+    }
+    if (t == _iv0yxre5.AdminMealDishRow) {
+      return _iv0yxre5.AdminMealDishRow.fromJson(data) as T;
+    }
+    if (t == _il1r0njd.AdminMealDishesResult) {
+      return _il1r0njd.AdminMealDishesResult.fromJson(data) as T;
+    }
+    if (t == _i6vjv1tx.MealAsk) {
+      return _i6vjv1tx.MealAsk.fromJson(data) as T;
+    }
+    if (t == _ilutsqjb.MealAskResult) {
+      return _ilutsqjb.MealAskResult.fromJson(data) as T;
+    }
+    if (t == _i3qupw0w.MealAskState) {
+      return _i3qupw0w.MealAskState.fromJson(data) as T;
+    }
+    if (t == _i3f4iw3z.MealAskView) {
+      return _i3f4iw3z.MealAskView.fromJson(data) as T;
+    }
+    if (t == _i73jvvym.MealDish) {
+      return _i73jvvym.MealDish.fromJson(data) as T;
+    }
+    if (t == _i27vjm97.MealDishView) {
+      return _i27vjm97.MealDishView.fromJson(data) as T;
+    }
+    if (t == _ii79dlzl.MealOffer) {
+      return _ii79dlzl.MealOffer.fromJson(data) as T;
+    }
+    if (t == _ipis6dez.MealOfferResult) {
+      return _ipis6dez.MealOfferResult.fromJson(data) as T;
+    }
+    if (t == _i5ct8ccb.MealOfferState) {
+      return _i5ct8ccb.MealOfferState.fromJson(data) as T;
+    }
+    if (t == _i4q6ol24.MealOfferView) {
+      return _i4q6ol24.MealOfferView.fromJson(data) as T;
+    }
+    if (t == _i9zj1tfz.MealPassResult) {
+      return _i9zj1tfz.MealPassResult.fromJson(data) as T;
+    }
+    if (t == _ia0vn2uu.MealPassView) {
+      return _ia0vn2uu.MealPassView.fromJson(data) as T;
+    }
+    if (t == _ihh9vwna.MealPeriodView) {
+      return _ihh9vwna.MealPeriodView.fromJson(data) as T;
+    }
+    if (t == _ilze854t.MealTrade) {
+      return _ilze854t.MealTrade.fromJson(data) as T;
+    }
+    if (t == _iryeilkq.MealTradeResult) {
+      return _iryeilkq.MealTradeResult.fromJson(data) as T;
+    }
+    if (t == _i7o6uqny.MealTradeState) {
+      return _i7o6uqny.MealTradeState.fromJson(data) as T;
+    }
+    if (t == _ioz4cx58.MealTradeView) {
+      return _ioz4cx58.MealTradeView.fromJson(data) as T;
+    }
+    if (t == _ixf7ygm9.MealType) {
+      return _ixf7ygm9.MealType.fromJson(data) as T;
+    }
+    if (t == _imlp01fi.MealsTodayResult) {
+      return _imlp01fi.MealsTodayResult.fromJson(data) as T;
+    }
     if (t == _iv449end.Conversation) {
       return _iv449end.Conversation.fromJson(data) as T;
     }
@@ -5078,6 +6930,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _iehwo93n.Message) {
       return _iehwo93n.Message.fromJson(data) as T;
+    }
+    if (t == _in2a6trn.MessageKind) {
+      return _in2a6trn.MessageKind.fromJson(data) as T;
     }
     if (t == _ihqd1ayt.MessageView) {
       return _ihqd1ayt.MessageView.fromJson(data) as T;
@@ -5390,6 +7245,25 @@ class Protocol extends _is.DatabaseSerializationManager
       return (data != null ? _il46wtko.ReviewServiceRow.fromJson(data) : null)
           as T;
     }
+    if (t == _is.getType<_i0ib5vuk.StaffInvite?>()) {
+      return (data != null ? _i0ib5vuk.StaffInvite.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i6ggtmwy.StaffInviteResult?>()) {
+      return (data != null ? _i6ggtmwy.StaffInviteResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_idfl4y1y.StaffInviteRow?>()) {
+      return (data != null ? _idfl4y1y.StaffInviteRow.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i0k6bdpk.StaffInviteStatus?>()) {
+      return (data != null ? _i0k6bdpk.StaffInviteStatus.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_infd41gw.StaffInvitesResult?>()) {
+      return (data != null ? _infd41gw.StaffInvitesResult.fromJson(data) : null)
+          as T;
+    }
     if (t == _is.getType<_i6441epm.AgentAudit?>()) {
       return (data != null ? _i6441epm.AgentAudit.fromJson(data) : null) as T;
     }
@@ -5427,8 +7301,38 @@ class Protocol extends _is.DatabaseSerializationManager
       return (data != null ? _ixhn6gbw.MyBookmarksResult.fromJson(data) : null)
           as T;
     }
+    if (t == _is.getType<_i1ru33l3.AnswerCheck?>()) {
+      return (data != null ? _i1ru33l3.AnswerCheck.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ivryottj.AnswerChoice?>()) {
+      return (data != null ? _ivryottj.AnswerChoice.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ix7375x8.AnswerEngine?>()) {
+      return (data != null ? _ix7375x8.AnswerEngine.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ijvhl5m0.AnswerEntry?>()) {
+      return (data != null ? _ijvhl5m0.AnswerEntry.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i4onowgj.AnswerTargetKind?>()) {
+      return (data != null ? _i4onowgj.AnswerTargetKind.fromJson(data) : null)
+          as T;
+    }
     if (t == _is.getType<_im0dobe4.BountyClaim?>()) {
       return (data != null ? _im0dobe4.BountyClaim.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i78mfthj.ClaimRequestResult?>()) {
+      return (data != null ? _i78mfthj.ClaimRequestResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_iz8zo4w0.CreateRequestResult?>()) {
+      return (data != null
+              ? _iz8zo4w0.CreateRequestResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_isxbvftx.FindAnswersResult?>()) {
+      return (data != null ? _isxbvftx.FindAnswersResult.fromJson(data) : null)
+          as T;
     }
     if (t == _is.getType<_i72n78kj.LookingForPost?>()) {
       return (data != null ? _i72n78kj.LookingForPost.fromJson(data) : null)
@@ -5436,6 +7340,10 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _is.getType<_ik6o21dl.LookingForStatus?>()) {
       return (data != null ? _ik6o21dl.LookingForStatus.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_iolskz1g.LookingForView?>()) {
+      return (data != null ? _iolskz1g.LookingForView.fromJson(data) : null)
           as T;
     }
     if (t == _is.getType<_irejowj6.MyBusiness?>()) {
@@ -5455,6 +7363,10 @@ class Protocol extends _is.DatabaseSerializationManager
       return (data != null ? _idp9blpl.MyBusinessResult.fromJson(data) : null)
           as T;
     }
+    if (t == _is.getType<_ikbhvwpz.MyRequestsResult?>()) {
+      return (data != null ? _ikbhvwpz.MyRequestsResult.fromJson(data) : null)
+          as T;
+    }
     if (t == _is.getType<_iv495axd.MyServiceChat?>()) {
       return (data != null ? _iv495axd.MyServiceChat.fromJson(data) : null)
           as T;
@@ -5468,6 +7380,39 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _is.getType<_iubkja83.MyServiceRow?>()) {
       return (data != null ? _iubkja83.MyServiceRow.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ijnx3y4h.RequestCard?>()) {
+      return (data != null ? _ijnx3y4h.RequestCard.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i08cdwf9.RequestClaimView?>()) {
+      return (data != null ? _i08cdwf9.RequestClaimView.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_id70y8li.RequestDetail?>()) {
+      return (data != null ? _id70y8li.RequestDetail.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_irx75y75.RequestDraft?>()) {
+      return (data != null ? _irx75y75.RequestDraft.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i18p07lg.RequestMatch?>()) {
+      return (data != null ? _i18p07lg.RequestMatch.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ixi1oitd.RequestMatchesResult?>()) {
+      return (data != null
+              ? _ixi1oitd.RequestMatchesResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_ivz8mg5v.RequestResult?>()) {
+      return (data != null ? _ivz8mg5v.RequestResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ihlcriku.RequestSearchResult?>()) {
+      return (data != null
+              ? _ihlcriku.RequestSearchResult.fromJson(data)
+              : null)
+          as T;
     }
     if (t == _is.getType<_ip3yjp2m.Service?>()) {
       return (data != null ? _ip3yjp2m.Service.fromJson(data) : null) as T;
@@ -5494,6 +7439,12 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _is.getType<_i8a1nub1.ServiceStatus?>()) {
       return (data != null ? _i8a1nub1.ServiceStatus.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i7cydsmp.SettleRequestResult?>()) {
+      return (data != null
+              ? _i7cydsmp.SettleRequestResult.fromJson(data)
+              : null)
           as T;
     }
     if (t == _is.getType<_i55y8d6i.SubmitServiceResult?>()) {
@@ -5609,6 +7560,119 @@ class Protocol extends _is.DatabaseSerializationManager
     if (t == _is.getType<_i3mfd3q0.SaleFormat?>()) {
       return (data != null ? _i3mfd3q0.SaleFormat.fromJson(data) : null) as T;
     }
+    if (t == _is.getType<_i2l87nvb.Embedding?>()) {
+      return (data != null ? _i2l87nvb.Embedding.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i2mktkv4.EmbeddingKind?>()) {
+      return (data != null ? _i2mktkv4.EmbeddingKind.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_iy2f8dwt.MatchAlert?>()) {
+      return (data != null ? _iy2f8dwt.MatchAlert.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ixggd7ka.MatchingFillReport?>()) {
+      return (data != null ? _ixggd7ka.MatchingFillReport.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_isla6w3g.MatchingFillResult?>()) {
+      return (data != null ? _isla6w3g.MatchingFillResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ip0ta1wj.MatchingKindCount?>()) {
+      return (data != null ? _ip0ta1wj.MatchingKindCount.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i015cfq7.MatchingKindFill?>()) {
+      return (data != null ? _i015cfq7.MatchingKindFill.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ixcqbrsz.MatchingStatus?>()) {
+      return (data != null ? _ixcqbrsz.MatchingStatus.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i0gtp9nx.MatchingStatusResult?>()) {
+      return (data != null
+              ? _i0gtp9nx.MatchingStatusResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_iv0yxre5.AdminMealDishRow?>()) {
+      return (data != null ? _iv0yxre5.AdminMealDishRow.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_il1r0njd.AdminMealDishesResult?>()) {
+      return (data != null
+              ? _il1r0njd.AdminMealDishesResult.fromJson(data)
+              : null)
+          as T;
+    }
+    if (t == _is.getType<_i6vjv1tx.MealAsk?>()) {
+      return (data != null ? _i6vjv1tx.MealAsk.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ilutsqjb.MealAskResult?>()) {
+      return (data != null ? _ilutsqjb.MealAskResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i3qupw0w.MealAskState?>()) {
+      return (data != null ? _i3qupw0w.MealAskState.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i3f4iw3z.MealAskView?>()) {
+      return (data != null ? _i3f4iw3z.MealAskView.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i73jvvym.MealDish?>()) {
+      return (data != null ? _i73jvvym.MealDish.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i27vjm97.MealDishView?>()) {
+      return (data != null ? _i27vjm97.MealDishView.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ii79dlzl.MealOffer?>()) {
+      return (data != null ? _ii79dlzl.MealOffer.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ipis6dez.MealOfferResult?>()) {
+      return (data != null ? _ipis6dez.MealOfferResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i5ct8ccb.MealOfferState?>()) {
+      return (data != null ? _i5ct8ccb.MealOfferState.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i4q6ol24.MealOfferView?>()) {
+      return (data != null ? _i4q6ol24.MealOfferView.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i9zj1tfz.MealPassResult?>()) {
+      return (data != null ? _i9zj1tfz.MealPassResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ia0vn2uu.MealPassView?>()) {
+      return (data != null ? _ia0vn2uu.MealPassView.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ihh9vwna.MealPeriodView?>()) {
+      return (data != null ? _ihh9vwna.MealPeriodView.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ilze854t.MealTrade?>()) {
+      return (data != null ? _ilze854t.MealTrade.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_iryeilkq.MealTradeResult?>()) {
+      return (data != null ? _iryeilkq.MealTradeResult.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_i7o6uqny.MealTradeState?>()) {
+      return (data != null ? _i7o6uqny.MealTradeState.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ioz4cx58.MealTradeView?>()) {
+      return (data != null ? _ioz4cx58.MealTradeView.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ixf7ygm9.MealType?>()) {
+      return (data != null ? _ixf7ygm9.MealType.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_imlp01fi.MealsTodayResult?>()) {
+      return (data != null ? _imlp01fi.MealsTodayResult.fromJson(data) : null)
+          as T;
+    }
     if (t == _is.getType<_iv449end.Conversation?>()) {
       return (data != null ? _iv449end.Conversation.fromJson(data) : null) as T;
     }
@@ -5640,6 +7704,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (t == _is.getType<_iehwo93n.Message?>()) {
       return (data != null ? _iehwo93n.Message.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_in2a6trn.MessageKind?>()) {
+      return (data != null ? _in2a6trn.MessageKind.fromJson(data) : null) as T;
     }
     if (t == _is.getType<_ihqd1ayt.MessageView?>()) {
       return (data != null ? _ihqd1ayt.MessageView.fromJson(data) : null) as T;
@@ -5938,12 +8005,33 @@ class Protocol extends _is.DatabaseSerializationManager
               .toList()
           as T;
     }
+    if (t == List<_idfl4y1y.StaffInviteRow>) {
+      return (data as List)
+              .map((e) => deserialize<_idfl4y1y.StaffInviteRow>(e))
+              .toList()
+          as T;
+    }
     if (t == List<int>) {
       return (data as List).map((e) => deserialize<int>(e)).toList() as T;
     }
     if (t == List<_irg4fz7g.BookmarkEntry>) {
       return (data as List)
               .map((e) => deserialize<_irg4fz7g.BookmarkEntry>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<double>) {
+      return (data as List).map((e) => deserialize<double>(e)).toList() as T;
+    }
+    if (t == _is.getType<List<double>?>()) {
+      return (data != null
+              ? (data as List).map((e) => deserialize<double>(e)).toList()
+              : null)
+          as T;
+    }
+    if (t == List<_ijvhl5m0.AnswerEntry>) {
+      return (data as List)
+              .map((e) => deserialize<_ijvhl5m0.AnswerEntry>(e))
               .toList()
           as T;
     }
@@ -5971,6 +8059,32 @@ class Protocol extends _is.DatabaseSerializationManager
               .toList()
           as T;
     }
+    if (t == List<_ijnx3y4h.RequestCard>) {
+      return (data as List)
+              .map((e) => deserialize<_ijnx3y4h.RequestCard>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_i08cdwf9.RequestClaimView>) {
+      return (data as List)
+              .map((e) => deserialize<_i08cdwf9.RequestClaimView>(e))
+              .toList()
+          as T;
+    }
+    if (t == _is.getType<List<_i08cdwf9.RequestClaimView>?>()) {
+      return (data != null
+              ? (data as List)
+                    .map((e) => deserialize<_i08cdwf9.RequestClaimView>(e))
+                    .toList()
+              : null)
+          as T;
+    }
+    if (t == List<_i18p07lg.RequestMatch>) {
+      return (data as List)
+              .map((e) => deserialize<_i18p07lg.RequestMatch>(e))
+              .toList()
+          as T;
+    }
     if (t == List<_il23z3hs.ServiceCard>) {
       return (data as List)
               .map((e) => deserialize<_il23z3hs.ServiceCard>(e))
@@ -5993,6 +8107,78 @@ class Protocol extends _is.DatabaseSerializationManager
       return (data as List)
               .map((e) => deserialize<_ip7pd4jc.SaleCandidate>(e))
               .toList()
+          as T;
+    }
+    if (t == List<_i015cfq7.MatchingKindFill>) {
+      return (data as List)
+              .map((e) => deserialize<_i015cfq7.MatchingKindFill>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_ip0ta1wj.MatchingKindCount>) {
+      return (data as List)
+              .map((e) => deserialize<_ip0ta1wj.MatchingKindCount>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_iv0yxre5.AdminMealDishRow>) {
+      return (data as List)
+              .map((e) => deserialize<_iv0yxre5.AdminMealDishRow>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_ihh9vwna.MealPeriodView>) {
+      return (data as List)
+              .map((e) => deserialize<_ihh9vwna.MealPeriodView>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_i4q6ol24.MealOfferView>) {
+      return (data as List)
+              .map((e) => deserialize<_i4q6ol24.MealOfferView>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_i27vjm97.MealDishView>) {
+      return (data as List)
+              .map((e) => deserialize<_i27vjm97.MealDishView>(e))
+              .toList()
+          as T;
+    }
+    if (t == _is.getType<List<_i27vjm97.MealDishView>?>()) {
+      return (data != null
+              ? (data as List)
+                    .map((e) => deserialize<_i27vjm97.MealDishView>(e))
+                    .toList()
+              : null)
+          as T;
+    }
+    if (t == List<_i3f4iw3z.MealAskView>) {
+      return (data as List)
+              .map((e) => deserialize<_i3f4iw3z.MealAskView>(e))
+              .toList()
+          as T;
+    }
+    if (t == _is.getType<List<_i3f4iw3z.MealAskView>?>()) {
+      return (data != null
+              ? (data as List)
+                    .map((e) => deserialize<_i3f4iw3z.MealAskView>(e))
+                    .toList()
+              : null)
+          as T;
+    }
+    if (t == List<_ioz4cx58.MealTradeView>) {
+      return (data as List)
+              .map((e) => deserialize<_ioz4cx58.MealTradeView>(e))
+              .toList()
+          as T;
+    }
+    if (t == _is.getType<List<_ioz4cx58.MealTradeView>?>()) {
+      return (data != null
+              ? (data as List)
+                    .map((e) => deserialize<_ioz4cx58.MealTradeView>(e))
+                    .toList()
+              : null)
           as T;
     }
     if (t == List<_ii3y65f1.ConversationView>) {
@@ -6125,6 +8311,11 @@ class Protocol extends _is.DatabaseSerializationManager
       _ilv1t6yq.PurgeReport => 'PurgeReport',
       _iysoqd3v.ReviewQueueResult => 'ReviewQueueResult',
       _il46wtko.ReviewServiceRow => 'ReviewServiceRow',
+      _i0ib5vuk.StaffInvite => 'StaffInvite',
+      _i6ggtmwy.StaffInviteResult => 'StaffInviteResult',
+      _idfl4y1y.StaffInviteRow => 'StaffInviteRow',
+      _i0k6bdpk.StaffInviteStatus => 'StaffInviteStatus',
+      _infd41gw.StaffInvitesResult => 'StaffInvitesResult',
       _i6441epm.AgentAudit => 'AgentAudit',
       _iyzx3v88.AgentConnection => 'AgentConnection',
       _ituadgc7.AuctionBidGrant => 'AuctionBidGrant',
@@ -6135,17 +8326,35 @@ class Protocol extends _is.DatabaseSerializationManager
       _i4mxvy5p.BookmarkIdsResult => 'BookmarkIdsResult',
       _ifljhz6n.BookmarkTargetKind => 'BookmarkTargetKind',
       _ixhn6gbw.MyBookmarksResult => 'MyBookmarksResult',
+      _i1ru33l3.AnswerCheck => 'AnswerCheck',
+      _ivryottj.AnswerChoice => 'AnswerChoice',
+      _ix7375x8.AnswerEngine => 'AnswerEngine',
+      _ijvhl5m0.AnswerEntry => 'AnswerEntry',
+      _i4onowgj.AnswerTargetKind => 'AnswerTargetKind',
       _im0dobe4.BountyClaim => 'BountyClaim',
+      _i78mfthj.ClaimRequestResult => 'ClaimRequestResult',
+      _iz8zo4w0.CreateRequestResult => 'CreateRequestResult',
+      _isxbvftx.FindAnswersResult => 'FindAnswersResult',
       _i72n78kj.LookingForPost => 'LookingForPost',
       _ik6o21dl.LookingForStatus => 'LookingForStatus',
+      _iolskz1g.LookingForView => 'LookingForView',
       _irejowj6.MyBusiness => 'MyBusiness',
       _ikprke15.MyBusinessHistory => 'MyBusinessHistory',
       _idxo7mrz.MyBusinessHistoryResult => 'MyBusinessHistoryResult',
       _idp9blpl.MyBusinessResult => 'MyBusinessResult',
+      _ikbhvwpz.MyRequestsResult => 'MyRequestsResult',
       _iv495axd.MyServiceChat => 'MyServiceChat',
       _iyc928bj.MyServiceDay => 'MyServiceDay',
       _i71m8snr.MyServiceEvent => 'MyServiceEvent',
       _iubkja83.MyServiceRow => 'MyServiceRow',
+      _ijnx3y4h.RequestCard => 'RequestCard',
+      _i08cdwf9.RequestClaimView => 'RequestClaimView',
+      _id70y8li.RequestDetail => 'RequestDetail',
+      _irx75y75.RequestDraft => 'RequestDraft',
+      _i18p07lg.RequestMatch => 'RequestMatch',
+      _ixi1oitd.RequestMatchesResult => 'RequestMatchesResult',
+      _ivz8mg5v.RequestResult => 'RequestResult',
+      _ihlcriku.RequestSearchResult => 'RequestSearchResult',
       _ip3yjp2m.Service => 'Service',
       _il23z3hs.ServiceCard => 'ServiceCard',
       _i442y4bm.ServiceDetail => 'ServiceDetail',
@@ -6153,6 +8362,7 @@ class Protocol extends _is.DatabaseSerializationManager
       _i82zjzgr.ServiceResult => 'ServiceResult',
       _iuivqpjh.ServiceSearchResult => 'ServiceSearchResult',
       _i8a1nub1.ServiceStatus => 'ServiceStatus',
+      _i7cydsmp.SettleRequestResult => 'SettleRequestResult',
       _i55y8d6i.SubmitServiceResult => 'SubmitServiceResult',
       _irx6y4ay.DemoStatus => 'DemoStatus',
       _iwy1aicm.DemoStatusResult => 'DemoStatusResult',
@@ -6182,6 +8392,36 @@ class Protocol extends _is.DatabaseSerializationManager
       _ip7pd4jc.SaleCandidate => 'SaleCandidate',
       _i42h0t82.SaleCandidatesResult => 'SaleCandidatesResult',
       _i3mfd3q0.SaleFormat => 'SaleFormat',
+      _i2l87nvb.Embedding => 'Embedding',
+      _i2mktkv4.EmbeddingKind => 'EmbeddingKind',
+      _iy2f8dwt.MatchAlert => 'MatchAlert',
+      _ixggd7ka.MatchingFillReport => 'MatchingFillReport',
+      _isla6w3g.MatchingFillResult => 'MatchingFillResult',
+      _ip0ta1wj.MatchingKindCount => 'MatchingKindCount',
+      _i015cfq7.MatchingKindFill => 'MatchingKindFill',
+      _ixcqbrsz.MatchingStatus => 'MatchingStatus',
+      _i0gtp9nx.MatchingStatusResult => 'MatchingStatusResult',
+      _iv0yxre5.AdminMealDishRow => 'AdminMealDishRow',
+      _il1r0njd.AdminMealDishesResult => 'AdminMealDishesResult',
+      _i6vjv1tx.MealAsk => 'MealAsk',
+      _ilutsqjb.MealAskResult => 'MealAskResult',
+      _i3qupw0w.MealAskState => 'MealAskState',
+      _i3f4iw3z.MealAskView => 'MealAskView',
+      _i73jvvym.MealDish => 'MealDish',
+      _i27vjm97.MealDishView => 'MealDishView',
+      _ii79dlzl.MealOffer => 'MealOffer',
+      _ipis6dez.MealOfferResult => 'MealOfferResult',
+      _i5ct8ccb.MealOfferState => 'MealOfferState',
+      _i4q6ol24.MealOfferView => 'MealOfferView',
+      _i9zj1tfz.MealPassResult => 'MealPassResult',
+      _ia0vn2uu.MealPassView => 'MealPassView',
+      _ihh9vwna.MealPeriodView => 'MealPeriodView',
+      _ilze854t.MealTrade => 'MealTrade',
+      _iryeilkq.MealTradeResult => 'MealTradeResult',
+      _i7o6uqny.MealTradeState => 'MealTradeState',
+      _ioz4cx58.MealTradeView => 'MealTradeView',
+      _ixf7ygm9.MealType => 'MealType',
+      _imlp01fi.MealsTodayResult => 'MealsTodayResult',
       _iv449end.Conversation => 'Conversation',
       _ieb9jydl.ConversationContextKind => 'ConversationContextKind',
       _ixyfm4me.ConversationEvent => 'ConversationEvent',
@@ -6189,6 +8429,7 @@ class Protocol extends _is.DatabaseSerializationManager
       _iy5mf3wc.ConversationParticipant => 'ConversationParticipant',
       _ii3y65f1.ConversationView => 'ConversationView',
       _iehwo93n.Message => 'Message',
+      _in2a6trn.MessageKind => 'MessageKind',
       _ihqd1ayt.MessageView => 'MessageView',
       _i9xjigu6.MessagesResult => 'MessagesResult',
       _ibdlmd0d.SendMessageResult => 'SendMessageResult',
@@ -6329,6 +8570,16 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'ReviewQueueResult';
       case _il46wtko.ReviewServiceRow():
         return 'ReviewServiceRow';
+      case _i0ib5vuk.StaffInvite():
+        return 'StaffInvite';
+      case _i6ggtmwy.StaffInviteResult():
+        return 'StaffInviteResult';
+      case _idfl4y1y.StaffInviteRow():
+        return 'StaffInviteRow';
+      case _i0k6bdpk.StaffInviteStatus():
+        return 'StaffInviteStatus';
+      case _infd41gw.StaffInvitesResult():
+        return 'StaffInvitesResult';
       case _i6441epm.AgentAudit():
         return 'AgentAudit';
       case _iyzx3v88.AgentConnection():
@@ -6349,12 +8600,30 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'BookmarkTargetKind';
       case _ixhn6gbw.MyBookmarksResult():
         return 'MyBookmarksResult';
+      case _i1ru33l3.AnswerCheck():
+        return 'AnswerCheck';
+      case _ivryottj.AnswerChoice():
+        return 'AnswerChoice';
+      case _ix7375x8.AnswerEngine():
+        return 'AnswerEngine';
+      case _ijvhl5m0.AnswerEntry():
+        return 'AnswerEntry';
+      case _i4onowgj.AnswerTargetKind():
+        return 'AnswerTargetKind';
       case _im0dobe4.BountyClaim():
         return 'BountyClaim';
+      case _i78mfthj.ClaimRequestResult():
+        return 'ClaimRequestResult';
+      case _iz8zo4w0.CreateRequestResult():
+        return 'CreateRequestResult';
+      case _isxbvftx.FindAnswersResult():
+        return 'FindAnswersResult';
       case _i72n78kj.LookingForPost():
         return 'LookingForPost';
       case _ik6o21dl.LookingForStatus():
         return 'LookingForStatus';
+      case _iolskz1g.LookingForView():
+        return 'LookingForView';
       case _irejowj6.MyBusiness():
         return 'MyBusiness';
       case _ikprke15.MyBusinessHistory():
@@ -6363,6 +8632,8 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'MyBusinessHistoryResult';
       case _idp9blpl.MyBusinessResult():
         return 'MyBusinessResult';
+      case _ikbhvwpz.MyRequestsResult():
+        return 'MyRequestsResult';
       case _iv495axd.MyServiceChat():
         return 'MyServiceChat';
       case _iyc928bj.MyServiceDay():
@@ -6371,6 +8642,22 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'MyServiceEvent';
       case _iubkja83.MyServiceRow():
         return 'MyServiceRow';
+      case _ijnx3y4h.RequestCard():
+        return 'RequestCard';
+      case _i08cdwf9.RequestClaimView():
+        return 'RequestClaimView';
+      case _id70y8li.RequestDetail():
+        return 'RequestDetail';
+      case _irx75y75.RequestDraft():
+        return 'RequestDraft';
+      case _i18p07lg.RequestMatch():
+        return 'RequestMatch';
+      case _ixi1oitd.RequestMatchesResult():
+        return 'RequestMatchesResult';
+      case _ivz8mg5v.RequestResult():
+        return 'RequestResult';
+      case _ihlcriku.RequestSearchResult():
+        return 'RequestSearchResult';
       case _ip3yjp2m.Service():
         return 'Service';
       case _il23z3hs.ServiceCard():
@@ -6385,6 +8672,8 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'ServiceSearchResult';
       case _i8a1nub1.ServiceStatus():
         return 'ServiceStatus';
+      case _i7cydsmp.SettleRequestResult():
+        return 'SettleRequestResult';
       case _i55y8d6i.SubmitServiceResult():
         return 'SubmitServiceResult';
       case _irx6y4ay.DemoStatus():
@@ -6443,6 +8732,66 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'SaleCandidatesResult';
       case _i3mfd3q0.SaleFormat():
         return 'SaleFormat';
+      case _i2l87nvb.Embedding():
+        return 'Embedding';
+      case _i2mktkv4.EmbeddingKind():
+        return 'EmbeddingKind';
+      case _iy2f8dwt.MatchAlert():
+        return 'MatchAlert';
+      case _ixggd7ka.MatchingFillReport():
+        return 'MatchingFillReport';
+      case _isla6w3g.MatchingFillResult():
+        return 'MatchingFillResult';
+      case _ip0ta1wj.MatchingKindCount():
+        return 'MatchingKindCount';
+      case _i015cfq7.MatchingKindFill():
+        return 'MatchingKindFill';
+      case _ixcqbrsz.MatchingStatus():
+        return 'MatchingStatus';
+      case _i0gtp9nx.MatchingStatusResult():
+        return 'MatchingStatusResult';
+      case _iv0yxre5.AdminMealDishRow():
+        return 'AdminMealDishRow';
+      case _il1r0njd.AdminMealDishesResult():
+        return 'AdminMealDishesResult';
+      case _i6vjv1tx.MealAsk():
+        return 'MealAsk';
+      case _ilutsqjb.MealAskResult():
+        return 'MealAskResult';
+      case _i3qupw0w.MealAskState():
+        return 'MealAskState';
+      case _i3f4iw3z.MealAskView():
+        return 'MealAskView';
+      case _i73jvvym.MealDish():
+        return 'MealDish';
+      case _i27vjm97.MealDishView():
+        return 'MealDishView';
+      case _ii79dlzl.MealOffer():
+        return 'MealOffer';
+      case _ipis6dez.MealOfferResult():
+        return 'MealOfferResult';
+      case _i5ct8ccb.MealOfferState():
+        return 'MealOfferState';
+      case _i4q6ol24.MealOfferView():
+        return 'MealOfferView';
+      case _i9zj1tfz.MealPassResult():
+        return 'MealPassResult';
+      case _ia0vn2uu.MealPassView():
+        return 'MealPassView';
+      case _ihh9vwna.MealPeriodView():
+        return 'MealPeriodView';
+      case _ilze854t.MealTrade():
+        return 'MealTrade';
+      case _iryeilkq.MealTradeResult():
+        return 'MealTradeResult';
+      case _i7o6uqny.MealTradeState():
+        return 'MealTradeState';
+      case _ioz4cx58.MealTradeView():
+        return 'MealTradeView';
+      case _ixf7ygm9.MealType():
+        return 'MealType';
+      case _imlp01fi.MealsTodayResult():
+        return 'MealsTodayResult';
       case _iv449end.Conversation():
         return 'Conversation';
       case _ieb9jydl.ConversationContextKind():
@@ -6457,6 +8806,8 @@ class Protocol extends _is.DatabaseSerializationManager
         return 'ConversationView';
       case _iehwo93n.Message():
         return 'Message';
+      case _in2a6trn.MessageKind():
+        return 'MessageKind';
       case _ihqd1ayt.MessageView():
         return 'MessageView';
       case _i9xjigu6.MessagesResult():
@@ -6688,6 +9039,21 @@ class Protocol extends _is.DatabaseSerializationManager
     if (dataClassName == 'ReviewServiceRow') {
       return deserialize<_il46wtko.ReviewServiceRow>(data['data']);
     }
+    if (dataClassName == 'StaffInvite') {
+      return deserialize<_i0ib5vuk.StaffInvite>(data['data']);
+    }
+    if (dataClassName == 'StaffInviteResult') {
+      return deserialize<_i6ggtmwy.StaffInviteResult>(data['data']);
+    }
+    if (dataClassName == 'StaffInviteRow') {
+      return deserialize<_idfl4y1y.StaffInviteRow>(data['data']);
+    }
+    if (dataClassName == 'StaffInviteStatus') {
+      return deserialize<_i0k6bdpk.StaffInviteStatus>(data['data']);
+    }
+    if (dataClassName == 'StaffInvitesResult') {
+      return deserialize<_infd41gw.StaffInvitesResult>(data['data']);
+    }
     if (dataClassName == 'AgentAudit') {
       return deserialize<_i6441epm.AgentAudit>(data['data']);
     }
@@ -6718,14 +9084,41 @@ class Protocol extends _is.DatabaseSerializationManager
     if (dataClassName == 'MyBookmarksResult') {
       return deserialize<_ixhn6gbw.MyBookmarksResult>(data['data']);
     }
+    if (dataClassName == 'AnswerCheck') {
+      return deserialize<_i1ru33l3.AnswerCheck>(data['data']);
+    }
+    if (dataClassName == 'AnswerChoice') {
+      return deserialize<_ivryottj.AnswerChoice>(data['data']);
+    }
+    if (dataClassName == 'AnswerEngine') {
+      return deserialize<_ix7375x8.AnswerEngine>(data['data']);
+    }
+    if (dataClassName == 'AnswerEntry') {
+      return deserialize<_ijvhl5m0.AnswerEntry>(data['data']);
+    }
+    if (dataClassName == 'AnswerTargetKind') {
+      return deserialize<_i4onowgj.AnswerTargetKind>(data['data']);
+    }
     if (dataClassName == 'BountyClaim') {
       return deserialize<_im0dobe4.BountyClaim>(data['data']);
+    }
+    if (dataClassName == 'ClaimRequestResult') {
+      return deserialize<_i78mfthj.ClaimRequestResult>(data['data']);
+    }
+    if (dataClassName == 'CreateRequestResult') {
+      return deserialize<_iz8zo4w0.CreateRequestResult>(data['data']);
+    }
+    if (dataClassName == 'FindAnswersResult') {
+      return deserialize<_isxbvftx.FindAnswersResult>(data['data']);
     }
     if (dataClassName == 'LookingForPost') {
       return deserialize<_i72n78kj.LookingForPost>(data['data']);
     }
     if (dataClassName == 'LookingForStatus') {
       return deserialize<_ik6o21dl.LookingForStatus>(data['data']);
+    }
+    if (dataClassName == 'LookingForView') {
+      return deserialize<_iolskz1g.LookingForView>(data['data']);
     }
     if (dataClassName == 'MyBusiness') {
       return deserialize<_irejowj6.MyBusiness>(data['data']);
@@ -6739,6 +9132,9 @@ class Protocol extends _is.DatabaseSerializationManager
     if (dataClassName == 'MyBusinessResult') {
       return deserialize<_idp9blpl.MyBusinessResult>(data['data']);
     }
+    if (dataClassName == 'MyRequestsResult') {
+      return deserialize<_ikbhvwpz.MyRequestsResult>(data['data']);
+    }
     if (dataClassName == 'MyServiceChat') {
       return deserialize<_iv495axd.MyServiceChat>(data['data']);
     }
@@ -6750,6 +9146,30 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'MyServiceRow') {
       return deserialize<_iubkja83.MyServiceRow>(data['data']);
+    }
+    if (dataClassName == 'RequestCard') {
+      return deserialize<_ijnx3y4h.RequestCard>(data['data']);
+    }
+    if (dataClassName == 'RequestClaimView') {
+      return deserialize<_i08cdwf9.RequestClaimView>(data['data']);
+    }
+    if (dataClassName == 'RequestDetail') {
+      return deserialize<_id70y8li.RequestDetail>(data['data']);
+    }
+    if (dataClassName == 'RequestDraft') {
+      return deserialize<_irx75y75.RequestDraft>(data['data']);
+    }
+    if (dataClassName == 'RequestMatch') {
+      return deserialize<_i18p07lg.RequestMatch>(data['data']);
+    }
+    if (dataClassName == 'RequestMatchesResult') {
+      return deserialize<_ixi1oitd.RequestMatchesResult>(data['data']);
+    }
+    if (dataClassName == 'RequestResult') {
+      return deserialize<_ivz8mg5v.RequestResult>(data['data']);
+    }
+    if (dataClassName == 'RequestSearchResult') {
+      return deserialize<_ihlcriku.RequestSearchResult>(data['data']);
     }
     if (dataClassName == 'Service') {
       return deserialize<_ip3yjp2m.Service>(data['data']);
@@ -6771,6 +9191,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'ServiceStatus') {
       return deserialize<_i8a1nub1.ServiceStatus>(data['data']);
+    }
+    if (dataClassName == 'SettleRequestResult') {
+      return deserialize<_i7cydsmp.SettleRequestResult>(data['data']);
     }
     if (dataClassName == 'SubmitServiceResult') {
       return deserialize<_i55y8d6i.SubmitServiceResult>(data['data']);
@@ -6859,6 +9282,96 @@ class Protocol extends _is.DatabaseSerializationManager
     if (dataClassName == 'SaleFormat') {
       return deserialize<_i3mfd3q0.SaleFormat>(data['data']);
     }
+    if (dataClassName == 'Embedding') {
+      return deserialize<_i2l87nvb.Embedding>(data['data']);
+    }
+    if (dataClassName == 'EmbeddingKind') {
+      return deserialize<_i2mktkv4.EmbeddingKind>(data['data']);
+    }
+    if (dataClassName == 'MatchAlert') {
+      return deserialize<_iy2f8dwt.MatchAlert>(data['data']);
+    }
+    if (dataClassName == 'MatchingFillReport') {
+      return deserialize<_ixggd7ka.MatchingFillReport>(data['data']);
+    }
+    if (dataClassName == 'MatchingFillResult') {
+      return deserialize<_isla6w3g.MatchingFillResult>(data['data']);
+    }
+    if (dataClassName == 'MatchingKindCount') {
+      return deserialize<_ip0ta1wj.MatchingKindCount>(data['data']);
+    }
+    if (dataClassName == 'MatchingKindFill') {
+      return deserialize<_i015cfq7.MatchingKindFill>(data['data']);
+    }
+    if (dataClassName == 'MatchingStatus') {
+      return deserialize<_ixcqbrsz.MatchingStatus>(data['data']);
+    }
+    if (dataClassName == 'MatchingStatusResult') {
+      return deserialize<_i0gtp9nx.MatchingStatusResult>(data['data']);
+    }
+    if (dataClassName == 'AdminMealDishRow') {
+      return deserialize<_iv0yxre5.AdminMealDishRow>(data['data']);
+    }
+    if (dataClassName == 'AdminMealDishesResult') {
+      return deserialize<_il1r0njd.AdminMealDishesResult>(data['data']);
+    }
+    if (dataClassName == 'MealAsk') {
+      return deserialize<_i6vjv1tx.MealAsk>(data['data']);
+    }
+    if (dataClassName == 'MealAskResult') {
+      return deserialize<_ilutsqjb.MealAskResult>(data['data']);
+    }
+    if (dataClassName == 'MealAskState') {
+      return deserialize<_i3qupw0w.MealAskState>(data['data']);
+    }
+    if (dataClassName == 'MealAskView') {
+      return deserialize<_i3f4iw3z.MealAskView>(data['data']);
+    }
+    if (dataClassName == 'MealDish') {
+      return deserialize<_i73jvvym.MealDish>(data['data']);
+    }
+    if (dataClassName == 'MealDishView') {
+      return deserialize<_i27vjm97.MealDishView>(data['data']);
+    }
+    if (dataClassName == 'MealOffer') {
+      return deserialize<_ii79dlzl.MealOffer>(data['data']);
+    }
+    if (dataClassName == 'MealOfferResult') {
+      return deserialize<_ipis6dez.MealOfferResult>(data['data']);
+    }
+    if (dataClassName == 'MealOfferState') {
+      return deserialize<_i5ct8ccb.MealOfferState>(data['data']);
+    }
+    if (dataClassName == 'MealOfferView') {
+      return deserialize<_i4q6ol24.MealOfferView>(data['data']);
+    }
+    if (dataClassName == 'MealPassResult') {
+      return deserialize<_i9zj1tfz.MealPassResult>(data['data']);
+    }
+    if (dataClassName == 'MealPassView') {
+      return deserialize<_ia0vn2uu.MealPassView>(data['data']);
+    }
+    if (dataClassName == 'MealPeriodView') {
+      return deserialize<_ihh9vwna.MealPeriodView>(data['data']);
+    }
+    if (dataClassName == 'MealTrade') {
+      return deserialize<_ilze854t.MealTrade>(data['data']);
+    }
+    if (dataClassName == 'MealTradeResult') {
+      return deserialize<_iryeilkq.MealTradeResult>(data['data']);
+    }
+    if (dataClassName == 'MealTradeState') {
+      return deserialize<_i7o6uqny.MealTradeState>(data['data']);
+    }
+    if (dataClassName == 'MealTradeView') {
+      return deserialize<_ioz4cx58.MealTradeView>(data['data']);
+    }
+    if (dataClassName == 'MealType') {
+      return deserialize<_ixf7ygm9.MealType>(data['data']);
+    }
+    if (dataClassName == 'MealsTodayResult') {
+      return deserialize<_imlp01fi.MealsTodayResult>(data['data']);
+    }
     if (dataClassName == 'Conversation') {
       return deserialize<_iv449end.Conversation>(data['data']);
     }
@@ -6879,6 +9392,9 @@ class Protocol extends _is.DatabaseSerializationManager
     }
     if (dataClassName == 'Message') {
       return deserialize<_iehwo93n.Message>(data['data']);
+    }
+    if (dataClassName == 'MessageKind') {
+      return deserialize<_in2a6trn.MessageKind>(data['data']);
     }
     if (dataClassName == 'MessageView') {
       return deserialize<_ihqd1ayt.MessageView>(data['data']);
@@ -7074,6 +9590,8 @@ class Protocol extends _is.DatabaseSerializationManager
         return _iz2k992a.ActivityDay.t;
       case _ir6ru3i8.AdminAudit:
         return _ir6ru3i8.AdminAudit.t;
+      case _i0ib5vuk.StaffInvite:
+        return _i0ib5vuk.StaffInvite.t;
       case _i6441epm.AgentAudit:
         return _i6441epm.AgentAudit.t;
       case _iyzx3v88.AgentConnection:
@@ -7084,10 +9602,14 @@ class Protocol extends _is.DatabaseSerializationManager
         return _ipb07khn.BidRequest.t;
       case _i8pi4nai.Bookmark:
         return _i8pi4nai.Bookmark.t;
+      case _i1ru33l3.AnswerCheck:
+        return _i1ru33l3.AnswerCheck.t;
       case _im0dobe4.BountyClaim:
         return _im0dobe4.BountyClaim.t;
       case _i72n78kj.LookingForPost:
         return _i72n78kj.LookingForPost.t;
+      case _iolskz1g.LookingForView:
+        return _iolskz1g.LookingForView.t;
       case _ip3yjp2m.Service:
         return _ip3yjp2m.Service.t;
       case _ic1ps7fk.Auction:
@@ -7098,6 +9620,18 @@ class Protocol extends _is.DatabaseSerializationManager
         return _ir37zr0k.Category.t;
       case _iycp0oqx.Listing:
         return _iycp0oqx.Listing.t;
+      case _i2l87nvb.Embedding:
+        return _i2l87nvb.Embedding.t;
+      case _iy2f8dwt.MatchAlert:
+        return _iy2f8dwt.MatchAlert.t;
+      case _i6vjv1tx.MealAsk:
+        return _i6vjv1tx.MealAsk.t;
+      case _i73jvvym.MealDish:
+        return _i73jvvym.MealDish.t;
+      case _ii79dlzl.MealOffer:
+        return _ii79dlzl.MealOffer.t;
+      case _ilze854t.MealTrade:
+        return _ilze854t.MealTrade.t;
       case _iv449end.Conversation:
         return _iv449end.Conversation.t;
       case _iy5mf3wc.ConversationParticipant:

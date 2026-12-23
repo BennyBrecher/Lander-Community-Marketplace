@@ -94,6 +94,12 @@ abstract final class AppColors {
   /// A flat round button inside the action bar or a sheet (not glass): ink at 6 %, the same as an inset chip.
   static const Color quietFill = Color(0x0F0B1220);
 
+  /// A grey laptop button under the mouse: ink at 12 %, and pressed, at 16 %. On the page it darkens from (230, 233,
+  /// 237) to (216, 218, 223), the step a line of the rail takes. (It used to turn [surfaceSunken], at most 7 of 255
+  /// away and lighter, which nobody could see: 2026-12-22.) Bright blue words on it read at 5.9 and at 5.4.
+  static const Color quietFillHover = Color(0x1F0B1220);
+  static const Color quietFillPressed = Color(0x290B1220);
+
   /// Dotted rules on paper: ink at 30 %.
   static const Color dottedRule = Color(0x4D0B1220);
 
@@ -164,6 +170,9 @@ abstract final class AppColors {
   static const Color railGripAloneOnBoard = Color(0x38FFFFFF);
   static const Color railGripDot = Color(0xFF8E97AA);
   static const Color railGripDotOnBoard = Color(0xBFFFFFFF);
+
+  /// The scrollbar of the meal pass's ticket on its deep-blue dialog (a short laptop window): white at 60 %.
+  static const Color passScrollThumb = Color(0x99FFFFFF);
 
   /// A rating's star and a chosen star when rating someone (SRS slice 5): the flame pin's own dark gold, so it reads
   /// as gold and still stands out from white paper and the pale page (4.6 to 1 on white). A star is never alone: the
@@ -806,6 +815,10 @@ abstract final class AppCards {
   static const double factRow = 52;
   static const double sortRow = 48;
 
+  /// One column of numbers in a card's small table of counts (the dashboard's Matching card): wide enough for its
+  /// heading ("Out of date") on one line.
+  static const double countColumn = 72;
+
   /// The message box in the message sheet.
   static const double messageBox = 120;
 
@@ -859,6 +872,53 @@ abstract final class AppCards {
   static const double bannerHeight = 72;
 }
 
+/// Hefker meals (features/listings/meals), added 2026-12-16: Home's "Meals today" row and the meal pass a student
+/// shows at the cafeteria counter. Every colour here is one the app already has, given the name of its job on the
+/// pass, so the pass can be recoloured in one place.
+abstract final class AppMeals {
+  /// The ground the pass lies on: the sign-in screen's deep blue, so the white ticket and the notches cut in its
+  /// sides stand out at arm's length and in sunlight (white on it reads at 11.96 or better).
+  static const LinearGradient passGround = AppGate.background;
+
+  /// The ticket's paper.
+  static const Color passPaper = AppColors.surface;
+
+  /// The band across the top of a pass that is good: "Active" green, with white words (6.61).
+  static const Color passBand = AppColors.success;
+
+  /// The same band once the release time has passed: grey, with white words (8.86), so "over" is plain at a glance.
+  static const Color passBandOver = AppColors.inkSecondary;
+
+  /// The disc of the student who gives (Lander blue) and of the student who receives (green), white letters on both.
+  static const Color giverDisc = AppColors.brandBlue;
+  static const Color receiverDisc = AppColors.success;
+
+  /// Both discs on a pass that is over.
+  static const Color discOver = AppColors.inkTertiary;
+
+  /// The widest the ticket grows, the radius of the two notches where it tears, and its corners.
+  static const double passWidth = 400;
+  static const double passNotch = 11;
+  static const double passCorner = AppRadius.panel;
+
+  /// A student's disc on the pass.
+  static const double passDisc = 64;
+
+  /// The button under the ticket ("Open chat"): white on the deep blue, the main button's colours swapped.
+  static const double passButton = 52;
+
+  /// One meal on Home's row: its least height, its width in the phone's sideways row, the narrowest it is in the
+  /// laptop's line, and the round mark at its start.
+  static const double stubHeight = 68;
+  static const double stubWidth = 300;
+  static const double stubDeskLeast = 300;
+
+  /// The narrowest a laptop's stub is while one of the line has two buttons (Chat and Pass): room for "Lunch from"
+  /// and a short name beside them (2026-12-17: at 300 the name was cut).
+  static const double stubDeskLeastTwoButtons = 360;
+  static const double stubMark = 36;
+}
+
 /// The desktop dashboards: the sizes of the console a laptop or desktop browser gets in place of the phone layout
 /// (features/admin/presentation/dashboard_desktop.dart). Not in the phone's design spec: added 2026-12-02, when the
 /// dashboards were given a layout of their own for a mouse and a keyboard.
@@ -902,6 +962,9 @@ abstract final class AppDesk {
 
   /// One fact on a panel: the phone's row is 52 tall for a thumb; a mouse needs less.
   static const double factRow = 36;
+
+  /// One column of numbers in a panel's small table of counts: the phone's is 72, for larger type.
+  static const double countColumn = 64;
 
   /// A box to type in.
   static const double field = 40;
@@ -1028,6 +1091,15 @@ abstract final class AppIcons {
   static const IconData connection = Icons.wifi_rounded;
   static const IconData clockJump = Icons.fast_forward_rounded;
 
+  /// Demo controls' Time of day: the practice clock set to a day and a time.
+  static const IconData clock = Icons.schedule_rounded;
+
+  /// A trade's pass: the two meals go both ways.
+  static const IconData tradeBothWays = Icons.swap_horiz_rounded;
+
+  /// Food: the Meal menu's rail line and section (a sun read as brightness).
+  static const IconData mealMenu = Icons.restaurant_rounded;
+
   // Signing in and the create-an-account wizard.
   static const IconData username = Icons.person_outline_rounded;
   static const IconData college = Icons.account_balance_outlined;
@@ -1070,6 +1142,9 @@ abstract final class AppIcons {
   static const IconData figures = Icons.bar_chart_rounded;
   static const IconData openPage = Icons.open_in_new_rounded;
 
+  /// College staff, who join by a developer's invitation (2026-12-20): the rail's page and its button.
+  static const IconData staffInvite = Icons.person_add_alt_outlined;
+
   // The dashboards' marketplace pages (2026-12-13): Categories, Rules, a Looking For post, and the two arrows that
   // move a category up or down its list.
   static const IconData categories = Icons.category_outlined;
@@ -1080,6 +1155,13 @@ abstract final class AppIcons {
 
   /// The small arrow on a button that opens a menu.
   static const IconData menuDown = Icons.expand_more_rounded;
+
+  // Hefker meals (2026-12-16): lunch (a sun) and dinner (a moon) on Home's row, the meal pass, and the arrow from
+  // the student who gives to the student who receives.
+  static const IconData lunch = Icons.light_mode_outlined;
+  static const IconData dinner = Icons.dark_mode_outlined;
+  static const IconData mealPass = Icons.confirmation_number_outlined;
+  static const IconData handOver = Icons.arrow_forward_rounded;
 }
 
 /// Spec 6: how long things take to move, and the shape of the movement (its "curve").

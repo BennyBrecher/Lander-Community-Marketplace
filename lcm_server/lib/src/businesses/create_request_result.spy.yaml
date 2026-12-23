@@ -1,0 +1,5 @@
+# The answer of createRequest: the new post's id. It is on the Bounty Board at once.
+class: CreateRequestResult
+fields:
+  outcome: Outcome
+  postId: int?

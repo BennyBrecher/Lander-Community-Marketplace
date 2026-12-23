@@ -185,7 +185,7 @@ enum _Viewer {
   /// The student who runs it.
   owner,
 
-  /// College staff or a developer.
+  /// College staff. (A developer is a student here: the owner's decision of 2026-12-17.)
   admin,
 }
 
@@ -220,7 +220,7 @@ class BusinessFlyer extends ConsumerWidget {
     final Business? business = ref.watch(businessByIdProvider(businessId));
     final bool bookmarked = ref.watch(bookmarkedBusinessIdsProvider).contains(businessId);
     final Account? me = ref.watch(currentAccountProvider);
-    final _Viewer viewer = me != null && me.role.isAdmin
+    final _Viewer viewer = me != null && me.role.usesDashboardOnly
         ? _Viewer.admin
         : business != null && me != null && business.ownerId == me.id
             ? _Viewer.owner

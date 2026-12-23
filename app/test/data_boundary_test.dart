@@ -80,6 +80,10 @@ const String dashboardKitDir = 'lib/core/widgets/dashboard/';
 /// The staff and developer dashboards. A frame: it imports neither world, and neither world's dashboard imports it.
 const String adminDir = 'lib/features/admin/';
 
+/// The Bounty Board (Looking For requests). It imports neither world ([neitherWorldDirs]), and neither world imports
+/// it: what crosses between a request and a listing or a service is handed over by the router, as plain values.
+const String bountiesDir = 'lib/features/bounties/';
+
 /// The start of every key each side stores on the phone ("lcm.listings.saved_ids", "lcm.businesses.bookmarked_ids").
 const String listingsKeyPrefix = 'lcm.listings.';
 const String businessesKeyPrefix = 'lcm.businesses.';
@@ -287,6 +291,10 @@ void main() {
     expect(graph[routerFile], contains('lib/features/listings/data/listing_suggestions.dart'));
     expect(graph[routerFile], contains('lib/features/businesses/data/service_suggestions.dart'));
     expect(graph[routerFile], contains('lib/features/bounties/presentation/post_bounty_screen.dart'));
+    // 2026-12-17: the router also hands a listing's page the Bounty Board's line ("2 students may be looking for
+    // this"), so the check below that neither world imports the Bounty Board guards a live hand-over.
+    expect(graph[routerFile], contains('lib/features/bounties/presentation/looking_for_this.dart'));
+    expect(graph[routerFile], contains('lib/features/listings/presentation/listing_detail_screen.dart'));
     // Both kinds of dashboard really draw with the shared kit (so the checks on that folder guard a live route).
     expect(findCrossing(graph, businessesDir, dashboardKitDir), isNotNull, reason: 'the business dashboard uses the kit');
     expect(findCrossing(graph, adminDir, dashboardKitDir), isNotNull, reason: 'the staff dashboards use the kit');
@@ -410,6 +418,21 @@ void main() {
   test('nothing under lib/features/businesses imports lib/features/listings', () {
     final List<String>? chain = findCrossing(graph, businessesDir, listingsDir);
     expect(chain, isNull, reason: 'businesses reach listings via: ${chain?.join(' -> ')}');
+  });
+
+  test('nothing under lib/features/listings or lib/features/businesses imports lib/features/bounties (a listing\'s '
+      'page shows the Bounty Board\'s line, and the request form uses each world\'s finder, only because the router '
+      'hands them over)', () {
+    for (final String world in <String>[listingsDir, businessesDir]) {
+      final List<String>? chain = findCrossing(graph, world, bountiesDir);
+      expect(chain, isNull, reason: '$world reaches the Bounty Board via: ${chain?.join(' -> ')}');
+    }
+    // The check catches a crossing planted in made-up files, direct or through a helper.
+    final Map<String, Set<String>> planted = importGraph(<String, String>{
+      '${listingsDir}presentation/listing_detail_screen.dart': "import 'helper.dart';",
+      '${listingsDir}presentation/helper.dart': "import '../../bounties/presentation/looking_for_this.dart';",
+    });
+    expect(findCrossing(planted, listingsDir, bountiesDir), isNotNull);
   });
 
   test('only $routerFile reaches both listings and businesses', () {

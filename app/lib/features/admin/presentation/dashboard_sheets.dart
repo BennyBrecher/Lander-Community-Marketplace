@@ -119,6 +119,7 @@ AdminAnswer<bool> answerOf(AdminProblem? problem) =>
 /// confirmation, and [typeWhat] names it ("the student's username"). [preview] fetches what a delete would remove.
 /// [doneLines] turns the result into the sentences shown afterwards; without it the sheet closes at once.
 /// [permanent] adds the sentence that it cannot be undone; [danger] (or [permanent]) paints the button red.
+/// [cancelLabel] words "Cancel" another way ("Keep it").
 /// [emailsDevelopers] adds [developersEmailedWords] after [lines]. [keyPrefix] starts every key on the sheet, for
 /// tests.
 Future<T?> showDashActionSheet<T extends Object>(
@@ -137,6 +138,7 @@ Future<T?> showDashActionSheet<T extends Object>(
   bool permanent = false,
   bool danger = false,
   bool emailsDevelopers = false,
+  String cancelLabel = 'Cancel',
 }) => showDashSheet<T>(
   context,
   // As tall as its words need, so a two-sentence question is not a nearly empty sheet over the whole page; tall on a
@@ -163,6 +165,7 @@ Future<T?> showDashActionSheet<T extends Object>(
     doneLines: doneLines,
     permanent: permanent,
     danger: danger || permanent,
+    cancelLabel: cancelLabel,
   ),
 );
 
@@ -181,6 +184,7 @@ class _ActionSheet<T extends Object> extends ConsumerStatefulWidget {
     required this.doneLines,
     required this.permanent,
     required this.danger,
+    required this.cancelLabel,
   });
 
   final String title;
@@ -200,6 +204,9 @@ class _ActionSheet<T extends Object> extends ConsumerStatefulWidget {
 
   /// True paints the button red: the action takes something away, even if it can be put back.
   final bool danger;
+
+  /// The words of "Cancel", for a sheet that says it its own way ("Keep it").
+  final String cancelLabel;
 
   @override
   ConsumerState<_ActionSheet<T>> createState() => _ActionSheetState<T>();
@@ -433,6 +440,7 @@ class _ActionSheetState<T extends Object> extends ConsumerState<_ActionSheet<T>>
           danger: widget.danger && !mustSignIn,
           onPressed: mustSignIn ? () => unawaited(_signInAgain()) : (_canPress ? () => unawaited(_confirm()) : null),
           cancelKey: Key('$p-cancel'),
+          cancelLabel: widget.cancelLabel,
           onCancel: () => Navigator.of(context).pop(),
         )
       else ...<Widget>[
@@ -444,7 +452,7 @@ class _ActionSheetState<T extends Object> extends ConsumerState<_ActionSheet<T>>
             onPressed: _canPress ? () => unawaited(_confirm()) : null,
           ),
         const SizedBox(height: AppSpace.s8),
-        DashSheetLink(key: Key('$p-cancel'), label: 'Cancel', onTap: () => Navigator.of(context).pop()),
+        DashSheetLink(key: Key('$p-cancel'), label: widget.cancelLabel, onTap: () => Navigator.of(context).pop()),
       ],
     ];
   }

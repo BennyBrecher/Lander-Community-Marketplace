@@ -20,8 +20,11 @@ import 'package:lcm/features/listings/presentation/filters_sheet.dart';
 import 'package:lcm/features/listings/presentation/search_results_parts.dart';
 import 'package:lcm/features/messages/data/conversation.dart';
 import 'package:lcm/features/messages/data/server_chat.dart';
+import 'package:lcm/features/listings/meals/data/meals_providers.dart';
+import 'package:lcm/features/notifications/data/server_notifications.dart';
 
 import '../test/support/pump_app.dart';
+import 'connected_fakes.dart';
 import 'fakes.dart';
 
 List<Override> _fakes(FakeListings listings, [FakeChat? chat]) => <Override>[
@@ -29,6 +32,8 @@ List<Override> _fakes(FakeListings listings, [FakeChat? chat]) => <Override>[
       profileServiceProvider.overrideWithValue(FakeProfiles()),
       listingsApiProvider.overrideWithValue(listings),
       chatApiProvider.overrideWithValue(chat ?? FakeChat()),
+      mealsApiProvider.overrideWithValue(NoMeals()),
+      notificationsApiProvider.overrideWithValue(NoNotifications()),
     ];
 
 /// A search row as Serverpod hands it out: short (no description, no seller name).

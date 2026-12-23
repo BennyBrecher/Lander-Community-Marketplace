@@ -917,8 +917,8 @@ void main() {
           }
         });
 
-        test('then staff, developers and students still in the wizard may not '
-            'create one', () async {
+        test('then staff and students still in the wizard may not create one, '
+            'and a developer creates one like any student', () async {
           final staff = await promote(
             sessionBuilder,
             await makeStudent(sessionBuilder, collegeId: owner.row.collegeId),
@@ -942,7 +942,11 @@ void main() {
             goodDraft(barbers.id!),
             requestId(),
           );
-          expect(asDeveloper.outcome.reason, ServicesService.studentsOnly);
+          expect(
+            asDeveloper.outcome.code,
+            OutcomeCode.success,
+            reason: asDeveloper.outcome.reason,
+          );
 
           final newcomer = await makeStudent(
             sessionBuilder,

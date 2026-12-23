@@ -1,0 +1,12 @@
+# Where an ask for a meal stands. Every read works "over" out from the clock, as for a given meal.
+enum: MealAskState
+serialized: byName
+values:
+  # Up: other students may give their meal to it.
+  - open
+  # The asker got a meal of that meal time, by this ask or any other way.
+  - got_meal
+  # Its owner deleted it.
+  - deleted
+  # Its meal's release time has passed.
+  - over

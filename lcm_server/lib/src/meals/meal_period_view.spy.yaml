@@ -1,0 +1,9 @@
+# One of a day's meals: when it is released, and whether that moment is still ahead.
+class: MealPeriodView
+fields:
+  type: MealType
+  # The hefker (release) time as a moment: from then every unclaimed meal is free for anyone, so a meal can be
+  # given and claimed only before it.
+  releaseAt: DateTime
+  # True while releaseAt is still ahead of the server's clock.
+  open: bool

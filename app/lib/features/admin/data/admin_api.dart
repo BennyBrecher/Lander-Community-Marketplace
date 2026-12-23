@@ -15,6 +15,7 @@
 // something answers with the problem, or null when it worked.
 import '../../auth/data/account.dart';
 import 'admin_models.dart';
+import 'meal_menu_port.dart';
 
 /// The words the server expects, typed, before it empties the test-data college.
 const String clearDemoWord = 'clear test data';
@@ -59,6 +60,16 @@ abstract interface class AdminApi {
   Future<AdminAnswer<MonthCost>> monthCost({required bool refresh});
 
   Future<AdminAnswer<SystemHealth>> health();
+
+  // ─── Matching by meaning (developers) ───────────────────────────────────────────────────────────────────────────
+
+  /// Whether an embedder is set up and answers, its model, and for listings, services and Looking For posts how many
+  /// have a current vector, an out-of-date one, or none.
+  Future<AdminAnswer<MatchingStatus>> matchingStatus();
+
+  /// Embeds, now, everything matching can search that lacks a current vector, and answers with what it did. The
+  /// server waits for the run to finish, so the answer can take a while. The run is written to the activity log.
+  Future<AdminAnswer<MatchingFill>> runMatchingFill();
 
   // ─── Colleges ───────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -189,6 +200,29 @@ abstract interface class AdminApi {
   /// Sends the "confirm your email" message again.
   Future<AdminProblem?> resendVerification(String loginId);
 
+  // ─── College staff invitations (developers) ─────────────────────────────────────────────────────────────────────
+  //
+  // College staff join LCM only by a developer's invitation (the owner's decision of 2026-12-20): never by the
+  // sign-up page, never through the students' wizard. Each change answers with the invitation as it now stands and,
+  // when something needs a follow-up, the server's sentence ([StaffInviteDone.note]).
+
+  /// Every invitation, or one college's, newest first.
+  Future<AdminAnswer<List<StaffInviteRow>>> staffInvites({String? collegeId});
+
+  /// Invites [email] to be staff of [collegeId]: they get an email with a link to set a password. A refusal names
+  /// "name", "email" or "collegeId".
+  Future<AdminAnswer<StaffInviteDone>> inviteStaff({
+    required String collegeId,
+    required String name,
+    required String email,
+  });
+
+  /// Emails the link again and gives it the rule's days from now. Only while waiting or expired.
+  Future<AdminAnswer<StaffInviteDone>> resendStaffInvite(String inviteId);
+
+  /// Takes back an invitation that was not accepted: its link stops working.
+  Future<AdminAnswer<StaffInviteDone>> withdrawStaffInvite(String inviteId);
+
   // ─── Categories (developers) ────────────────────────────────────────────────────────────────────────────────────
   //
   // Each change answers with the board's rows as they are afterwards. There is no delete: retiring is the removal.
@@ -218,6 +252,36 @@ abstract interface class AdminApi {
   /// Retires a category (people posting are no longer offered it; posts already in it keep it), or brings it back.
   /// A board's catch-all and its last open top-level category are refused.
   Future<AdminAnswer<List<CategoryRow>>> setCategoryRetired(String id, {required bool retired});
+
+  // ─── Meal menu (developers) ──────────────────────────────────────────────────────────────────────────────────────
+  //
+  // Each change answers with the college's dishes as they are afterwards. There is no delete: switching off is the
+  // removal (meal_menu_port.dart).
+
+  /// Every dish of [collegeId], switched-off ones included, lunch first, each meal in its order.
+  Future<AdminAnswer<List<MealDishRow>>> mealDishes(String collegeId);
+
+  /// Adds a dish last on [collegeId]'s [meal] menu, served on [weekdays] (Monday 1 to Sunday 7). A refusal names
+  /// "name" or "weekdays".
+  Future<AdminAnswer<List<MealDishRow>>> addMealDish({
+    required String collegeId,
+    required MealDishMeal meal,
+    required String name,
+    required List<int> weekdays,
+  });
+
+  /// Renames a dish or changes its weekdays.
+  Future<AdminAnswer<List<MealDishRow>>> updateMealDish(String id, {required String name, required List<int> weekdays});
+
+  /// Switches a dish off (it leaves the menu students choose from) or on again.
+  Future<AdminAnswer<List<MealDishRow>>> setMealDishActive(String id, {required bool active});
+
+  /// Puts [collegeId]'s [meal] menu in the order of [orderedIds], which must name each of its dishes once.
+  Future<AdminAnswer<List<MealDishRow>>> reorderMealDishes({
+    required String collegeId,
+    required MealDishMeal meal,
+    required List<String> orderedIds,
+  });
 
   // ─── Rules (developers) ─────────────────────────────────────────────────────────────────────────────────────────
   //

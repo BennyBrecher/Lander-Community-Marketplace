@@ -14,8 +14,14 @@ import 'package:lcm_server/src/generated/accounts/student_role.dart'
     as _irhgcg8e;
 import 'package:lcm_server/src/generated/bookmarks/bookmark_target_kind.dart'
     as _ism17ql2;
+import 'package:lcm_server/src/generated/businesses/answer_choice.dart'
+    as _i9tfirfw;
+import 'package:lcm_server/src/generated/businesses/answer_target_kind.dart'
+    as _ifsxox4v;
 import 'package:lcm_server/src/generated/businesses/looking_for_status.dart'
     as _ijvceb73;
+import 'package:lcm_server/src/generated/businesses/request_draft.dart'
+    as _ibsujr6f;
 import 'package:lcm_server/src/generated/businesses/service_draft.dart'
     as _im2ttwur;
 import 'package:lcm_server/src/generated/businesses/service_status.dart'
@@ -32,6 +38,7 @@ import 'package:lcm_server/src/generated/listings/listing_status.dart'
     as _ifv106y1;
 import 'package:lcm_server/src/generated/listings/sale_format.dart'
     as _ifgrvtfo;
+import 'package:lcm_server/src/generated/meals/meal_type.dart' as _idit98o6;
 import 'package:lcm_server/src/generated/messaging/conversation_context_kind.dart'
     as _itgp06ic;
 import 'package:lcm_server/src/generated/notifications/notification_kind.dart'
@@ -43,7 +50,9 @@ import '../accounts/account_endpoint.dart' as _izzfgwyn;
 import '../admin/admin_endpoint.dart' as _ido5l6pj;
 import '../bookmarks/bookmarks_endpoint.dart' as _ip7k7pi1;
 import '../businesses/business_endpoint.dart' as _i3pxfdhi;
+import '../businesses/looking_for_endpoint.dart' as _i29a9cjc;
 import '../listings/listings_endpoint.dart' as _irrnqcdl;
+import '../meals/meals_endpoint.dart' as _in1xbgu4;
 import '../messaging/chat_endpoint.dart' as _i3s1ogsq;
 import '../notifications/notifications_endpoint.dart' as _iv7z3d3n;
 import '../operations/operations_endpoint.dart' as _i76b48cj;
@@ -82,10 +91,22 @@ class Endpoints extends _is.EndpointDispatch {
           'business',
           null,
         ),
+      'lookingFor': _i29a9cjc.LookingForEndpoint()
+        ..initialize(
+          server,
+          'lookingFor',
+          null,
+        ),
       'listings': _irrnqcdl.ListingsEndpoint()
         ..initialize(
           server,
           'listings',
+          null,
+        ),
+      'meals': _in1xbgu4.MealsEndpoint()
+        ..initialize(
+          server,
+          'meals',
           null,
         ),
       'chat': _i3s1ogsq.ChatEndpoint()
@@ -1017,6 +1038,94 @@ class Endpoints extends _is.EndpointDispatch {
                     params['keycloakUserId'],
                   ),
         ),
+        'inviteStaff': _is.MethodConnector(
+          name: 'inviteStaff',
+          params: {
+            'collegeId': _is.ParameterDescription(
+              name: 'collegeId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'name': _is.ParameterDescription(
+              name: 'name',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'email': _is.ParameterDescription(
+              name: 'email',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).inviteStaff(
+                    session,
+                    params['collegeId'],
+                    params['name'],
+                    params['email'],
+                  ),
+        ),
+        'listStaffInvites': _is.MethodConnector(
+          name: 'listStaffInvites',
+          params: {
+            'collegeId': _is.ParameterDescription(
+              name: 'collegeId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .listStaffInvites(
+                    session,
+                    collegeId: params['collegeId'],
+                  ),
+        ),
+        'resendStaffInvite': _is.MethodConnector(
+          name: 'resendStaffInvite',
+          params: {
+            'inviteId': _is.ParameterDescription(
+              name: 'inviteId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .resendStaffInvite(
+                    session,
+                    params['inviteId'],
+                  ),
+        ),
+        'withdrawStaffInvite': _is.MethodConnector(
+          name: 'withdrawStaffInvite',
+          params: {
+            'inviteId': _is.ParameterDescription(
+              name: 'inviteId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .withdrawStaffInvite(
+                    session,
+                    params['inviteId'],
+                  ),
+        ),
         'getDemoStatus': _is.MethodConnector(
           name: 'getDemoStatus',
           params: {},
@@ -1217,6 +1326,169 @@ class Endpoints extends _is.EndpointDispatch {
                     params['id'],
                     params['retired'],
                   ),
+        ),
+        'listMealDishes': _is.MethodConnector(
+          name: 'listMealDishes',
+          params: {
+            'collegeId': _is.ParameterDescription(
+              name: 'collegeId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .listMealDishes(
+                    session,
+                    params['collegeId'],
+                  ),
+        ),
+        'addMealDish': _is.MethodConnector(
+          name: 'addMealDish',
+          params: {
+            'collegeId': _is.ParameterDescription(
+              name: 'collegeId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'type': _is.ParameterDescription(
+              name: 'type',
+              type: _is.getType<_idit98o6.MealType>(),
+              nullable: false,
+            ),
+            'name': _is.ParameterDescription(
+              name: 'name',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'weekdays': _is.ParameterDescription(
+              name: 'weekdays',
+              type: _is.getType<List<int>>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).addMealDish(
+                    session,
+                    params['collegeId'],
+                    params['type'],
+                    params['name'],
+                    params['weekdays'],
+                  ),
+        ),
+        'updateMealDish': _is.MethodConnector(
+          name: 'updateMealDish',
+          params: {
+            'dishId': _is.ParameterDescription(
+              name: 'dishId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'name': _is.ParameterDescription(
+              name: 'name',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'weekdays': _is.ParameterDescription(
+              name: 'weekdays',
+              type: _is.getType<List<int>>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .updateMealDish(
+                    session,
+                    params['dishId'],
+                    params['name'],
+                    params['weekdays'],
+                  ),
+        ),
+        'setMealDishActive': _is.MethodConnector(
+          name: 'setMealDishActive',
+          params: {
+            'dishId': _is.ParameterDescription(
+              name: 'dishId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'active': _is.ParameterDescription(
+              name: 'active',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .setMealDishActive(
+                    session,
+                    params['dishId'],
+                    params['active'],
+                  ),
+        ),
+        'reorderMealDishes': _is.MethodConnector(
+          name: 'reorderMealDishes',
+          params: {
+            'collegeId': _is.ParameterDescription(
+              name: 'collegeId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'type': _is.ParameterDescription(
+              name: 'type',
+              type: _is.getType<_idit98o6.MealType>(),
+              nullable: false,
+            ),
+            'orderedIds': _is.ParameterDescription(
+              name: 'orderedIds',
+              type: _is.getType<List<int>>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .reorderMealDishes(
+                    session,
+                    params['collegeId'],
+                    params['type'],
+                    params['orderedIds'],
+                  ),
+        ),
+        'getMatchingStatus': _is.MethodConnector(
+          name: 'getMatchingStatus',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .getMatchingStatus(session),
+        ),
+        'runMatchingFill': _is.MethodConnector(
+          name: 'runMatchingFill',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .runMatchingFill(session),
         ),
         'listSettings': _is.MethodConnector(
           name: 'listSettings',
@@ -1531,6 +1803,357 @@ class Endpoints extends _is.EndpointDispatch {
         ),
       },
     );
+    connectors['lookingFor'] = _is.EndpointConnector(
+      name: 'lookingFor',
+      endpoint: endpoints['lookingFor']!,
+      methodConnectors: {
+        'searchRequests': _is.MethodConnector(
+          name: 'searchRequests',
+          params: {
+            'query': _is.ParameterDescription(
+              name: 'query',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'categoryId': _is.ParameterDescription(
+              name: 'categoryId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+            'kind': _is.ParameterDescription(
+              name: 'kind',
+              type: _is.getType<_izly8xon.CategoryKind?>(),
+              nullable: true,
+            ),
+            'cursor': _is.ParameterDescription(
+              name: 'cursor',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+            'pageSize': _is.ParameterDescription(
+              name: 'pageSize',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['lookingFor'] as _i29a9cjc.LookingForEndpoint)
+                      .searchRequests(
+                        session,
+                        query: params['query'],
+                        categoryId: params['categoryId'],
+                        kind: params['kind'],
+                        cursor: params['cursor'],
+                        pageSize: params['pageSize'],
+                      ),
+        ),
+        'getRequest': _is.MethodConnector(
+          name: 'getRequest',
+          params: {
+            'postId': _is.ParameterDescription(
+              name: 'postId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['lookingFor'] as _i29a9cjc.LookingForEndpoint)
+                      .getRequest(
+                        session,
+                        params['postId'],
+                      ),
+        ),
+        'listMyRequests': _is.MethodConnector(
+          name: 'listMyRequests',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['lookingFor'] as _i29a9cjc.LookingForEndpoint)
+                      .listMyRequests(session),
+        ),
+        'findAnswers': _is.MethodConnector(
+          name: 'findAnswers',
+          params: {
+            'title': _is.ParameterDescription(
+              name: 'title',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'details': _is.ParameterDescription(
+              name: 'details',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'wantsKind': _is.ParameterDescription(
+              name: 'wantsKind',
+              type: _is.getType<_izly8xon.CategoryKind?>(),
+              nullable: true,
+            ),
+            'categoryId': _is.ParameterDescription(
+              name: 'categoryId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['lookingFor'] as _i29a9cjc.LookingForEndpoint)
+                      .findAnswers(
+                        session,
+                        params['title'],
+                        params['details'],
+                        params['wantsKind'],
+                        categoryId: params['categoryId'],
+                      ),
+        ),
+        'findRequestsFor': _is.MethodConnector(
+          name: 'findRequestsFor',
+          params: {
+            'kind': _is.ParameterDescription(
+              name: 'kind',
+              type: _is.getType<_ifsxox4v.AnswerTargetKind>(),
+              nullable: false,
+            ),
+            'id': _is.ParameterDescription(
+              name: 'id',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['lookingFor'] as _i29a9cjc.LookingForEndpoint)
+                      .findRequestsFor(
+                        session,
+                        params['kind'],
+                        params['id'],
+                      ),
+        ),
+        'recordAnswerChoice': _is.MethodConnector(
+          name: 'recordAnswerChoice',
+          params: {
+            'checkId': _is.ParameterDescription(
+              name: 'checkId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'choice': _is.ParameterDescription(
+              name: 'choice',
+              type: _is.getType<_i9tfirfw.AnswerChoice>(),
+              nullable: false,
+            ),
+            'targetKind': _is.ParameterDescription(
+              name: 'targetKind',
+              type: _is.getType<_ifsxox4v.AnswerTargetKind?>(),
+              nullable: true,
+            ),
+            'targetId': _is.ParameterDescription(
+              name: 'targetId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['lookingFor'] as _i29a9cjc.LookingForEndpoint)
+                      .recordAnswerChoice(
+                        session,
+                        params['checkId'],
+                        params['choice'],
+                        targetKind: params['targetKind'],
+                        targetId: params['targetId'],
+                      ),
+        ),
+        'createRequest': _is.MethodConnector(
+          name: 'createRequest',
+          params: {
+            'draft': _is.ParameterDescription(
+              name: 'draft',
+              type: _is.getType<_ibsujr6f.RequestDraft>(),
+              nullable: false,
+            ),
+            'requestId': _is.ParameterDescription(
+              name: 'requestId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'answerCheckId': _is.ParameterDescription(
+              name: 'answerCheckId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['lookingFor'] as _i29a9cjc.LookingForEndpoint)
+                      .createRequest(
+                        session,
+                        params['draft'],
+                        params['requestId'],
+                        answerCheckId: params['answerCheckId'],
+                      ),
+        ),
+        'updateMyRequest': _is.MethodConnector(
+          name: 'updateMyRequest',
+          params: {
+            'postId': _is.ParameterDescription(
+              name: 'postId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'draft': _is.ParameterDescription(
+              name: 'draft',
+              type: _is.getType<_ibsujr6f.RequestDraft>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['lookingFor'] as _i29a9cjc.LookingForEndpoint)
+                      .updateMyRequest(
+                        session,
+                        params['postId'],
+                        params['draft'],
+                      ),
+        ),
+        'claimRequest': _is.MethodConnector(
+          name: 'claimRequest',
+          params: {
+            'postId': _is.ParameterDescription(
+              name: 'postId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'text': _is.ParameterDescription(
+              name: 'text',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'requestId': _is.ParameterDescription(
+              name: 'requestId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['lookingFor'] as _i29a9cjc.LookingForEndpoint)
+                      .claimRequest(
+                        session,
+                        params['postId'],
+                        params['text'],
+                        params['requestId'],
+                      ),
+        ),
+        'settleMyRequest': _is.MethodConnector(
+          name: 'settleMyRequest',
+          params: {
+            'postId': _is.ParameterDescription(
+              name: 'postId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'claimantId': _is.ParameterDescription(
+              name: 'claimantId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'stars': _is.ParameterDescription(
+              name: 'stars',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+            'body': _is.ParameterDescription(
+              name: 'body',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['lookingFor'] as _i29a9cjc.LookingForEndpoint)
+                      .settleMyRequest(
+                        session,
+                        params['postId'],
+                        params['claimantId'],
+                        params['stars'],
+                        body: params['body'],
+                      ),
+        ),
+        'closeMyRequest': _is.MethodConnector(
+          name: 'closeMyRequest',
+          params: {
+            'postId': _is.ParameterDescription(
+              name: 'postId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['lookingFor'] as _i29a9cjc.LookingForEndpoint)
+                      .closeMyRequest(
+                        session,
+                        params['postId'],
+                      ),
+        ),
+        'renewMyRequest': _is.MethodConnector(
+          name: 'renewMyRequest',
+          params: {
+            'postId': _is.ParameterDescription(
+              name: 'postId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['lookingFor'] as _i29a9cjc.LookingForEndpoint)
+                      .renewMyRequest(
+                        session,
+                        params['postId'],
+                      ),
+        ),
+      },
+    );
     connectors['listings'] = _is.EndpointConnector(
       name: 'listings',
       endpoint: endpoints['listings']!,
@@ -1783,6 +2406,322 @@ class Endpoints extends _is.EndpointDispatch {
                     params['listingId'],
                     params['outcome'],
                     buyerId: params['buyerId'],
+                  ),
+        ),
+      },
+    );
+    connectors['meals'] = _is.EndpointConnector(
+      name: 'meals',
+      endpoint: endpoints['meals']!,
+      methodConnectors: {
+        'getMealsToday': _is.MethodConnector(
+          name: 'getMealsToday',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['meals'] as _in1xbgu4.MealsEndpoint)
+                  .getMealsToday(session),
+        ),
+        'offerMeal': _is.MethodConnector(
+          name: 'offerMeal',
+          params: {
+            'type': _is.ParameterDescription(
+              name: 'type',
+              type: _is.getType<_idit98o6.MealType>(),
+              nullable: false,
+            ),
+            'requestId': _is.ParameterDescription(
+              name: 'requestId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'dishId': _is.ParameterDescription(
+              name: 'dishId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['meals'] as _in1xbgu4.MealsEndpoint).offerMeal(
+                    session,
+                    params['type'],
+                    params['requestId'],
+                    dishId: params['dishId'],
+                  ),
+        ),
+        'withdrawMeal': _is.MethodConnector(
+          name: 'withdrawMeal',
+          params: {
+            'offerId': _is.ParameterDescription(
+              name: 'offerId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['meals'] as _in1xbgu4.MealsEndpoint).withdrawMeal(
+                    session,
+                    params['offerId'],
+                  ),
+        ),
+        'claimMeal': _is.MethodConnector(
+          name: 'claimMeal',
+          params: {
+            'offerId': _is.ParameterDescription(
+              name: 'offerId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['meals'] as _in1xbgu4.MealsEndpoint).claimMeal(
+                    session,
+                    params['offerId'],
+                  ),
+        ),
+        'releaseMeal': _is.MethodConnector(
+          name: 'releaseMeal',
+          params: {
+            'offerId': _is.ParameterDescription(
+              name: 'offerId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['meals'] as _in1xbgu4.MealsEndpoint).releaseMeal(
+                    session,
+                    params['offerId'],
+                  ),
+        ),
+        'getMealPass': _is.MethodConnector(
+          name: 'getMealPass',
+          params: {
+            'offerId': _is.ParameterDescription(
+              name: 'offerId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['meals'] as _in1xbgu4.MealsEndpoint).getMealPass(
+                    session,
+                    params['offerId'],
+                  ),
+        ),
+        'postMealAsk': _is.MethodConnector(
+          name: 'postMealAsk',
+          params: {
+            'type': _is.ParameterDescription(
+              name: 'type',
+              type: _is.getType<_idit98o6.MealType>(),
+              nullable: false,
+            ),
+            'requestId': _is.ParameterDescription(
+              name: 'requestId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'dishId': _is.ParameterDescription(
+              name: 'dishId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+            'note': _is.ParameterDescription(
+              name: 'note',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['meals'] as _in1xbgu4.MealsEndpoint).postMealAsk(
+                    session,
+                    params['type'],
+                    params['requestId'],
+                    dishId: params['dishId'],
+                    note: params['note'],
+                  ),
+        ),
+        'deleteMealAsk': _is.MethodConnector(
+          name: 'deleteMealAsk',
+          params: {
+            'askId': _is.ParameterDescription(
+              name: 'askId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['meals'] as _in1xbgu4.MealsEndpoint).deleteMealAsk(
+                    session,
+                    params['askId'],
+                  ),
+        ),
+        'giveMealToAsk': _is.MethodConnector(
+          name: 'giveMealToAsk',
+          params: {
+            'askId': _is.ParameterDescription(
+              name: 'askId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'requestId': _is.ParameterDescription(
+              name: 'requestId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'dishId': _is.ParameterDescription(
+              name: 'dishId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['meals'] as _in1xbgu4.MealsEndpoint).giveMealToAsk(
+                    session,
+                    params['askId'],
+                    params['requestId'],
+                    dishId: params['dishId'],
+                  ),
+        ),
+        'postMealTrade': _is.MethodConnector(
+          name: 'postMealTrade',
+          params: {
+            'type': _is.ParameterDescription(
+              name: 'type',
+              type: _is.getType<_idit98o6.MealType>(),
+              nullable: false,
+            ),
+            'haveDishId': _is.ParameterDescription(
+              name: 'haveDishId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'requestId': _is.ParameterDescription(
+              name: 'requestId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'wantDishId': _is.ParameterDescription(
+              name: 'wantDishId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['meals'] as _in1xbgu4.MealsEndpoint).postMealTrade(
+                    session,
+                    params['type'],
+                    params['haveDishId'],
+                    params['requestId'],
+                    wantDishId: params['wantDishId'],
+                  ),
+        ),
+        'deleteMealTrade': _is.MethodConnector(
+          name: 'deleteMealTrade',
+          params: {
+            'tradeId': _is.ParameterDescription(
+              name: 'tradeId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['meals'] as _in1xbgu4.MealsEndpoint)
+                  .deleteMealTrade(
+                    session,
+                    params['tradeId'],
+                  ),
+        ),
+        'takeMealTrade': _is.MethodConnector(
+          name: 'takeMealTrade',
+          params: {
+            'tradeId': _is.ParameterDescription(
+              name: 'tradeId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'requestId': _is.ParameterDescription(
+              name: 'requestId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+            'haveDishId': _is.ParameterDescription(
+              name: 'haveDishId',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['meals'] as _in1xbgu4.MealsEndpoint).takeMealTrade(
+                    session,
+                    params['tradeId'],
+                    params['requestId'],
+                    haveDishId: params['haveDishId'],
+                  ),
+        ),
+        'cancelMealTrade': _is.MethodConnector(
+          name: 'cancelMealTrade',
+          params: {
+            'offerId': _is.ParameterDescription(
+              name: 'offerId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['meals'] as _in1xbgu4.MealsEndpoint)
+                  .cancelMealTrade(
+                    session,
+                    params['offerId'],
                   ),
         ),
       },
@@ -2078,6 +3017,18 @@ class Endpoints extends _is.EndpointDispatch {
                         session,
                         params['notificationId'],
                       ),
+        ),
+        'markAllMyNotificationsRead': _is.MethodConnector(
+          name: 'markAllMyNotificationsRead',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['notifications']
+                          as _iv7z3d3n.NotificationsEndpoint)
+                      .markAllMyNotificationsRead(session),
         ),
         'registerPushSubscription': _is.MethodConnector(
           name: 'registerPushSubscription',

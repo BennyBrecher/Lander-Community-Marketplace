@@ -318,7 +318,7 @@ abstract class RequestsCore<W extends ConsumerStatefulWidget> extends DashLoadSt
   /// When an open post leaves the board by itself, or when a closed one left it. Null for a settled one. [short]
   /// leaves "the board" out, for a table column that is about the board already.
   static String? boardWords(RequestRow r, DateTime now, {bool short = false}) => switch (r.state) {
-    RequestState.open => '${short ? 'leaves' : 'leaves the board'} ${agoWords(r.expiresAt, now)}',
+    RequestState.open => '${short ? 'leaves' : 'leaves the board'} ${whenWords(r.expiresAt, now)}',
     RequestState.expired => '${short ? 'left' : 'left the board'} ${agoWords(r.expiresAt, now)}',
     RequestState.settled => null,
   };

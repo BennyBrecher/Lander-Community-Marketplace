@@ -71,8 +71,8 @@ class BusinessEndpoint extends Endpoint {
   );
 
   /// Creates a service; it waits for staff review before it shows on the hub. Needs onboarding, and only a
-  /// plain student may create one. A retry with the same request ID returns the first answer and saves nothing
-  /// twice.
+  /// student may create one (a developer counts as one; college staff do not). A retry with the same request ID
+  /// returns the first answer and saves nothing twice.
   Future<SubmitServiceResult> submitService(
     Session session,
     ServiceDraft draft,

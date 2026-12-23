@@ -1,0 +1,6 @@
+# The two meals the college's posted paper lists. There is no breakfast.
+enum: MealType
+serialized: byName
+values:
+  - lunch
+  - dinner

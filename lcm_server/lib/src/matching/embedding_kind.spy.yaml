@@ -1,0 +1,7 @@
+# What a stored meaning vector belongs to: a listing, a service or a Looking For request.
+enum: EmbeddingKind
+serialized: byName
+values:
+  - listing
+  - service
+  - looking_for

@@ -257,11 +257,13 @@ void main() {
         (await api.setStudentRole(demoDeveloperId, AccountRole.student))!.sentence,
         'Nobody changes their own role.',
       );
-      expect(await api.setStudentRole('s1', AccountRole.collegeStaff), isNull);
-      expect((await api.findStudents(query: 'moshe')).valueOrNull!.rows.single.role, AccountRole.collegeStaff);
+      // College staff join only by invitation (2026-12-20): nobody is made staff here.
+      expect((await api.setStudentRole('s1', AccountRole.collegeStaff))!.sentence, 'College staff join by invitation.');
+      expect(await api.setStudentRole('s1', AccountRole.developer), isNull);
+      expect((await api.findStudents(query: 'moshe')).valueOrNull!.rows.single.role, AccountRole.developer);
       expect(
         (await api.auditLog()).valueOrNull!.first.detail,
-        'Changed moshe.kaplowitz from student to college staff.',
+        'Changed moshe.kaplowitz from student to developer.',
       );
 
       // Seen from a second developer, the first is the only other one... and after demoting them one must remain.

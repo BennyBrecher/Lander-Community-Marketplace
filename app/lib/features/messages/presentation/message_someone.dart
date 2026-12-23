@@ -34,8 +34,11 @@ String demoPeerNote(String peerId, String peerName, {required bool repliesOn, bo
       : 'Demo: $peerName is a simulated student; their answers are off in Settings.';
 }
 
-/// The line under the sheet's title: "Item · Desk lamp".
-String subjectLine(ChatSubject subject) => '${subject.kind.label} · ${subject.title}';
+/// The line under the sheet's title: "Item · Desk lamp". A subject with no word of its own is its title alone.
+String subjectLine(ChatSubject subject) {
+  final String label = subject.kindLabel;
+  return label.isEmpty ? subject.title : '$label · ${subject.title}';
+}
 
 /// Opens the message sheet to [peerName] (account [peerId]) about [subject]. Send really sends; after a failure,
 /// "Try again" sends the same message again (with any words changed in the box), so nothing is written twice.
@@ -43,6 +46,12 @@ String subjectLine(ChatSubject subject) => '${subject.kind.label} · ${subject.t
 /// Slice 5, a Looking For claim (SRS 3.7, Claiming A Bounty): [bounty] tags the message ("sent with BOUNTY
 /// metadata"), and [beforeSend] is asked first, each time until a message is on its way: it records the claim and
 /// answers with an Outcome, and a refusal ("this request was settled a moment ago") is shown instead of sending.
+///
+/// For "Message seller" on a row of "Is it already on LCM?" (bounties/presentation/message_suggestion.dart), which
+/// used to carry a copy of this wiring: [startingText] is in the box when the sheet opens, for the student to change
+/// or send as it is. [addressedAs] is what the sheet calls the other student when it has no name for them ("the
+/// seller": the server's listing answers name nobody); the new chat is still named [peerName]. [onSent] runs each
+/// time a message got through.
 Future<void> showMessageSheetTo(
   BuildContext context, {
   required String peerId,
@@ -50,9 +59,13 @@ Future<void> showMessageSheetTo(
   required ChatSubject subject,
   bool bounty = false,
   Outcome Function()? beforeSend,
+  String startingText = '',
+  String? addressedAs,
+  VoidCallback? onSent,
 }) {
   final ProviderContainer container = ProviderScope.containerOf(context, listen: false);
   final GoRouter router = GoRouter.of(context);
+  final String to = addressedAs ?? peerName;
   SendAttempt? last;
 
   Future<Outcome> send(String text) {
@@ -67,22 +80,29 @@ Future<void> showMessageSheetTo(
         ? writes.retry(before!.conversationId!, before.messageId!, text: text)
         : writes.send(peerId: peerId, peerName: peerName, subject: subject, text: text, bounty: bounty);
     last = attempt;
-    return attempt.outcome;
+    if (onSent == null) return attempt.outcome;
+    return attempt.outcome.then((Outcome outcome) {
+      if (outcome.succeeded) onSent();
+      return outcome;
+    });
   }
 
   return showMessageSheet(
     context,
-    to: peerName,
+    to: to,
     about: subjectLine(subject),
-    // The server build sends to a real student, so the line says what really happens.
+    // The server build sends to a real student, so the line says what really happens. (A sentence starts with a
+    // capital: "The seller gets your message".)
     note: usesServer
-        ? '$peerName gets your message on LCM. Their answer shows in your Chats.'
+        ? '${addressedAs == null ? peerName : '${to[0].toUpperCase()}${to.substring(1)}'} gets your message on LCM. '
+            'Their answer shows in your Chats.'
         : demoPeerNote(
             peerId,
-            peerName,
+            to,
             repliesOn: container.read(simulatedStudentsProvider),
             laptop: isDesktopWidth(context),
           ),
+    initialText: startingText,
     onSend: send,
     onOpenChat: (String id) => unawaited(router.push(RoutePaths.chat(id))),
     heading: bounty ? 'Claim Bounty' : null,

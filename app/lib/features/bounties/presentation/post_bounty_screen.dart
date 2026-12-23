@@ -9,8 +9,10 @@
 // THE SUGGESTIONS STEP (SRS 2.2: "before allowing them to confirm their LFL draft to post after pressing the confirm
 // checkmark we can show them the top 5 items/services already in our database that they may have missed"): pressing
 // Confirm on a new request first looks for up to five items and services that may already be it. If there are any, a
-// sheet shows them, each one opens its page, and "Post anyway" posts the request; with none, it is posted at once.
-// This page knows neither listings nor services: the router hands it two finders, one from each world.
+// sheet shows them: each one opens its page, or opens a message to whoever posted it with the request's own words
+// already written (the form keeps everything typed either way), and "Post anyway" posts the request; with none, it
+// is posted at once. This page knows neither listings nor services: the router hands it two finders, one from each
+// world, and they are asked about the request's TITLE only, by a strict rule (bounty_suggestions.dart).
 //
 // IN THE STUDENTS' LAPTOP FRAME (core/router/student_frame.dart) the form is laid out like the listing form: the
 // fields in a column at a width a form reads well at, and beside them a PREVIEW of the note as it will hang on the
@@ -22,6 +24,17 @@
 // A CHANGE READS THE DRAFT AS IT IS NOW. Each box's change is built from the draft held at that moment, never from
 // the one the page was last drawn with: two changes before the next redraw (type in one box, Tab, type in the next)
 // used to lose the first, and the box then showed words the form did not have.
+//
+// THE SERVER BUILD (features/bounties/data/server_bounties.dart) differs in four places, on a phone and a laptop alike:
+//   - "What kind of thing?" takes the place of "An item or a service?": the server files every request under one of
+//     its open categories, of any board, picked from a list (bounty_category_picker.dart);
+//   - "Is it already on LCM?" asks the SERVER (findAnswers) when Confirm is pressed, once, with the category picked
+//     (the server compares what the request means, and is sharper when told its category); the rows are shown in
+//     the server's order, best first; and what the student then does (post anyway, keep editing, open one, message
+//     its seller) is recorded; the post carries that check with it;
+//   - Confirm waits for the server: the button says "Sending…" (or "Saving…") and cannot be pressed twice;
+//   - editing waits for the request: "Loading your request…" until the server has answered, never "Not your request"
+//     about one that has simply not arrived.
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
@@ -30,6 +43,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/backend/backend.dart';
 import '../../../core/demo/outcome.dart';
 import '../../../core/glass/glass.dart';
 import '../../../core/glass/lcm_glass.dart';
@@ -57,18 +71,43 @@ import '../../../core/widgets/whole_word_text.dart';
 import '../../auth/data/session.dart';
 import '../data/bounties_providers.dart';
 import '../data/bounty.dart';
+import '../data/bounty_category.dart';
 import '../data/bounty_draft.dart';
 import '../data/bounty_suggestions.dart';
 import '../data/bounty_writes.dart';
+import '../data/server_bounties.dart';
 import 'bounty_board_layout.dart';
+import 'bounty_category_picker.dart';
 import 'bounty_note.dart';
+import 'bounty_server_parts.dart';
+import 'message_suggestion.dart';
 import 'suggestions_sheet.dart';
 
 /// What a toast says once a request is posted (SRS 4.1.1, request feedback: confirm success).
 const String bountyPostedWords = 'Posted. Your request is on the Bounty Board.';
 
+/// The meal half of the form (2026-12-20), handed in by the router: the whole page the form becomes when the student
+/// chooses Meal. It is handed the form's own three-way question ([kindChoice]), with Meal chosen, to show on top, and
+/// whether to start on "Trade my meal" ([trade]). This folder never imports the meals (AGENTS.md rule 7).
+typedef MealFormPage = Widget Function(Widget kindChoice, {required bool trade});
+
 class PostBountyScreen extends ConsumerStatefulWidget {
-  const PostBountyScreen({this.editingId, this.findItems, this.findServices, super.key});
+  const PostBountyScreen({
+    this.editingId,
+    this.findItems,
+    this.findServices,
+    this.forMeal = false,
+    this.mealTrade = false,
+    this.mealPage,
+    super.key,
+  });
+
+  /// True when it was opened from Home's meals: the form starts with Meal chosen ([mealTrade]: on "Trade my meal").
+  final bool forMeal;
+  final bool mealTrade;
+
+  /// The meal half (see [MealFormPage]). Left out (editing a request), the form asks "An item or a service?" only.
+  final MealFormPage? mealPage;
 
   /// The id of the request being edited, or null for a new one.
   final String? editingId;
@@ -88,7 +127,7 @@ enum _CannotEdit { notYours, closed }
 class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
   BountyDraft _draft = const BountyDraft();
 
-  /// What the form opened with: empty for a new request, the request for an edit. The form is
+  /// What the form opened with: empty for a new request, the request for an edit (once it has arrived). The form is
   /// changed while [_draft] differs from it, and leaving it then asks first (discard_changes.dart).
   BountyDraft _start = const BountyDraft();
   Bounty? _editing;
@@ -104,6 +143,11 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
   String? _failure;
   bool _canRetry = true;
 
+  /// The server build: true while the request to edit has not arrived (the page says it is loading), and while
+  /// Confirm waits for the server (the button says "Sending…" and cannot be pressed again).
+  bool _loading = false;
+  bool _sending = false;
+
   final TextEditingController _title = TextEditingController();
   final TextEditingController _details = TextEditingController();
   final TextEditingController _budget = TextEditingController();
@@ -112,12 +156,42 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
     for (final BountyField field in BountyField.values) field: GlobalKey(debugLabel: 'bounty-${field.name}'),
   };
 
+  /// True while Meal is chosen: the page is the meal half's ([PostBountyScreen.mealPage]).
+  late bool _meal = widget.forMeal && widget.mealPage != null;
+
+  /// The meal half's own state, kept while the student looks at Item or Service and comes back.
+  final GlobalKey _mealKey = GlobalKey(debugLabel: 'meal-half');
+
   @override
   void initState() {
     super.initState();
     final String? id = widget.editingId;
     if (id == null) return;
-    final Bounty? b = ref.read(bountyByIdProvider(id));
+    if (usesServer) {
+      // The server build: the request is asked for (bountyToEditProvider), and the page says it is loading until it
+      // answers. Listened to while the form waits, so the fetch is not thrown away half way.
+      _loading = true;
+      final ProviderSubscription<Future<Bounty?>> waiting =
+          ref.listenManual<Future<Bounty?>>(bountyToEditProvider(id).future, (_, _) {});
+      unawaited(
+        waiting.read().then(_startEditing, onError: (Object _) => _startEditing(null)).whenComplete(waiting.close),
+      );
+      return;
+    }
+    _fill(ref.read(bountyByIdProvider(id)));
+  }
+
+  /// The server build: the request to edit has answered ([b], or null when it is not there for this student).
+  void _startEditing(Bounty? b) {
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _fill(b);
+    });
+  }
+
+  /// Fills the form in from [b], or says why it cannot be edited.
+  void _fill(Bounty? b) {
     if (b == null || b.ownerId != ref.read(currentAccountProvider)?.id) {
       _cannotEdit = _CannotEdit.notYours;
       return;
@@ -179,6 +253,10 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
       _scrollTo(problems.keys.first);
       return;
     }
+    if (usesServer) {
+      await _confirmOnServer();
+      return;
+    }
     final Bounty? editing = _editing;
     if (editing != null) {
       _send(ref.read(bountyWritesProvider).saveEdit(editing.id, _draft));
@@ -193,6 +271,9 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
       switch (choice) {
         case SuggestionChoice(postAnyway: true):
           break; // on to posting
+        case SuggestionChoice(message: true, :final KindedSuggestion suggestion?):
+          _messageAbout(suggestion);
+          return;
         case SuggestionChoice(:final String route):
           // Open what was suggested; the form keeps everything typed for when the student comes back.
           unawaited(context.push(route));
@@ -204,19 +285,101 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
     _send(ref.read(bountyWritesProvider).post(_draft));
   }
 
-  /// The things already on LCM that may answer this request: words from what they need and the details.
+  /// "Message seller" on a suggestion: the message sheet to whoever posted it, with the request's own words in the
+  /// box. The form stays as it is underneath, so the student can still post once the sheet is closed.
+  void _messageAbout(KindedSuggestion suggestion) {
+    playHaptic(ref, Haptic.medium);
+    // The form's page remembers the box that last had the keyboard and gives it back when the sheets above close, so
+    // "Done" after "Message sent" brought the keyboard up again. Let go of that box here (it must be the one about to
+    // have the keyboard for its letting go to count), so the form comes back with no keyboard.
+    final FocusNode? box = FocusScope.of(context).focusedChild;
+    box?.requestFocus();
+    box?.unfocus();
+    unawaited(showMessageToSuggestion(context, suggestion: suggestion, words: requestWordsFor(_draft)));
+  }
+
+  /// The server build's Confirm: an edit is saved; a new request first asks the server whether something already on
+  /// LCM may be it (one check per press), shows what it found, records what the student did, and posts with the
+  /// check. The button says "Sending…" while the server is asked.
+  Future<void> _confirmOnServer() async {
+    if (_sending) return;
+    final LookingForWrites writes = ref.read(lookingForWritesProvider);
+    final Bounty? editing = _editing;
+    if (editing != null) {
+      _send(await _whileSending(() => writes.saveEdit(editing.id, _draft)));
+      return;
+    }
+    final ServerBountyAnswers answers = ref.read(bountyAnswersProvider);
+    final AnswersCheck check = await _whileSending(() => answers.check(_draft));
+    if (!mounted) return;
+    final String? checkId = check.checkId;
+    if (check.rows.isNotEmpty) {
+      playHaptic(ref, Haptic.selection);
+      FocusScope.of(context).unfocus();
+      final SuggestionChoice? choice = await showSuggestionsSheet(context, suggestions: check.rows);
+      if (!mounted) return;
+      void record(SuggestionAction action, {KindedSuggestion? row}) {
+        if (checkId != null) unawaited(answers.record(checkId, action, row: row));
+      }
+
+      switch (choice) {
+        case SuggestionChoice(postAnyway: true):
+          record(SuggestionAction.postedAnyway);
+        case SuggestionChoice(message: true, :final KindedSuggestion suggestion?):
+          // Recorded when the student asks to message, as "opened" is recorded when they ask to open.
+          record(SuggestionAction.messaged, row: suggestion);
+          _messageAbout(suggestion);
+          return;
+        case SuggestionChoice(:final String route, :final KindedSuggestion? suggestion):
+          // Open what was suggested; the form keeps everything typed for when the student comes back.
+          record(SuggestionAction.opened, row: suggestion);
+          unawaited(context.push(route));
+          return;
+        case null:
+          record(SuggestionAction.keptEditing);
+          return; // "Keep editing"
+      }
+    }
+    _send(await _whileSending(() => writes.post(_draft, answerCheckId: checkId)));
+  }
+
+  /// Runs [ask] with the button greyed out and saying "Sending…" until it answers.
+  Future<T> _whileSending<T>(Future<T> Function() ask) async {
+    setState(() => _sending = true);
+    try {
+      return await ask();
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  /// The server build's category picker: opens the list, and files the request under the one picked (its kind
+  /// follows it, so the preview and the "Already on LCM?" check know it).
+  Future<void> _pickCategory() async {
+    playHaptic(ref, Haptic.selection);
+    FocusScope.of(context).unfocus();
+    final BountyCategory? picked =
+        await showBountyCategoryPicker(context, chosenId: _draft.categoryId, kind: _draft.kind);
+    if (!mounted || picked == null) return;
+    _change(_draft.copyWith(categoryId: picked.id, kind: picked.kind));
+  }
+
+  /// The practice copy's things already on LCM that may answer this request: each finder is handed how well a title
+  /// answers what the student wrote under "What are you looking for?" (bounty_suggestions.dart). The details never
+  /// make a match by themselves.
   List<KindedSuggestion> _suggestions() {
-    final List<String> words = suggestionWords('${_draft.title} ${_draft.details}');
+    final TitleScore score = titleScoreFor(_draft.title);
     final SuggestionFinder? items = widget.findItems;
     final SuggestionFinder? services = widget.findServices;
     return topSuggestions(
-      items: items == null ? const <MatchSuggestion>[] : items(ref, words),
-      services: services == null ? const <MatchSuggestion>[] : services(ref, words),
+      items: items == null ? const <MatchSuggestion>[] : items(ref, score),
+      services: services == null ? const <MatchSuggestion>[] : services(ref, score),
       kind: _draft.kind,
     );
   }
 
   void _send(Outcome outcome) {
+    if (!mounted) return;
     switch (outcome) {
       case Succeeded():
         playHaptic(ref, Haptic.success);
@@ -272,9 +435,85 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
 
   /// The page, which asks before it is left while the form is changed.
   @override
-  Widget build(BuildContext context) => AsksBeforeDiscarding(changed: _draft != _start, child: _page(context));
+  Widget build(BuildContext context) {
+    final MealFormPage? meal = widget.mealPage;
+    if (_meal && meal != null) {
+      return KeyedSubtree(key: _mealKey, child: meal(_kindChoice(context, kind: null), trade: widget.mealTrade));
+    }
+    return AsksBeforeDiscarding(changed: _draft != _start, child: _page(context));
+  }
+
+  /// "An item, a service or a meal?": the form's first choice. Meal (offered only on a new request, when the router
+  /// handed in the meal half) turns the page into the meal half; Item or Service turns it back. [kind] is the kind
+  /// chosen, or null while Meal is.
+  Widget _kindChoice(BuildContext context, {required BountyKind? kind}) {
+    final bool mealOffered = widget.mealPage != null && !_isEdit && widget.editingId == null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        FormFieldLabel(
+          mealOffered ? 'An item, a service or a meal?' : 'An item or a service?',
+          required: true,
+          key: _fieldKeys[BountyField.kind],
+        ),
+        InsetChipWrap(
+          children: <Widget>[
+            for (final BountyKind k in BountyKind.values)
+              InsetChip(
+                key: Key('bounty-kind-${k.name}'),
+                label: k.label,
+                selected: !_meal && kind == k,
+                oneOf: true,
+                onTap: () {
+                  playHaptic(ref, Haptic.selection);
+                  setState(() => _meal = false);
+                  // The server build files a request under a category of that kind: one of the other kind goes.
+                  final BountyCategory? category = usesServer
+                      ? bountyCategoryById(ref.read(serverBountyCategoriesProvider), _draft.categoryId)
+                      : null;
+                  _change(
+                    category != null && category.kind != k
+                        ? BountyDraft(title: _draft.title, details: _draft.details, budget: _draft.budget, kind: k)
+                        : _draft.copyWith(kind: k),
+                  );
+                },
+              ),
+            if (mealOffered)
+              InsetChip(
+                key: const Key('bounty-kind-meal'),
+                label: 'Meal',
+                selected: _meal,
+                oneOf: true,
+                onTap: () {
+                  playHaptic(ref, Haptic.selection);
+                  FocusScope.of(context).unfocus();
+                  setState(() => _meal = true);
+                },
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 
   Widget _page(BuildContext context) {
+    if (_loading) {
+      // A calm line under the page's own bar, on a phone and in the laptop's frame alike (there at the form's width,
+      // so the bar does not move when the form arrives).
+      return PushedPage(
+        title: 'Edit request',
+        deskWidth: _deskWidth,
+        slivers: const <Widget>[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: AppSpace.gutter, vertical: AppSpace.s24),
+              child: BountyLoadingLine('Loading your request…', key: Key('bounty-form-loading')),
+            ),
+          ),
+        ],
+      );
+    }
     final _CannotEdit? cannot = _cannotEdit;
     if (cannot != null) {
       // SRS 5.2: only the student who posted a request may change it.
@@ -332,14 +571,22 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
             style: AppType.footnote,
           ),
         ),
-        const SizedBox(height: AppSpace.s16),
       ],
     ];
     // The form's panels, the same in both layouts.
     final List<Widget> fields = <Widget>[
       GroupedPanel(
-        label: 'What you need',
+        // On a laptop the label stands over the column, outside the scrolling area, level with "PREVIEW" (round 4 R4).
+        label: StudentDesk.of(context) ? null : 'What you need',
+        // 12 above the kind choice in a laptop's window, as on the meal form, so pressing Meal moves nothing (P6).
+        padding: StudentDesk.of(context)
+            ? const EdgeInsets.fromLTRB(AppSpace.s16, AppSpace.s12, AppSpace.s16, AppSpace.s16)
+            : const EdgeInsets.all(AppSpace.s16),
         children: <Widget>[
+          // The three-way question first, for every kind, so pressing Meal moves nothing under the pointer (P6,
+          // 2026-12-20: the chips jumped 135 points up).
+          _kindChoice(context, kind: d.kind),
+          const SizedBox(height: AppSpace.s16),
           FormFieldLabel('What are you looking for?', required: true, key: _fieldKeys[BountyField.title]),
           boxWithErrors(
             FormTextBox(
@@ -353,23 +600,17 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
             ),
             BountyField.title,
           ),
-          const SizedBox(height: AppSpace.s16),
-          FormFieldLabel('An item or a service?', required: true, key: _fieldKeys[BountyField.kind]),
-          InsetChipWrap(
-            children: <Widget>[
-              for (final BountyKind kind in BountyKind.values)
-                InsetChip(
-                  key: Key('bounty-kind-${kind.name}'),
-                  label: kind.label,
-                  selected: d.kind == kind,
-                  oneOf: true,
-                  onTap: () {
-                    playHaptic(ref, Haptic.selection);
-                    _change(_draft.copyWith(kind: kind));
-                  },
-                ),
-            ],
-          ),
+          if (usesServer) ...<Widget>[
+            // The server build: a category of that kind as well (see the top of this file).
+            const SizedBox(height: AppSpace.s16),
+            const FormFieldLabel('What kind of thing?', required: true),
+            BountyCategoryField(
+              key: const Key('bounty-category'),
+              chosen: bountyCategoryById(ref.watch(serverBountyCategoriesProvider), d.categoryId),
+              error: problems.containsKey(BountyField.kind),
+              onTap: () => unawaited(_pickCategory()),
+            ),
+          ],
           ...errorFor(BountyField.kind),
           const SizedBox(height: AppSpace.s16),
           FormFieldLabel('Details', required: true, key: _fieldKeys[BountyField.details]),
@@ -388,6 +629,9 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
           ),
         ],
       ),
+      // The sentence that opens a new request, under its first panel (it stood above it, which put the three-way
+      // question lower here than on the meal form).
+      if (intro.isNotEmpty) ...<Widget>[const SizedBox(height: AppSpace.s12), ...intro],
       const SizedBox(height: AppSpace.groupGap),
       keptInView(
         GroupedPanel(
@@ -418,12 +662,14 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
       height: barHeight,
       line: barLine,
       failure: _failure,
-      label: _failure != null && _canRetry
-          ? 'Try again'
-          : _isEdit
-              ? 'Save changes'
-              : 'Post request',
-      onPost: _failure != null && !_canRetry ? null : () => unawaited(_confirm()),
+      label: _sending
+          ? (_isEdit ? 'Saving…' : 'Sending…')
+          : _failure != null && _canRetry
+              ? 'Try again'
+              : _isEdit
+                  ? 'Save changes'
+                  : 'Post request',
+      onPost: _sending || (_failure != null && !_canRetry) ? null : () => unawaited(_confirm()),
       keyPrefix: 'bounty',
     );
 
@@ -441,6 +687,12 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
         ),
         maxWidth: _deskWidth,
         foot: submitBar,
+        under: const PanelHeadings(
+          key: Key('bounty-form-heading'),
+          main: 'What you need',
+          side: 'Preview',
+          sideWidth: _deskPreviewWidth,
+        ),
         slivers: <Widget>[
           SliverToBoxAdapter(
             child: Padding(
@@ -449,7 +701,6 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  ...intro,
                   // The preview stays put beside the fields while they scroll, just under the bar's soft edge.
                   BoardBeside(
                     sideWidth: _deskPreviewWidth,
@@ -460,7 +711,6 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
                       children: fields,
                     ),
                     side: GroupedPanel(
-                      label: 'Preview',
                       note: 'How your note looks on the Bounty Board.',
                       children: <Widget>[
                         BountyNotePreview(
@@ -508,7 +758,7 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
                 top: PushedPage.headerBottom(context) + AppMetrics.chromeFade,
                 bottom: safe.bottom + barHeight + AppMetrics.chromeFade,
               ),
-              sliver: SliverList.list(children: <Widget>[...intro, ...fields]),
+              sliver: SliverList.list(children: fields),
             ),
           ],
         ),
@@ -585,7 +835,7 @@ class BountyNotePreview extends StatelessWidget {
                     ),
                     const SizedBox(width: AppSpace.s4),
                     Text(
-                      kind == null ? 'ITEM OR SERVICE' : kind.label.toUpperCase(),
+                      kind == null ? 'ITEM, SERVICE OR MEAL' : kind.label.toUpperCase(),
                       style: BountyNoteCard.kickerStyle,
                     ),
                   ],

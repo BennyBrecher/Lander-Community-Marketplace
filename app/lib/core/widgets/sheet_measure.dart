@@ -5,7 +5,7 @@
 // laid out, so it cannot be read off the drawn content. Instead the sheet adds up its own parts: the fixed heights
 // of its buttons and boxes, and the height of each line of words at this phone's width and text size, measured
 // with the same font the words are drawn in. Then [restingHeight] leaves room under the last button for a failure's
-// sentence, or [fittedHeight] ends one margin under it (the confirm and rating sheets, "Is it already on
+// sentence, or [fittedHeight] ends one margin under it (the confirm, rating and give-meal sheets, "Is it already on
 // LCM?"), and never more than a tall sheet's share of the screen; anything taller scrolls inside the sheet.
 import 'dart:math' as math;
 

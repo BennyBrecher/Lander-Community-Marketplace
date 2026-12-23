@@ -329,6 +329,43 @@ void main() {
           },
         );
 
+        test('then the buyer\'s ask carries the chat about the listing where '
+            'both wrote, which the app opens with the rating sheet up; no other '
+            'row carries one', () async {
+          // Another student's chat about the same listing, newer than the buyer's, is never the one named.
+          final theirs = await chat(buyer, item, seller);
+          final notTheirs = await chat(other, item, seller);
+          await takeDown(
+            seller,
+            item,
+            outcome: ListingSaleOutcome.sold_to_student,
+            buyer: buyer,
+          );
+          final read = await endpoints.notifications.listMyNotifications(
+            buyer.calls,
+            pageSize: 30,
+          );
+          expect(read.outcome.code, OutcomeCode.success);
+          final ask = read.items.singleWhere(
+            (v) => v.kind == NotificationKind.rating_ask,
+          );
+          expect(ask.subjectKind, NotificationSubjectKind.listing);
+          expect(ask.subjectId, item);
+          expect(ask.conversationId, theirs);
+          expect(ask.conversationId, isNot(notTheirs));
+          for (final v in read.items) {
+            if (v.kind != NotificationKind.rating_ask) {
+              expect(v.conversationId, isNull, reason: v.kind.name);
+            }
+          }
+          // The seller's own list carries no chat on any row.
+          final sellers = await endpoints.notifications.listMyNotifications(
+            seller.calls,
+            pageSize: 30,
+          );
+          expect(sellers.items.where((v) => v.conversationId != null), isEmpty);
+        });
+
         test('then a second purchase from the same seller replaces the one '
             'rating, now based on the newer sale', () async {
           await chat(buyer, item, seller);
@@ -786,7 +823,7 @@ void main() {
         test('then marking it handed over asks the winner once, when a chat '
             'where both wrote exists', () async {
           final won = await auction(seller, winner: winner);
-          await chat(winner, won.listingId, seller);
+          final talk = await chat(winner, won.listingId, seller);
           final marked = await takeDown(
             seller,
             won.listingId,
@@ -795,6 +832,17 @@ void main() {
           );
           expect(marked.outcome.code, OutcomeCode.success);
           expect(await asks(winner, won.listingId), hasLength(1));
+          // The ask opens the chat about the auction's listing, with the rating sheet up.
+          final list = await endpoints.notifications.listMyNotifications(
+            winner.calls,
+            pageSize: 30,
+          );
+          expect(
+            list.items
+                .singleWhere((v) => v.kind == NotificationKind.rating_ask)
+                .conversationId,
+            talk,
+          );
           // Three days later, reading the notifications asks nothing more.
           await Auction.db.updateById(
             session,

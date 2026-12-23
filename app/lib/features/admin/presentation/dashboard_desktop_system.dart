@@ -14,6 +14,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../data/admin_models.dart';
 import '../data/admin_providers.dart';
 import 'dashboard_demo_log.dart';
+import 'dashboard_matching.dart';
 import '../data/admin_words.dart';
 import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/dashboard/dashboard_parts.dart';
@@ -65,7 +66,7 @@ class _DeskHealthPageState extends HealthCore<DeskHealthPage> {
     final SystemHealth? health = answer?.valueOrNull;
     return DeskPage(
       title: DashSection.health.label,
-      sentence: 'Whether the server, its database, the sign-in server and the certificate are well.',
+      sentence: 'Whether the server, its database, the sign-in server, the certificate and matching are well.',
       actions: <Widget>[
         // Offered once there is a reading, as on the phone; until then the panel below says what is happening.
         if (health != null)
@@ -78,13 +79,17 @@ class _DeskHealthPageState extends HealthCore<DeskHealthPage> {
       ],
       child: KeyedSubtree(
         key: const Key('dash-health'),
+        // Matching reads its own answer, so its panel stands beside Health's whether or not Health's has arrived.
+        // (Its key keeps the one panel, and its reading, while the panels before it change.)
         child: health == null
-            ? DeskLonePanel(child: DeskPanel(children: rowsWhenLoaded('dash-health', (_) => const <Widget>[])))
+            ? _WithMatching(
+                panels: <Widget>[DeskPanel(children: rowsWhenLoaded('dash-health', (_) => const <Widget>[]))],
+              )
             // The same eight facts as the phone's one card, in the same order, a group to a panel.
             // Each panel's title carries its state as a chip, so the page reads at a glance: the chip says in a word
             // what the panel's first row says in full.
-            : DeskPanels(
-                children: <Widget>[
+            : _WithMatching(
+                panels: <Widget>[
                   DeskPanel(
                     title: 'Server',
                     trailing: DashChip(
@@ -112,6 +117,36 @@ class _DeskHealthPageState extends HealthCore<DeskHealthPage> {
       ),
     );
   }
+}
+
+/// The Matching panel's place among the Health page's panels.
+const ValueKey<String> _matchingPanel = ValueKey<String>('health-matching-panel');
+
+/// The Health page's [panels] and the Matching panel. In two columns it is one more panel among them; from three
+/// columns up it has the row under them to itself, as wide as the page (2026-12-17: in a third of the row its table
+/// wrapped, with two thirds of the room empty beside it).
+class _WithMatching extends StatelessWidget {
+  const _WithMatching({required this.panels});
+
+  final List<Widget> panels;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (BuildContext context, BoxConstraints box) {
+      if (deskPanelColumns(box.maxWidth) < 3) {
+        return DeskPanels(children: <Widget>[...panels, const MatchingCard(key: _matchingPanel)]);
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          DeskPanels(children: panels),
+          const SizedBox(height: AppSpace.s16),
+          const MatchingCard(key: _matchingPanel),
+        ],
+      );
+    },
+  );
 }
 
 /// "Answering" in green or "Not answering" in red: the words the fact rows use, as a chip.

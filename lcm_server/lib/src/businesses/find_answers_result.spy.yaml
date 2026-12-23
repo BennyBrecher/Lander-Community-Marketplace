@@ -1,0 +1,7 @@
+# The answer of findAnswers: at most five things already on LCM that may answer the request, and the id of the
+# record of this showing (null when nothing was found, and nothing was recorded).
+class: FindAnswersResult
+fields:
+  outcome: Outcome
+  answers: List<AnswerEntry>
+  checkId: int?

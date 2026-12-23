@@ -22,6 +22,7 @@ import '../../messages/data/conversation.dart';
 import '../../messages/data/messages_repository.dart';
 import '../../notifications/data/app_notification.dart';
 import '../../notifications/data/notifications_repository.dart';
+import '../../notifications/data/server_notifications.dart';
 import 'business.dart';
 import 'businesses_providers.dart';
 import 'demo_my_business.dart';
@@ -60,6 +61,10 @@ class MyBusinessNotifier extends Notifier<MyBusinessAnswer?> {
       ref.listen<List<Rating>>(ratingsStoreProvider, (_, _) => again());
       ref.listen<List<DemoServiceRating>>(demoServiceRatingsProvider, (_, _) => again());
       ref.listen<Duration>(demoClockOffsetProvider, (_, _) => again());
+    } else {
+      // A notice about a service arrived (staff reviewed it, a student rated it): the server's answer about the
+      // student's own services may have changed, so it is asked for again, with no reload.
+      ref.listen<int>(serviceNoticeNewsProvider, (_, _) => unawaited(load()));
     }
     // Asking talks to the server, which a provider may not wait for while it is being built: so just after.
     unawaited(Future<void>.microtask(load));

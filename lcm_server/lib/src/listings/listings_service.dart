@@ -5,6 +5,7 @@ import 'package:serverpod/serverpod.dart';
 
 import '../accounts/accounts_service.dart';
 import '../generated/protocol.dart';
+import '../matching/embedding_store.dart';
 import '../messaging/conversation_context.dart';
 import '../notifications/notifications_service.dart';
 import '../photos/photos_service.dart';
@@ -83,7 +84,7 @@ class ListingsService implements ConversationContextSource {
     );
 
     try {
-      return await session.db.transaction((tx) async {
+      final created = await session.db.transaction((tx) async {
         final stored = await _requests.find(
           session,
           tx,
@@ -142,6 +143,12 @@ class ListingsService implements ConversationContextSource {
         // The cover's thumbnail job is queued here, after the commit, once the image queue and worker exist.
         return result;
       });
+      // Committed: its meaning vector is made in the background, and a failure there never reaches the seller.
+      final id = created.listingId;
+      if (id != null) {
+        EmbeddingKeeper.afterWrite(session, EmbeddingKind.listing, id);
+      }
+      return created;
     } on DatabaseException {
       // Two copies of the same request ran at once and the other one committed; answer with what it saved.
       final stored = await _requests.findCommitted(
@@ -443,6 +450,7 @@ class ListingsService implements ConversationContextSource {
         transaction: tx,
       );
     });
+    EmbeddingKeeper.afterWrite(session, EmbeddingKind.listing, listingId);
     return _detailOf(session, seller, updated);
   }
 
@@ -740,14 +748,17 @@ class ListingsService implements ConversationContextSource {
         'handed it over to them.',
       );
     }
+    int? viaPostId;
     if (toStudent) {
-      final candidates = await _ratings.saleCandidates(
+      final candidates = await _ratings.saleCandidateRoutes(
         session,
         listing,
         auction,
         tx: tx,
       );
-      if (!candidates.any((c) => c.studentId == buyerId)) {
+      final picked = candidates.where((c) => c.studentId == buyerId);
+      viaPostId = picked.firstOrNull?.viaPostId;
+      if (picked.isEmpty) {
         if (auction != null) {
           throw RuleFailure.forbidden(
             'Only the winner of a closed auction can be named as its buyer.',
@@ -759,7 +770,9 @@ class ListingsService implements ConversationContextSource {
         );
       }
     }
-    if (listing.saleOutcome == outcome && listing.soldToId == buyerId) {
+    if (listing.saleOutcome == outcome &&
+        listing.soldToId == buyerId &&
+        listing.saleViaPostId == viaPostId) {
       return (listing, null);
     }
     if (await _ratings.saleRated(session, tx, listing, auction)) {
@@ -778,8 +791,14 @@ class ListingsService implements ConversationContextSource {
         soldToId: buyerId,
         saleOutcome: outcome,
         saleMarkedAt: DateTime.now().toUtc(),
+        saleViaPostId: viaPostId,
       ),
-      columns: (t) => [t.soldToId, t.saleOutcome, t.saleMarkedAt],
+      columns: (t) => [
+        t.soldToId,
+        t.saleOutcome,
+        t.saleMarkedAt,
+        t.saleViaPostId,
+      ],
       transaction: tx,
     );
     final ask = buyerId == null || buyerId == earlierBuyer
@@ -887,6 +906,57 @@ class ListingsService implements ConversationContextSource {
     if (ids.isEmpty) return const {};
     final rows = await Listing.db.find(session, where: (t) => t.id.inSet(ids));
     return {for (final row in rows) row.id!: _contextOf(row)};
+  }
+
+  /// For the Chats list of [buyerId]: of the chats through Looking For requests in [chats], each named by its request
+  /// and its other student, the listing that other student sold to [buyerId] through that request (the seller named
+  /// them, and [Listing.saleViaPostId] is that request). Keyed by that pair, because two students can each chat with
+  /// the buyer through the same request and only the one who sold counts. A chat with no such sale is left out. When
+  /// one request led to several sales by the same seller, the newest listing wins. The chat then offers the buyer
+  /// "rate the seller" as a chat about the listing does.
+  Future<Map<({int postId, int sellerId}), int>> salesThroughRequests(
+    Session session, {
+    required int buyerId,
+    required Set<({int postId, int sellerId})> chats,
+  }) async {
+    if (chats.isEmpty) return const {};
+    final rows = await Listing.db.find(
+      session,
+      where: (t) =>
+          t.soldToId.equals(buyerId) &
+          t.saleOutcome.equals(ListingSaleOutcome.sold_to_student) &
+          t.saleViaPostId.inSet({for (final c in chats) c.postId}),
+      orderBy: (t) => t.id,
+    );
+    return {
+      for (final row in rows)
+        if (chats.contains((
+          postId: row.saleViaPostId!,
+          sellerId: row.sellerId,
+        )))
+          (postId: row.saleViaPostId!, sellerId: row.sellerId): row.id!,
+    };
+  }
+
+  /// The title of each auction's listing, for the notification list. Auctions missing, or whose listing is
+  /// gone, are left out.
+  Future<Map<int, String>> auctionTitles(
+    Session session,
+    Set<int> auctionIds,
+  ) async {
+    if (auctionIds.isEmpty) return const {};
+    final auctions = await Auction.db.find(
+      session,
+      where: (t) => t.id.inSet(auctionIds),
+    );
+    final listings = await describe(session, {
+      for (final auction in auctions) auction.listingId,
+    });
+    return {
+      for (final auction in auctions)
+        if (listings[auction.listingId] != null)
+          auction.id!: listings[auction.listingId]!.title,
+    };
   }
 
   ConversationContext _contextOf(Listing listing) => ConversationContext(

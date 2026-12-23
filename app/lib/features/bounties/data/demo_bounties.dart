@@ -1,8 +1,12 @@
 // The Looking For posts already on the Bounty Board when the demo opens: a few per college, asked by the simulated
 // students of features/auth/data/people.dart (so a claim on one gets an answer). Every post is invented, like the
-// listings and the businesses; none has a claim yet. Their times are counted back from when the app opened.
+// listings and the businesses. None has a claim yet, but one: Avi Lerner's white bookshelf, which the demo student
+// answered from the request (features/auth/data/demo_sales.dart). Their times are counted back from when the app
+// opened.
 import 'package:flutter/foundation.dart';
 
+import '../../auth/data/demo_sales.dart';
+import '../../auth/data/people.dart';
 import '../../auth/data/tenants.dart';
 import 'bounties_repository.dart';
 import 'bounty.dart';
@@ -91,6 +95,24 @@ List<Bounty> demoBounties(DateTime launchedAt) {
       'A wooden lectern to learn at, the kind that sits on a desk. Used is fine.',
       0,
       const Duration(days: 2),
+    ),
+    post(
+      demoShelfRequestId,
+      demoShelfRequesterId,
+      demoPersonById(demoShelfRequesterId)!.displayName,
+      BountyKind.item,
+      demoShelfRequestTitle,
+      'Anything up to about three feet tall, for books and a few seforim in my dorm room.',
+      20,
+      demoShelfRequestPostedAgo,
+    ).copyWith(
+      claims: <BountyClaim>[
+        BountyClaim(
+          claimantId: demoStudentId,
+          claimantName: demoStudent.displayName,
+          at: launchedAt.subtract(demoShelfRequestAnsweredAgo),
+        ),
+      ],
     ),
     // The made-up Sample College's own board.
     post(

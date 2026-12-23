@@ -1,9 +1,15 @@
-# Runs the server's whole test suite on PostgreSQL 18.3, the exact version LCM's database on RDS runs.
+# Runs the server's whole test suite on PostgreSQL 18 with the vector add-on at 0.8.1, the version LCM's database
+# on RDS has.
 #
 # Why this exists: a laptop runs the tests on whichever PostgreSQL 18 it has installed (lcm_server/tool/postgres18.sh),
-# the right major version but rarely the exact one. Here GitHub starts the official postgres:18.3 image beside the
-# tests and the tests are pointed at it (lcm_server/test/integration/support.dart explains the switch), so a green
-# tick on this workflow means: passed on the exact version production runs.
+# the right major version but rarely the exact one. Here GitHub starts a PostgreSQL 18 image beside the tests and the
+# tests are pointed at it (lcm_server/test/integration/support.dart explains the switch).
+#
+# Since meaning-based matching (2026-12-16) the server's tables need the vector add-on (pgvector): the embedding
+# table has a vector column, and its migration begins with CREATE EXTENSION IF NOT EXISTS vector. The official
+# postgres image has no add-on, so the database here is the vector project's own image for PostgreSQL 18, pinned to
+# add-on version 0.8.1, the version on RDS. Its PostgreSQL is an 18.x from that image's build (February 2026), not
+# necessarily RDS's exact 18.3; the last step prints which.
 #
 # What starts it: a push to main that changes the server, or by hand (Actions tab, "Server tests on PostgreSQL 18",
 # Run workflow). It is separate from "Build images" on purpose for now, so a problem in this new file cannot stop
@@ -38,9 +44,11 @@ jobs:
     # the database is empty, reachable only from this job, and deleted when the job ends.
     services:
       postgres:
-        # The exact version RDS answered with on 2026-11-30 (psql printed "server 18.3"). When RDS moves to a
-        # newer 18.x, change this number to match: RDS, Databases, lcm-prod, Configuration, Engine version.
-        image: postgres:18.3
+        # pgvector/pgvector:0.8.1-pg18: PostgreSQL 18 with the vector add-on 0.8.1, the add-on version RDS has (RDS
+        # answered "server 18.3" on 2026-11-30). Pinned to the image's digest, read from Docker Hub on 2026-12-16,
+        # so the image cannot change under the tag. When RDS moves its add-on, change the tag and the digest
+        # together: RDS shows its versions with SELECT extversion FROM pg_extension WHERE extname = 'vector'.
+        image: pgvector/pgvector:0.8.1-pg18@sha256:508c5290cda481d4f5f846446a26e9c1b804766828a394a5861de1b348a18b4c
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: ci-only-not-a-secret
@@ -86,8 +94,11 @@ jobs:
           LCM_TEST_PG_PASSWORD: ci-only-not-a-secret
         run: dart test
 
-      # Proof in the log of which version the tests just ran on.
-      - name: Show the PostgreSQL version
+      # Proof in the log of which versions the tests just ran on: PostgreSQL's and the vector add-on's.
+      - name: Show the PostgreSQL and vector add-on versions
         env:
           PGPASSWORD: ci-only-not-a-secret
-        run: psql -h localhost -U postgres -d lcm_test -At -c "select version()"
+        run: >-
+          psql -h localhost -U postgres -d lcm_test -At
+          -c "select version()"
+          -c "select extversion from pg_extension where extname = 'vector'"

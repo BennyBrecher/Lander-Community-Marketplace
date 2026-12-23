@@ -22,8 +22,11 @@ import 'package:lcm/features/auth/data/server_session.dart';
 import 'package:lcm/features/listings/data/listing.dart';
 import 'package:lcm/features/listings/data/server_listings.dart';
 import 'package:lcm/features/messages/data/server_chat.dart';
+import 'package:lcm/features/listings/meals/data/meals_providers.dart';
+import 'package:lcm/features/notifications/data/server_notifications.dart';
 
 import '../test/support/pump_app.dart';
+import 'connected_fakes.dart';
 import 'fakes.dart';
 
 /// The status call's side: a database that can be stopped and started on a clock the test moves, and a connection
@@ -44,6 +47,8 @@ List<Override> _fakes(_Lcm lcm) => <Override>[
       profileServiceProvider.overrideWithValue(FakeProfiles()),
       listingsApiProvider.overrideWithValue(FakeListings(<Listing>[lamp()])),
       chatApiProvider.overrideWithValue(FakeChat()),
+      mealsApiProvider.overrideWithValue(NoMeals()),
+      notificationsApiProvider.overrideWithValue(NoNotifications()),
       adminApiProvider.overrideWithValue(lcm.admin),
     ];
 

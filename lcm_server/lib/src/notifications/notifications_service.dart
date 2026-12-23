@@ -35,6 +35,61 @@ class NotificationsService {
     transaction: tx,
   );
 
+  /// The same notification for several recipients, saved with one statement inside the transaction of the action
+  /// that caused it (a meal was given: every student waiting for one hears of it).
+  Future<List<Notification>> addManyInTransaction(
+    Session session,
+    Transaction tx, {
+    required Iterable<int> recipientIds,
+    required int? actorId,
+    required NotificationKind kind,
+    required NotificationSubjectKind subjectKind,
+    required int subjectId,
+  }) async {
+    final rows = [
+      for (final recipientId in recipientIds)
+        Notification(
+          recipientId: recipientId,
+          actorId: actorId,
+          kind: kind,
+          subjectKind: subjectKind,
+          subjectId: subjectId,
+        ),
+    ];
+    if (rows.isEmpty) return const [];
+    return Notification.db.insert(session, rows, transaction: tx);
+  }
+
+  /// [queuePushIfWanted] for many notifications of ONE kind, with one read of the settings instead of one each.
+  Future<void> queuePushesIfWanted(
+    Session session,
+    List<Notification> notifications,
+  ) async {
+    if (notifications.isEmpty) return;
+    final kind = notifications.first.kind;
+    assert(notifications.every((n) => n.kind == kind));
+    final wanted = {
+      for (final setting in await NotificationSetting.db.find(
+        session,
+        where: (t) =>
+            t.studentId.inSet({for (final n in notifications) n.recipientId}) &
+            t.kind.equals(kind) &
+            t.pushEnabled.equals(true),
+      ))
+        setting.studentId,
+    };
+    for (final notification in notifications) {
+      if (!wanted.contains(notification.recipientId)) continue;
+      await pushQueue.enqueue(
+        session,
+        PushJob(
+          notificationId: notification.id!,
+          recipientId: notification.recipientId,
+        ),
+      );
+    }
+  }
+
   /// Called after the commit: queues a push job if the recipient turned push on for this kind. Push is off
   /// until a student turns it on, so a missing setting row means no push.
   Future<void> queuePushIfWanted(
@@ -127,6 +182,16 @@ class NotificationsService {
     await Notification.db.updateRow(
       session,
       notification.copyWith(readAt: DateTime.now().toUtc()),
+    );
+  }
+
+  /// Marks every unread notification of the student as read, in one statement on the unread index.
+  Future<void> markAllRead(Session session, int studentId) async {
+    await Notification.db.updateWhere(
+      session,
+      columnValues: (t) => [t.readAt(DateTime.now().toUtc())],
+      where: (t) => t.recipientId.equals(studentId) & t.readAt.equals(null),
+      noReturn: true,
     );
   }
 

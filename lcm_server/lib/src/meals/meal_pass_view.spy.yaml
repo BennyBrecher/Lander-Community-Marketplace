@@ -1,0 +1,19 @@
+# The meal pass: what the student who claimed a meal shows at the counter. It says that the giver gives this meal
+# of this day to the receiver, when it was claimed and until when it is good.
+class: MealPassView
+fields:
+  offerId: int
+  giverId: int
+  giverUsername: String
+  receiverId: int
+  receiverUsername: String
+  type: MealType
+  # The college's own day the meal is of, as YYYY-MM-DD (New York's calendar).
+  day: String
+  claimedAt: DateTime
+  # The meal's release time: the pass is good until then, and over after.
+  goodUntil: DateTime
+  # The dish, or null. "Pick up 2 Slices of Pizza. It is under Dovid's name."
+  dishName: String?
+  # Set when this meal is one side of a trade pair: the pass offers "Cancel trade".
+  pairedOfferId: int?

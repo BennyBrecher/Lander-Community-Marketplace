@@ -1,0 +1,7 @@
+# The answer of offerMeal, withdrawMeal, claimMeal and releaseMeal: the meal as the caller sees it after the write.
+class: MealOfferResult
+fields:
+  outcome: Outcome
+  # The server's clock when it answered.
+  now: DateTime
+  offer: MealOfferView?

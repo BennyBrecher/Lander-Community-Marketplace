@@ -1,0 +1,7 @@
+# One claim on a Looking For post, as its requester sees it: who claimed it, and the chat the claim opened.
+class: RequestClaimView
+fields:
+  claimantId: int
+  claimantUsername: String
+  conversationId: int
+  createdAt: DateTime

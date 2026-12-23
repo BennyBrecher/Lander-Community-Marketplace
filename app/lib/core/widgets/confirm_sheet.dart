@@ -58,6 +58,8 @@ Future<bool> showConfirmSheet(
   String? quoteLine,
   String? quoteText,
   bool safeFirst = true,
+  GlassScheme? scheme,
+  bool danger = true,
 }) async {
   Widget sheet(BuildContext sheetContext) => ConfirmSheet(
         title: title,
@@ -71,6 +73,7 @@ Future<bool> showConfirmSheet(
         confirmKey: confirmKey,
         cancelKey: cancelKey,
         safeFirst: safeFirst,
+        danger: danger,
       );
   // A dialog when it is asked from inside a dashboard's desktop layout, or when the page that asks says so (a page
   // that stands above its own desktop layout cannot be found inside it).
@@ -78,6 +81,9 @@ Future<bool> showConfirmSheet(
       ? await showDeskDialog<bool>(context, builder: sheet)
       : await showLcmGlassSheet<bool>(
           context: context,
+          // The sheet's colours: the page's own unless the caller names some (a meal's sheet over the Bounty Board
+          // is the light one, as everywhere else).
+          scheme: scheme,
           // As tall as what it holds at this phone's width and text size, whatever the question's length. (It was a
           // fixed 360 points, which left up to 130 points of empty panel under the last button.)
           panelHeight: ConfirmSheet.fittedHeight(
@@ -105,6 +111,7 @@ class ConfirmSheet extends ConsumerStatefulWidget {
     this.quoteLine,
     this.quoteText,
     this.safeFirst = true,
+    this.danger = true,
     super.key,
   });
 
@@ -124,6 +131,10 @@ class ConfirmSheet extends ConsumerStatefulWidget {
 
   /// True opens the dialog with the keyboard just before the cancel button (see [showConfirmSheet]).
   final bool safeFirst;
+
+  /// True (the default) paints the confirm button red: for what loses something (Delete, Cancel trade). False keeps it
+  /// the app's blue, for a step that gives or trades ("Give my meal", "Trade").
+  final bool danger;
 
   /// The height of the sheet's panel on a phone: what it holds, part by part as [build] lays it out, at this phone's
   /// width and text size ([SheetMeasure]), ending with the 24-point margin under its last button. Also for a sheet
@@ -244,7 +255,7 @@ class _ConfirmSheetState extends ConsumerState<ConfirmSheet> {
           DashSheetButtons(
             mainKey: widget.confirmKey ?? const Key('confirm-main'),
             label: confirmWords,
-            danger: true,
+            danger: widget.danger,
             onPressed: _canRetry ? () => unawaited(_confirm()) : null,
             cancelKey: widget.cancelKey,
             cancelLabel: widget.cancelLabel,
@@ -289,7 +300,7 @@ class _ConfirmSheetState extends ConsumerState<ConfirmSheet> {
           MainButton(
             key: widget.confirmKey,
             label: confirmWords,
-            danger: true,
+            danger: widget.danger,
             onPressed: _canRetry ? _confirm : null,
           ),
           const SizedBox(height: AppSpace.s8),

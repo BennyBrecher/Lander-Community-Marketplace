@@ -651,8 +651,7 @@ void main() {
       await openDeveloperDesktop(tester);
       expect(said(tester, find.byKey(const Key('dash-rail-home'))), 'LCM, go to Home');
       await press(tester, find.byKey(const Key('dash-rail-home')));
-      // The practice copy's developer has the dashboard for a home: its admin page (a student never sees it).
-      expect(titlePill('Admin'), findsOneWidget);
+      expect(titlePill('Home'), findsOneWidget);
     });
 
     testOnDesktop('in the staff dashboard it goes to the dashboard\'s first page', (WidgetTester tester) async {

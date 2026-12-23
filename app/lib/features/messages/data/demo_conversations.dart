@@ -210,6 +210,8 @@ final List<_SaleSeed> _saleSeeds = <_SaleSeed>[
 /// The demo student's copies of his practice chats about listings, dated back from [launchedAt]. Each subject names
 /// its listing with plain values (the messages feature imports no listing), and its newest line is read.
 List<Conversation> demoSaleConversations(DateTime launchedAt) => <Conversation>[
+      _shelfRequestChat(launchedAt),
+      _lampRequestChat(launchedAt),
       for (final _SaleSeed seed in _saleSeeds)
         Conversation(
           id: seed.id,
@@ -234,3 +236,79 @@ List<Conversation> demoSaleConversations(DateTime launchedAt) => <Conversation>[
           ],
         ),
     ];
+
+/// The demo student's chat with Eitan Roth through the demo student's own Looking For request for a desk lamp: Eitan
+/// wrote first, from the request, and sold him his lamp. Eitan then named him as the buyer (demo_sales.dart), so this
+/// chat offers "rate the seller" although it is about the request, not the listing.
+Conversation _lampRequestChat(DateTime launchedAt) {
+  const List<_Line> lines = <_Line>[
+    (
+      fromThem: true,
+      ago: Duration(days: 1, hours: 9),
+      text: 'I saw your request. I have an LED desk lamp, 12 dollars.',
+    ),
+    (fromThem: false, ago: Duration(days: 1, hours: 8), text: 'Perfect. Can I get it tonight?'),
+    (fromThem: true, ago: Duration(days: 1, hours: 7), text: 'Sure, Lander lobby at 9.'),
+  ];
+  return Conversation(
+    id: demoRequestBuyChatId,
+    ownerId: demoStudentId,
+    peerId: demoRequestBuySellerId,
+    peerName: demoPersonById(demoRequestBuySellerId)!.displayName,
+    subject: ChatSubject(
+      kind: ChatSubjectKind.lookingFor,
+      id: demoRequestBuyRequestId,
+      title: demoRequestBuyRequestTitle,
+      route: RoutePaths.bounty(demoRequestBuyRequestId),
+      ownerId: demoStudentId,
+    ),
+    startedAt: launchedAt.subtract(lines.first.ago),
+    messages: <ChatMessage>[
+      for (int i = 0; i < lines.length; i++)
+        ChatMessage(
+          id: '$demoRequestBuyChatId-m${i + 1}',
+          senderId: lines[i].fromThem ? demoRequestBuySellerId : demoStudentId,
+          text: lines[i].text,
+          at: launchedAt.subtract(lines[i].ago),
+        ),
+    ],
+  );
+}
+
+/// The demo student's chat with Avi Lerner through Avi's Looking For request for a white bookshelf: the demo student
+/// wrote first, from the request (his bookshelf answers it), and Avi wrote back. The chat belongs to the request, not
+/// to the listing, and it still puts Avi among the buyers the demo student may name for the bookshelf.
+Conversation _shelfRequestChat(DateTime launchedAt) {
+  const List<_Line> lines = <_Line>[
+    (
+      fromThem: false,
+      ago: demoShelfRequestAnsweredAgo,
+      text: 'I saw your request. My bookshelf is white, three shelves, 36 inches tall.',
+    ),
+    (fromThem: true, ago: Duration(days: 2, hours: 1), text: 'That sounds right. Can I see it tomorrow after lunch?'),
+    (fromThem: false, ago: Duration(days: 2), text: 'Sure, in the dorm lobby.'),
+  ];
+  return Conversation(
+    id: demoShelfRequestChatId,
+    ownerId: demoStudentId,
+    peerId: demoShelfRequesterId,
+    peerName: demoPersonById(demoShelfRequesterId)!.displayName,
+    subject: ChatSubject(
+      kind: ChatSubjectKind.lookingFor,
+      id: demoShelfRequestId,
+      title: demoShelfRequestTitle,
+      route: RoutePaths.bounty(demoShelfRequestId),
+      ownerId: demoShelfRequesterId,
+    ),
+    startedAt: launchedAt.subtract(lines.first.ago),
+    messages: <ChatMessage>[
+      for (int i = 0; i < lines.length; i++)
+        ChatMessage(
+          id: '$demoShelfRequestChatId-m${i + 1}',
+          senderId: lines[i].fromThem ? demoShelfRequesterId : demoStudentId,
+          text: lines[i].text,
+          at: launchedAt.subtract(lines[i].ago),
+        ),
+    ],
+  );
+}

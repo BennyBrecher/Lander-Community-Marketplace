@@ -11,6 +11,8 @@ import 'package:serverpod/serverpod.dart';
 import '../demo/demo_service.dart';
 import '../generated/protocol.dart';
 import '../listings/categories_service.dart';
+import '../matching/embedding_store.dart';
+import '../meals/meal_menu_service.dart';
 import '../operations/ops_service.dart';
 import '../ratings/ratings_service.dart';
 import '../settings/settings_service.dart';
@@ -20,6 +22,7 @@ import 'activity_service.dart';
 import 'admin_audit_log.dart';
 import 'admin_gate.dart';
 import 'admin_service.dart';
+import 'staff_invite_service.dart';
 
 class AdminEndpoint extends Endpoint {
   static const _gate = AdminGate();
@@ -27,8 +30,11 @@ class AdminEndpoint extends Endpoint {
   static const _audit = AdminAuditLog();
   static const _settings = SettingsService();
   static const _categories = CategoriesService();
+  static const _mealDishes = MealMenuService();
   static const _activity = ActivityService();
   static const _ratings = RatingsService();
+  static const _embeddings = EmbeddingStore();
+  static const _invites = StaffInviteService();
 
   /// The demo college's service; a test replaces it with one that holds a few rows.
   static DemoService demo = const DemoService();
@@ -690,6 +696,70 @@ class AdminEndpoint extends Endpoint {
   });
 
   // -------------------------------------------------------------------------------------------------------
+  // Staff invitations (developer): college staff join only this way
+  // -------------------------------------------------------------------------------------------------------
+
+  /// Invites [email] to be staff of [collegeId]: makes their Keycloak sign-in and has Keycloak email them a
+  /// link to set a password. When the email did not go, the invitation is kept and [StaffInviteResult.note]
+  /// says so, for the dashboard to offer "Send again".
+  Future<StaffInviteResult> inviteStaff(
+    Session session,
+    int collegeId,
+    String name,
+    String email,
+  ) => _staffInvite(session, 'inviteStaff', (actor) async {
+    final made = await _invites.invite(
+      session,
+      actor: actor,
+      collegeId: collegeId,
+      name: name,
+      email: email,
+    );
+    return (made.invite, made.note);
+  });
+
+  /// Every staff invitation, or [collegeId]'s, newest first.
+  Future<StaffInvitesResult> listStaffInvites(
+    Session session, {
+    int? collegeId,
+  }) => guard(
+    session,
+    'listStaffInvites',
+    onFailure: (outcome) => StaffInvitesResult(outcome: outcome, invites: []),
+    body: () async {
+      await _gate.developer(session);
+      return StaffInvitesResult(
+        outcome: successOutcome(),
+        invites: await _invites.list(session, collegeId: collegeId),
+      );
+    },
+  );
+
+  /// Emails the link again and gives it the rule's days from now. Only while waiting or expired.
+  Future<StaffInviteResult> resendStaffInvite(Session session, int inviteId) =>
+      _staffInvite(
+        session,
+        'resendStaffInvite',
+        (actor) async => (
+          await _invites.resend(session, actor: actor, inviteId: inviteId),
+          null,
+        ),
+      );
+
+  /// Withdraws an invitation that was not accepted, and removes its unused sign-in.
+  Future<StaffInviteResult> withdrawStaffInvite(
+    Session session,
+    int inviteId,
+  ) => _staffInvite(session, 'withdrawStaffInvite', (actor) async {
+    final done = await _invites.withdraw(
+      session,
+      actor: actor,
+      inviteId: inviteId,
+    );
+    return (done.invite, done.note);
+  });
+
+  // -------------------------------------------------------------------------------------------------------
   // The demo college (developer)
   // -------------------------------------------------------------------------------------------------------
 
@@ -803,6 +873,135 @@ class AdminEndpoint extends Endpoint {
   );
 
   // -------------------------------------------------------------------------------------------------------
+  // Meal menu (developer): meals/meal_menu_service.dart. College staff do not edit it. There is no delete: a dish
+  // is switched off, and old meals keep the name they were made with.
+  // -------------------------------------------------------------------------------------------------------
+
+  /// Every dish of [collegeId], switched-off ones included, lunch first, each meal in its order.
+  Future<AdminMealDishesResult> listMealDishes(
+    Session session,
+    int collegeId,
+  ) => _mealMenu(session, 'listMealDishes', collegeId, (actor) async => null);
+
+  /// Adds a dish last on [collegeId]'s [type] menu, served on [weekdays] (Monday 1 to Sunday 7).
+  Future<AdminMealDishesResult> addMealDish(
+    Session session,
+    int collegeId,
+    MealType type,
+    String name,
+    List<int> weekdays,
+  ) => _mealMenu(
+    session,
+    'addMealDish',
+    collegeId,
+    (actor) => _mealDishes.add(
+      session,
+      actor: actor,
+      collegeId: collegeId,
+      type: type,
+      name: name,
+      weekdays: weekdays,
+    ),
+  );
+
+  /// Renames a dish or changes its weekdays. Answers with its college's dishes.
+  Future<AdminMealDishesResult> updateMealDish(
+    Session session,
+    int dishId,
+    String name,
+    List<int> weekdays,
+  ) => _mealMenu(
+    session,
+    'updateMealDish',
+    null,
+    (actor) => _mealDishes.update(
+      session,
+      actor: actor,
+      dishId: dishId,
+      name: name,
+      weekdays: weekdays,
+    ),
+  );
+
+  /// Switches a dish off (it leaves today's menu) or on again. Answers with its college's dishes.
+  Future<AdminMealDishesResult> setMealDishActive(
+    Session session,
+    int dishId,
+    bool active,
+  ) => _mealMenu(
+    session,
+    'setMealDishActive',
+    null,
+    (actor) => _mealDishes.setActive(
+      session,
+      actor: actor,
+      dishId: dishId,
+      active: active,
+    ),
+  );
+
+  /// Puts [collegeId]'s [type] menu in the order of [orderedIds], which must name every dish of that menu,
+  /// switched-off ones included, exactly once.
+  Future<AdminMealDishesResult> reorderMealDishes(
+    Session session,
+    int collegeId,
+    MealType type,
+    List<int> orderedIds,
+  ) => _mealMenu(session, 'reorderMealDishes', collegeId, (actor) async {
+    await _mealDishes.reorder(
+      session,
+      actor: actor,
+      collegeId: collegeId,
+      type: type,
+      orderedIds: orderedIds,
+    );
+    return null;
+  });
+
+  // -------------------------------------------------------------------------------------------------------
+  // Meaning-based matching (developer): matching/embedding_store.dart
+  // -------------------------------------------------------------------------------------------------------
+
+  /// Whether an embedder is set up and answers, its model, and how many available listings and services and
+  /// open requests have a current vector, an out-of-date one, or none.
+  Future<MatchingStatusResult> getMatchingStatus(Session session) => guard(
+    session,
+    'getMatchingStatus',
+    onFailure: (outcome) => MatchingStatusResult(outcome: outcome),
+    body: () async {
+      await _gate.developer(session);
+      return MatchingStatusResult(
+        outcome: successOutcome(),
+        status: await _embeddings.status(session),
+      );
+    },
+  );
+
+  /// Runs the filler now: embeds everything matching can search that lacks a current vector, and answers
+  /// with what it did. The run is written to the dashboard's log.
+  Future<MatchingFillResult> runMatchingFill(Session session) => guard(
+    session,
+    'runMatchingFill',
+    onFailure: (outcome) => MatchingFillResult(outcome: outcome),
+    body: () async {
+      final actor = await _gate.developer(session);
+      final report = await _embeddings.fill(session);
+      final made = report.kinds.fold(0, (sum, k) => sum + k.embedded);
+      final failed = report.kinds.fold(0, (sum, k) => sum + k.failed);
+      await _audit.record(
+        session,
+        actor: actor,
+        action: 'matching.fill',
+        detail: report.ran
+            ? 'Embedded what was missing or out of date: $made vectors made'
+                  '${failed == 0 ? '' : ', $failed not made (the embedder did not answer)'}.'
+            : 'Embedded nothing: no embedder is set up.',
+      );
+      return MatchingFillResult(outcome: successOutcome(), report: report);
+    },
+  );
+
+  // -------------------------------------------------------------------------------------------------------
   // The rules a developer may change (developer): settings/settings_registry.dart lists them
   // -------------------------------------------------------------------------------------------------------
 
@@ -904,6 +1103,30 @@ class AdminEndpoint extends Endpoint {
     },
   );
 
+  /// Runs one Meal-menu action as a developer, then answers with the dishes of [collegeId], or of the college of
+  /// the dish [action] returns.
+  Future<AdminMealDishesResult> _mealMenu(
+    Session session,
+    String operation,
+    int? collegeId,
+    Future<MealDish?> Function(Student actor) action,
+  ) => guard(
+    session,
+    operation,
+    onFailure: (outcome) => AdminMealDishesResult(outcome: outcome, dishes: []),
+    body: () async {
+      final actor = await _gate.developer(session);
+      final touched = await action(actor);
+      final college = collegeId ?? touched?.collegeId;
+      return AdminMealDishesResult(
+        outcome: successOutcome(),
+        dishes: college == null
+            ? []
+            : await _mealDishes.adminRows(session, college),
+      );
+    },
+  );
+
   /// Runs one Rules-page action as a developer, then answers with every rule as it now stands.
   Future<SettingsResult> _rules(
     Session session,
@@ -919,6 +1142,26 @@ class AdminEndpoint extends Endpoint {
       return SettingsResult(
         outcome: successOutcome(),
         settings: await _settings.rows(session),
+      );
+    },
+  );
+
+  /// Runs one staff-invitation action as a developer and answers with the invitation it touched.
+  Future<StaffInviteResult> _staffInvite(
+    Session session,
+    String operation,
+    Future<(StaffInviteRow, String?)> Function(Student actor) action,
+  ) => guard(
+    session,
+    operation,
+    onFailure: (outcome) => StaffInviteResult(outcome: outcome),
+    body: () async {
+      final actor = await _gate.developer(session);
+      final (invite, note) = await action(actor);
+      return StaffInviteResult(
+        outcome: successOutcome(),
+        invite: invite,
+        note: note,
       );
     },
   );

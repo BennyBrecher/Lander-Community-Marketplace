@@ -1,6 +1,6 @@
 // The server's own sign-in to Keycloak's admin interface (SDD 6.5), used by the developer dashboard to list
-// sign-ins that never reached LCM, send a verification email again, end a person's sessions, and remove a
-// sign-in when a student is deleted.
+// sign-ins that never reached LCM, send a verification email again, end a person's sessions, remove a
+// sign-in when a student is deleted, and make the sign-in of an invited staff member.
 //
 // Keycloak keeps the passwords and sessions; LCM keeps the profile. Deleting a student from LCM alone would
 // leave a sign-in behind that could walk straight back in, so the two have to go together.
@@ -32,15 +32,59 @@ class KeycloakUser {
   final DateTime? createdAt;
 }
 
-/// Keycloak's admin interface refused or did not answer. [message] is one plain sentence.
+/// Keycloak's admin interface refused or did not answer. [message] is one plain sentence. [status] is the HTTP
+/// status Keycloak answered with, when it answered; [reason] is the short error text from its answer, when it gave
+/// one (never a token: see [keycloakReason]).
 class KeycloakAdminFailure implements Exception {
-  const KeycloakAdminFailure(this.message);
+  const KeycloakAdminFailure(this.message, {this.status, this.reason});
 
   final String message;
+  final int? status;
+  final String? reason;
+
+  /// True when Keycloak itself said no to the request (a 4xx other than a missing permission), as opposed to
+  /// failing inside (5xx: for an email, its mail server) or not answering.
+  bool get refused =>
+      status != null && status! >= 400 && status! < 500 && !noPermission;
+
+  /// True when the server's admin client was not let in (401 or 403).
+  bool get noPermission => status == 401 || status == 403;
 
   @override
   String toString() => 'KeycloakAdminFailure: $message';
 }
+
+/// Keycloak already has a sign-in with this email or username (it answered 409).
+class KeycloakLoginTaken extends KeycloakAdminFailure {
+  const KeycloakLoginTaken()
+    : super('Keycloak already has a sign-in with this email.');
+}
+
+/// The short error text of a Keycloak answer, or null: its "errorMessage", "error_description" or "error",
+/// on one line, at most 200 characters. Anything that looks like a token (a JWT starts "eyJ") is dropped, so a
+/// secret can never reach the dashboard.
+String? keycloakReason(String body) {
+  Object? decoded;
+  try {
+    decoded = jsonDecode(body);
+  } on FormatException {
+    return null;
+  }
+  if (decoded is! Map) return null;
+  for (final key in ['errorMessage', 'error_description', 'error']) {
+    final value = decoded[key];
+    if (value is! String) continue;
+    final text = value.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (text.isEmpty || text.contains('eyJ')) continue;
+    return text.length > 200 ? '${text.substring(0, 197)}...' : text;
+  }
+  return null;
+}
+
+/// What an invited staff member is asked to do from the emailed link: set a password, and confirm the email.
+/// VERIFY_EMAIL is there because Keycloak 26.8 marks the email verified only when that action is in the link
+/// (ExecuteActionsActionTokenHandler); LCM refuses a first sign-in without a verified email.
+const staffInviteActions = ['UPDATE_PASSWORD', 'VERIFY_EMAIL'];
 
 class KeycloakAdmin {
   KeycloakAdmin(
@@ -119,6 +163,89 @@ class KeycloakAdmin {
     return body;
   }
 
+  /// The sign-in whose email is exactly [email], or null when there is none.
+  Future<KeycloakUser?> userByEmail(String email) async {
+    final response = await _send(
+      'GET',
+      _admin('/users', {
+        'email': email,
+        'exact': 'true',
+        'briefRepresentation': 'true',
+      }),
+    );
+    _expect(response, 200, 'look up a sign-in');
+    final body = jsonDecode(response.body);
+    if (body is! List) return null;
+    for (final entry in body) {
+      if (entry is Map &&
+          entry['id'] is String &&
+          (entry['email'] as String?)?.toLowerCase() == email.toLowerCase()) {
+        return KeycloakUser(
+          id: entry['id'] as String,
+          username: (entry['username'] as String?) ?? '',
+          email: entry['email'] as String?,
+          emailVerified: entry['emailVerified'] == true,
+        );
+      }
+    }
+    return null;
+  }
+
+  /// Makes the sign-in of an invited staff member: the email is also the username, no password yet, and
+  /// [staffInviteActions] waiting. Answers the new sign-in's ID. Throws [KeycloakLoginTaken] when the email
+  /// already has one.
+  Future<String> createInvitedUser({
+    required String email,
+    required String firstName,
+    String? lastName,
+  }) async {
+    final response = await _send(
+      'POST',
+      _admin('/users'),
+      json: {
+        'username': email,
+        'email': email,
+        'emailVerified': false,
+        'enabled': true,
+        'firstName': firstName,
+        'lastName': ?lastName,
+        'requiredActions': staffInviteActions,
+      },
+    );
+    if (response.statusCode == 409) throw const KeycloakLoginTaken();
+    _expect(response, 201, 'make the sign-in');
+    // Keycloak answers 201 with the new user's address in Location: .../users/<id>.
+    final location = response.headers['location'];
+    final id = location == null ? null : Uri.parse(location).pathSegments.last;
+    if (id != null && id.isNotEmpty) return id;
+    final made = await userByEmail(email);
+    if (made == null) {
+      throw const KeycloakAdminFailure(
+        'Keycloak made the sign-in but did not say its ID.',
+      );
+    }
+    return made.id;
+  }
+
+  /// Asks Keycloak to email [userId] its link to do [staffInviteActions]. The link works for [lifespan] and,
+  /// when the settings name the site, ends on LCM.
+  Future<void> sendInvitationEmail(
+    String userId, {
+    required Duration lifespan,
+  }) async {
+    final redirect = settings.appRedirectUrl;
+    final response = await _send(
+      'PUT',
+      _admin('/users/$userId/execute-actions-email', {
+        'lifespan': '${lifespan.inSeconds}',
+        if (redirect != null) 'client_id': settings.appClientId,
+        'redirect_uri': ?redirect,
+      }),
+      json: staffInviteActions,
+    );
+    _expect(response, 204, 'send the invitation email');
+  }
+
   /// Removes a sign-in for good. True when it was removed, or was already gone.
   Future<bool> deleteUser(String userId) async {
     final response = await _send('DELETE', _admin('/users/$userId'));
@@ -143,11 +270,16 @@ class KeycloakAdmin {
     _expect(response, 204, 'send the verification email');
   }
 
-  Future<http.Response> _send(String method, Uri uri) async {
+  Future<http.Response> _send(String method, Uri uri, {Object? json}) async {
     try {
       final token = await _accessToken();
       final request = http.Request(method, uri)
         ..headers['Authorization'] = 'Bearer $token';
+      if (json != null) {
+        request
+          ..headers['Content-Type'] = 'application/json'
+          ..body = jsonEncode(json);
+      }
       return await http.Response.fromStream(
         await _http.send(request).timeout(_timeout),
       );
@@ -160,21 +292,36 @@ class KeycloakAdmin {
 
   void _expect(http.Response response, int status, String doing) {
     if (response.statusCode == status) return;
-    if (response.statusCode == 401 || response.statusCode == 403) {
+    final code = response.statusCode;
+    final reason = keycloakReason(response.body);
+    if (code == 401 || code == 403) {
       // Two causes seen for real: the client lacks the roles, or (Keycloak 26.8, 2026-12-20) it lacks the built-in
       // kc-admin-api client scope, so its token is not meant for the admin interface and every call gets a 401
       // even with both roles.
       throw KeycloakAdminFailure(
-        'Keycloak refused to $doing (${response.statusCode}): the server\'s '
-        'admin client ${settings.clientId} was not let in. Check two things on '
-        'that client in Keycloak: it has the view-users and manage-users roles, '
-        'and its client scopes include the built-in kc-admin-api scope (without '
-        'it the client\'s token is not accepted by the admin interface, even '
-        'with both roles).',
+        'Keycloak refused to $doing ($code): the server\'s admin client '
+        '${settings.clientId} was not let in. Check two things on that client '
+        'in Keycloak: it has the view-users and manage-users roles, and its '
+        'client scopes include the built-in kc-admin-api scope (without it '
+        'the client\'s token is not accepted by the admin interface, even with '
+        'both roles).',
+        status: code,
+        reason: reason,
+      );
+    }
+    if (code >= 400 && code < 500) {
+      throw KeycloakAdminFailure(
+        'Keycloak refused to $doing ($code)'
+        '${reason == null ? '.' : ': $reason'}',
+        status: code,
+        reason: reason,
       );
     }
     throw KeycloakAdminFailure(
-      'Keycloak could not $doing (it answered ${response.statusCode}).',
+      'Keycloak could not $doing (it answered $code)'
+      '${reason == null ? '.' : ': $reason'}',
+      status: code,
+      reason: reason,
     );
   }
 

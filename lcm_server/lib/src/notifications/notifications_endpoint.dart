@@ -1,11 +1,18 @@
 // The Notifications endpoints of SDD table T-api that are built: listMyNotifications, markNotificationRead,
-// registerPushSubscription, setNotificationSetting. followAuction waits for the Auctions endpoints. Reading the
+// markAllMyNotificationsRead, registerPushSubscription, setNotificationSetting. followAuction waits for the Auctions endpoints. Reading the
 // list also creates the "rate this service" asks that are due (ratings/ratings_service.dart).
 // Authority: own notifications, settings and subscriptions only.
 import 'package:serverpod/serverpod.dart';
 
 import '../accounts/accounts_service.dart';
+import '../businesses/businesses_contexts.dart';
 import '../generated/protocol.dart';
+import '../listings/listings_service.dart';
+import '../matching/match_alerts.dart';
+import '../meals/meal_contexts.dart';
+import '../meals/meals_service.dart';
+import '../messaging/conversation_context.dart';
+import '../messaging/messaging_service.dart';
 import '../ratings/ratings_service.dart';
 import '../shared/guard.dart';
 import '../shared/rule_failure.dart';
@@ -15,6 +22,23 @@ class NotificationsEndpoint extends Endpoint {
   static const _accounts = AccountsService();
   static const _notifications = NotificationsService();
   static const _ratings = RatingsService();
+  static const _listings = ListingsService();
+  static const _services = ServiceContexts();
+  static const _lookingFor = LookingForContexts();
+  static const _messaging = MessagingService();
+  static const _matchAlerts = MatchAlerts();
+  static const _mealContexts = MealContexts();
+  static const _meals = MealsService();
+
+  /// The kinds whose view carries the meal they are about.
+  static const _mealKinds = {
+    NotificationKind.meal_claimed,
+    NotificationKind.meal_released,
+    NotificationKind.meal_offered,
+    NotificationKind.meal_given_to_you,
+    NotificationKind.meal_trade_paired,
+    NotificationKind.meal_trade_canceled,
+  };
 
   @override
   bool get requireLogin => true;
@@ -43,6 +67,46 @@ class NotificationsEndpoint extends Endpoint {
         for (final row in rows)
           if (row.actorId != null) row.actorId!,
       });
+      final titles = await _subjectTitles(session, rows);
+      // A match alert's subject is the listing or service; the view also names the request it may answer.
+      final matchedPosts = await _matchAlerts.postsOf(session, {
+        for (final row in rows)
+          if (row.kind == NotificationKind.request_match) row.id!,
+      });
+      final matchedTitles = _titlesOf(
+        await _lookingFor.describe(session, matchedPosts.values.toSet()),
+      );
+      // A meal notice is about the meal itself (meal_offered) or about the chat LCM's status line went into
+      // (meal_claimed, meal_released); either way the view carries the meal as this student may see it now.
+      final mealRows = [
+        for (final row in rows)
+          if (_mealKinds.contains(row.kind)) row,
+      ];
+      final mealOfChat = await _messaging.contextIdsOf(session, {
+        for (final row in mealRows)
+          if (row.subjectKind == NotificationSubjectKind.conversation)
+            row.subjectId,
+      }, ConversationContextKind.meal);
+      int? mealIdOf(Notification row) => switch (row.subjectKind) {
+        _ when !_mealKinds.contains(row.kind) => null,
+        NotificationSubjectKind.meal => row.subjectId,
+        NotificationSubjectKind.conversation => mealOfChat[row.subjectId],
+        _ => null,
+      };
+      final meals = await _meals.viewsById(session, {
+        for (final row in mealRows) ?mealIdOf(row),
+      }, viewerId: student.id!);
+      // The ask to rate a seller opens the chat about the listing, where the rating sheet is.
+      final saleChats = await _ratings.saleAskChats(
+        session,
+        buyerId: student.id!,
+        listingIds: {
+          for (final row in rows)
+            if (row.kind == NotificationKind.rating_ask &&
+                row.subjectKind == NotificationSubjectKind.listing)
+              row.subjectId,
+        },
+      );
       return NotificationListResult(
         outcome: successOutcome(),
         items: [
@@ -52,10 +116,19 @@ class NotificationsEndpoint extends Endpoint {
               kind: row.kind,
               subjectKind: row.subjectKind,
               subjectId: row.subjectId,
+              subjectTitle: titles[row.subjectKind]?[row.subjectId],
               actorId: row.actorId,
               actorUsername: actors[row.actorId]?.username,
               createdAt: row.createdAt,
               readAt: row.readAt,
+              requestId: matchedPosts[row.id],
+              requestTitle: matchedTitles[matchedPosts[row.id]],
+              meal: meals[mealIdOf(row)],
+              conversationId:
+                  row.kind == NotificationKind.rating_ask &&
+                      row.subjectKind == NotificationSubjectKind.listing
+                  ? saleChats[row.subjectId]
+                  : null,
             ),
         ],
         nextCursor: nextCursor,
@@ -79,6 +152,18 @@ class NotificationsEndpoint extends Endpoint {
         studentId: student.id!,
         notificationId: notificationId,
       );
+      return ActionResult(outcome: successOutcome());
+    },
+  );
+
+  /// Marks every unread notification of the caller as read: the bell's "Mark all read".
+  Future<ActionResult> markAllMyNotificationsRead(Session session) => guard(
+    session,
+    'markAllMyNotificationsRead',
+    onFailure: (outcome) => ActionResult(outcome: outcome),
+    body: () async {
+      final student = await _accounts.currentStudent(session);
+      await _notifications.markAllRead(session, student.id!);
       return ActionResult(outcome: successOutcome());
     },
   );
@@ -127,4 +212,49 @@ class NotificationsEndpoint extends Endpoint {
       return ActionResult(outcome: successOutcome());
     },
   );
+
+  /// The title of each notification's subject, asked once per kind of subject from the module that owns it.
+  /// Only the subjects of the caller's own notifications are asked about. An empty title counts as none.
+  static Future<Map<NotificationSubjectKind, Map<int, String>>> _subjectTitles(
+    Session session,
+    List<Notification> rows,
+  ) async {
+    final titles = <NotificationSubjectKind, Map<int, String>>{};
+    for (final kind in NotificationSubjectKind.values) {
+      final ids = {
+        for (final row in rows)
+          if (row.subjectKind == kind) row.subjectId,
+      };
+      if (ids.isEmpty) continue;
+      final found = switch (kind) {
+        NotificationSubjectKind.listing => _titlesOf(
+          await _listings.describe(session, ids),
+        ),
+        NotificationSubjectKind.service => _titlesOf(
+          await _services.describe(session, ids),
+        ),
+        NotificationSubjectKind.looking_for => _titlesOf(
+          await _lookingFor.describe(session, ids),
+        ),
+        NotificationSubjectKind.auction => await _listings.auctionTitles(
+          session,
+          ids,
+        ),
+        NotificationSubjectKind.conversation =>
+          await _messaging.conversationTitles(session, ids),
+        NotificationSubjectKind.meal => _titlesOf(
+          await _mealContexts.describe(session, ids),
+        ),
+      };
+      titles[kind] = {
+        for (final entry in found.entries)
+          if (entry.value.trim().isNotEmpty) entry.key: entry.value,
+      };
+    }
+    return titles;
+  }
+
+  static Map<int, String> _titlesOf(Map<int, ConversationContext> contexts) => {
+    for (final entry in contexts.entries) entry.key: entry.value.title,
+  };
 }

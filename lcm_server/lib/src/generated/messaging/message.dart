@@ -12,6 +12,7 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _ida;
 import 'package:serverpod/serverpod.dart' as _is;
+import '../messaging/message_kind.dart' as _ic1a4zzs;
 
 abstract class Message
     implements _is.TableRow<int?>, _is.ProtocolSerialization {
@@ -20,14 +21,17 @@ abstract class Message
     required this.conversationId,
     required this.senderId,
     required this.body,
+    _ic1a4zzs.MessageKind? kind,
     DateTime? createdAt,
-  }) : createdAt = createdAt ?? DateTime.now();
+  }) : kind = kind ?? _ic1a4zzs.MessageKind.text,
+       createdAt = createdAt ?? DateTime.now();
 
   factory Message({
     int? id,
     required int conversationId,
     required int senderId,
     required String body,
+    _ic1a4zzs.MessageKind? kind,
     DateTime? createdAt,
   }) = _MessageImpl;
 
@@ -37,6 +41,11 @@ abstract class Message
       conversationId: jsonSerialization['conversationId'] as int,
       senderId: jsonSerialization['senderId'] as int,
       body: jsonSerialization['body'] as String,
+      kind: jsonSerialization['kind'] == null
+          ? null
+          : _ic1a4zzs.MessageKind.fromJson(
+              (jsonSerialization['kind'] as String),
+            ),
       createdAt: jsonSerialization['createdAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['createdAt']),
@@ -56,6 +65,8 @@ abstract class Message
 
   String body;
 
+  _ic1a4zzs.MessageKind kind;
+
   DateTime createdAt;
 
   @override
@@ -69,6 +80,7 @@ abstract class Message
     int? conversationId,
     int? senderId,
     String? body,
+    _ic1a4zzs.MessageKind? kind,
     DateTime? createdAt,
   });
   @override
@@ -79,6 +91,7 @@ abstract class Message
       'conversationId': conversationId,
       'senderId': senderId,
       'body': body,
+      'kind': kind.toJson(),
       'createdAt': createdAt.toJson(),
     };
   }
@@ -124,12 +137,14 @@ class _MessageImpl extends Message {
     required int conversationId,
     required int senderId,
     required String body,
+    _ic1a4zzs.MessageKind? kind,
     DateTime? createdAt,
   }) : super._(
          id: id,
          conversationId: conversationId,
          senderId: senderId,
          body: body,
+         kind: kind,
          createdAt: createdAt,
        );
 
@@ -142,6 +157,7 @@ class _MessageImpl extends Message {
     int? conversationId,
     int? senderId,
     String? body,
+    _ic1a4zzs.MessageKind? kind,
     DateTime? createdAt,
   }) {
     return Message(
@@ -149,6 +165,7 @@ class _MessageImpl extends Message {
       conversationId: conversationId ?? this.conversationId,
       senderId: senderId ?? this.senderId,
       body: body ?? this.body,
+      kind: kind ?? this.kind,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -169,6 +186,13 @@ class MessageUpdateTable extends _is.UpdateTable<MessageTable> {
 
   _is.ColumnValue<String, String> body(String value) => _is.ColumnValue(
     table.body,
+    value,
+  );
+
+  _is.ColumnValue<_ic1a4zzs.MessageKind, _ic1a4zzs.MessageKind> kind(
+    _ic1a4zzs.MessageKind value,
+  ) => _is.ColumnValue(
+    table.kind,
     value,
   );
 
@@ -196,6 +220,12 @@ class MessageTable extends _is.Table<int?> {
       'body',
       this,
     );
+    kind = _is.ColumnEnum(
+      'kind',
+      this,
+      _is.EnumSerialization.byName,
+      hasDefault: true,
+    );
     createdAt = _is.ColumnDateTime(
       'created_at',
       this,
@@ -212,6 +242,8 @@ class MessageTable extends _is.Table<int?> {
 
   late final _is.ColumnString body;
 
+  late final _is.ColumnEnum<_ic1a4zzs.MessageKind> kind;
+
   late final _is.ColumnDateTime createdAt;
 
   @override
@@ -220,6 +252,7 @@ class MessageTable extends _is.Table<int?> {
     conversationId,
     senderId,
     body,
+    kind,
     createdAt,
   ];
 }

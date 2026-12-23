@@ -4,14 +4,21 @@ fields:
   id: int
   contextKind: ConversationContextKind
   contextId: int
-  # The listing, service or post title; null once it has been deleted.
+  # The listing, service or post title, or for a meal its name and day ("Lunch, Tue 29 Sep"; contextId is then
+  # the meal's id, which opens its pass); null once it has been deleted.
   contextTitle: String?
-  # False once the listing, service or post is no longer available.
+  # False once the listing, service or post is no longer available, and once a meal is over or was taken back.
   contextAvailable: bool
   otherStudentId: int
   otherUsername: String
   lastMessageAt: DateTime
   lastMessagePreview: String?
   lastMessageSenderId: int?
+  # Whether the newest message is one a student typed or a status line LCM wrote (then nobody "said" the preview).
+  lastMessageKind: MessageKind?
   unreadCount: int
   pinnedAt: DateTime?
+  # A chat through a Looking For request, seen by the student who asked: the listing the other student sold them
+  # through that request (the seller named them in "Did it sell?"). The chat then offers "rate the seller" as a chat
+  # about that listing does. Null for every other chat.
+  saleListingId: int?

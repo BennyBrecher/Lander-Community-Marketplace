@@ -62,7 +62,8 @@ void main() {
 
   test('the page and the manifest name LCM and use its colours', () {
     const String description =
-        'LCM, the Lander Community Marketplace: buy, sell and offer services within the Lander College community.';
+        'LCM, the Lander Community Marketplace: buy, sell and find '
+        'student-run services, all from within your own college.';
     final String page = File('web/index.html').readAsStringSync();
     expect(page, contains('<meta name="description" content="$description">'));
     expect(page, contains('<meta name="apple-mobile-web-app-title" content="LCM">'));

@@ -33,6 +33,14 @@
 // And the small things two columns bring out: "Posted 2h ago" is said once (beside the title, not again in the
 // facts), the message button reads "Message seller" on an auction too, and words that belong together stay on one
 // line ("Class of 2029", "Jan–Jun").
+//
+// "STUDENTS MAY BE LOOKING FOR THIS" (2026-12-17). The student who posted an available listing gets one more line on
+// its page, on a phone under the price and on a laptop under "Edit listing": how many open Looking For requests it
+// may answer, which opens the list of them with a way to message each student. The line is the Bounty Board's, not
+// this page's: listings know nothing of requests (AGENTS.md rule 7), so the router hands the page the line
+// ([ListingDetailScreen.requestsLine]) and the page tells it only the listing's id and title. When the page opens
+// straight from the post form after a NEW listing ([justPostedListingProvider]), it tells the line so, and the list
+// then opens by itself once. With nobody looking the line takes no room.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -77,13 +85,42 @@ import 'save_disc.dart';
 import 'tiles/listing_tile.dart';
 import 'tiles/tile_look.dart';
 
+/// The line the seller's own listing page shows when students may be looking for the listing (see the top of this
+/// file). The router hands it in; this page calls it with the listing's [id] and [title], with [announce] true when
+/// the listing was posted a moment ago (the line then opens its list by itself and calls [onAnnounced]), and with the
+/// [padding] to keep around the line when it shows.
+typedef ListingRequestsLine = Widget Function({
+  required String id,
+  required String title,
+  required bool announce,
+  required VoidCallback onAnnounced,
+  required EdgeInsets padding,
+});
+
+/// The id of the listing that was posted a moment ago, from the moment the post form hands over to the listing's page
+/// until that page has opened (it reads it once, then clears it). Null the rest of the time: a listing's page opened
+/// any other way says nothing was just posted.
 /// What the page says where a listing has no description: to its seller, that they added none; to anyone else, that
 /// the seller did not.
 String noDescriptionWords({required bool own}) =>
     own ? 'You did not add a description.' : 'The seller did not add a description.';
 
+class JustPostedListing extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  /// The post form: [id] was posted, and its page opens next.
+  void posted(String id) => state = id;
+
+  /// The listing's page has opened and read it.
+  void clear() => state = null;
+}
+
+final NotifierProvider<JustPostedListing, String?> justPostedListingProvider =
+    NotifierProvider<JustPostedListing, String?>(JustPostedListing.new);
+
 class ListingDetailScreen extends ConsumerStatefulWidget {
-  const ListingDetailScreen({required this.listingId, this.source, this.stockIndex, super.key});
+  const ListingDetailScreen({required this.listingId, this.source, this.stockIndex, this.requestsLine, super.key});
 
   final String listingId;
 
@@ -92,6 +129,10 @@ class ListingDetailScreen extends ConsumerStatefulWidget {
 
   /// The paper that card's picture was cut from, so this page's picture matches it.
   final int? stockIndex;
+
+  /// For the student who posted the listing: the line that says students may be looking for it (the Bounty Board's;
+  /// the router hands it in). Left out, the page has no such line.
+  final ListingRequestsLine? requestsLine;
 
   @override
   ConsumerState<ListingDetailScreen> createState() => _ListingDetailScreenState();
@@ -112,14 +153,21 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
   /// The scroll distance over which the top backing comes in.
   static const double _backingRamp = 60;
 
+  /// True when the page opened straight from the post form after this listing was posted, until the line that lists
+  /// who may be looking for it has opened its list by itself (once).
+  bool _justPosted = false;
+
   @override
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+    _justPosted = ref.read(justPostedListingProvider) == widget.listingId;
     // Opening a listing is what "viewing history" records; Home's first row is built from it. It is done just
     // after the first frame, because a provider must not be changed while the page is still being built.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // Read above; cleared here, so the next opening of this page says nothing was just posted.
+      if (_justPosted) ref.read(justPostedListingProvider.notifier).clear();
       ref.read(viewingHistoryProvider.notifier).record(widget.listingId);
       // Server build: a row in Home's list is short (no description, no seller name), so opening a listing fetches
       // the rest, and a listing opened by its address is fetched for the first time.
@@ -172,8 +220,23 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     }
 
     final TileLook look = TileLook.forId(listing.id, stockIndex: widget.stockIndex);
+    // The seller's line about who may be looking for the listing, at [padding], or nothing: only for the student who
+    // posted it, while it is up, and only when the router handed the line in.
+    final ListingRequestsLine? line = widget.requestsLine;
+    final bool own = listing.seller.id == ref.watch(currentStudentProvider).id;
+    Widget requestsLine(EdgeInsets padding) => line == null || !own || !listing.isAvailable
+        ? const SizedBox.shrink()
+        : line(
+            id: listing.id,
+            title: listing.title,
+            announce: _justPosted,
+            onAnnounced: () => _justPosted = false,
+            padding: padding,
+          );
     // The laptop's two columns (see the top of this file).
-    if (StudentDesk.of(context)) return _DeskListing(listing: listing, stockIndex: look.stockIndex);
+    if (StudentDesk.of(context)) {
+      return _DeskListing(listing: listing, stockIndex: look.stockIndex, requestsLine: requestsLine);
+    }
     final EdgeInsets safe = MediaQuery.paddingOf(context);
 
     return GlassSchemeScope(
@@ -256,7 +319,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                   // The panel rides up 28 over the bottom of the picture.
                   Padding(
                     padding: const EdgeInsets.only(top: AppCards.detailTileHeight - AppCards.detailPanelOverlap),
-                    child: _Panel(listing: listing),
+                    child: _Panel(listing: listing, requestsLine: requestsLine),
                   ),
                 ],
               ),
@@ -279,10 +342,13 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
 
 /// The page in the students' laptop frame: two columns under a bar. See the top of this file.
 class _DeskListing extends ConsumerStatefulWidget {
-  const _DeskListing({required this.listing, required this.stockIndex});
+  const _DeskListing({required this.listing, required this.stockIndex, required this.requestsLine});
 
   final Listing listing;
   final int stockIndex;
+
+  /// The seller's line about who may be looking for the listing, at the padding given (nothing for anyone else).
+  final Widget Function(EdgeInsets padding) requestsLine;
 
   /// The widest the two columns grow together, and the gap between them.
   static const double width = 1120;
@@ -417,6 +483,8 @@ class _DeskListingState extends ConsumerState<_DeskListing> {
             padding: inPanelLine + const EdgeInsets.symmetric(horizontal: AppSpace.s4),
             child: _DeskActions(listing: listing),
           ),
+          // Under "Edit listing", for the student who posted it: who may be looking for it.
+          widget.requestsLine(inPanelLine + const EdgeInsets.fromLTRB(AppSpace.s4, AppSpace.s12, AppSpace.s4, 0)),
         ],
         const SizedBox(height: AppSpace.s24),
         _SellerPanel(seller: listing.seller, keepPairs: true),
@@ -648,9 +716,12 @@ class _GlassSaveButton extends ConsumerWidget {
 
 /// Everything under the picture.
 class _Panel extends ConsumerWidget {
-  const _Panel({required this.listing});
+  const _Panel({required this.listing, required this.requestsLine});
 
   final Listing listing;
+
+  /// The seller's line about who may be looking for the listing, at the padding given (nothing for anyone else).
+  final Widget Function(EdgeInsets padding) requestsLine;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -682,6 +753,8 @@ class _Panel extends ConsumerWidget {
             const SizedBox(height: AppSpace.s16),
             _AuctionPanel(listing: listing, now: now),
           ],
+          // Under the price, for the student who posted it: who may be looking for it.
+          requestsLine(const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s8, AppSpace.gutter, 0)),
           const SizedBox(height: AppSpace.s16),
           _SellerPanel(seller: listing.seller),
           if (_mayHaveBuyer(listing, now) && listing.seller.id != ref.watch(currentStudentProvider).id)
@@ -1134,7 +1207,7 @@ class _SellerPanel extends ConsumerWidget {
   }
 }
 
-/// Says in WORDS whether the seller's Lander account was confirmed. An icon or a colour alone would not do:
+/// Says in WORDS whether the seller's account was confirmed. An icon or a colour alone would not do:
 /// colour is never the only signal (spec 7).
 class _VerifiedChip extends StatelessWidget {
   const _VerifiedChip({required this.verified});
@@ -1145,7 +1218,7 @@ class _VerifiedChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final Color words = verified ? AppColors.brandBlue : AppColors.statusSoldText;
     return Semantics(
-      label: verified ? 'Verified Lander student' : 'Not verified yet',
+      label: verified ? 'Verified student' : 'Not verified yet',
       excludeSemantics: true,
       child: Container(
         key: const Key('detail-verified'),

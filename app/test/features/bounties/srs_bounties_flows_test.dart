@@ -74,7 +74,8 @@ void main() {
     expect(find.text('THE BOUNTY BOARD'), findsOneWidget);
     expect(find.byKey(const Key('bounty-post')), findsOneWidget);
     final List<Bounty> open = _c(tester).read(openBountiesProvider);
-    expect(open.map((Bounty b) => b.id), <String>['lf-1', 'lf-2', 'lf-3', 'lf-4', 'lf-5', 'lf-6']);
+    // lf-7: Avi Lerner's white bookshelf, which the demo student answered (the practice sales, 2026-12-20).
+    expect(open.map((Bounty b) => b.id), <String>['lf-1', 'lf-2', 'lf-3', 'lf-4', 'lf-5', 'lf-6', 'lf-7']);
     // A note reads as one sentence with its status (SRS 4.1.3).
     expect(find.bySemanticsLabel(RegExp(r'^Looking for: Hem two pairs of pants\. Service\..*Open, No claims yet\.$')),
         findsOneWidget);
@@ -107,7 +108,10 @@ void main() {
     }
     expect(find.text('Fix the 4 fields marked in red. Everything else you typed is kept.'), findsOneWidget);
 
-    await _fill(tester, title: 'Calculus textbook', details: 'For MAT 201 this semester, any edition is fine.');
+    // (Until 2026-12-17 this asked for a "Calculus textbook" and was offered Calc Clinic too, on the one shared word.
+    // Under the strict rule a thing's title must hold most of the request title's words: here the title's one
+    // meaningful word, "calculus", is in both.)
+    await _fill(tester, title: 'Help with calculus', details: 'For MAT 201 this semester, any edition is fine.');
     await _tapKey(tester, 'bounty-submit');
     // The suggestions step: never more than five, the calculus textbook (an item) and Calc Clinic (a service).
     expect(find.byKey(const Key('bounty-suggestions')), findsOneWidget);
@@ -122,7 +126,7 @@ void main() {
     expect(find.text(bountyPostedWords), findsOneWidget);
     expect(find.byType(PostBountyScreen), findsNothing);
     final Bounty mine = _c(tester).read(openBountiesProvider).first;
-    expect(mine.title, 'Calculus textbook');
+    expect(mine.title, 'Help with calculus');
     expect(find.byKey(Key('bounty-note-${mine.id}')), findsOneWidget);
     expect(find.text('Your request · No claims yet'), findsOneWidget);
   });
@@ -140,8 +144,10 @@ void main() {
     expect(find.text(bountyPostedWords), findsOneWidget);
     expect(_c(tester).read(openBountiesProvider).first.budgetWords, 'Hoping for free');
 
+    // (Until 2026-12-17 this asked for a "Haircut before Shabbos" and was offered The Thursday Chair because its
+    // DESCRIPTION says "Shabbos". The strict rule reads a service's name and kind only: "The Thursday Chair", Barbers.)
     await _tapKey(tester, 'bounty-post');
-    await _fill(tester, title: 'Haircut before Shabbos', details: 'A fade, Thursday night if possible.');
+    await _fill(tester, title: 'A barber for Thursday', details: 'A fade, at night if possible.');
     await _tapKey(tester, 'bounty-submit');
     expect(find.byKey(const Key('bounty-suggestions')), findsOneWidget);
     await _tapKey(tester, 'suggestion-service-b02');
@@ -149,7 +155,7 @@ void main() {
     await _tapKey(tester, 'flyer-close');
     // Back on the form, with everything typed.
     expect(find.byType(PostBountyScreen), findsOneWidget);
-    expect(find.text('Haircut before Shabbos'), findsOneWidget);
+    expect(find.text('A barber for Thursday'), findsOneWidget);
   });
 
   testOnPhone('claiming: Claim Bounty opens the message sheet; the message is tagged Bounty in the chat, about the '

@@ -1,0 +1,8 @@
+# The matching card of the developer dashboard: is an embedder set up, does it answer, which model, and how
+# many things have their vector.
+class: MatchingStatus
+fields:
+  configured: bool
+  answering: bool
+  model: String
+  kinds: List<MatchingKindCount>

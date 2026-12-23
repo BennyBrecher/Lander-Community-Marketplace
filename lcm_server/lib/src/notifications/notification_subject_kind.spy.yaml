@@ -7,3 +7,5 @@ values:
   - service
   - looking_for
   - conversation
+  # A hefker meal (meals/meal_offer.spy.yaml): the subject of meal_offered.
+  - meal

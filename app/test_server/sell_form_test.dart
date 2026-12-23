@@ -14,13 +14,16 @@ import 'package:lcm/core/theme/app_tokens.dart';
 import 'package:lcm/features/auth/data/server_session.dart';
 import 'package:lcm/features/listings/data/listing.dart';
 import 'package:lcm/features/listings/data/server_listings.dart';
+import 'package:lcm/features/listings/meals/data/meals_providers.dart';
 import 'package:lcm/features/listings/presentation/post_listing_screen.dart';
 import 'package:lcm/features/messages/data/server_chat.dart';
+import 'package:lcm/features/notifications/data/server_notifications.dart';
 
 import '../test/features/laptop_keyboard_review_test.dart' show expectSaleKindStopsOverTheirParts, expectWholeAboveFoot, keyed, tabTo;
 import '../test/support/dashboard_driver.dart';
 import '../test/support/pump_app.dart';
 import '../test/support/real_font.dart';
+import 'connected_fakes.dart';
 import 'fakes.dart';
 
 /// Signs sara in on the server build, in a laptop's window, and opens the listing form.
@@ -32,6 +35,8 @@ Future<void> _openForm(WidgetTester tester) async {
       profileServiceProvider.overrideWithValue(FakeProfiles()),
       listingsApiProvider.overrideWithValue(FakeListings()),
       chatApiProvider.overrideWithValue(FakeChat()),
+      mealsApiProvider.overrideWithValue(NoMeals()),
+      notificationsApiProvider.overrideWithValue(NoNotifications()),
     ],
   );
   await useWindow(tester, const Size(1280, 800));

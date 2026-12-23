@@ -1,0 +1,26 @@
+# One match alert: the requester of a Looking For post was told that a listing or a service posted later may
+# answer it. One row per post and thing, ever (the unique index), so nobody is told twice about the same pair; a
+# requester's rows of the last 24 hours count against the daily cap (the rule matching.alerts_per_day).
+# Server only: the app never receives this row.
+class: MatchAlert
+table: match_alert
+serverOnly: true
+fields:
+  postId: int, relation(parent=looking_for_post, onDelete=NoAction), column=post_id
+  recipientId: int, relation(parent=student, onDelete=NoAction), column=recipient_id
+  targetKind: AnswerTargetKind, column=target_kind
+  targetId: int, column=target_id
+  # The notification that told them. A plain number, not a relation: a notification may be deleted (its subject
+  # was purged, say) while this row stays as the record that the pair was told once.
+  notificationId: int?, column=notification_id
+  # The match score the pair had (closeness minus the request's floor, with the category head start).
+  score: double
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  match_alert_pair_idx:
+    fields: postId, targetKind, targetId
+    unique: true
+  match_alert_recipient_idx:
+    fields: recipientId, createdAt
+  match_alert_notification_idx:
+    fields: notificationId

@@ -10,7 +10,9 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:lcm_server/src/generated/protocol.dart' as _iayh4srm;
 import 'package:serverpod/serverpod.dart' as _is;
+import '../meals/meal_offer_view.dart' as _i5n2857y;
 import '../notifications/notification_kind.dart' as _i3vvuwh4;
 import '../notifications/notification_subject_kind.dart' as _ihhhn8yx;
 
@@ -21,10 +23,15 @@ abstract class NotificationView
     required this.kind,
     required this.subjectKind,
     required this.subjectId,
+    this.subjectTitle,
     this.actorId,
     this.actorUsername,
     required this.createdAt,
     this.readAt,
+    this.requestId,
+    this.requestTitle,
+    this.meal,
+    this.conversationId,
   });
 
   factory NotificationView({
@@ -32,10 +39,15 @@ abstract class NotificationView
     required _i3vvuwh4.NotificationKind kind,
     required _ihhhn8yx.NotificationSubjectKind subjectKind,
     required int subjectId,
+    String? subjectTitle,
     int? actorId,
     String? actorUsername,
     required DateTime createdAt,
     DateTime? readAt,
+    int? requestId,
+    String? requestTitle,
+    _i5n2857y.MealOfferView? meal,
+    int? conversationId,
   }) = _NotificationViewImpl;
 
   factory NotificationView.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -48,6 +60,7 @@ abstract class NotificationView
         (jsonSerialization['subjectKind'] as String),
       ),
       subjectId: jsonSerialization['subjectId'] as int,
+      subjectTitle: jsonSerialization['subjectTitle'] as String?,
       actorId: jsonSerialization['actorId'] as int?,
       actorUsername: jsonSerialization['actorUsername'] as String?,
       createdAt: _is.DateTimeJsonExtension.fromJson(
@@ -56,6 +69,14 @@ abstract class NotificationView
       readAt: jsonSerialization['readAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['readAt']),
+      requestId: jsonSerialization['requestId'] as int?,
+      requestTitle: jsonSerialization['requestTitle'] as String?,
+      meal: jsonSerialization['meal'] == null
+          ? null
+          : _iayh4srm.Protocol().deserialize<_i5n2857y.MealOfferView>(
+              jsonSerialization['meal'],
+            ),
+      conversationId: jsonSerialization['conversationId'] as int?,
     );
   }
 
@@ -67,6 +88,8 @@ abstract class NotificationView
 
   int subjectId;
 
+  String? subjectTitle;
+
   int? actorId;
 
   String? actorUsername;
@@ -74,6 +97,14 @@ abstract class NotificationView
   DateTime createdAt;
 
   DateTime? readAt;
+
+  int? requestId;
+
+  String? requestTitle;
+
+  _i5n2857y.MealOfferView? meal;
+
+  int? conversationId;
 
   /// Returns a shallow copy of this [NotificationView]
   /// with some or all fields replaced by the given arguments.
@@ -83,10 +114,15 @@ abstract class NotificationView
     _i3vvuwh4.NotificationKind? kind,
     _ihhhn8yx.NotificationSubjectKind? subjectKind,
     int? subjectId,
+    String? subjectTitle,
     int? actorId,
     String? actorUsername,
     DateTime? createdAt,
     DateTime? readAt = const _is.$UndefinedDateTime(),
+    int? requestId,
+    String? requestTitle,
+    _i5n2857y.MealOfferView? meal = const _UndefinedNotificationView$meal(),
+    int? conversationId,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -96,10 +132,15 @@ abstract class NotificationView
       'kind': kind.toJson(),
       'subjectKind': subjectKind.toJson(),
       'subjectId': subjectId,
+      if (subjectTitle != null) 'subjectTitle': subjectTitle,
       if (actorId != null) 'actorId': actorId,
       if (actorUsername != null) 'actorUsername': actorUsername,
       'createdAt': createdAt.toJson(),
       if (readAt != null) 'readAt': readAt?.toJson(),
+      if (requestId != null) 'requestId': requestId,
+      if (requestTitle != null) 'requestTitle': requestTitle,
+      if (meal != null) 'meal': meal?.toJson(),
+      if (conversationId != null) 'conversationId': conversationId,
     };
   }
 
@@ -111,10 +152,15 @@ abstract class NotificationView
       'kind': kind.toJson(),
       'subjectKind': subjectKind.toJson(),
       'subjectId': subjectId,
+      if (subjectTitle != null) 'subjectTitle': subjectTitle,
       if (actorId != null) 'actorId': actorId,
       if (actorUsername != null) 'actorUsername': actorUsername,
       'createdAt': createdAt.toJson(),
       if (readAt != null) 'readAt': readAt?.toJson(),
+      if (requestId != null) 'requestId': requestId,
+      if (requestTitle != null) 'requestTitle': requestTitle,
+      if (meal != null) 'meal': meal?.toJsonForProtocol(),
+      if (conversationId != null) 'conversationId': conversationId,
     };
   }
 
@@ -126,25 +172,40 @@ abstract class NotificationView
 
 class _Undefined {}
 
+class _UndefinedNotificationView$meal extends _is.UndefinedSentinel
+    implements _i5n2857y.MealOfferView {
+  const _UndefinedNotificationView$meal();
+}
+
 class _NotificationViewImpl extends NotificationView {
   _NotificationViewImpl({
     required int id,
     required _i3vvuwh4.NotificationKind kind,
     required _ihhhn8yx.NotificationSubjectKind subjectKind,
     required int subjectId,
+    String? subjectTitle,
     int? actorId,
     String? actorUsername,
     required DateTime createdAt,
     DateTime? readAt,
+    int? requestId,
+    String? requestTitle,
+    _i5n2857y.MealOfferView? meal,
+    int? conversationId,
   }) : super._(
          id: id,
          kind: kind,
          subjectKind: subjectKind,
          subjectId: subjectId,
+         subjectTitle: subjectTitle,
          actorId: actorId,
          actorUsername: actorUsername,
          createdAt: createdAt,
          readAt: readAt,
+         requestId: requestId,
+         requestTitle: requestTitle,
+         meal: meal,
+         conversationId: conversationId,
        );
 
   /// Returns a shallow copy of this [NotificationView]
@@ -156,22 +217,34 @@ class _NotificationViewImpl extends NotificationView {
     _i3vvuwh4.NotificationKind? kind,
     _ihhhn8yx.NotificationSubjectKind? subjectKind,
     int? subjectId,
+    Object? subjectTitle = _Undefined,
     Object? actorId = _Undefined,
     Object? actorUsername = _Undefined,
     DateTime? createdAt,
     DateTime? readAt = const _is.$UndefinedDateTime(),
+    Object? requestId = _Undefined,
+    Object? requestTitle = _Undefined,
+    _i5n2857y.MealOfferView? meal = const _UndefinedNotificationView$meal(),
+    Object? conversationId = _Undefined,
   }) {
     return NotificationView(
       id: id ?? this.id,
       kind: kind ?? this.kind,
       subjectKind: subjectKind ?? this.subjectKind,
       subjectId: subjectId ?? this.subjectId,
+      subjectTitle: subjectTitle is String? ? subjectTitle : this.subjectTitle,
       actorId: actorId is int? ? actorId : this.actorId,
       actorUsername: actorUsername is String?
           ? actorUsername
           : this.actorUsername,
       createdAt: createdAt ?? this.createdAt,
       readAt: readAt is _is.UndefinedSentinel ? this.readAt : readAt,
+      requestId: requestId is int? ? requestId : this.requestId,
+      requestTitle: requestTitle is String? ? requestTitle : this.requestTitle,
+      meal: meal is _is.UndefinedSentinel ? this.meal?.copyWith() : meal,
+      conversationId: conversationId is int?
+          ? conversationId
+          : this.conversationId,
     );
   }
 }

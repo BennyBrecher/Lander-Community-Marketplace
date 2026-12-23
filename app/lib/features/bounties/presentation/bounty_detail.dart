@@ -21,6 +21,14 @@
 //     in the same place, the controls Account's My Looking For posts offers: Settle Bounty (greyed until someone
 //     claims it), then Edit and Take down, which asks first exactly as Account does. The phone's note is as it was.
 // The same words, keys and actions as the phone's one note.
+//
+// THE SERVER BUILD (features/bounties/data/server_bounties.dart) asks the server for the request once per opening:
+// until it answers the page says "Loading this request…", and when it did not get through it says so with "Try
+// again"; only the server's "not yours to see" is the "off the board" note. A claim IS its first message: Send asks
+// the server to claim with those words (claimRequest), and "Open chat" opens the conversation it answered with. The
+// requester sees each student who claimed it with "Open chat" beside them. An open request says until when it stays
+// up; one closed without settling was taken down or ran out (the server keeps no difference), and its owner can renew
+// it for 30 days here.
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
@@ -29,6 +37,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/backend/backend.dart';
+import '../../../core/demo/outcome.dart';
 import '../../../core/glass/lcm_glass.dart';
 import '../../../core/router/leave_page.dart';
 import '../../../core/router/route_paths.dart';
@@ -42,19 +52,24 @@ import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/main_button.dart';
+import '../../../core/widgets/message_sheet.dart';
 import '../../../core/widgets/rating_line.dart';
 import '../../../core/widgets/student_desk.dart';
+import '../../../core/widgets/toast.dart';
 import '../../auth/data/account.dart';
 import '../../auth/data/ratings.dart';
 import '../../auth/data/session.dart';
 import '../../messages/data/conversation.dart';
 import '../../messages/data/messages_repository.dart';
+import '../../messages/data/server_chat.dart';
 import '../../messages/presentation/message_someone.dart';
 import '../data/bounties_providers.dart';
 import '../data/bounty.dart';
 import '../data/bounty_chat.dart';
 import '../data/bounty_writes.dart';
+import '../data/server_bounties.dart';
 import 'bounty_note.dart';
+import 'bounty_server_parts.dart';
 import 'my_bounties_section.dart' show showTakeDownSheet;
 
 /// The page the router shows at `/bounty/<id>`. See-through, so the blurred board shows behind the note.
@@ -133,6 +148,25 @@ class BountyDetail extends ConsumerWidget {
   /// nothing is sent (SRS 6.2).
   void _claim(BuildContext context, WidgetRef ref, Bounty b) {
     playHaptic(ref, Haptic.medium);
+    if (usesServer) {
+      // The server build: the claim IS the first message. Send asks the server to claim with these words; its answer
+      // names the conversation, which "Open chat" opens. A retry of the same words reuses the request, so a claim
+      // whose answer was lost is never made twice.
+      final GoRouter router = GoRouter.of(context);
+      unawaited(
+        showMessageSheet(
+          context,
+          to: b.ownerName,
+          about: subjectLine(bountyChatSubject(b)),
+          note: '${b.ownerName} gets your message on LCM. Their answer shows in your Chats.',
+          onSend: (String text) => ref.read(lookingForWritesProvider).claim(b.id, text: text),
+          onOpenChat: (String id) => unawaited(router.push(RoutePaths.chat(id))),
+          heading: 'Claim Bounty',
+          sentTitle: 'Claim sent',
+        ),
+      );
+      return;
+    }
     showMessageSheetTo(
       context,
       peerId: b.ownerId,
@@ -143,9 +177,20 @@ class BountyDetail extends ConsumerWidget {
     );
   }
 
-  /// The requester opens the chat a student's claim began, [id].
+  /// The server build's Renew, on the owner's own request closed without settling: back on the board for 30 days.
+  Future<void> _renew(BuildContext context, WidgetRef ref, Bounty b) async {
+    playHaptic(ref, Haptic.medium);
+    final Outcome outcome = await ref.read(lookingForWritesProvider).renew(b.id);
+    if (!context.mounted) return;
+    playHaptic(ref, outcome.succeeded ? Haptic.success : Haptic.error);
+    showLcmToast(context, message: bountyRenewedWords(outcome), bottomGap: toastGapWithoutTabBar);
+  }
+
+  /// The requester opens the chat a student's claim began, [id]. Chat Archives reads its list again first, so the
+  /// conversation is there when its page opens.
   void _openClaimChat(BuildContext context, WidgetRef ref, String id) {
     playHaptic(ref, Haptic.light);
+    if (ref.exists(serverChatProvider)) unawaited(ref.read(serverChatProvider).refreshList());
     unawaited(context.push(RoutePaths.chat(id)));
   }
 
@@ -153,6 +198,8 @@ class BountyDetail extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final EdgeInsets safe = MediaQuery.paddingOf(context);
     final Bounty? b = ref.watch(bountyByIdProvider(bountyId));
+    // The server build, while nothing is held: whether the server's answer is on its way, did not come, or said no.
+    final BountyLookup? lookup = usesServer && b == null ? ref.watch(bountyOpeningProvider(bountyId)) : null;
     final Account? me = ref.watch(currentAccountProvider);
     // The signed-in student's chat about this post, if they have one (after claiming it).
     final Conversation? myChat = b == null
@@ -160,16 +207,18 @@ class BountyDetail extends ConsumerWidget {
         : ref.watch(chatArchiveProvider).all.where(
               (Conversation c) => c.subject.kind == ChatSubjectKind.lookingFor && c.subject.id == b.id,
             ).firstOrNull;
-    // The chat a student's claim began, to open from beside their name: the requester's chat with that student about
-    // this post, when there is one.
-    final List<Conversation> chats = ref.watch(chatArchiveProvider).all;
-    String? claimChat(BountyClaim c, Bounty b) => chats
-        .where(
-          (Conversation x) =>
-              x.subject.kind == ChatSubjectKind.lookingFor && x.subject.id == b.id && x.peerId == c.claimantId,
-        )
-        .firstOrNull
-        ?.id;
+    // The chat a student's claim began, to open from beside their name: the server names it; in the practice copy
+    // it is the requester's chat with that student about this post, when there is one.
+    final List<Conversation> chats = usesServer ? const <Conversation>[] : ref.watch(chatArchiveProvider).all;
+    String? claimChat(BountyClaim c, Bounty b) =>
+        c.conversationId ??
+        chats
+            .where(
+              (Conversation x) =>
+                  x.subject.kind == ChatSubjectKind.lookingFor && x.subject.id == b.id && x.peerId == c.claimantId,
+            )
+            .firstOrNull
+            ?.id;
     // The laptop's two pieces of paper (see the top of this file).
     final bool desk = StudentDesk.of(context);
     final double gutter = desk ? deskGutter(context) : AppSpace.chromeInset;
@@ -188,6 +237,7 @@ class BountyDetail extends ConsumerWidget {
             playHaptic(ref, Haptic.medium);
             context.push(RoutePaths.settleBounty(b.id));
           },
+          onRenew: () => unawaited(_renew(context, ref, b)),
           onOpenClaimChat: (String id) => _openClaimChat(context, ref, id),
           chatWith: (BountyClaim c) => claimChat(c, b),
           onEdit: () {
@@ -196,6 +246,17 @@ class BountyDetail extends ConsumerWidget {
           },
           onTakeDown: () => unawaited(showTakeDownSheet(context, ref, b)),
         );
+    // What shows instead of the note while there is none: loading, did not come, or off the board.
+    final Widget missing = switch (lookup?.step) {
+      BountyLookupStep.loading => const _WaitingNote(),
+      BountyLookupStep.failed => _WaitingNote(
+          failure: lookup!.failure,
+          onRetry: () => unawaited(ref.read(bountyOpeningProvider(bountyId).notifier).retry()),
+          desk: desk,
+        ),
+      _ => const _GoneNote(),
+    };
+
     // Escape closes the post, as the close button does.
     return ClosesOnEscape(
       onClose: () => leavePage(context, orElse: RoutePaths.bounties),
@@ -230,9 +291,9 @@ class BountyDetail extends ConsumerWidget {
                   ? (desk
                       ? ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: AppDesk.dialogWidth),
-                          child: const _GoneNote(),
+                          child: missing,
                         )
-                      : const _GoneNote())
+                      : missing)
                   : desk
                       // Their widths come from the room they are given (never from the window: the rail has taken
                       // part of it). Top edges level; the note scrolls inside itself if it is taller than the room.
@@ -303,6 +364,41 @@ class _GoneNote extends StatelessWidget {
   }
 }
 
+/// The server build's paper while the request is on its way ("Loading this request…"), or, with [failure], when it
+/// did not come: the plain sentence and "Try again". The same yellow paper as the note.
+class _WaitingNote extends StatelessWidget {
+  const _WaitingNote({this.failure, this.onRetry, this.desk = false});
+
+  final Failed? failure;
+  final VoidCallback? onRetry;
+  final bool desk;
+
+  @override
+  Widget build(BuildContext context) {
+    final Failed? failed = failure;
+    return DecoratedBox(
+      key: Key(failed == null ? 'bounty-loading' : 'bounty-not-loaded'),
+      decoration: const BoxDecoration(
+        color: AppBoard.paperYellow,
+        borderRadius: BorderRadius.all(Radius.circular(AppSpace.s4)),
+        boxShadow: AppShadows.lift,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.s24),
+        child: failed == null
+            ? const BountyLoadingLine('Loading this request…')
+            : BountyTrouble(
+                retryKey: const Key('bounty-retry'),
+                title: 'This request did not load',
+                failure: failed,
+                onRetry: onRetry ?? () {},
+                desk: desk,
+              ),
+      ),
+    );
+  }
+}
+
 /// Which piece of paper a [_BigNote] draws.
 enum _NotePart {
   /// The phone's one note: everything.
@@ -332,6 +428,7 @@ class _BigNote extends ConsumerWidget {
     required this.onClaim,
     required this.onOpenChat,
     required this.onSettle,
+    required this.onRenew,
     required this.onOpenClaimChat,
     required this.chatWith,
     required this.onEdit,
@@ -348,6 +445,9 @@ class _BigNote extends ConsumerWidget {
   final VoidCallback onClaim;
   final VoidCallback? onOpenChat;
   final VoidCallback onSettle;
+
+  /// The server build: Renew on the owner's request closed without settling, and "Open chat" beside a claimer.
+  final VoidCallback onRenew;
 
   /// Opens the chat with this id: one a student's claim began.
   final ValueChanged<String> onOpenClaimChat;
@@ -402,6 +502,24 @@ class _BigNote extends ConsumerWidget {
     );
     final Widget posted =
         _Fact(label: 'Posted', value: postedAgo(b.postedAt, now), valueKey: const Key('bounty-detail-posted'));
+    // The server build: until when an open request stays up.
+    final String? until = bountyUntilWords(b, mine: mine);
+    final List<Widget> untilLine = <Widget>[
+      if (until != null) ...<Widget>[
+        const SizedBox(height: AppSpace.s12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const Padding(
+              padding: EdgeInsets.only(top: AppSpace.s2),
+              child: Icon(AppIcons.endTime, size: AppSpace.s16, color: AppColors.inkSecondary),
+            ),
+            const SizedBox(width: AppSpace.s8),
+            Expanded(child: Text(until, key: const Key('bounty-detail-until'), style: AppType.footnote)),
+          ],
+        ),
+      ],
+    ];
     if (part == _NotePart.side) {
       return BoardSidePaper(
         key: const Key('bounty-side'),
@@ -453,7 +571,7 @@ class _BigNote extends ConsumerWidget {
                   children: <Widget>[
                     LcmBadge(
                       key: const Key('bounty-detail-status'),
-                      label: b.status.label,
+                      label: bountyStatusWords(b),
                       tone: b.isOpen ? BadgeTone.active : BadgeTone.sold,
                     ),
                     Text(b.claimWords, style: AppType.footnoteStrong),
@@ -477,11 +595,13 @@ class _BigNote extends ConsumerWidget {
                       const SizedBox(width: AppSpace.s24),
                       Expanded(child: posted),
                     ],
-                  )
-                else ...<Widget>[
+                  ),
+                if (desk) ...untilLine,
+                if (!desk) ...<Widget>[
                   budget,
                   const SizedBox(height: AppSpace.s12),
                   posted,
+                  ...untilLine,
                   const SizedBox(height: AppSpace.s12),
                   ...askedBy,
                   const SizedBox(height: AppSpace.s24),
@@ -505,8 +625,13 @@ class _BigNote extends ConsumerWidget {
     Widget button(String key, String label, VoidCallback? onTap) => desk
         ? BoardSideActions(children: <Widget>[BoardPaperButton(key: Key(key), label: label, onTap: onTap)])
         : MainButton(key: Key(key), label: label, height: 52, onPressed: onTap);
+    // The server build sends no stars back for a settled request: only the ones given in this visit are known, so
+    // "with no rating" would be a guess there. (Its requests have an expiry; the practice copy's never do.)
+    final bool server = b.expiresAt != null;
     if (!b.isOpen) {
       final String detail = switch (b.status) {
+        BountyStatus.settled when mine && server && b.stars == null =>
+          'You settled it with ${b.settledWithName}. It is off the Bounty Board.',
         BountyStatus.settled when mine => b.stars == null
             ? 'You settled it with ${b.settledWithName}, with no rating. It is off the Bounty Board.'
             : 'You settled it with ${b.settledWithName} and gave ${starsInWords(b.stars!)}. It is off the Bounty '
@@ -516,15 +641,20 @@ class _BigNote extends ConsumerWidget {
             : '${b.ownerName} settled it with you and gave you ${starsInWords(b.stars!)}. It is off the Bounty '
                 'Board.',
         BountyStatus.settled => 'It is off the Bounty Board and takes no more claims.',
+        _ when server => bountyClosedWords(b, mine: mine),
         _ => '${mine ? 'You' : b.ownerName} took it down. It is off the Bounty Board.',
       };
       return <Widget>[
         _Box(
           key: const Key('bounty-detail-closed'),
-          title: b.status == BountyStatus.settled ? 'Settled' : 'Taken down',
+          title: b.status == BountyStatus.settled ? 'Settled' : bountyStatusWords(b),
           detail: detail,
           tinted: desk,
         ),
+        if (mine && b.canRenew) ...<Widget>[
+          const SizedBox(height: AppSpace.s12),
+          button('bounty-renew', 'Renew for 30 days', onRenew),
+        ],
       ];
     }
     if (mine && desk) {
@@ -538,8 +668,8 @@ class _BigNote extends ConsumerWidget {
             BoardPaperButton(
               key: const Key('bounty-settle'),
               label: 'Settle Bounty',
-              semantics: b.claims.isNotEmpty ? null : 'Settle Bounty. Opens once someone claims it',
-              onTap: b.claims.isNotEmpty ? onSettle : null,
+              semantics: b.claimCount > 0 ? null : 'Settle Bounty. Opens once someone claims it',
+              onTap: b.claimCount > 0 ? onSettle : null,
             ),
             DeskRowActions(
               soft: <Widget>[
@@ -563,7 +693,7 @@ class _BigNote extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: AppSpace.s20),
-        if (b.claims.isEmpty)
+        if (b.claimCount == 0)
           _Box(
             key: const Key('bounty-detail-no-claims'),
             title: 'No claims yet',
@@ -572,7 +702,7 @@ class _BigNote extends ConsumerWidget {
           )
         else ...<Widget>[
           Text(
-            b.claims.length == 1 ? 'One student claimed it.' : '${b.claims.length} students claimed it.',
+            b.claimCount == 1 ? 'One student claimed it.' : '${b.claimCount} students claimed it.',
             key: const Key('bounty-detail-claimants'),
             style: AppType.subhead,
           ),
@@ -580,6 +710,7 @@ class _BigNote extends ConsumerWidget {
           for (final BountyClaim c in b.claims)
             _ClaimerRow(
               claim: c,
+              desk: desk,
               onOpenChat: switch (chatWith(c)) {
                 final String id => () => onOpenClaimChat(id),
                 null => null,
@@ -589,7 +720,7 @@ class _BigNote extends ConsumerWidget {
       ];
     }
     if (mine) {
-      if (b.claims.isEmpty) {
+      if (b.claimCount == 0) {
         return <Widget>[
           _Box(
             key: const Key('bounty-detail-no-claims'),
@@ -599,9 +730,30 @@ class _BigNote extends ConsumerWidget {
           ),
         ];
       }
+      // The server build: each student who claimed it, with "Open chat" to the conversation their claim began.
+      if (b.claims.any((BountyClaim c) => c.conversationId != null)) {
+        return <Widget>[
+          Text(
+            b.claimCount == 1 ? 'One student claimed it.' : '${b.claimCount} students claimed it.',
+            key: const Key('bounty-detail-claimants'),
+            style: AppType.subhead,
+          ),
+          const SizedBox(height: AppSpace.s8),
+          for (final BountyClaim c in b.claims)
+            _ClaimerRow(
+              claim: c,
+              desk: desk,
+              onOpenChat: c.conversationId == null ? null : () => onOpenClaimChat(c.conversationId!),
+            ),
+          const SizedBox(height: AppSpace.s12),
+          button('bounty-settle', 'Settle Bounty', onSettle),
+        ];
+      }
       return <Widget>[
         Text(
-          'Claimed by ${b.claims.map((BountyClaim c) => c.claimantName).join(', ')}.',
+          b.claims.isEmpty
+              ? '${b.claimWords}.'
+              : 'Claimed by ${b.claims.map((BountyClaim c) => c.claimantName).join(', ')}.',
           key: const Key('bounty-detail-claimants'),
           style: AppType.subhead,
         ),
@@ -636,12 +788,14 @@ class _BigNote extends ConsumerWidget {
       );
 }
 
-/// The laptop's sheet: one student who claimed the requester's request, with "Open chat" to the conversation their
-/// claim began, a quiet button as wide as its words.
+/// The server build: one student who claimed the requester's request, with "Open chat" to the conversation their claim
+/// began. On the laptop's sheet the action is a quiet button as wide as its words; on a phone link-blue words with a
+/// 44 tap area.
 class _ClaimerRow extends StatelessWidget {
-  const _ClaimerRow({required this.claim, required this.onOpenChat});
+  const _ClaimerRow({required this.claim, required this.desk, required this.onOpenChat});
 
   final BountyClaim claim;
+  final bool desk;
 
   /// Null leaves the way to the chat out: there is no chat to open.
   final VoidCallback? onOpenChat;
@@ -660,7 +814,9 @@ class _ClaimerRow extends StatelessWidget {
             child: Text(claim.claimantName, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppType.body),
           ),
           const SizedBox(width: AppSpace.s8),
-          if (onOpenChat != null)
+          if (onOpenChat == null)
+            const SizedBox.shrink()
+          else if (desk)
             DeskButton(
               key: Key('bounty-claimer-chat-${claim.claimantId}'),
               label: 'Open chat',
@@ -668,6 +824,31 @@ class _ClaimerRow extends StatelessWidget {
               semantics: said,
               height: AppDesk.rowControl,
               onTap: onOpenChat,
+            )
+          else
+            Semantics(
+              button: true,
+              label: said,
+              excludeSemantics: true,
+              child: GestureDetector(
+                key: Key('bounty-claimer-chat-${claim.claimantId}'),
+                behavior: HitTestBehavior.opaque,
+                onTap: onOpenChat,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: AppMetrics.minTapTarget,
+                    minWidth: AppMetrics.minTapTarget,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      const Icon(AppIcons.message, size: AppSpace.s16, color: AppColors.brandBlueBright),
+                      const SizedBox(width: AppSpace.s4),
+                      Text('Open chat', style: AppType.subheadStrong.copyWith(color: AppColors.brandBlueBright)),
+                    ],
+                  ),
+                ),
+              ),
             ),
         ],
       ),

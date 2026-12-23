@@ -1,0 +1,5 @@
+# The answer of runMatchingFill.
+class: MatchingFillResult
+fields:
+  outcome: Outcome
+  report: MatchingFillReport?

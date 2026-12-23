@@ -241,7 +241,9 @@ class ServerSession extends Notifier<ServerSessionState> {
         :final String? viewingCollegeName,
       ) =>
         ServerSessionState(
-          step: onboarded ? SignInStep.ready : SignInStep.onboarding,
+          // College staff never see the students' wizard: the server marks theirs done when they accept the
+          // invitation, and the app does not wait for that mark either.
+          step: onboarded || account.role.usesDashboardOnly ? SignInStep.ready : SignInStep.onboarding,
           who: who,
           account: account,
           collegeName: collegeName,

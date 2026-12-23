@@ -31,6 +31,7 @@ import 'package:lcm/features/auth/data/account.dart';
 import 'package:lcm/features/auth/data/people.dart';
 import 'package:lcm/features/auth/data/session.dart';
 
+import '../../support/developer_entry.dart';
 import '../../support/pump_app.dart';
 
 /// The moment every test here starts at.
@@ -73,11 +74,13 @@ Future<void> openDeveloperDesktop(
   Size size = laptop,
   List<Object> overrides = const <Object>[],
   Future<void> Function()? before,
+  bool byAddress = false,
 }) async {
   await pumpApp(tester, sessionId: demoDeveloperId, clock: () => now, overrides: overrides.cast());
   await useWindow(tester, size);
   await before?.call();
-  await tapKey(tester, 'admin-open-dev');
+  // [byAddress] types its address instead: for a test whose "server" refuses, so Account shows no row.
+  await (byAddress ? openDeveloperByAddress(tester) : openDeveloperEntry(tester));
 }
 
 /// Opens a page from the rail.
@@ -288,6 +291,7 @@ void main() {
         DashSection.review: <String>['dash-review', 'dash-review-svc-1', 'dash-review-svc-3'],
         DashSection.ratings: <String>['dash-ratings', 'dash-ratings-all', 'dash-ratings-college-menu'],
         DashSection.logins: <String>['dash-logins', 'dash-logins-search'],
+        DashSection.staff: <String>['dash-staff', 'dash-staff-invite', 'dash-invite-invite-3'],
         DashSection.categories: <String>['dash-categories', 'dash-categories-add', 'dash-categories-board-item'],
         DashSection.rules: <String>[
           'dash-rules',
@@ -296,6 +300,7 @@ void main() {
         ],
         DashSection.demo: <String>['dash-demo', 'dash-demo-none', 'dash-demo-load'],
         DashSection.log: <String>['dash-log', 'dash-log-empty', 'dash-log-refresh'],
+        DashSection.mealMenu: <String>['dash-meal-menu'],
       };
       for (final DashSection section in DashSection.values) {
         await go(tester, DeskSection.of(section));
@@ -448,7 +453,7 @@ void main() {
       await pumpApp(tester, sessionId: demoDeveloperId, clock: () => now);
       await useWindow(tester, windows.first);
       await stirTheData(tester);
-      await tapKey(tester, 'admin-open-dev');
+      await openDeveloperEntry(tester);
       for (final Size window in windows) {
         await useWindow(tester, window);
         for (final DeskSection section in DeskSection.forDevelopers) {
@@ -585,8 +590,7 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await pumpApp(tester, sessionId: demoDeveloperId, clock: () => now);
       await stirTheData(tester);
-      await tester.tap(find.byKey(const Key('admin-open-dev')));
-      await tester.pumpAndSettle();
+      await openDeveloperEntry(tester);
       await tester.tap(find.byKey(Key('dash-section-${section.name}')));
       await tester.pumpAndSettle();
       final Finder more = find.textContaining(RegExp(r'^Show \d+ more$'), skipOffstage: false);
@@ -747,8 +751,7 @@ void main() {
       ];
 
       await pumpApp(tester, sessionId: demoDeveloperId, clock: () => now);
-      await tester.tap(find.byKey(const Key('admin-open-dev')));
-      await tester.pumpAndSettle();
+      await openDeveloperEntry(tester);
       final List<String> phoneHealth = await facts(tester);
       await tester.tap(find.byKey(const Key('dash-section-aws')));
       await tester.pumpAndSettle();
@@ -763,7 +766,9 @@ void main() {
       await openDeveloperDesktop(tester);
       await go(tester, DeskSection.health);
       expect(await facts(tester), phoneHealth);
-      expect(phoneHealth, hasLength(8));
+      // Health's own eight, and the two of the Matching card that shares the section since 2026-12-17 (the embedder
+      // and its model; dashboard_matching_test.dart).
+      expect(phoneHealth, hasLength(10));
       await go(tester, DeskSection.aws);
       expect(await facts(tester), phoneAws);
       expect(phoneAws.length, greaterThan(15));
@@ -854,15 +859,16 @@ void main() {
       await tapKey(tester, 'dash-students-search-go');
       expect(find.byKey(const Key('dash-student-role-developer-s2')), findsNothing, reason: 'inside the closed menu');
       await tapKey(tester, 'dash-student-role-menu-s2');
-      expect(find.text('Make college staff'), findsOneWidget);
+      // College staff join only by invitation (2026-12-20): the menu never offers it.
+      expect(find.text('Make college staff'), findsNothing);
       expect(find.text('Make a developer'), findsOneWidget);
       expect(find.text('Make a student'), findsNothing, reason: 'the role they hold is not offered');
-      await tapKey(tester, 'dash-student-role-collegeStaff-s2');
-      expect(find.text('Make dov.brenner college staff?'), findsOneWidget);
+      await tapKey(tester, 'dash-student-role-developer-s2');
+      expect(find.text('Make dov.brenner a developer?'), findsOneWidget);
       expect(find.text('They are a student now.'), findsOneWidget);
       await tapKey(tester, 'dash-role-confirm');
-      expect(find.text('dov.brenner is now college staff.'), findsOneWidget);
-      expect(tester.widget<DeskMenuButton>(find.byKey(const Key('dash-student-role-menu-s2'))).label, 'College staff');
+      expect(find.text('dov.brenner is now a developer.'), findsOneWidget);
+      expect(tester.widget<DeskMenuButton>(find.byKey(const Key('dash-student-role-menu-s2'))).label, 'Developer');
       await toastGone(tester);
 
       // A made-up seller of the test-data college: marked, and no menu.
@@ -1293,17 +1299,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(focused(), 'dash-student-role-menu-s2');
       await press(tester, LogicalKeyboardKey.enter);
-      expect(find.text('Make college staff'), findsOneWidget);
+      expect(find.text('Make a developer'), findsOneWidget);
       await press(tester, LogicalKeyboardKey.arrowDown);
       await press(tester, LogicalKeyboardKey.enter);
-      expect(find.text('Make dov.brenner college staff?'), findsOneWidget);
+      expect(find.text('Make dov.brenner a developer?'), findsOneWidget);
       await press(tester, LogicalKeyboardKey.escape);
-      expect(find.text('Make dov.brenner college staff?'), findsNothing);
+      expect(find.text('Make dov.brenner a developer?'), findsNothing);
       expect(focused(), 'dash-student-role-menu-s2', reason: 'the keyboard is back where it was');
       await press(tester, LogicalKeyboardKey.enter);
-      expect(find.text('Make college staff'), findsOneWidget);
+      expect(find.text('Make a developer'), findsOneWidget);
       await press(tester, LogicalKeyboardKey.tab);
-      expect(find.text('Make college staff'), findsNothing, reason: 'Tab left the menu, which closed');
+      expect(find.text('Make a developer'), findsNothing, reason: 'Tab left the menu, which closed');
       await press(tester, LogicalKeyboardKey.tab);
       expect(focused(), 'dash-student-delete-s2');
 
@@ -1341,6 +1347,7 @@ void main() {
         'data', (WidgetTester tester) async {
       await openDeveloperDesktop(
         tester,
+        byAddress: true,
         overrides: <Object>[
           adminApiProvider.overrideWith(
             (Ref ref) => DemoAdminApi.as(
@@ -1362,8 +1369,8 @@ void main() {
       expect(find.byKey(const Key('dash-open-staff')), findsNothing);
       await tester.tap(find.text('Back to Home'));
       await tester.pumpAndSettle();
-      // The demo developer's home is the admin page.
-      expect(titlePill('Admin'), findsOneWidget);
+      // The demo developer is a student with the dashboard added (2026-12-17): their home is Home.
+      expect(containerOf(tester).read(appRouterProvider).routerDelegate.currentConfiguration.uri.path, RoutePaths.home);
     });
 
     testOnDesktop('college staff who ask for the developer dashboard are pointed at their own', (
@@ -1385,7 +1392,8 @@ void main() {
       await pumpApp(tester, sessionId: demoDeveloperId, clock: () => now);
       await useWindow(tester, laptop);
       containerOf(tester).read(demoConnectionProvider.notifier).choose(DemoConnection.none);
-      await tapKey(tester, 'admin-open-dev');
+      // Typed as an address: with no connection Account cannot learn that this is a developer, so it shows no row.
+      await openDeveloperByAddress(tester);
       expect(find.byKey(const Key('dash-unreachable')), findsOneWidget);
       expect(find.text('The dashboard could not load'), findsOneWidget);
       expect(find.text('No connection. Check the network, then try again.'), findsOneWidget);
@@ -1421,7 +1429,8 @@ void main() {
         ].cast(),
       );
       await useWindow(tester, laptop);
-      await tester.tap(find.byKey(const Key('admin-open-dev')));
+      // Typed as an address: Account's row waits for the same answer this test holds back, so it is not drawn yet.
+      unawaited(containerOf(tester).read(appRouterProvider).push(RoutePaths.dev));
       // Not pumpAndSettle: the spinner never settles.
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 600));

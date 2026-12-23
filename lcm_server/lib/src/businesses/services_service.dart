@@ -9,6 +9,7 @@ import 'package:serverpod/serverpod.dart';
 import '../accounts/accounts_service.dart';
 import '../admin/admin_gate.dart';
 import '../generated/protocol.dart';
+import '../matching/embedding_store.dart';
 import '../listings/categories_service.dart';
 import '../recommendations/recommendations_service.dart';
 import '../requests/requests_service.dart';
@@ -34,8 +35,8 @@ class ServicesService {
   static const _gate = AdminGate();
   static const _submitOperation = 'submitService';
 
-  /// The refusal for a student who is not a plain student (college staff, a developer) creating a service, in
-  /// the practice copy's words.
+  /// The refusal for college staff creating a service, in the practice copy's words. A developer counts as a
+  /// student here (StudentMarket.usesMarketAsStudent).
   static const studentsOnly =
       'Services are created by students. Sign in with a student account to '
       'make one.';
@@ -172,8 +173,8 @@ class ServicesService {
   // ---------------------------------------------------------------------------------------------------------
 
   /// Saves a new service by [owner] in their college. It waits for staff review (pending_review) and does not
-  /// show on the hub until approved. Only a plain student may create one, as in the practice copy. A retry with
-  /// the same request ID returns the first answer and saves nothing twice.
+  /// show on the hub until approved. Only a student may create one; a developer counts as one, college staff do
+  /// not. A retry with the same request ID returns the first answer and saves nothing twice.
   Future<SubmitServiceResult> submit(
     Session session,
     Student owner,
@@ -181,7 +182,7 @@ class ServicesService {
     String requestId,
   ) async {
     _requests.checkRequestId(requestId);
-    if (owner.role != StudentRole.student) {
+    if (!owner.usesMarketAsStudent) {
       throw RuleFailure.forbidden(studentsOnly);
     }
     final checked = await _check(session, draft);
@@ -192,7 +193,7 @@ class ServicesService {
     );
 
     try {
-      return await session.db.transaction((tx) async {
+      final submitted = await session.db.transaction((tx) async {
         final stored = await _requests.find(
           session,
           tx,
@@ -231,6 +232,13 @@ class ServicesService {
         );
         return result;
       });
+      // Committed: its meaning vector is made in the background while it waits for review, so it is ready when
+      // it is approved. A failure there never reaches the owner.
+      final id = submitted.serviceId;
+      if (id != null) {
+        EmbeddingKeeper.afterWrite(session, EmbeddingKind.service, id);
+      }
+      return submitted;
     } on DatabaseException {
       // Two copies of the same request ran at once and the other one committed; answer with what it saved.
       final stored = await _requests.findCommitted(
@@ -254,6 +262,18 @@ class ServicesService {
   /// a category that was retired after it was created; it may not move into one. Another student's service and
   /// one that does not exist are refused in the same words.
   Future<ServiceDetail> update(
+    Session session,
+    Student owner,
+    int serviceId,
+    ServiceDraft draft,
+  ) async {
+    final detail = await _update(session, owner, serviceId, draft);
+    // Committed: the new text's vector is made in the background.
+    EmbeddingKeeper.afterWrite(session, EmbeddingKind.service, serviceId);
+    return detail;
+  }
+
+  Future<ServiceDetail> _update(
     Session session,
     Student owner,
     int serviceId,

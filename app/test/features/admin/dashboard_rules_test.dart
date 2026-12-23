@@ -144,7 +144,8 @@ void main() {
         await openDeveloperDesktop(tester);
         await go(tester, DeskSection.rules);
         expect(pageTitle(tester), 'Rules');
-        expect(find.byType(DeskTable<RuleRow>), findsNWidgets(3));
+        // Four groups: the Meals rule of 2026-12-20 went with the trade's 30-minute switch.
+        expect(find.byType(DeskTable<RuleRow>), findsNWidgets(4));
         expect(find.text('Interest scoring'), findsOneWidget);
         expect(find.text('Keeping posts'), findsOneWidget);
         expect(find.text('Ratings'), findsWidgets);
@@ -157,6 +158,7 @@ void main() {
           fading,
           keeping,
           'ratings.spotlight_min_ratings',
+          'staff.invite_days',
         ]);
         final Finder row = find.byKey(const Key('dash-rule:$fading'));
         for (final String words in <String>['How fast interest fades', '30 days', '1 to 365', 'At its default']) {

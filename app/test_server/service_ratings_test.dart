@@ -28,9 +28,12 @@ import 'package:lcm/features/businesses/data/serverpod_service_ratings.dart';
 import 'package:lcm/features/listings/data/listing.dart';
 import 'package:lcm/features/listings/data/server_listings.dart';
 import 'package:lcm/features/messages/data/server_chat.dart';
+import 'package:lcm/features/listings/meals/data/meals_providers.dart';
+import 'package:lcm/features/notifications/data/server_notifications.dart';
 import 'package:lcm_client/lcm_client.dart' as api;
 
 import '../test/support/pump_app.dart';
+import 'connected_fakes.dart';
 import 'fakes.dart';
 
 /// Stands where the network would be: the fake endpoint never reaches it, and says so if it ever did.
@@ -279,6 +282,8 @@ void main() {
           profileServiceProvider.overrideWithValue(profiles),
           listingsApiProvider.overrideWithValue(listings ?? FakeListings()),
           chatApiProvider.overrideWithValue(FakeChat()),
+          mealsApiProvider.overrideWithValue(NoMeals()),
+          notificationsApiProvider.overrideWithValue(NoNotifications()),
           ratingsAboutMeApiProvider.overrideWithValue(ServerpodRatingsAboutMeApi(ratings ?? _FakeRatings())),
           // Account asks what the student may open (the dashboards' row): a plain student, who may open none.
           adminApiProvider.overrideWithValue(

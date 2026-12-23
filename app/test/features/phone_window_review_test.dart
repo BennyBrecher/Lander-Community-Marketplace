@@ -85,6 +85,8 @@ List<KindedSuggestion> _suggestions(int n) => <KindedSuggestion>[
             detail: '\$${10 + i} · Like new',
             route: RoutePaths.listing('e$i'),
             score: 90 - i,
+            ownerId: 's7',
+            ownerName: 'Eitan Roth',
           ),
         ),
     ];
@@ -139,12 +141,12 @@ void main() {
           expect(gap, closeTo(_margin, 1), reason: at);
           expect(_cut(tester, find.byType(SuggestionsSheet)).where((String t) => !t.startsWith('TI-84')), isEmpty,
               reason: at);
-          // The last row is all there, above the buttons, once scrolled to.
-          await Scrollable.ensureVisible(tester.element(_keyed('suggestion-${n.isOdd ? 'item' : 'service'}'
+          // The last row's message button is all there, above the buttons, once scrolled to.
+          await Scrollable.ensureVisible(tester.element(_keyed('message-suggestion-${n.isOdd ? 'item' : 'service'}'
               '-x${n - 1}')));
           await tester.pumpAndSettle();
           expect(
-            tester.getRect(_keyed('suggestion-${n.isOdd ? 'item' : 'service'}-x${n - 1}')).bottom,
+            tester.getRect(_keyed('message-suggestion-${n.isOdd ? 'item' : 'service'}-x${n - 1}')).bottom,
             lessThanOrEqualTo(tester.getRect(_keyed('bounty-post-anyway')).top),
             reason: at,
           );
@@ -281,6 +283,30 @@ void main() {
         expect(inside, greaterThanOrEqualTo(painter.width), reason: '"$title" at 375 wide');
         painter.dispose();
       }
+    });
+  });
+
+  group('7. "Post a request" from the meals line starts a meal request', () {
+    testOnPhone('in the practice copy: an item, with a meal in the grey examples; the plain form is unchanged', (
+      WidgetTester tester,
+    ) async {
+      await pumpApp(tester, signedIn: true);
+      await _useWindow(tester, _w393);
+      await openAddress(tester, RoutePaths.newMealRequest);
+      // Since 2026-12-20 it starts with Meal chosen, on "Ask for a meal": no price, no request fields.
+      expect(tester.widget<InsetChip>(_keyed('bounty-kind-meal')).selected, isTrue);
+      expect(tester.widget<InsetChip>(_keyed('bounty-kind-item')).selected, isFalse);
+      expect(_keyed('meal-mode-ask'), findsOneWidget);
+      expect(_keyed('bounty-budget'), findsNothing);
+      // Untouched, leaving asks nothing.
+      await tester.tap(_keyed('bounty-cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard changes?'), findsNothing);
+
+      await openAddress(tester, RoutePaths.newBounty);
+      expect(tester.widget<InsetChip>(_keyed('bounty-kind-item')).selected, isFalse);
+      expect(find.text('Mini fridge for my dorm room'), findsOneWidget);
+      expect(find.text('A lunch or a dinner today'), findsNothing);
     });
   });
 
@@ -470,6 +496,14 @@ void main() {
             t.renderObject! as RenderParagraph,
         ];
         final RenderParagraph age = parts.last;
+        // A meal note's name and age are one line that may wrap to a second (2026-12-20: a 20-letter username and
+        // "just now" did not fit one line at 375): whole when nothing is cut.
+        if (parts.length == 1) {
+          // ("ago" is held to its number by a no-break space, 2026-12-21.)
+          expect(age.text.toPlainText().replaceAll('\u00A0', ' '), matches(RegExp(r' · (.+ ago|just now)$')));
+          expect(age.didExceedMaxLines, isFalse, reason: '"${age.text.toPlainText()}" is whole');
+          continue;
+        }
         expect(age.text.toPlainText(), matches(RegExp(r'^ · .+ ago$|^ · just now$|^ · ')));
         expect(age.didExceedMaxLines, isFalse);
         expect(age.size.width, closeTo(age.getMaxIntrinsicWidth(double.infinity), 0.5),

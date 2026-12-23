@@ -2,7 +2,8 @@
 // the generated client's Business, Listings and Bookmarks endpoints: the Service Hub drawn from the server, a pasted
 // service address opening after sign-in, the service form and the business dashboard, the Bookmarks tab with a
 // listing and a service (one no longer available), a listing's bookmark sent to the server and put back with a
-// toast when refused, Home's search finding services, Account's My services; and the Bounty Board still closed.
+// toast when refused, Home's search finding services, Account's My services; and the Bounty Board open (its own pages
+// are tested in bounty_pages_test.dart).
 // Run with the command in README.md.
 import 'dart:async';
 
@@ -22,6 +23,7 @@ import 'package:lcm/features/admin/data/demo_admin_api.dart';
 import 'package:lcm/features/auth/data/account.dart';
 import 'package:lcm/features/auth/data/server_session.dart';
 import 'package:lcm/features/bounties/data/bounties_providers.dart';
+import 'package:lcm/features/bounties/data/server_bounties.dart';
 import 'package:lcm/features/bounties/presentation/post_bounty_screen.dart';
 import 'package:lcm/features/businesses/data/businesses_providers.dart';
 import 'package:lcm/features/businesses/data/my_business_providers.dart';
@@ -40,9 +42,12 @@ import 'package:lcm/features/listings/data/server_saved_listings.dart';
 import 'package:lcm/features/listings/data/server_search.dart';
 import 'package:lcm/features/listings/presentation/save_disc.dart';
 import 'package:lcm/features/messages/data/server_chat.dart';
+import 'package:lcm/features/listings/meals/data/meals_providers.dart';
+import 'package:lcm/features/notifications/data/server_notifications.dart';
 import 'package:lcm_client/lcm_client.dart' as api;
 
 import '../test/support/pump_app.dart';
+import 'connected_fakes.dart';
 import 'fakes.dart';
 
 /// Stands where the network would be: the fake endpoints never reach it, and say so if they ever did.
@@ -250,10 +255,13 @@ List<Override> _fakes({
       profileServiceProvider.overrideWithValue(FakeProfiles()),
       listingsApiProvider.overrideWithValue(listings ?? FakeListings()),
       chatApiProvider.overrideWithValue(FakeChat()),
+      mealsApiProvider.overrideWithValue(NoMeals()),
+      notificationsApiProvider.overrideWithValue(NoNotifications()),
       servicesApiProvider.overrideWithValue(ServerpodServicesApi(business, _Categories())),
       myBusinessApiProvider.overrideWithValue(ServerpodMyBusinessApi(business)),
       bookmarksApiProvider.overrideWithValue(ServerpodBookmarksApi(bookmarks)),
       serviceRatingsApiProvider.overrideWithValue(_NoRatings()),
+      lookingForApiProvider.overrideWithValue(NoLookingFor()),
       // Account asks what dashboards this person may open: a plain student, so none.
       adminApiProvider.overrideWithValue(
         DemoAdminApi.as(const DemoCaller(role: AccountRole.student, id: '12', username: 'sara_k'), clock: () => _now),
@@ -540,17 +548,17 @@ void main() {
     expect(containerOf(tester).exists(serviceStoreProvider), isFalse, reason: 'the practice services were read');
   });
 
-  testOnPhone('the Bounty Board stays closed: its tab says not connected, and /bounty/new goes Home',
-      (WidgetTester tester) async {
+  testOnPhone('the Bounty Board is open: its tab is the board, and /bounty/new opens the form', (WidgetTester tester) async {
     await pumpApp(tester, now: _now, overrides: _fakes(business: _Business(), bookmarks: _Bookmarks()));
     await tester.tap(tab('Looking For'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('bounties-not-connected')), findsOneWidget);
+    expect(find.byKey(const Key('bounties-not-connected')), findsNothing);
+    expect(find.byKey(const Key('bounty-board')), findsOneWidget);
 
     containerOf(tester).read(appRouterProvider).go(RoutePaths.newBounty);
     await tester.pumpAndSettle();
-    expect(_at(tester), RoutePaths.home);
-    expect(find.byType(PostBountyScreen), findsNothing);
+    expect(_at(tester), RoutePaths.newBounty);
+    expect(find.byType(PostBountyScreen), findsOneWidget);
     expect(containerOf(tester).exists(bountyStoreProvider), isFalse, reason: 'the practice requests were read');
   });
 }

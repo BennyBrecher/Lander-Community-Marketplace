@@ -2,9 +2,10 @@
 // what the server says the signed-in person may open.
 //
 // - College staff: the service review queue, the ratings (since 2026-12-14) and their own college's figures.
-// - A developer: everything, in this order: Health; AWS (database, email, machine, alarms, photo storage, queues,
-//   cost); Colleges and their figures; Students; Listings; Services; Looking For posts; the service review queue;
-//   Ratings; Sign-ins; Categories; Rules; the demo college; the activity log.
+// - A developer: everything, in this order: Health (with Matching, the part of the system that compares meaning);
+//   AWS (database, email, machine, alarms, photo storage, queues, cost); Colleges and their figures; Students;
+//   Listings; Services; Looking For posts; the service review queue; Ratings; Sign-ins; College staff (their
+//   invitations, 2026-12-20); Categories; Rules; the demo college; the activity log.
 //
 // THE SERVER IS THE LOCK. Any signed-in student can type this page's address, so the page first asks the server
 // what they may open (data/admin_providers.dart, adminAccessProvider) and shows one plain sentence and a way Home
@@ -36,10 +37,14 @@ import '../../../core/widgets/inset_chip.dart';
 import '../../../core/widgets/pushed_page.dart';
 import '../data/admin_models.dart';
 import '../data/admin_providers.dart';
+import '../../auth/data/session.dart';
+import 'admin_screen.dart';
 import 'dashboard_activity.dart';
 import 'dashboard_categories.dart';
+import 'dashboard_meal_menu.dart';
 import 'dashboard_demo_log.dart';
 import 'dashboard_desktop.dart';
+import 'dashboard_matching.dart';
 import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/dashboard/dashboard_notice.dart';
 import '../../../core/widgets/dashboard/dashboard_parts.dart';
@@ -48,6 +53,7 @@ import 'dashboard_ratings.dart';
 import 'dashboard_records.dart';
 import 'dashboard_rules.dart';
 import 'dashboard_services_requests.dart';
+import 'dashboard_staff_invites.dart';
 import 'dashboard_system.dart';
 
 /// Which of the two dashboards an address asked for.
@@ -87,7 +93,9 @@ enum DashSection {
   review('Review queue'),
   ratings('Ratings'),
   logins('Sign-ins'),
+  staff('College staff'),
   categories('Categories'),
+  mealMenu('Meal menu'),
   rules('Rules'),
   demo('Test-data college'),
   log('Activity log');
@@ -99,7 +107,7 @@ enum DashSection {
   /// The section's cards, top to bottom. [awsOff] is true on a server with no AWS settings (a laptop): one calm
   /// card then stands in for the seven AWS cards.
   List<Widget> cards({required bool awsOff}) => switch (this) {
-    DashSection.health => const <Widget>[HealthCard()],
+    DashSection.health => const <Widget>[HealthCard(), MatchingCard()],
     DashSection.aws =>
       awsOff
           ? const <Widget>[CloudOffCard()]
@@ -120,7 +128,9 @@ enum DashSection {
     DashSection.review => const <Widget>[ReviewQueueCard()],
     DashSection.ratings => const <Widget>[RatingsCard()],
     DashSection.logins => const <Widget>[LoginsCard()],
+    DashSection.staff => const <Widget>[StaffInvitesCard()],
     DashSection.categories => const <Widget>[CategoriesCard()],
+    DashSection.mealMenu => const <Widget>[MealMenuCard()],
     DashSection.rules => const <Widget>[RulesCard()],
     DashSection.demo => const <Widget>[DemoCollegeCard()],
     DashSection.log => const <Widget>[ActivityLogCard()],
@@ -128,9 +138,14 @@ enum DashSection {
 }
 
 class DashboardScreen extends ConsumerStatefulWidget {
-  const DashboardScreen({required this.kind, super.key});
+  const DashboardScreen({required this.kind, this.standsAlone = false, super.key});
 
   final DashboardKind kind;
+
+  /// True in the server build's staff dashboard: there a college staff account lives on this page (they never see
+  /// the student app, 2026-12-20), so it has nothing to go back to. Its way out is Settings and Sign out instead of
+  /// Back. A developer who opens it still gets Back. (The practice copy's staff persona starts on its own admin page.)
+  final bool standsAlone;
 
   @override
   ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
@@ -141,6 +156,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   DashSection _section = DashSection.health;
 
   bool get _forDevelopers => widget.kind == DashboardKind.developer;
+
+  /// True when this page is the signed-in account's whole app ([DashboardScreen.standsAlone]).
+  bool get _isHome =>
+      widget.standsAlone && (ref.watch(currentAccountProvider)?.role.usesDashboardOnly ?? false);
+
+  void _openSettings() => unawaited(context.push(RoutePaths.settings));
 
   @override
   void initState() {
@@ -163,6 +184,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final AdminAccess? asked = answer?.valueOrNull;
     final AdminAccess? allowed = asked != null && (_forDevelopers ? asked.developer : asked.staff) ? asked : null;
     final bool awsOff = allowed != null && _forDevelopers && _keepSharedReadings();
+    final bool home = _isHome;
 
     // In the demo build both layouts sit under one strip that says this is a practice copy (dashboard_practice.dart).
     if (isDesktopWidth(context)) {
@@ -172,6 +194,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           access: allowed,
           awsOff: awsOff,
           onBack: _back,
+          onSettings: home ? _openSettings : null,
+          onSignOut: home ? () => unawaited(confirmSignOut(context, ref)) : null,
           instead: switch (answer) {
             null => const DashLoading(
               key: Key('dash-checking'),
@@ -204,9 +228,26 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     return PracticeCopy(
       child: PushedPage(
         title: widget.kind.title,
-        leading: LcmGlassIconButton(key: const Key('page-back'), label: 'Back', icon: AppIcons.back, onPressed: _back),
+        // The staff's own app has nothing to go back to: the gear opens Settings, as on the practice admin page.
+        leading: home
+            ? LcmGlassIconButton(
+                key: const Key('dash-settings'),
+                label: 'Settings',
+                icon: AppIcons.settings,
+                onPressed: _openSettings,
+              )
+            : LcmGlassIconButton(key: const Key('page-back'), label: 'Back', icon: AppIcons.back, onPressed: _back),
         slivers: <Widget>[
           ...slivers,
+          if (home) ...<Widget>[
+            const SliverPadding(padding: EdgeInsets.only(top: AppSpace.groupGap)),
+            SliverToBoxAdapter(
+              child: GroupedPanel(
+                padding: EdgeInsets.zero,
+                children: <Widget>[AdminSignOutRow(onTap: () => unawaited(confirmSignOut(context, ref)))],
+              ),
+            ),
+          ],
           // While something is typed (a search, a tester address) the keyboard covers the bottom of the page: this
           // much more room at the end lets the box being typed in scroll clear of it.
           SliverPadding(padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom)),

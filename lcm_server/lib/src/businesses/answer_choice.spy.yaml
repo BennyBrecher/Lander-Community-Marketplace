@@ -1,0 +1,8 @@
+# What a student did after the "Already on LCM?" sheet showed them answers.
+enum: AnswerChoice
+serialized: byName
+values:
+  - posted_anyway
+  - kept_editing
+  - opened
+  - messaged

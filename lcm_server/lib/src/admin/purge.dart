@@ -20,10 +20,18 @@
 //   which is not built yet. No photo row can exist until it is, so nothing is left behind today. A service's
 //   poster photo goes with the service.
 // - Bookmarks can point at listings and services only; a Looking For post has none to remove.
+// - A deleted listing's, service's or post's meaning vector (the embedding table) goes with it, and so do the
+//   match alerts (match_alert) about it; a deleted student's match alerts go with the student.
+// - A student's "Already on LCM?" records (answer_check) go with the student; a deleted post's record stays with
+//   its student and forgets the post.
 // - Ratings: a deleted student's ratings of others stay, with the rater emptied, because the stars still count;
 //   ratings about them go, and so do a deleted service's ratings. A rating names its post, chat, auction or
 //   listing by id only, so deleting one of those leaves the rating alone.
 // - A listing a deleted student bought stays, with "sold to" emptied; what the seller said became of it stays.
+// - Hefker meals: the meals a deleted student GAVE go with them, with the chats about them and the notices that
+//   name them. A meal a deleted student CLAIMED from someone else stays with its giver and forgets the claimer
+//   (it is up for a claim again if its release time is still ahead); the chat about it goes, as every chat of a
+//   deleted student does.
 import 'package:serverpod/serverpod.dart' hide Message;
 
 import '../generated/protocol.dart';
@@ -120,6 +128,59 @@ class Purge {
     );
     await _lookingForPosts(session, tx, posts, counts);
 
+    final meals = await _ids<MealOffer>(
+      await MealOffer.db.find(
+        session,
+        where: (t) => t.giverId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    await _mealOffers(session, tx, meals, counts);
+    // The other half of a trade they were in went back to its owner: taken back, no longer paired. (It must not
+    // turn into an open meal below.)
+    await session.db.unsafeExecute(
+      "UPDATE meal_offer SET status = CASE WHEN status = 'claimed' "
+      "THEN 'withdrawn' ELSE status END, paired_offer_id = NULL "
+      'WHERE claimer_id = ANY(@students::bigint[]) '
+      'AND paired_offer_id IS NOT NULL',
+      parameters: QueryParameters.named({'students': studentIds.toList()}),
+      transaction: tx,
+    );
+    // The meals they claimed from other students forget them, and are open again unless over.
+    await session.db.unsafeExecute(
+      'UPDATE meal_offer SET claimer_id = NULL, claimed_at = NULL, '
+      'conversation_id = NULL, '
+      "status = CASE WHEN status = 'claimed' THEN 'open' ELSE status END "
+      'WHERE claimer_id = ANY(@students::bigint[])',
+      parameters: QueryParameters.named({'students': studentIds.toList()}),
+      transaction: tx,
+    );
+    // Their asks and trade posts go; a post of someone else's that was paired with them is gone too, since its
+    // meal went back.
+    counts.add(
+      'meal asks',
+      await MealAsk.db.deleteWhere(
+        session,
+        where: (t) => t.askerId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    await session.db.unsafeExecute(
+      'UPDATE meal_trade SET partner_id = NULL, '
+      "status = CASE WHEN status = 'paired' THEN 'deleted' ELSE status END "
+      'WHERE partner_id = ANY(@students::bigint[])',
+      parameters: QueryParameters.named({'students': studentIds.toList()}),
+      transaction: tx,
+    );
+    counts.add(
+      'meal trades',
+      await MealTrade.db.deleteWhere(
+        session,
+        where: (t) => t.ownerId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+
     // 2. Every conversation they took part in, for both sides.
     final conversations = (await ConversationParticipant.db.find(
       session,
@@ -134,6 +195,14 @@ class Purge {
       await BountyClaim.db.deleteWhere(
         session,
         where: (t) => t.claimantId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'match alerts',
+      await MatchAlert.db.deleteWhere(
+        session,
+        where: (t) => t.recipientId.inSet(studentIds),
         transaction: tx,
       ),
     );
@@ -211,6 +280,22 @@ class Purge {
       ),
     );
     counts.add(
+      'request views',
+      await LookingForView.db.deleteWhere(
+        session,
+        where: (t) => t.studentId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'answer checks',
+      await AnswerCheck.db.deleteWhere(
+        session,
+        where: (t) => t.studentId.inSet(studentIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
       'bookmarks',
       await Bookmark.db.deleteWhere(
         session,
@@ -269,7 +354,7 @@ class Purge {
     );
     await Listing.db.updateWhere(
       session,
-      columnValues: (t) => [t.soldToId(null)],
+      columnValues: (t) => [t.soldToId(null), t.saleViaPostId(null)],
       where: (t) => t.soldToId.inSet(studentIds),
       transaction: tx,
       noReturn: true,
@@ -481,6 +566,25 @@ class Purge {
         transaction: tx,
       ),
     );
+    counts.add(
+      'meaning vectors',
+      await Embedding.db.deleteWhere(
+        session,
+        where: (t) =>
+            t.kind.equals(EmbeddingKind.listing) & t.targetId.inSet(listingIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'match alerts',
+      await MatchAlert.db.deleteWhere(
+        session,
+        where: (t) =>
+            t.targetKind.equals(AnswerTargetKind.listing) &
+            t.targetId.inSet(listingIds),
+        transaction: tx,
+      ),
+    );
     // The listing's search row goes with it: a database trigger removes it (shared/schema_extras.dart).
     counts.add(
       'listings',
@@ -542,6 +646,25 @@ class Purge {
       await Rating.db.deleteWhere(
         session,
         where: (t) => t.serviceId.inSet(serviceIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'meaning vectors',
+      await Embedding.db.deleteWhere(
+        session,
+        where: (t) =>
+            t.kind.equals(EmbeddingKind.service) & t.targetId.inSet(serviceIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'match alerts',
+      await MatchAlert.db.deleteWhere(
+        session,
+        where: (t) =>
+            t.targetKind.equals(AnswerTargetKind.service) &
+            t.targetId.inSet(serviceIds),
         transaction: tx,
       ),
     );
@@ -612,10 +735,83 @@ class Purge {
       ),
     );
     counts.add(
+      'request views',
+      await LookingForView.db.deleteWhere(
+        session,
+        where: (t) => t.postId.inSet(postIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'meaning vectors',
+      await Embedding.db.deleteWhere(
+        session,
+        where: (t) =>
+            t.kind.equals(EmbeddingKind.looking_for) &
+            t.targetId.inSet(postIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'match alerts',
+      await MatchAlert.db.deleteWhere(
+        session,
+        where: (t) => t.postId.inSet(postIds),
+        transaction: tx,
+      ),
+    );
+    // An "Already on LCM?" record belongs to the student who pressed post, so it stays; it only forgets the post.
+    await AnswerCheck.db.updateWhere(
+      session,
+      columnValues: (t) => [t.postId(null)],
+      where: (t) => t.postId.inSet(postIds),
+      transaction: tx,
+      noReturn: true,
+    );
+    counts.add(
       'requests',
       await LookingForPost.db.deleteWhere(
         session,
         where: (t) => t.id.inSet(postIds),
+        transaction: tx,
+      ),
+    );
+  }
+
+  /// The hefker meals [mealIds]: the chats about them (for both sides), the notices that name them, then the
+  /// meals themselves.
+  Future<void> _mealOffers(
+    Session session,
+    Transaction tx,
+    Set<int> mealIds,
+    _Counts counts,
+  ) async {
+    if (mealIds.isEmpty) return;
+    final conversations = await _ids<Conversation>(
+      await Conversation.db.find(
+        session,
+        where: (t) =>
+            t.contextKind.equals(ConversationContextKind.meal) &
+            t.contextId.inSet(mealIds),
+        transaction: tx,
+      ),
+    );
+    await _conversations(session, tx, conversations, counts);
+    counts.add(
+      'notifications',
+      await Notification.db.deleteWhere(
+        session,
+        where: (t) =>
+            t.subjectKind.equals(NotificationSubjectKind.meal) &
+            t.subjectId.inSet(mealIds),
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'meals',
+      await MealOffer.db.deleteWhere(
+        session,
+        where: (t) => t.id.inSet(mealIds),
         transaction: tx,
       ),
     );
@@ -628,6 +824,14 @@ class Purge {
     _Counts counts,
   ) async {
     if (conversationIds.isEmpty) return;
+    // A claimed meal points at the chat its status line went into; it forgets a chat that goes.
+    await MealOffer.db.updateWhere(
+      session,
+      columnValues: (t) => [t.conversationId(null)],
+      where: (t) => t.conversationId.inSet(conversationIds),
+      transaction: tx,
+      noReturn: true,
+    );
     // A bounty claim points at the message that made it. Claims are few, so they are read and matched here
     // instead of reading every message of these conversations.
     final claims = await BountyClaim.db.find(session, transaction: tx);

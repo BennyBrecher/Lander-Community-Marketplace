@@ -26,6 +26,11 @@ fields:
   saleOutcome: ListingSaleOutcome?, column=sale_outcome
   # When the seller last said so.
   saleMarkedAt: DateTime?, column=sale_marked_at
+  # How the seller met the buyer they named, when it was not a chat about this listing: the buyer's Looking For
+  # request the seller answered from LCM's match (ratings_service.dart, saleCandidates). The buyer's right to
+  # rate the seller rests on the chat through that request. A plain number, not a relation: a purged request
+  # takes its chat with it, and the rating then waits for a chat as usual.
+  saleViaPostId: int?, column=sale_via_post_id
 indexes:
   listing_browse_idx:
     fields: collegeId, status, categoryId, createdAt

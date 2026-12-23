@@ -5,7 +5,22 @@ fields:
   kind: NotificationKind
   subjectKind: NotificationSubjectKind
   subjectId: int
+  # The listing's title, the service's name or the Looking For post's title; for an auction, its listing's
+  # title; for a conversation, the title the Chats list shows; for a meal, its name and day ("Lunch, Tue 29
+  # Sep"). Null once the subject is gone.
+  subjectTitle: String?
   actorId: int?
   actorUsername: String?
   createdAt: DateTime
   readAt: DateTime?
+  # For request_match: the recipient's own Looking For post the subject may answer, and its title (null once the
+  # post is gone). Null for every other kind.
+  requestId: int?
+  requestTitle: String?
+  # For meal_claimed, meal_released and meal_offered: the meal, as the recipient may see it now (null once it is
+  # gone). Null for every other kind.
+  meal: MealOfferView?
+  # For rating_ask about a listing (a sale or an auction won): the chat about it where the recipient and the
+  # seller both wrote, which the app opens with the rating sheet up; null when there is none. Null for every other
+  # kind.
+  conversationId: int?

@@ -3,8 +3,8 @@
 //
 // Why: pushing a tab's address (Home, the Bounty Board, ...) on top of another page put a second copy of the tabs on
 // the page stack. Flutter's navigator then holds two pages with one key; on the iPhone simulator the app stopped
-// answering (Back, the tab bar and swipes did nothing until it was killed), found 2026-12-21 after a tap on a
-// notice that opened Home. test/features/notifications/notice_to_tab_test.dart holds it.
+// answering (Back, the tab bar and swipes did nothing until it was killed), found 2026-12-21 after a tap on a meal
+// notice that opens Home. test/features/notifications/notice_to_tab_test.dart holds it.
 import 'package:go_router/go_router.dart';
 
 import 'route_paths.dart';

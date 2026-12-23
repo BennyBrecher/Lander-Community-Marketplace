@@ -1,0 +1,14 @@
+# What the Looking For form sends to createRequest and updateMyRequest, checked by the practice copy's rules
+# (app/lib/features/bounties/data/bounty_draft.dart): a title of at most 60 characters, a category, details of at
+# most 240 characters, no phone numbers, and the most the student would pay.
+class: RequestDraft
+fields:
+  # What they are looking for, in a few words.
+  title: String
+  # Any open category, of any board (item, service or request-only). Null means none was picked yet.
+  categoryId: int?
+  # Size, edition, when they need it.
+  details: String
+  # The most they would pay, in cents, in whole dollars (0 to 999900). 0 means "hoping for free". Null means the
+  # box is empty.
+  budgetCents: int?

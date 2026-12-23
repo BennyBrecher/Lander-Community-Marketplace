@@ -1,11 +1,20 @@
 // The items half of the Looking For suggestions (SRS 2.2: "before allowing them to confirm their LFL draft ... show
-// them the top 5 items/services already in our database that they may have missed"). The Bounty Board asks with the
-// words of the request; this file answers with the listings that may already be what the student wants.
+// them the top 5 items/services already in our database that they may have missed"). The Bounty Board asks how well
+// each listing's title answers the request; this file answers with the listings that may already be what the student
+// wants.
 //
-// It answers in PLAIN VALUES (an id, a title, one line of detail, the page address, a score), never a Listing, and it
-// never imports the Bounty Board: the router hands the board this function (AGENTS.md rule 7; the same way Home is
-// handed the services' search). A Dart "record" like `({String id, ...})` is a small bundle of named values; two
-// records with the same names and types are the same type, so the board can read this one without importing it.
+// It answers in PLAIN VALUES (an id, a title, one line of detail, the page address, a score, who is selling it), never
+// a Listing, and it never imports the Bounty Board: the router hands the board this function (AGENTS.md rule 7; the
+// same way Home is handed the services' search). A Dart "record" like `({String id, ...})` is a small bundle of named
+// values; two records with the same names and types are the same type, so the board can read this one without
+// importing it.
+//
+// THE RULE IS THE BOARD'S. This file is handed a function, `score`, that says how well a title answers the request
+// (0: it does not), and keeps every listing it does not say 0 about. It never sees the request's words. The rule
+// behind the function is strict (features/bounties/data/match_words.dart): the listing's TITLE must hold most of the
+// request title's meaningful words, so a bike is not suggested for "bike lock". The earlier rule here suggested
+// anything that shared ONE word with the request, wherever it was found (the course, the category, the description),
+// which is the defect the strict rule replaced.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/router/route_paths.dart';
@@ -15,45 +24,35 @@ import 'listing.dart';
 import 'listing_words.dart';
 import 'listings_providers.dart';
 
-/// How much a word counts where it is found: in the title most, then the course, the category, the description.
-/// (The seller's name is left out: a request for "Moshe's lamp" is not a thing to suggest.)
-const List<int> _weights = <int>[16, 8, 4, 2];
+/// One suggested listing, in plain values: the board's own record type, spelled out here because this file may not
+/// import the board.
+typedef SuggestedListing = ({
+  String id,
+  String title,
+  String detail,
+  String route,
+  int score,
+  String ownerId,
+  String ownerName,
+});
 
-/// [text] in small letters with every mark turned into a space and a space in front, so a request word is found
-/// only where a word STARTS: "ram" finds "ram's horn" but not "Gemara", and "textbook" finds "textbooks".
-String _wordsOf(String text) => ' ${text.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ')}';
-
-/// [from], scored against the request [words]: a listing matches when at least one word is found in it, at the start
-/// of one of its words. Each word found counts 100 (so a listing holding more of the words always comes first) plus
-/// the weight of the best part it was found in. Best first, at most [limit]. [catalog] names each listing's top-level
-/// category.
-List<({String id, String title, String detail, String route, int score})> suggestListings(
+/// Those of [from] whose title [score] says may answer the request (above 0): the highest score first, then the
+/// title in character order, then the id; at most [limit]. A listing by [notBy] (the student asking) is left out:
+/// nobody is shown their own listing as the answer. [catalog] names each listing's top-level category.
+List<SuggestedListing> suggestListings(
   List<Listing> from,
-  List<String> words, {
+  int Function(String title) score, {
   required CategoryCatalog catalog,
+  String? notBy,
   int limit = 5,
 }) {
-  if (words.isEmpty) return const <({String id, String title, String detail, String route, int score})>[];
-  final List<({String id, String title, String detail, String route, int score})> found =
-      <({String id, String title, String detail, String route, int score})>[];
+  final List<SuggestedListing> found = <SuggestedListing>[];
   for (final Listing l in from) {
+    if (l.seller.id == notBy) continue;
+    // The whole title, course code and all: it is what the seller wrote.
+    final int matched = score(l.title);
+    if (matched <= 0) continue;
     final String category = catalog.shownNameOf(l.categorySlug);
-    final List<String> parts = <String>[
-      _wordsOf(l.title),
-      _wordsOf(l.course ?? ''),
-      _wordsOf(category),
-      _wordsOf(l.description),
-    ];
-    int score = 0;
-    for (final String word in words) {
-      for (int i = 0; i < parts.length; i++) {
-        if (parts[i].contains(' $word')) {
-          score += 100 + _weights[i];
-          break;
-        }
-      }
-    }
-    if (score == 0) continue;
     final String price = switch (l.format) {
       SaleFormat.free => 'Free',
       SaleFormat.auction => 'Auction · current bid \$${l.currentPrice}',
@@ -64,20 +63,25 @@ List<({String id, String title, String detail, String route, int score})> sugges
       title: displayTitle(l),
       detail: '$category · $price',
       route: RoutePaths.listing(l.id),
-      score: score,
+      score: matched,
+      ownerId: l.seller.id,
+      ownerName: l.seller.name,
     ));
   }
-  found.sort((a, b) {
+  found.sort((SuggestedListing a, SuggestedListing b) {
     final int byScore = b.score.compareTo(a.score);
-    return byScore != 0 ? byScore : a.title.compareTo(b.title);
+    if (byScore != 0) return byScore;
+    final int byTitle = a.title.compareTo(b.title);
+    return byTitle != 0 ? byTitle : a.id.compareTo(b.id);
   });
-  return List<({String id, String title, String detail, String route, int score})>.unmodifiable(found.take(limit));
+  return List<SuggestedListing>.unmodifiable(found.take(limit));
 }
 
-/// The listings that may answer a Looking For request with [words]: only ones the student can browse (available,
-/// their own college).
-List<({String id, String title, String detail, String route, int score})> listingSuggestions(
-  WidgetRef ref,
-  List<String> words,
-) =>
-    suggestListings(ref.read(browsableListingsProvider), words, catalog: ref.read(categoryCatalogProvider));
+/// The listings that may answer a Looking For request, by [score]: only ones the student can browse (available, their
+/// own college), and never one of their own.
+List<SuggestedListing> listingSuggestions(WidgetRef ref, int Function(String title) score) => suggestListings(
+      ref.read(browsableListingsProvider),
+      score,
+      catalog: ref.read(categoryCatalogProvider),
+      notBy: ref.read(currentStudentProvider).id,
+    );

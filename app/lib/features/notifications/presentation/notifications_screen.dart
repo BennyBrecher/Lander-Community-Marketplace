@@ -13,12 +13,23 @@
 // Each row is one target for the mouse (it tints under it, and Tab and Enter reach it); and what is new is marked
 // three ways: its icon on the blue tile, its first line in bold with the word "New" before its age, and a blue dot
 // at the row's end.
+//
+// In the server build the list is LCM's server's (features/notifications/data/server_notifications.dart): it is asked
+// for again each time this page opens, it says "Loading your notifications…" until the first answer, and "did not
+// load" with "Try again" when that answer did not come (a refresh that fails later keeps the list as it is). Older
+// notifications come as the student scrolls to the end. Opening one, and "Mark all as read", show at once; when the
+// server refuses, the change is put back and a toast says so. A notification about something not on LCM yet (an
+// auction) opens nothing.
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:go_router/go_router.dart';
 
+import '../../../core/backend/backend.dart';
 import '../../../core/demo/demo_clock.dart';
-import '../../../core/router/open_route.dart';
+import '../../../core/demo/outcome.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/util/words.dart';
 import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
@@ -26,28 +37,102 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/pushed_page.dart';
 import '../../../core/widgets/student_desk.dart';
+import '../../../core/widgets/toast.dart';
 import '../../auth/data/account.dart';
 import '../../auth/data/session.dart';
 import '../data/app_notification.dart';
 import '../data/notifications_repository.dart';
 import '../data/rating_notifications.dart';
+import '../data/server_notifications.dart';
+import '../../../core/router/open_route.dart';
 
-class NotificationsScreen extends ConsumerWidget {
-  const NotificationsScreen({super.key});
+class NotificationsScreen extends ConsumerStatefulWidget {
+  const NotificationsScreen({this.askAgainWhen, super.key});
+
+  /// Something whose change can re-word a notice on the list, handed in by the router because this feature may not
+  /// name it (AGENTS.md rule 7): the meals as they stand. A notice about a meal says where the meal stands NOW
+  /// ("· another student claimed it"); in the server build those words come with the list, so while the list is open
+  /// a change asks for it again.
+  final ProviderListenable<Object?>? askAgainWhen;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // The server build asks for the newest page each time the list opens.
+    if (usesServer) unawaited(Future<void>.microtask(() => ref.read(serverNotificationsProvider.notifier).refresh()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ProviderListenable<Object?>? askAgainWhen = widget.askAgainWhen;
+    if (usesServer && askAgainWhen != null) {
+      ref.listen<Object?>(
+        askAgainWhen,
+        (_, _) => unawaited(ref.read(serverNotificationsProvider.notifier).refresh()),
+      );
+    }
     final List<AppNotification> notes = ref.watch(myNotificationsProvider);
-    final bool anyNew = notes.any((AppNotification n) => !n.read);
+    // In the server build the count also covers unread notifications on pages not fetched yet.
+    final bool anyNew = notes.any((AppNotification n) => !n.read) || ref.watch(unreadNotificationCountProvider) > 0;
     final DateTime now = ref.watch(demoClockProvider)();
     final bool desk = StudentDesk.of(context);
+    final ServerNotificationsState? server = usesServer ? ref.watch(serverNotificationsProvider) : null;
 
     void readAll() {
       final Account? me = ref.read(currentAccountProvider);
       if (me == null) return;
       playHaptic(ref, Haptic.selection);
-      ref.read(notificationsStoreProvider.notifier).markAllRead(me.id);
+      if (!usesServer) {
+        ref.read(notificationsStoreProvider.notifier).markAllRead(me.id);
+        return;
+      }
+      unawaited(() async {
+        final Outcome outcome = await ref.read(serverNotificationsProvider.notifier).markAllRead();
+        if (outcome is! Succeeded && context.mounted) _sayNotMarked(context, outcome);
+      }());
     }
+
+    // The server build's two states before there is a list: waiting for the first answer, and that answer not come.
+    final Widget? notYet = switch (server) {
+      ServerNotificationsState(loaded: false, :final Failed failure) => EmptyState(
+          key: const Key('notifications-failed'),
+          icon: AppIcons.notifications,
+          title: 'Notifications did not load',
+          message: failure.plainSentence,
+          actionLabel: 'Try again',
+          onAction: () => unawaited(ref.read(serverNotificationsProvider.notifier).refresh()),
+        ),
+      ServerNotificationsState(loaded: false) => Padding(
+          padding: const EdgeInsets.all(AppSpace.s24),
+          child: Text(
+            'Loading your notifications…',
+            key: const Key('notifications-loading'),
+            textAlign: TextAlign.center,
+            style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
+          ),
+        ),
+      _ => null,
+    };
+
+    // The end of the list in the server build while older pages are left: it asks for the next one when the student
+    // scrolls to it, and offers "Show more" when that did not come.
+    final List<Widget> more = <Widget>[
+      if (server != null && server.nextCursor != null)
+        SliverList.builder(
+          itemCount: 1,
+          itemBuilder: (BuildContext context, int _) => _MoreRow(
+            cursor: server.nextCursor!,
+            loading: server.loadingMore,
+            failed: server.moreFailed,
+            onMore: () => unawaited(ref.read(serverNotificationsProvider.notifier).loadMore()),
+          ),
+        ),
+    ];
 
     const EmptyState nothing = EmptyState(
       key: Key('notifications-empty'),
@@ -63,7 +148,9 @@ class NotificationsScreen extends ConsumerWidget {
         title: 'Notifications',
         deskWidth: _deskWidth,
         slivers: <Widget>[
-          if (notes.isEmpty)
+          if (notYet != null)
+            SliverFillRemaining(hasScrollBody: false, child: Center(child: notYet))
+          else if (notes.isEmpty)
             const SliverFillRemaining(hasScrollBody: false, child: Center(child: nothing))
           else
             SliverToBoxAdapter(
@@ -91,6 +178,7 @@ class NotificationsScreen extends ConsumerWidget {
                 ),
               ),
             ),
+          if (notYet == null && notes.isNotEmpty) ...more,
         ],
       );
     }
@@ -98,7 +186,14 @@ class NotificationsScreen extends ConsumerWidget {
     return PushedPage(
       title: 'Notifications',
       slivers: <Widget>[
-        if (notes.isEmpty)
+        if (notYet != null)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: AppSpace.s56),
+              child: notYet,
+            ),
+          )
+        else if (notes.isEmpty)
           const SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.only(top: AppSpace.s56),
@@ -176,6 +271,7 @@ class NotificationsScreen extends ConsumerWidget {
               ),
             ],
           ),
+        if (notYet == null && notes.isNotEmpty) ...more,
       ],
     );
   }
@@ -184,12 +280,112 @@ class NotificationsScreen extends ConsumerWidget {
   static const double _deskWidth = AppDesk.readingWidth + 2 * AppSpace.gutter;
 }
 
-/// Opens what [note] is about and marks it read.
+/// Opens what [note] is about and marks it read (on the server, in the server build: shown at once, and put back with
+/// a toast if the server refuses). A notification about something not on LCM yet opens nothing.
 void openNotification(BuildContext context, WidgetRef ref, AppNotification note) {
   playHaptic(ref, Haptic.selection);
-  ref.read(notificationsStoreProvider.notifier).markRead(note.id);
+  if (usesServer) {
+    final ServerNotifications server = ref.read(serverNotificationsProvider.notifier);
+    unawaited(() async {
+      final Outcome outcome = await server.markRead(note.id);
+      if (outcome is! Succeeded && context.mounted) _sayNotMarked(context, outcome);
+    }());
+  } else {
+    ref.read(notificationsStoreProvider.notifier).markRead(note.id);
+  }
   // A tab's own address is gone to, never pushed (core/router/open_route.dart).
   if (note.route.isNotEmpty) openRoute(GoRouter.of(context), note.route);
+}
+
+/// The toast when the server refused to mark a notification (or all of them) read.
+void _sayNotMarked(BuildContext context, Outcome outcome) => showLcmToast(
+      context,
+      message: notMarkedWords(outcome),
+      bottomGap: toastGapWithoutTabBar,
+    );
+
+/// What that toast says.
+String notMarkedWords(Outcome outcome) => switch (outcome) {
+      Failed(:final String plainSentence) => 'Not marked as read. $plainSentence',
+      _ => 'Not marked as read. Try again in a moment.',
+    };
+
+/// The end of the server build's list while older notifications are left: asks for them as soon as it is built (the
+/// student scrolled to it), says "Loading…" meanwhile, and offers "Show more" when they did not come.
+class _MoreRow extends StatefulWidget {
+  const _MoreRow({required this.cursor, required this.loading, required this.failed, required this.onMore});
+
+  /// Where the next page starts: a new one (the last page came and there is another) asks again.
+  final String cursor;
+  final bool loading;
+  final bool failed;
+  final VoidCallback onMore;
+
+  @override
+  State<_MoreRow> createState() => _MoreRowState();
+}
+
+class _MoreRowState extends State<_MoreRow> {
+  @override
+  void initState() {
+    super.initState();
+    _ask();
+  }
+
+  @override
+  void didUpdateWidget(_MoreRow old) {
+    super.didUpdateWidget(old);
+    if (old.cursor != widget.cursor) _ask();
+  }
+
+  void _ask() {
+    if (widget.loading || widget.failed) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onMore();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool offer = widget.failed && !widget.loading;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter, vertical: AppSpace.s8),
+      child: Center(
+        child: offer
+            ? Semantics(
+                button: true,
+                label: 'Show more',
+                excludeSemantics: true,
+                child: GestureDetector(
+                  key: const Key('notifications-more'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: widget.onMore,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget),
+                    child: Center(
+                      widthFactor: 1,
+                      child: Text(
+                        'Show more',
+                        style: AppType.subheadStrong.copyWith(color: AppColors.brandBlueBright),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            : ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: AppMetrics.minTapTarget),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    'Loading…',
+                    key: const Key('notifications-loading-more'),
+                    style: AppType.footnote.copyWith(color: AppColors.inkSecondary),
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
 }
 
 /// How long ago [at] was, in words: "just now", "5 minutes ago", "2 hours ago", "3 days ago".

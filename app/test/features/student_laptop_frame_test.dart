@@ -12,6 +12,7 @@
 //
 // The words are drawn in Roboto, the browser build's font (support/real_font.dart), so "cut" is what a reader sees.
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -810,6 +811,68 @@ void main() {
     expect(find.byKey(const Key('results-count')), findsOneWidget);
     expect(typedIn(tester, 'home-search-field'), 'lamp');
     expect(tester.takeException(), isNull);
+  });
+
+  testOnDesktop('a recent search and "Clear" answer a mouse button held as long as a person holds it', (
+    WidgetTester tester,
+  ) async {
+    // The list is there only while the box has the keyboard. A press that took the keyboard closed the list before
+    // the button came up, and nothing happened.
+    Future<void> click(Finder target) async {
+      final TestGesture mouse = await tester.startGesture(tester.getCenter(target), kind: PointerDeviceKind.mouse);
+      await tester.pump(const Duration(milliseconds: 90));
+      await tester.pump(const Duration(milliseconds: 90));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      await mouse.removePointer();
+    }
+
+    await openStudent(tester, 1280);
+    containerOf(tester).read(recentSearchesProvider.notifier).record('lamp');
+    await tester.tap(find.byKey(const Key('home-search-field')));
+    await tester.pumpAndSettle();
+    await click(find.byKey(const Key('recent-lamp')));
+    expect(typedIn(tester, 'home-search-field'), 'lamp');
+    expect(find.byKey(const Key('results-count')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('home-search-back')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('home-search-field')));
+    await tester.pumpAndSettle();
+    await click(find.descendant(of: find.byKey(const Key('home-recent')), matching: find.text('Clear')));
+    expect(containerOf(tester).read(recentSearchesProvider), isEmpty);
+    expect(find.byKey(const Key('home-recent')), findsNothing);
+  });
+
+  testOnDesktop('the recent searches open without moving the search box in what a screen reader reads', (
+    WidgetTester tester,
+  ) async {
+    // In a browser, a box whose place in that tree changes loses the keyboard: after one search, clicking the box
+    // opened this list, the page was regrouped to fit it, and every letter typed was lost.
+    final SemanticsHandle reader = tester.ensureSemantics();
+    await openStudent(tester, 1280);
+    containerOf(tester).read(recentSearchesProvider.notifier).record('lamp');
+    await tester.pumpAndSettle();
+    final Finder box = find.byKey(const Key('home-search-field'));
+    List<int> place() {
+      final List<int> ids = <int>[];
+      SemanticsNode? node = tester.getSemantics(find.descendant(of: box, matching: find.byType(EditableText)));
+      while (node != null) {
+        ids.add(node.id);
+        node = node.parent;
+      }
+      return ids;
+    }
+
+    final List<int> before = place();
+    await tester.tap(box);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home-recent')), findsOneWidget);
+    expect(find.bySemanticsLabel('Clear recent searches'), findsOneWidget, reason: 'the list is read too');
+    expect(place(), before, reason: 'the list opened');
+    await typeIn(tester, 'home-search-field', 'l');
+    expect(find.byKey(const Key('home-recent')), findsNothing);
+    expect(place(), before, reason: 'the list closed at the first letter');
+    reader.dispose();
   });
 
   testOnDesktop('a category chip on Home narrows it to that category, and again takes it off', (

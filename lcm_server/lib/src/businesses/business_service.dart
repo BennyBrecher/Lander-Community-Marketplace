@@ -397,8 +397,9 @@ class BusinessService {
     return {for (final row in rows) row[0] as int: row[1] as int};
   }
 
-  /// The newest message of every chat about [serviceIds], most recent first. A chat with no message yet is left
-  /// out: there is nothing in it to answer.
+  /// The newest message a student wrote in every chat about [serviceIds], most recent first. A chat with no
+  /// message yet is left out: there is nothing in it to answer. A status line LCM wrote is not anyone's message,
+  /// so it never decides who wrote last.
   Future<List<_LatestMessage>> _latestMessages(
     Session session,
     List<int> serviceIds,
@@ -409,6 +410,7 @@ class BusinessService {
       '    c.context_id AS service_id, m.sender_id, m.created_at '
       '  FROM conversation c JOIN message m ON m.conversation_id = c.id '
       "  WHERE c.context_kind = 'service' AND c.context_id = ANY(@ids) "
+      "  AND m.kind = 'text' "
       '  ORDER BY m.conversation_id, m.id DESC'
       ') AS latest ORDER BY created_at DESC, conversation_id DESC',
       parameters: QueryParameters.named({'ids': serviceIds}),

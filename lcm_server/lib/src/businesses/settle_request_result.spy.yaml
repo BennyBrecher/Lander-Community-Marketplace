@@ -1,0 +1,8 @@
+# The answer of settleMyRequest: the settled post, whether a rating was written, and when none was because staff
+# removed the requester's earlier rating of that student, the sentence that says so.
+class: SettleRequestResult
+fields:
+  outcome: Outcome
+  request: RequestDetail?
+  ratingWritten: bool?
+  ratingNote: String?

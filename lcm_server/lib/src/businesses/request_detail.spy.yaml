@@ -1,0 +1,14 @@
+# One Looking For post for its own page (getRequest) and the answer of the requester's writes.
+class: RequestDetail
+fields:
+  request: RequestCard
+  # True when the caller posted it.
+  isMine: bool
+  # True when the caller claimed it.
+  claimedByMe: bool
+  # Every claim, first claim first: for the requester only; null for everyone else.
+  claims: List<RequestClaimView>?
+  # Once settled: the student it was settled with, shown to the requester and to that student only.
+  settledWithId: int?
+  settledWithUsername: String?
+  settledAt: DateTime?

@@ -1,0 +1,6 @@
+# The answer of findRequestsFor: at most five open Looking For posts of other students that the caller's listing
+# or service may answer, best first. Empty when nothing is close enough, and while the thing is not available.
+class: RequestMatchesResult
+fields:
+  outcome: Outcome
+  items: List<RequestMatch>

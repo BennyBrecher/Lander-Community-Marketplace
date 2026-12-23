@@ -1,0 +1,19 @@
+# A Looking For post as the Bounty Board and the Account page list it.
+class: RequestCard
+fields:
+  id: int
+  title: String
+  details: String
+  # The most the requester would pay, in cents; 0 means "hoping for free" (stored as no budget).
+  budgetCents: int
+  categoryId: int
+  # The board of the post's category; the Bounty Board's Items and Services chips filter on it.
+  categoryKind: CategoryKind
+  requesterId: int
+  requesterUsername: String
+  # Always open on the Bounty Board. A post past its expiry reads expired even before the sweep marks it.
+  status: LookingForStatus
+  # How many students claimed it.
+  claimCount: int
+  createdAt: DateTime
+  expiresAt: DateTime

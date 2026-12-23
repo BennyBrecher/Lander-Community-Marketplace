@@ -29,6 +29,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:lcm/core/backend/server_bookmarks.dart';
 import 'package:lcm/core/demo/outcome.dart';
+import 'package:lcm/core/widgets/dashboard/dashboard_parts.dart';
 import 'package:lcm/core/widgets/grouped_panel.dart';
 import 'package:lcm/features/admin/presentation/dashboard_desktop.dart';
 import 'package:lcm/core/demo/demo_network.dart';
@@ -240,6 +241,7 @@ void main() {
         'nothing into Details', (WidgetTester tester) async {
       final SemanticsHandle reader = tester.ensureSemantics();
       await openStudentAt(tester, RoutePaths.newBounty);
+      // The three-way question is the form's first (P6, 2026-12-20), before the title.
       await tabTo(tester, 'bounty-kind-item');
       await press(tester, LogicalKeyboardKey.space);
       expect(heardSelected(tester, 'bounty-kind-item'), isTrue);
@@ -248,7 +250,8 @@ void main() {
       await press(tester, LogicalKeyboardKey.enter);
       expect(heardSelected(tester, 'bounty-kind-service'), isTrue);
       expect(heardSelected(tester, 'bounty-kind-item'), isFalse);
-      await tabTo(tester, 'bounty-details', most: 1);
+      // Past the Meal choice and the title, which now comes after the question (2026-12-20).
+      await tabTo(tester, 'bounty-details', most: 3);
       expect(find.descendant(of: keyed('bounty-details'), matching: find.byType(EditableText)), findsOneWidget);
       expect(
         tester.widget<EditableText>(find.descendant(of: keyed('bounty-details'), matching: find.byType(EditableText)))
@@ -461,7 +464,8 @@ void main() {
       final List<String> notes = <String>[
         for (final Element e in find.byWidgetPredicate((Widget w) {
           final Key? k = w.key;
-          return k is ValueKey<String> && RegExp(r'^bounty-note-(?!who-|status-)').hasMatch(k.value);
+          // A meal note's action word at its foot is part of its note (2026-12-20), not a stop of its own.
+          return k is ValueKey<String> && RegExp(r'^bounty-note-(?!who-|status-|action-)').hasMatch(k.value);
         }).evaluate())
           (e.widget.key! as ValueKey<String>).value,
       ];
@@ -751,9 +755,45 @@ void main() {
   });
 
   group('M the developer dashboard\'s Health page at 1280 x 800', () {
-    testOnDesktop('the newest table change has its date', (WidgetTester tester) async {
+    testOnDesktop('Matching: the explanation first, the table one line to a row with room between its headings, what '
+        'it counts, the button\'s words, and a result that moves nothing; the newest table change has its date', (
+      WidgetTester tester,
+    ) async {
       await openDeveloperDesktop(tester, size: laptop);
+      demoApi(tester).matchingFillTakes = Duration.zero;
       await go(tester, DeskSection.health);
+      final Rect note = tester.getRect(keyed('dash-matching-note'));
+      expect(note.top, lessThan(tester.getRect(keyed('dash-matching-head')).top), reason: 'the words come first');
+      expect(note.bottom, lessThanOrEqualTo(laptop.height), reason: 'in an 800-point window');
+      for (final String row in <String>['head', 'listings', 'services', 'requests']) {
+        for (final Element e
+            in find.descendant(of: keyed('dash-matching-$row'), matching: find.byType(RichText)).evaluate()) {
+          final RenderParagraph p = e.renderObject! as RenderParagraph;
+          // One line: less than two lines' height.
+          expect(p.size.height, lessThan(2 * p.text.style!.fontSize!), reason: '"${p.text.toPlainText()}" on one line');
+        }
+      }
+      // The headings end at their cells' right edges: the room between "Up to date" and "Out of date" is the second
+      // cell's width less the second heading's own (it was 4 points).
+      final List<Element> heads =
+          find.descendant(of: keyed('dash-matching-head'), matching: find.byType(RichText)).evaluate().toList();
+      final RenderParagraph outOfDate = heads[2].renderObject! as RenderParagraph;
+      final double between = tester.getRect(find.byWidget(heads[2].widget)).right -
+          outOfDate.getMaxIntrinsicWidth(double.infinity) -
+          tester.getRect(find.byWidget(heads[1].widget)).right;
+      expect(between, greaterThanOrEqualTo(AppSpace.s12), reason: 'Up to date, Out of date');
+      expect(tester.widget<DashQuiet>(keyed('dash-matching-counted')).text,
+          'Counted: listings and services that are available, and Looking For posts that are open.');
+      final Finder fill = find.descendant(of: keyed('dash-matching-fill'), matching: find.byType(DeskButton));
+      expect(tester.widget<DeskButton>(fill).label, 'Embed what is missing or out of date');
+      await tester.ensureVisible(fill);
+      await tester.pumpAndSettle();
+      final Rect before = tester.getRect(fill);
+      await tester.tap(fill);
+      await tester.pumpAndSettle();
+      expect(keyed('dash-matching-result'), findsOneWidget);
+      expect(tester.getRect(fill), before, reason: 'the button stays under the pointer');
+      expect(tester.getRect(keyed('dash-matching-result')).top, greaterThan(before.bottom));
       expect(find.text('20261130065632039 (30 Nov 2026, 6:56 AM UTC)'), findsOneWidget);
     });
   });

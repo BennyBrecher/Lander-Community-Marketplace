@@ -20,8 +20,11 @@ import 'package:lcm/features/listings/data/listing_sales.dart';
 import 'package:lcm/features/listings/data/listings_providers.dart';
 import 'package:lcm/features/listings/data/server_listings.dart';
 import 'package:lcm/features/messages/data/server_chat.dart';
+import 'package:lcm/features/listings/meals/data/meals_providers.dart';
+import 'package:lcm/features/notifications/data/server_notifications.dart';
 
 import '../test/support/pump_app.dart';
+import 'connected_fakes.dart';
 import 'fakes.dart';
 
 /// The seller side of a sale on the "server": no candidates, and a save writes into [listings]' taken-down rows,
@@ -101,6 +104,8 @@ List<Override> _fakes(FakeListings listings, _FakeSales sales) => <Override>[
       listingsApiProvider.overrideWithValue(listings),
       listingSalesApiProvider.overrideWithValue(sales),
       chatApiProvider.overrideWithValue(FakeChat()),
+      mealsApiProvider.overrideWithValue(NoMeals()),
+      notificationsApiProvider.overrideWithValue(NoNotifications()),
       // The Account page asks whether Sara may open a dashboard; the demo build's stand-in says no, as the server would.
       adminApiProvider.overrideWithValue(
         DemoAdminApi(

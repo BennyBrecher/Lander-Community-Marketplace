@@ -8,6 +8,9 @@ fields:
   senderId: int, relation(parent=student, onDelete=NoAction), column=sender_id
   # Up to 2,000 characters.
   body: String
+  # An ordinary message unless LCM wrote it itself (messaging/message_kind.spy.yaml). For a status line, senderId
+  # is the student whose action it reports, not an author: it counts as unread for the other one only.
+  kind: MessageKind, default=text
   createdAt: DateTime, default=now, column=created_at
 indexes:
   message_conversation_id_idx:

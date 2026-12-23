@@ -1,0 +1,26 @@
+# One dish of a college's cafeteria menu, for one meal (lunch or dinner): its name, the weekdays it is served on,
+# whether it is offered (a developer switches it off instead of deleting it) and its place in the list. The same
+# name may exist once for lunch and once for dinner. The first rows are the dining sheets' dishes
+# (meals/dish_seed.dart, from docs/design/meal-options-canon.csv); the developer dashboard's Meal menu edits them
+# (meals/meal_menu_service.dart). A meal, an ask or a trade keeps the dish's NAME as it was, so renaming a dish
+# never rewrites an old meal.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: MealDish
+table: meal_dish
+serverOnly: true
+fields:
+  collegeId: int, relation(parent=college, onDelete=NoAction), column=college_id
+  mealType: MealType, column=meal_type
+  name: String
+  # The weekdays it is served on, Monday 1 to Sunday 7 (as DateTime.weekday counts them), in that order.
+  weekdays: List<int>
+  # False once a developer switched it off: it leaves today's menu, and old meals keep its name.
+  active: bool, default=true
+  sortOrder: int, column=sort_order
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  meal_dish_menu_idx:
+    fields: collegeId, mealType, sortOrder
+  meal_dish_name_idx:
+    fields: collegeId, mealType, name
+    unique: true

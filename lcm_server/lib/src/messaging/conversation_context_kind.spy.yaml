@@ -1,7 +1,9 @@
-# What a chat is about: the listing, service or Looking For post it began from.
+# What a chat is about: the listing, service or Looking For post it began from, or the hefker meal one of the
+# two gave the other. Nobody starts a meal chat by writing: LCM opens it with the claim's status line.
 enum: ConversationContextKind
 serialized: byName
 values:
   - listing
   - service
   - looking_for
+  - meal

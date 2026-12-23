@@ -1,0 +1,8 @@
+# The answer of claimRequest: the chat the claim went into (new, or the claimer's earlier chat about the post) and
+# the message it sent.
+class: ClaimRequestResult
+fields:
+  outcome: Outcome
+  postId: int?
+  conversationId: int?
+  message: MessageView?

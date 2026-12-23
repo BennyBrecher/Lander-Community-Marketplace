@@ -85,9 +85,9 @@ Account accountFromView(api.AccountView view, SignedIn who) {
     // Empty until the wizard's Major screen is answered.
     major: view.major ?? '',
     name: name.isEmpty ? null : name,
-    // Every server account uses the student app for now. The staff and developer dashboards are not connected to
-    // the server yet, and the app's admin roles open ONLY the dashboard, so giving a staff member that role here
-    // would leave them with no working page. Their role is still what Serverpod says it is, on the server.
-    role: AccountRole.student,
+    // College staff (who join only by a developer's invitation, 2026-12-20) use the staff dashboard INSTEAD of the
+    // student app, as the practice copy's staff persona does. A developer is a student here, with the dashboard row
+    // on Account (2026-12-17): the server answers what they may open (admin.getAccess).
+    role: view.role == api.StudentRole.college_staff ? AccountRole.collegeStaff : AccountRole.student,
   );
 }

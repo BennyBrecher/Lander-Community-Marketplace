@@ -1,9 +1,10 @@
 // The starting point of LCM's server: builds the Serverpod server with Keycloak sign-in, starts it, then puts
-// the database extras in place (bin/main.dart calls run).
+// the database extras in place and starts the meaning vectors' filler (bin/main.dart calls run).
 import 'dart:io';
 
 import 'src/admin/activity_service.dart';
 import 'src/generated/serverpod.dart';
+import 'src/matching/embedding_store.dart';
 import 'src/shared/auth/keycloak_auth.dart';
 import 'src/shared/auth/keycloak_token_verifier.dart';
 import 'src/shared/lcm_env.dart';
@@ -35,6 +36,9 @@ Future<void> run(List<String> args) async {
 
   await pod.start();
   await _keepQueryTextOutOfLogs(pod);
+  // The meaning vectors' filler: first run shortly after the start, then every ten minutes, in the background.
+  // It returns at once and never holds up the start or /readyz.
+  EmbeddingKeeper.startSweeps(pod);
 
   // The search table, the check constraints and the starting rows (see schema_extras.dart). A request that
   // needs them and arrives before this finishes waits for this same run.

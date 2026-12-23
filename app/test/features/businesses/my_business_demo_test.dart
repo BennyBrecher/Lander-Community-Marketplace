@@ -114,14 +114,21 @@ void main() {
       // His chats about the listings of the practice sales (features/auth/data/demo_sales.dart), and nothing else.
       expect(
         c.read(chatArchiveProvider).all.map((Conversation k) => k.id).toSet(),
-        <String>{demoBoughtChatId, demoRatedSaleChatId, ...demoShelfChatIds},
+        <String>{
+          demoBoughtChatId,
+          demoRatedSaleChatId,
+          ...demoShelfChatIds,
+          demoShelfRequestChatId,
+          demoRequestBuyChatId,
+        },
       );
       expect(c.read(chatsTabCountProvider), 0);
-      // His notifications: staff removed his rating of Late Night Deli Run, and why; and the ask to rate the seller
-      // who named him as a buyer. Both read already.
+      // His notifications: staff removed his rating of Late Night Deli Run, and why; and the asks to rate the two
+      // sellers who named him as a buyer (one met through his own Looking For request). All read already.
       expect(c.read(myNotificationsProvider).map((n) => n.title).toSet(), <String>{
         ratingRemovedTitle,
         saleAskTitle('Chaim Weinberg', demoBoughtListingTitle),
+        saleAskTitle('Eitan Roth', demoRequestBuyListingTitle),
       });
       expect(c.read(unreadNotificationCountProvider), 0);
     });
@@ -300,7 +307,7 @@ void main() {
 
     test('nobody signed in, an admin account and no connection each get one plain sentence', () async {
       expect(await _refusal(await _as(null)), demoSignedOut);
-      expect(await _refusal(await _as(demoStaffId)), demoAdminsRunNoServices);
+      expect(await _refusal(await _as(demoStaffId)), demoStaffRunNoServices);
       final ProviderContainer c = await _as(demoOwnerId);
       c.read(demoConnectionProvider.notifier).choose(DemoConnection.none);
       final MyBusinessProblem down = await _refusal(c);
@@ -430,7 +437,7 @@ void main() {
       expect(none.isEmpty, isTrue);
       Future<MyBusinessProblem> refused(ProviderContainer c) async =>
           ((await c.read(myBusinessApiProvider).history()) as MyBusinessHistoryNotLoaded).problem;
-      expect(await refused(await _as(demoStaffId)), demoAdminsRunNoServices);
+      expect(await refused(await _as(demoStaffId)), demoStaffRunNoServices);
       expect(await refused(await _as(null)), demoSignedOut);
       c.read(demoConnectionProvider.notifier).choose(DemoConnection.none);
       final MyBusinessProblem down = await refused(c);

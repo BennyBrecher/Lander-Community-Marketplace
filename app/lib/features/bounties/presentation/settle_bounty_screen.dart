@@ -21,14 +21,23 @@
 // both). The bar has Back (the phone's "Cancel"); the foot has the sentence and "Settle Bounty", as wide as its
 // words. The same questions, words, keys and rules.
 //
+// THE SERVER BUILD (features/bounties/data/server_bounties.dart): the request, with the students who claimed it, is
+// asked of the server when the page opens; until it answers the page says "Loading this request…", and when it did
+// not come it says so with "Try again". "Settle Bounty" asks the server and waits: the button says "Settling…" and
+// cannot be pressed twice. The page cannot know beforehand that staff removed the requester's earlier rating of a
+// student (the server keeps that), so it asks for stars as usual; when the server answers that no rating was added,
+// the toast says so in the server's words.
+//
 // LEAVING ASKS FIRST, as the three forms do (core/widgets/discard_changes.dart): once a student is chosen, a star is
 // picked or words are typed, every way out (Cancel, the back swipe, the browser's Back, a line of the laptop's rail)
 // asks "Discard changes?"; an untouched page, and one whose words were deleted again with nothing chosen, leaves at
 // once; a request that was settled never asks.
+import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/backend/backend.dart';
 import '../../../core/demo/outcome.dart';
 import '../../../core/glass/glass.dart';
 import '../../../core/glass/lcm_glass.dart';
@@ -55,6 +64,8 @@ import '../../auth/data/session.dart';
 import '../data/bounties_providers.dart';
 import '../data/bounty.dart';
 import '../data/bounty_writes.dart';
+import '../data/server_bounties.dart';
+import 'bounty_server_parts.dart';
 
 /// The most lines the text box grows to on the settle page before it scrolls inside.
 const int settleTextMostLines = 5;
@@ -90,6 +101,9 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
 
   /// True once it was settled: the page keeps its form while it slides away.
   bool _done = false;
+
+  /// The server build: true while "Settle Bounty" waits for the server's answer.
+  bool _sending = false;
 
   /// The line under the text box (what to leave empty, or what to fix, and the count), measured once it is drawn.
   final GlobalKey _underTheBox = GlobalKey();
@@ -133,8 +147,37 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
       });
       return;
     }
-    final Outcome outcome =
-        ref.read(bountyWritesProvider).settle(b.id, claimantId: _claimantId, stars: _stars, body: _text.text);
+    if (usesServer) {
+      unawaited(_settleOnServer(b));
+      return;
+    }
+    _answered(
+      b,
+      ref.read(bountyWritesProvider).settle(b.id, claimantId: _claimantId, stars: _stars, body: _text.text),
+      removed: removed,
+    );
+  }
+
+  /// The server build's settle: asked once, the button greyed out until the answer comes.
+  Future<void> _settleOnServer(Bounty b) async {
+    if (_sending) return;
+    setState(() => _sending = true);
+    final SettleAnswer answer;
+    try {
+      answer = await ref
+          .read(lookingForWritesProvider)
+          .settle(b.id, claimantId: _claimantId, stars: _stars, body: _text.text);
+    } finally {
+      // Whatever the answer (or none at all), the button works again.
+      if (mounted) setState(() => _sending = false);
+    }
+    if (!mounted) return;
+    _answered(b, answer.outcome, removed: !answer.ratingWritten, note: answer.ratingNote);
+  }
+
+  /// Says what settling answered. [removed]: no rating was added (staff removed the earlier one); [note] is the
+  /// server's sentence saying so, when it sent one.
+  void _answered(Bounty b, Outcome outcome, {required bool removed, String? note}) {
     switch (outcome) {
       case Succeeded():
         playHaptic(ref, Haptic.success);
@@ -144,7 +187,7 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
         showLcmToast(
           context,
           message: removed
-              ? 'Settled with ${helper.claimantName}. No rating was added.'
+              ? 'Settled with ${helper.claimantName}. ${note ?? 'No rating was added.'}'
               : 'Settled with ${helper.claimantName}. '
                   '${now == null ? '' : 'Their rating is now ${now.words}.'}',
           // In a laptop-width window no page has a tab bar: the toast sits low, as the dashboards' do.
@@ -218,6 +261,32 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
   Widget build(BuildContext context) {
     final Bounty? b = ref.watch(bountyByIdProvider(widget.bountyId));
     final String? me = ref.watch(currentAccountProvider)?.id;
+    // The server build, while the request is not held: on its way, or it did not come.
+    final BountyLookup? lookup = usesServer && b == null ? ref.watch(bountyOpeningProvider(widget.bountyId)) : null;
+    if (lookup != null && lookup.step != BountyLookupStep.gone) {
+      final Failed? failed = lookup.failure;
+      return PushedPage(
+        title: 'Settle Bounty',
+        deskWidth: _formWidth,
+        slivers: <Widget>[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter, vertical: AppSpace.s24),
+              child: lookup.step == BountyLookupStep.failed && failed != null
+                  ? BountyTrouble(
+                      key: const Key('settle-not-loaded'),
+                      retryKey: const Key('settle-retry'),
+                      title: 'This request did not load',
+                      failure: failed,
+                      onRetry: () => unawaited(ref.read(bountyOpeningProvider(widget.bountyId).notifier).retry()),
+                      desk: StudentDesk.of(context),
+                    )
+                  : const BountyLoadingLine('Loading this request…', key: Key('settle-loading')),
+            ),
+          ),
+        ],
+      );
+    }
     final bool settleable = b != null && b.ownerId == me && (b.isOpen || _failure != null || _done);
     if (!settleable) {
       return PushedPage(
@@ -304,13 +373,17 @@ class _SettleBountyScreenState extends ConsumerState<SettleBountyScreen> {
       height: barHeight,
       line: barLine,
       failure: _failure,
-      label: _failure != null && _canRetry ? 'Try again' : 'Settle Bounty',
-      onPost: _failure != null && !_canRetry ? null : () => _settle(b),
+      label: _sending
+          ? 'Settling…'
+          : _failure != null && _canRetry
+              ? 'Try again'
+              : 'Settle Bounty',
+      onPost: _sending || (_failure != null && !_canRetry) ? null : () => _settle(b),
       keyPrefix: 'settle',
     );
 
-    // The questions ask before they are left once one holds an answer. (The "Already closed" page
-    // above holds nothing to lose.)
+    // The questions ask before they are left once one holds an answer. (The "Loading", "did not load" and "Already
+    // closed" pages above hold nothing to lose.)
     Widget asksFirst(Widget page) => AsksBeforeDiscarding(changed: _changed, child: page);
 
     if (desk) {

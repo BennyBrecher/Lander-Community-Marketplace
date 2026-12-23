@@ -1,5 +1,6 @@
 // Tests for the corkboard's prepared empty state (lib/core/widgets/corkboard/empty_corkboard.dart): the bare framed
-// cork with ONE pinned note, and the server build's "not connected yet" board made from it
+// cork with ONE pinned note, as a whole tab with a named board (the shape the server build's "not connected yet"
+// board had until both corkboard tabs were connected on 2026-12-15), and the plain "not connected" tab
 // (lib/core/widgets/not_connected.dart). The server build's own routes are checked in test_server/. The last two
 // tests are about the DEMO boards, which were left alone: each keeps the on-cork card it already had.
 import 'package:flutter/material.dart';
@@ -215,10 +216,18 @@ void main() {
     expect(scrollRoom(tester), greaterThan(0), reason: 'the board outgrew the screen, so the page scrolls to its end');
   });
 
-  testOnPhone('the not-connected board names the board, says so in the title, and names what is missing', (
+  testOnPhone('a whole empty board tab names the board, says so in the title, and says why nothing is pinned', (
     WidgetTester tester,
   ) async {
-    await pumpPage(tester, const NotConnectedBoard(board: 'THE BOUNTY BOARD', what: 'Looking For requests'));
+    await pumpPage(
+      tester,
+      const EmptyCorkboardTab(
+        kicker: 'THE BOUNTY BOARD',
+        title: 'Not connected yet',
+        message: 'The server part for Looking For requests is still being built. Nothing here would be real yet, so '
+            'nothing is pinned up.',
+      ),
+    );
     expect(find.byKey(boardKey), findsOneWidget);
     expect(find.text('THE BOUNTY BOARD'), findsOneWidget);
     expect(find.text('Not connected yet'), findsOneWidget);
@@ -267,6 +276,8 @@ void main() {
     await pumpApp(
       tester,
       signedIn: true,
+      // A Saturday: no meal is asked for or traded, so no meal note hangs on the board either (2026-12-20).
+      now: DateTime(2026, 10, 3, 12),
       overrides: [boardBountiesProvider.overrideWithValue(const <Bounty>[])],
     );
     await tester.tap(tab('Looking For'));

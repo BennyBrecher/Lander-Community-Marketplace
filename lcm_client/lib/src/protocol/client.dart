@@ -42,18 +42,42 @@ import 'package:lcm_client/src/protocol/admin/logins_result.dart' as _id4t4mvr;
 import 'package:lcm_client/src/protocol/admin/purge_report.dart' as _ih5cdbgt;
 import 'package:lcm_client/src/protocol/admin/review_queue_result.dart'
     as _it0x008w;
+import 'package:lcm_client/src/protocol/admin/staff_invite_result.dart'
+    as _i2ru78wh;
+import 'package:lcm_client/src/protocol/admin/staff_invites_result.dart'
+    as _iek4j1en;
 import 'package:lcm_client/src/protocol/bookmarks/bookmark_ids_result.dart'
     as _io5xhpfy;
 import 'package:lcm_client/src/protocol/bookmarks/bookmark_target_kind.dart'
     as _izs46d0v;
 import 'package:lcm_client/src/protocol/bookmarks/my_bookmarks_result.dart'
     as _inaz1w80;
+import 'package:lcm_client/src/protocol/businesses/answer_choice.dart'
+    as _i7hhramm;
+import 'package:lcm_client/src/protocol/businesses/answer_target_kind.dart'
+    as _ix0u501z;
+import 'package:lcm_client/src/protocol/businesses/claim_request_result.dart'
+    as _ivzrqp07;
+import 'package:lcm_client/src/protocol/businesses/create_request_result.dart'
+    as _it4yoz6n;
+import 'package:lcm_client/src/protocol/businesses/find_answers_result.dart'
+    as _ir50rgux;
 import 'package:lcm_client/src/protocol/businesses/looking_for_status.dart'
     as _i69w2nfk;
 import 'package:lcm_client/src/protocol/businesses/my_business_history_result.dart'
     as _ikdt0m65;
 import 'package:lcm_client/src/protocol/businesses/my_business_result.dart'
     as _id6lz1dc;
+import 'package:lcm_client/src/protocol/businesses/my_requests_result.dart'
+    as _imet7wni;
+import 'package:lcm_client/src/protocol/businesses/request_draft.dart'
+    as _il2cx50r;
+import 'package:lcm_client/src/protocol/businesses/request_matches_result.dart'
+    as _i4iwovm4;
+import 'package:lcm_client/src/protocol/businesses/request_result.dart'
+    as _iwzkjltg;
+import 'package:lcm_client/src/protocol/businesses/request_search_result.dart'
+    as _i37808vk;
 import 'package:lcm_client/src/protocol/businesses/service_draft.dart'
     as _i8rphcb3;
 import 'package:lcm_client/src/protocol/businesses/service_result.dart'
@@ -62,6 +86,8 @@ import 'package:lcm_client/src/protocol/businesses/service_search_result.dart'
     as _ixxr7pge;
 import 'package:lcm_client/src/protocol/businesses/service_status.dart'
     as _i7cdc0tf;
+import 'package:lcm_client/src/protocol/businesses/settle_request_result.dart'
+    as _idbry5mf;
 import 'package:lcm_client/src/protocol/businesses/submit_service_result.dart'
     as _ib5b5bo1;
 import 'package:lcm_client/src/protocol/demo/demo_status_result.dart'
@@ -91,6 +117,23 @@ import 'package:lcm_client/src/protocol/listings/my_taken_down_listings_result.d
 import 'package:lcm_client/src/protocol/listings/sale_candidates_result.dart'
     as _igyc0rcj;
 import 'package:lcm_client/src/protocol/listings/sale_format.dart' as _iwc1y6gy;
+import 'package:lcm_client/src/protocol/matching/matching_fill_result.dart'
+    as _iyqdm3n9;
+import 'package:lcm_client/src/protocol/matching/matching_status_result.dart'
+    as _i51xki6j;
+import 'package:lcm_client/src/protocol/meals/admin_meal_dishes_result.dart'
+    as _itxo2mje;
+import 'package:lcm_client/src/protocol/meals/meal_ask_result.dart'
+    as _i3z213dk;
+import 'package:lcm_client/src/protocol/meals/meal_offer_result.dart'
+    as _io3b6e2i;
+import 'package:lcm_client/src/protocol/meals/meal_pass_result.dart'
+    as _i6bi52mo;
+import 'package:lcm_client/src/protocol/meals/meal_trade_result.dart'
+    as _itmsm39y;
+import 'package:lcm_client/src/protocol/meals/meal_type.dart' as _icqbar6f;
+import 'package:lcm_client/src/protocol/meals/meals_today_result.dart'
+    as _i56ceidr;
 import 'package:lcm_client/src/protocol/messaging/conversation_context_kind.dart'
     as _i61uw1ng;
 import 'package:lcm_client/src/protocol/messaging/conversation_event.dart'
@@ -602,6 +645,48 @@ class EndpointAdmin extends _isc.EndpointRef {
     {'keycloakUserId': keycloakUserId},
   );
 
+  /// Invites [email] to be staff of [collegeId]: makes their Keycloak sign-in and has Keycloak email them a
+  /// link to set a password. When the email did not go, the invitation is kept and [StaffInviteResult.note]
+  /// says so, for the dashboard to offer "Send again".
+  _ida.Future<_i2ru78wh.StaffInviteResult> inviteStaff(
+    int collegeId,
+    String name,
+    String email,
+  ) => caller.callServerEndpoint<_i2ru78wh.StaffInviteResult>(
+    'admin',
+    'inviteStaff',
+    {
+      'collegeId': collegeId,
+      'name': name,
+      'email': email,
+    },
+  );
+
+  /// Every staff invitation, or [collegeId]'s, newest first.
+  _ida.Future<_iek4j1en.StaffInvitesResult> listStaffInvites({
+    int? collegeId,
+  }) => caller.callServerEndpoint<_iek4j1en.StaffInvitesResult>(
+    'admin',
+    'listStaffInvites',
+    {'collegeId': collegeId},
+  );
+
+  /// Emails the link again and gives it the rule's days from now. Only while waiting or expired.
+  _ida.Future<_i2ru78wh.StaffInviteResult> resendStaffInvite(int inviteId) =>
+      caller.callServerEndpoint<_i2ru78wh.StaffInviteResult>(
+        'admin',
+        'resendStaffInvite',
+        {'inviteId': inviteId},
+      );
+
+  /// Withdraws an invitation that was not accepted, and removes its unused sign-in.
+  _ida.Future<_i2ru78wh.StaffInviteResult> withdrawStaffInvite(int inviteId) =>
+      caller.callServerEndpoint<_i2ru78wh.StaffInviteResult>(
+        'admin',
+        'withdrawStaffInvite',
+        {'inviteId': inviteId},
+      );
+
   _ida.Future<_i29w9bvj.DemoStatusResult> getDemoStatus() =>
       caller.callServerEndpoint<_i29w9bvj.DemoStatusResult>(
         'admin',
@@ -704,6 +789,93 @@ class EndpointAdmin extends _isc.EndpointRef {
       'retired': retired,
     },
   );
+
+  /// Every dish of [collegeId], switched-off ones included, lunch first, each meal in its order.
+  _ida.Future<_itxo2mje.AdminMealDishesResult> listMealDishes(int collegeId) =>
+      caller.callServerEndpoint<_itxo2mje.AdminMealDishesResult>(
+        'admin',
+        'listMealDishes',
+        {'collegeId': collegeId},
+      );
+
+  /// Adds a dish last on [collegeId]'s [type] menu, served on [weekdays] (Monday 1 to Sunday 7).
+  _ida.Future<_itxo2mje.AdminMealDishesResult> addMealDish(
+    int collegeId,
+    _icqbar6f.MealType type,
+    String name,
+    List<int> weekdays,
+  ) => caller.callServerEndpoint<_itxo2mje.AdminMealDishesResult>(
+    'admin',
+    'addMealDish',
+    {
+      'collegeId': collegeId,
+      'type': type,
+      'name': name,
+      'weekdays': weekdays,
+    },
+  );
+
+  /// Renames a dish or changes its weekdays. Answers with its college's dishes.
+  _ida.Future<_itxo2mje.AdminMealDishesResult> updateMealDish(
+    int dishId,
+    String name,
+    List<int> weekdays,
+  ) => caller.callServerEndpoint<_itxo2mje.AdminMealDishesResult>(
+    'admin',
+    'updateMealDish',
+    {
+      'dishId': dishId,
+      'name': name,
+      'weekdays': weekdays,
+    },
+  );
+
+  /// Switches a dish off (it leaves today's menu) or on again. Answers with its college's dishes.
+  _ida.Future<_itxo2mje.AdminMealDishesResult> setMealDishActive(
+    int dishId,
+    bool active,
+  ) => caller.callServerEndpoint<_itxo2mje.AdminMealDishesResult>(
+    'admin',
+    'setMealDishActive',
+    {
+      'dishId': dishId,
+      'active': active,
+    },
+  );
+
+  /// Puts [collegeId]'s [type] menu in the order of [orderedIds], which must name every dish of that menu,
+  /// switched-off ones included, exactly once.
+  _ida.Future<_itxo2mje.AdminMealDishesResult> reorderMealDishes(
+    int collegeId,
+    _icqbar6f.MealType type,
+    List<int> orderedIds,
+  ) => caller.callServerEndpoint<_itxo2mje.AdminMealDishesResult>(
+    'admin',
+    'reorderMealDishes',
+    {
+      'collegeId': collegeId,
+      'type': type,
+      'orderedIds': orderedIds,
+    },
+  );
+
+  /// Whether an embedder is set up and answers, its model, and how many available listings and services and
+  /// open requests have a current vector, an out-of-date one, or none.
+  _ida.Future<_i51xki6j.MatchingStatusResult> getMatchingStatus() =>
+      caller.callServerEndpoint<_i51xki6j.MatchingStatusResult>(
+        'admin',
+        'getMatchingStatus',
+        {},
+      );
+
+  /// Runs the filler now: embeds everything matching can search that lacks a current vector, and answers
+  /// with what it did. The run is written to the dashboard's log.
+  _ida.Future<_iyqdm3n9.MatchingFillResult> runMatchingFill() =>
+      caller.callServerEndpoint<_iyqdm3n9.MatchingFillResult>(
+        'admin',
+        'runMatchingFill',
+        {},
+      );
 
   /// Every rule with its value now, its default and its limits.
   _ida.Future<_i3aa8zfk.SettingsResult> listSettings() =>
@@ -834,8 +1006,8 @@ class EndpointBusiness extends _isc.EndpointRef {
       );
 
   /// Creates a service; it waits for staff review before it shows on the hub. Needs onboarding, and only a
-  /// plain student may create one. A retry with the same request ID returns the first answer and saves nothing
-  /// twice.
+  /// student may create one (a developer counts as one; college staff do not). A retry with the same request ID
+  /// returns the first answer and saves nothing twice.
   _ida.Future<_ib5b5bo1.SubmitServiceResult> submitService(
     _i8rphcb3.ServiceDraft draft,
     String requestId,
@@ -891,6 +1063,194 @@ class EndpointBusiness extends _isc.EndpointRef {
         'business',
         'delistMyService',
         {'serviceId': serviceId},
+      );
+}
+
+/// {@category Endpoint}
+class EndpointLookingFor extends _isc.EndpointRef {
+  EndpointLookingFor(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'lookingFor';
+
+  /// A page of the Bounty Board: the open, unexpired posts of the caller's college, newest first, at most 50.
+  /// [query]: posts whose title or details hold every word. [categoryId]: one category. [kind]: item, service
+  /// (services and the request-only categories) or request (the request-only categories alone). At most 60
+  /// searches a minute per student, shared with the other searches.
+  _ida.Future<_i37808vk.RequestSearchResult> searchRequests({
+    String? query,
+    int? categoryId,
+    _i4r8njdj.CategoryKind? kind,
+    String? cursor,
+    required int pageSize,
+  }) => caller.callServerEndpoint<_i37808vk.RequestSearchResult>(
+    'lookingFor',
+    'searchRequests',
+    {
+      'query': query,
+      'categoryId': categoryId,
+      'kind': kind,
+      'cursor': cursor,
+      'pageSize': pageSize,
+    },
+  );
+
+  /// One post's page. An open post opens for any onboarded student of its college; a closed one for its
+  /// requester, the students who claimed it, and staff. The claims are shown to the requester only. Everyone
+  /// else is refused in the same words as for a post that does not exist.
+  _ida.Future<_iwzkjltg.RequestResult> getRequest(int postId) =>
+      caller.callServerEndpoint<_iwzkjltg.RequestResult>(
+        'lookingFor',
+        'getRequest',
+        {'postId': postId},
+      );
+
+  /// Every post of the caller's, in every state, newest first, with claim counts (the Account page).
+  _ida.Future<_imet7wni.MyRequestsResult> listMyRequests() =>
+      caller.callServerEndpoint<_imet7wni.MyRequestsResult>(
+        'lookingFor',
+        'listMyRequests',
+        {},
+      );
+
+  /// The "Already on LCM?" check the app runs when a student presses post: up to five available listings and
+  /// services of their college that may already answer the request, best match first. [categoryId] is the
+  /// category picked on the form; it sharpens the check and may be left out, in which case [wantsKind] alone
+  /// says which kind of thing is wanted. When any are shown, the answer carries the id of the record of this
+  /// showing, for recordAnswerChoice and createRequest.
+  _ida.Future<_ir50rgux.FindAnswersResult> findAnswers(
+    String title,
+    String details,
+    _i4r8njdj.CategoryKind? wantsKind, {
+    int? categoryId,
+  }) => caller.callServerEndpoint<_ir50rgux.FindAnswersResult>(
+    'lookingFor',
+    'findAnswers',
+    {
+      'title': title,
+      'details': details,
+      'wantsKind': wantsKind,
+      'categoryId': categoryId,
+    },
+  );
+
+  /// "N students are looking for this": the open requests of other students of the caller's college that the
+  /// caller's own listing or service [id] may answer, best match first, at most five, each as its Bounty Board
+  /// card with whether the caller already answered it. The app shows them right after a listing is posted and
+  /// starts a chat with claimRequest. Empty while the thing is not available. Another student's thing is
+  /// refused. Counts as a search for the rate limit.
+  _ida.Future<_i4iwovm4.RequestMatchesResult> findRequestsFor(
+    _ix0u501z.AnswerTargetKind kind,
+    int id,
+  ) => caller.callServerEndpoint<_i4iwovm4.RequestMatchesResult>(
+    'lookingFor',
+    'findRequestsFor',
+    {
+      'kind': kind,
+      'id': id,
+    },
+  );
+
+  /// What the student did after the "Already on LCM?" sheet: posted anyway, kept editing, or opened or messaged
+  /// one of the answers shown ([targetKind] and [targetId] name it).
+  _ida.Future<_ifehwmhh.ActionResult> recordAnswerChoice(
+    int checkId,
+    _i7hhramm.AnswerChoice choice, {
+    _ix0u501z.AnswerTargetKind? targetKind,
+    int? targetId,
+  }) => caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+    'lookingFor',
+    'recordAnswerChoice',
+    {
+      'checkId': checkId,
+      'choice': choice,
+      'targetKind': targetKind,
+      'targetId': targetId,
+    },
+  );
+
+  /// Posts a request on the Bounty Board of the caller's college, open for 30 days. Needs onboarding, and only
+  /// a student may post (a developer counts as one; college staff do not). [answerCheckId] links the "Already on
+  /// LCM?" record shown before it. A retry with the same request ID returns the first answer and saves nothing
+  /// twice.
+  _ida.Future<_it4yoz6n.CreateRequestResult> createRequest(
+    _il2cx50r.RequestDraft draft,
+    String requestId, {
+    int? answerCheckId,
+  }) => caller.callServerEndpoint<_it4yoz6n.CreateRequestResult>(
+    'lookingFor',
+    'createRequest',
+    {
+      'draft': draft,
+      'requestId': requestId,
+      'answerCheckId': answerCheckId,
+    },
+  );
+
+  /// Changes the caller's own open post.
+  _ida.Future<_iwzkjltg.RequestResult> updateMyRequest(
+    int postId,
+    _il2cx50r.RequestDraft draft,
+  ) => caller.callServerEndpoint<_iwzkjltg.RequestResult>(
+    'lookingFor',
+    'updateMyRequest',
+    {
+      'postId': postId,
+      'draft': draft,
+    },
+  );
+
+  /// Answers a post: sends [text] to its requester in a chat about the post and records the claim. Claiming
+  /// again sends the message into the same chat and records nothing more. At most 30 messages a minute. A retry
+  /// with the same request ID returns the first answer.
+  _ida.Future<_ivzrqp07.ClaimRequestResult> claimRequest(
+    int postId,
+    String text,
+    String requestId,
+  ) => caller.callServerEndpoint<_ivzrqp07.ClaimRequestResult>(
+    'lookingFor',
+    'claimRequest',
+    {
+      'postId': postId,
+      'text': text,
+      'requestId': requestId,
+    },
+  );
+
+  /// The requester settles their open post with [claimantId], one of the students who claimed it, and rates
+  /// them [stars] (1 to 5) with optional [body] (at most 300 characters). Once only: a second call is refused
+  /// and changes nothing. When staff removed the requester's earlier rating of that student, the post settles
+  /// without a rating and [stars] may be null.
+  _ida.Future<_idbry5mf.SettleRequestResult> settleMyRequest(
+    int postId,
+    int claimantId,
+    int? stars, {
+    String? body,
+  }) => caller.callServerEndpoint<_idbry5mf.SettleRequestResult>(
+    'lookingFor',
+    'settleMyRequest',
+    {
+      'postId': postId,
+      'claimantId': claimantId,
+      'stars': stars,
+      'body': body,
+    },
+  );
+
+  /// The requester takes their own open post off the board (status expired, expiry now).
+  _ida.Future<_iwzkjltg.RequestResult> closeMyRequest(int postId) =>
+      caller.callServerEndpoint<_iwzkjltg.RequestResult>(
+        'lookingFor',
+        'closeMyRequest',
+        {'postId': postId},
+      );
+
+  /// The requester puts their own open or expired post back on the board for 30 days from now.
+  _ida.Future<_iwzkjltg.RequestResult> renewMyRequest(int postId) =>
+      caller.callServerEndpoint<_iwzkjltg.RequestResult>(
+        'lookingFor',
+        'renewMyRequest',
+        {'postId': postId},
       );
 }
 
@@ -1040,6 +1400,180 @@ class EndpointListings extends _isc.EndpointRef {
       'buyerId': buyerId,
     },
   );
+}
+
+/// {@category Endpoint}
+class EndpointMeals extends _isc.EndpointRef {
+  EndpointMeals(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'meals';
+
+  /// Today at the caller's college: the college's day (New York's calendar), the meals served that day, each
+  /// with its release time and whether it is still open; the meals other students are giving that can be
+  /// claimed now; and the caller's own, what they gave and what they hold today, in any state.
+  _ida.Future<_i56ceidr.MealsTodayResult> getMealsToday() =>
+      caller.callServerEndpoint<_i56ceidr.MealsTodayResult>(
+        'meals',
+        'getMealsToday',
+        {},
+      );
+
+  /// Gives the caller's [type] meal of today, as the dish [dishId] of today's menu ("What did you order?") or
+  /// with no dish (null, "Not sure"). It ends by itself at that meal's release time. Refused, in plain words,
+  /// when that meal is not served today, when its release time has passed, when the caller already gave that
+  /// meal today or has a trade up for it, when the dish is not on today's menu, and when the caller is college
+  /// staff. Needs onboarding. A retry with the same request ID returns the first answer.
+  _ida.Future<_io3b6e2i.MealOfferResult> offerMeal(
+    _icqbar6f.MealType type,
+    String requestId, {
+    int? dishId,
+  }) => caller.callServerEndpoint<_io3b6e2i.MealOfferResult>(
+    'meals',
+    'offerMeal',
+    {
+      'type': type,
+      'requestId': requestId,
+      'dishId': dishId,
+    },
+  );
+
+  /// Takes the caller's own meal back. Only while nobody has claimed it.
+  _ida.Future<_io3b6e2i.MealOfferResult> withdrawMeal(int offerId) =>
+      caller.callServerEndpoint<_io3b6e2i.MealOfferResult>(
+        'meals',
+        'withdrawMeal',
+        {'offerId': offerId},
+      );
+
+  /// Claims a meal for the caller. The first claim wins. On success LCM writes a status line into the chat
+  /// between the two students and tells the giver. Refused, in plain words: the caller's own meal, someone was
+  /// faster, the caller already holds a meal of that meal time today (while that rule is on), it is over or was
+  /// taken back, another college's meal.
+  _ida.Future<_io3b6e2i.MealOfferResult> claimMeal(int offerId) =>
+      caller.callServerEndpoint<_io3b6e2i.MealOfferResult>(
+        'meals',
+        'claimMeal',
+        {'offerId': offerId},
+      );
+
+  /// The caller gives back a meal they claimed. It is open for a claim again while its release time has not
+  /// passed; a status line records it and the giver is told.
+  _ida.Future<_io3b6e2i.MealOfferResult> releaseMeal(int offerId) =>
+      caller.callServerEndpoint<_io3b6e2i.MealOfferResult>(
+        'meals',
+        'releaseMeal',
+        {'offerId': offerId},
+      );
+
+  /// The meal pass of a claimed meal, for its giver and the student who claimed it only. Everyone else is refused
+  /// in the same words as for a meal that does not exist.
+  _ida.Future<_i6bi52mo.MealPassResult> getMealPass(int offerId) =>
+      caller.callServerEndpoint<_i6bi52mo.MealPassResult>(
+        'meals',
+        'getMealPass',
+        {'offerId': offerId},
+      );
+
+  /// Asks for the caller's [type] meal of today: one dish of today's menu ([dishId]) or any dish (null), with an
+  /// optional short [note]. One live ask per meal time; it ends at the release time. Refused, in plain words:
+  /// the meal is not served today or is already free, they already asked, they already hold one (one-claim rule
+  /// on), they have a trade up for it, a dish not on today's menu, a note over 140 letters. A retry with the same
+  /// request ID returns the first answer.
+  _ida.Future<_i3z213dk.MealAskResult> postMealAsk(
+    _icqbar6f.MealType type,
+    String requestId, {
+    int? dishId,
+    String? note,
+  }) => caller.callServerEndpoint<_i3z213dk.MealAskResult>(
+    'meals',
+    'postMealAsk',
+    {
+      'type': type,
+      'requestId': requestId,
+      'dishId': dishId,
+      'note': note,
+    },
+  );
+
+  /// Deletes the caller's own ask while it is up.
+  _ida.Future<_i3z213dk.MealAskResult> deleteMealAsk(int askId) =>
+      caller.callServerEndpoint<_i3z213dk.MealAskResult>(
+        'meals',
+        'deleteMealAsk',
+        {'askId': askId},
+      );
+
+  /// "Give my meal" on an ask: gives the caller's meal straight to the asker, who holds it at once and is told.
+  /// The dish is the one the ask named; for "Any dish", [dishId] of today's menu or none. Refused like offerMeal
+  /// and claimMeal together, plus: their own ask, an ask no longer up. A retry with the same request ID returns
+  /// the first answer.
+  _ida.Future<_io3b6e2i.MealOfferResult> giveMealToAsk(
+    int askId,
+    String requestId, {
+    int? dishId,
+  }) => caller.callServerEndpoint<_io3b6e2i.MealOfferResult>(
+    'meals',
+    'giveMealToAsk',
+    {
+      'askId': askId,
+      'requestId': requestId,
+      'dishId': dishId,
+    },
+  );
+
+  /// Posts a trade of the caller's [type] meal of today: [haveDishId] for [wantDishId] or anything else (null).
+  /// LCM pairs it at once with the oldest live post that fits; then the answer carries the meal the caller gets ("received").
+  /// A retry with the same request ID returns the first answer.
+  _ida.Future<_itmsm39y.MealTradeResult> postMealTrade(
+    _icqbar6f.MealType type,
+    int haveDishId,
+    String requestId, {
+    int? wantDishId,
+  }) => caller.callServerEndpoint<_itmsm39y.MealTradeResult>(
+    'meals',
+    'postMealTrade',
+    {
+      'type': type,
+      'haveDishId': haveDishId,
+      'requestId': requestId,
+      'wantDishId': wantDishId,
+    },
+  );
+
+  /// Deletes the caller's own trade post while it is up and unpaired.
+  _ida.Future<_itmsm39y.MealTradeResult> deleteMealTrade(int tradeId) =>
+      caller.callServerEndpoint<_itmsm39y.MealTradeResult>(
+        'meals',
+        'deleteMealTrade',
+        {'tradeId': tradeId},
+      );
+
+  /// "Trade" on another student's live post. When it wants one dish the caller gives that dish; when it wants
+  /// anything else, [haveDishId] is what the caller has. First tap wins. The answer carries the meal the caller
+  /// gets ("received", open its pass). A retry with the same request ID returns the first answer.
+  _ida.Future<_itmsm39y.MealTradeResult> takeMealTrade(
+    int tradeId,
+    String requestId, {
+    int? haveDishId,
+  }) => caller.callServerEndpoint<_itmsm39y.MealTradeResult>(
+    'meals',
+    'takeMealTrade',
+    {
+      'tradeId': tradeId,
+      'requestId': requestId,
+      'haveDishId': haveDishId,
+    },
+  );
+
+  /// "Cancel trade" from the pass: [offerId] is either meal of the pair. Both meals go back; the other side is
+  /// told and their post (if any) goes back up. Answers with the meal the caller gave, now taken back.
+  _ida.Future<_io3b6e2i.MealOfferResult> cancelMealTrade(int offerId) =>
+      caller.callServerEndpoint<_io3b6e2i.MealOfferResult>(
+        'meals',
+        'cancelMealTrade',
+        {'offerId': offerId},
+      );
 }
 
 /// {@category Endpoint}
@@ -1206,6 +1740,14 @@ class EndpointNotifications extends _isc.EndpointRef {
     'markNotificationRead',
     {'notificationId': notificationId},
   );
+
+  /// Marks every unread notification of the caller as read: the bell's "Mark all read".
+  _ida.Future<_ifehwmhh.ActionResult> markAllMyNotificationsRead() =>
+      caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+        'notifications',
+        'markAllMyNotificationsRead',
+        {},
+      );
 
   /// Stores the Web Push subscription the browser handed the app when the student allowed alerts: the push
   /// service's address for this one browser and its two encryption keys (SDD 6.5, Web Push).
@@ -1394,7 +1936,9 @@ class Client extends _isc.ServerpodClientShared {
     admin = EndpointAdmin(this);
     bookmarks = EndpointBookmarks(this);
     business = EndpointBusiness(this);
+    lookingFor = EndpointLookingFor(this);
     listings = EndpointListings(this);
+    meals = EndpointMeals(this);
     chat = EndpointChat(this);
     notifications = EndpointNotifications(this);
     operations = EndpointOperations(this);
@@ -1409,7 +1953,11 @@ class Client extends _isc.ServerpodClientShared {
 
   late final EndpointBusiness business;
 
+  late final EndpointLookingFor lookingFor;
+
   late final EndpointListings listings;
+
+  late final EndpointMeals meals;
 
   late final EndpointChat chat;
 
@@ -1425,7 +1973,9 @@ class Client extends _isc.ServerpodClientShared {
     'admin': admin,
     'bookmarks': bookmarks,
     'business': business,
+    'lookingFor': lookingFor,
     'listings': listings,
+    'meals': meals,
     'chat': chat,
     'notifications': notifications,
     'operations': operations,

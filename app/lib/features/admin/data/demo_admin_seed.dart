@@ -150,6 +150,7 @@ class SeedRule {
 const String _interest = 'Interest scoring';
 const String _keeping = 'Keeping posts';
 const String _ratings = 'Ratings';
+const String _staff = 'Staff';
 
 /// The rules, in the order the Rules page shows them.
 const List<SeedRule> seedRules = <SeedRule>[
@@ -249,7 +250,25 @@ const List<SeedRule> seedRules = <SeedRule>[
     min: 1,
     max: 20,
   ),
+  // College staff join by a developer's invitation (the owner's decision of 2026-12-20). On the practice dashboard
+  // it sets how long a new or re-sent practice invitation lasts.
+  SeedRule(
+    key: staffInviteDaysKey,
+    group: _staff,
+    label: 'How long a staff invitation lasts',
+    help:
+        'Days the link in a staff invitation email keeps working. After that the invitation shows as expired, and a '
+        'developer can send it again, which starts the days over.',
+    kind: RuleKind.days,
+    unit: 'days',
+    defaultValue: 7,
+    min: 1,
+    max: 30,
+  ),
 ];
+
+/// The staff invitation rule's key, the same as the server's.
+const String staffInviteDaysKey = 'staff.invite_days';
 
 /// The spotlight rule's key, the same as the server's.
 const String spotlightRuleKey = 'ratings.spotlight_min_ratings';

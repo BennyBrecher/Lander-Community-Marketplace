@@ -1,0 +1,7 @@
+# Which matching answered an "Already on LCM?" check: the meaning vectors, or the strict word rule used when the
+# embedder cannot be reached.
+enum: AnswerEngine
+serialized: byName
+values:
+  - meaning
+  - words

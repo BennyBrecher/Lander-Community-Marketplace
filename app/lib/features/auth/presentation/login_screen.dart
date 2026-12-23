@@ -1,10 +1,10 @@
 // The login screen: the first screen, and the first glass moment. SRS 3.1 (Login); spec 4.1, changed by the SRS
 // on 2026-10-25 from an email-only gate to a username and password.
 //
-// Deep Lander blue shading to Lander blue, top to bottom. "LCM" in the biggest type in the app, with a flame
-// full stop. Three cut-paper pictures (a book cover, headphones, a lamp) drift slowly in the open space between
-// the words and a glass card that holds the username and password fields, the "Sign in" button, and two links:
-// "Create an account" (the wizard, onboarding/) and, in the demo build, "Try the demo" (one-tap demo accounts).
+// Deep Lander blue shading to Lander blue, top to bottom. "LCM" in the biggest type in the app, with LCM's cycle mark
+// where a full stop would be. Three cut-paper pictures (a book cover, headphones, a lamp) drift slowly in the open
+// space between the words and a glass card that holds the username and password fields, the "Sign in" button, and two
+// links: "Create an account" (the wizard, onboarding/) and, in the demo build, "Try the demo" (one-tap demo accounts).
 //
 // The pictures sit in the room above the card's resting place (scaled down if a phone has less room), and the
 // book cover tucks its lower corner behind the card's TOP edge, on the right, where the card has no words: that
@@ -32,6 +32,7 @@ import '../../../core/backend/backend.dart';
 import '../../../core/glass/lcm_glass.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/brand_logo.dart';
 import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/main_button.dart';
@@ -44,6 +45,13 @@ import 'demo_accounts_sheet.dart';
 import 'gate_parts.dart';
 import 'onboarding/onboarding_draft.dart';
 import 'server_sign_in_card.dart';
+
+/// What LCM is, in one line under its name. Each college is a marketplace of its own, so it names none.
+const String signInTagline = 'Buy, sell and find student-run services, all from within your own college.';
+
+/// The same sentence as it is drawn: its second half always starts a line of its own (the owner's wish, 2026-12-22). A
+/// screen reader is given [signInTagline], one sentence with no break.
+final String signInTaglineLines = signInTagline.replaceFirst('services, ', 'services,\n');
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -192,34 +200,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                         ),
                                         LayoutId(
                                           id: _Words.wordmark,
-                                          child: Semantics(
-                                            header: true,
-                                            label: 'LCM',
-                                            excludeSemantics: true,
-                                            child: Text.rich(
-                                              TextSpan(
-                                                text: 'LCM',
-                                                style: AppType.wordmark,
-                                                children: <InlineSpan>[
-                                                  TextSpan(
-                                                    text: '.',
-                                                    style: AppType.wordmark.copyWith(
-                                                      color: AppColors.brandFlame,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                              textScaler: TextScaler.noScaling,
-                                            ),
-                                          ),
+                                          child: const _Wordmark(),
                                         ),
                                         LayoutId(
                                           id: _Words.lead,
-                                          child: Text(
-                                            'Buy, sell and find student-run services — inside the Lander community '
-                                            'only.',
-                                            style: _lead,
-                                          ),
+                                          child: Text(signInTaglineLines, semanticsLabel: signInTagline, style: _lead),
                                         ),
                                       ],
                                     ),
@@ -295,31 +280,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                               ExcludeSemantics(
                                 child: Text('LANDER COMMUNITY MARKETPLACE', style: _kicker),
                               ),
-                              Semantics(
-                                header: true,
-                                label: 'LCM',
-                                excludeSemantics: true,
-                                child: Text.rich(
-                                  TextSpan(
-                                    text: 'LCM',
-                                    style: AppType.wordmark,
-                                    children: <InlineSpan>[
-                                      TextSpan(
-                                        text: '.',
-                                        style: AppType.wordmark.copyWith(color: AppColors.brandFlame),
-                                      ),
-                                    ],
-                                  ),
-                                  textScaler: TextScaler.noScaling,
-                                ),
-                              ),
+                              const _Wordmark(),
                               const SizedBox(height: AppSpace.s12),
                               ConstrainedBox(
                                 constraints: const BoxConstraints(maxWidth: 360),
-                                child: Text(
-                                  'Buy, sell and find student-run services — inside the Lander community only.',
-                                  style: _lead,
-                                ),
+                                child: Text(signInTaglineLines, semanticsLabel: signInTagline, style: _lead),
                               ),
                               const SizedBox(height: AppSpace.s24),
                               // The pictures' board at its own size, at the start of the column.
@@ -502,6 +467,56 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   );
 }
 
+/// "LCM" in the biggest type in the app, then LCM's cycle mark where the full stop of a word would be: right after the
+/// M, standing on the line the letters stand on, about half as tall as they are (the owner's choice, 2026-12-22, in
+/// place of a gold full stop). The letters and the height of their line are what they were without it.
+class _Wordmark extends StatelessWidget {
+  const _Wordmark();
+
+  /// The picture's square. The arrows fill 147 of its 192 pixels from top to bottom, so they are drawn 35 tall; the
+  /// letters are about 70.
+  static const double _mark = 46;
+
+  /// How far the picture is lowered so that the arrows stand on the letters' line: by its empty rows under them (22 of
+  /// 192), and 2 more, because their foot is the tip of an arrow and a tip that only touches a line looks too high.
+  static const double _under = _mark * 22 / 192 + AppSpace.s2;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        header: true,
+        label: 'LCM',
+        excludeSemantics: true, // the mark is decoration
+        child: Text.rich(
+          TextSpan(
+            text: 'LCM',
+            style: AppType.wordmark,
+            children: <InlineSpan>[
+              WidgetSpan(
+                alignment: PlaceholderAlignment.baseline,
+                baseline: TextBaseline.alphabetic,
+                child: Padding(
+                  // With the empty columns at the picture's left, the arrows start about 9 after the M.
+                  padding: const EdgeInsets.only(left: AppSpace.s2),
+                  child: Transform.translate(
+                    offset: const Offset(0, _under),
+                    child: Image.asset(
+                      brandCycleLightAsset,
+                      key: const Key('sign-in-mark'),
+                      width: _mark,
+                      height: _mark,
+                      filterQuality: FilterQuality.medium,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          key: const Key('sign-in-wordmark'),
+          textScaler: TextScaler.noScaling,
+        ),
+      );
+}
+
 /// The three things _GateLayout places.
 enum _GatePart { words, pictures, card }
 
@@ -522,7 +537,7 @@ class _WordsLayout extends MultiChildLayoutDelegate {
     }
 
     place(_Words.kicker, AppSpace.s24, 96);
-    // "LCM." has no letter that reaches below the line it stands on: it fits when that line does.
+    // "LCM" has no letter that reaches below the line it stands on: it fits when that line does.
     place(_Words.wordmark, AppSpace.s20, 118, inkHeight: _wordmarkBaseline);
     place(_Words.lead, AppSpace.s24, 222, width: 320);
   }
@@ -530,7 +545,7 @@ class _WordsLayout extends MultiChildLayoutDelegate {
   /// How far down the wordmark's line the letters stand.
   static final double _wordmarkBaseline = () {
     final TextPainter painter = TextPainter(
-      text: const TextSpan(text: 'LCM.', style: AppType.wordmark),
+      text: const TextSpan(text: 'LCM', style: AppType.wordmark),
       textDirection: TextDirection.ltr,
     )..layout();
     final double baseline = painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);

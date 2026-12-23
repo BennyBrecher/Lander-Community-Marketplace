@@ -942,8 +942,9 @@ void main() {
         expectFramed(tester);
         expect(find.byType(BountyBoardScreen), findsOneWidget);
         expect(cutIn(find.byType(DeskPageBar), 'bar'), isEmpty);
-        expect(find.byType(BoardDeskChip), findsNWidgets(3));
-        expect(chipLines(tester), <int>[3]);
+        // All, Items, Services and Meals (2026-12-20).
+        expect(find.byType(BoardDeskChip), findsNWidgets(4));
+        expect(chipLines(tester), <int>[4]);
         expect(cutIn(find.byType(BoardDeskChips), 'chips'), isEmpty);
         final Rect here = room(tester);
         final Rect board = tester.getRect(keyed('bounty-board'));

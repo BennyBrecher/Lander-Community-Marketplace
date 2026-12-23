@@ -1,0 +1,18 @@
+# One staff invitation as the developer dashboard lists it.
+class: StaffInviteRow
+fields:
+  id: int
+  collegeId: int
+  collegeName: String
+  name: String
+  email: String
+  status: StaffInviteStatus
+  # The username of the developer who invited.
+  invitedByName: String
+  createdAt: DateTime
+  expiresAt: DateTime
+  # Null when the email has never gone out.
+  lastSentAt: DateTime?
+  sendCount: int
+  acceptedAt: DateTime?
+  revokedAt: DateTime?

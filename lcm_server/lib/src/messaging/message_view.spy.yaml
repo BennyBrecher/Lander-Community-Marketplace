@@ -6,3 +6,6 @@ fields:
   senderId: int
   body: String
   createdAt: DateTime
+  # text: a student typed it. status: LCM wrote it itself; show it as plain status text, not a bubble, and read
+  # senderId as the student whose action it reports, not as an author.
+  kind: MessageKind, default=text

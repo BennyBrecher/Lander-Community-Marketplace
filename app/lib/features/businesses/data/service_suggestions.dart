@@ -1,68 +1,73 @@
 // The services half of the Looking For suggestions (SRS 2.2: "show them the top 5 items/services already in our
-// database that they may have missed"). The Bounty Board asks with the words of the request; this file answers with
-// the services on the Service Hub that may already do what the student needs.
+// database that they may have missed"). The Bounty Board asks how well each service's name answers the request; this
+// file answers with the services on the Service Hub that may already do what the student needs.
 //
-// It answers in PLAIN VALUES (an id, a name, one line of detail, the flyer's address, a score), never a Business, and
-// it never imports the Bounty Board: the router hands the board this function (AGENTS.md rule 7). The record type is
-// the same one the listings' half returns, so the board reads both without importing either.
+// It answers in PLAIN VALUES (an id, a name, one line of detail, the flyer's address, a score, who runs it), never a
+// Business, and it never imports the Bounty Board: the router hands the board this function (AGENTS.md rule 7). The
+// record type is the same one the listings' half returns, so the board reads both without importing either.
+//
+// THE RULE IS THE BOARD'S. This file is handed a function, `score`, that says how well a title answers the request
+// (0: it does not), and keeps every service it does not say 0 about. It never sees the request's words. A service is
+// read by its NAME AND ITS KIND ("Calc Clinic Tutoring"), as the server reads it, and the rule behind the function is
+// strict (features/bounties/data/match_words.dart): those words must hold most of the request title's meaningful
+// words. The earlier rule here suggested any service that shared ONE word with the request, in its description too,
+// so a request "for the stats final" was offered the coffee stand Finals Fuel: the defect the strict rule replaced.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/router/route_paths.dart';
+import '../../auth/data/session.dart';
 import 'business.dart';
 import 'businesses_providers.dart';
 
-/// How much a word counts where it is found: in the name most, then the kind of service, then what they do.
-const List<int> _weights = <int>[16, 8, 4];
+/// One suggested service, in plain values: the board's own record type, spelled out here because this file may not
+/// import the board.
+typedef SuggestedService = ({
+  String id,
+  String title,
+  String detail,
+  String route,
+  int score,
+  String ownerId,
+  String ownerName,
+});
 
-/// [text] in small letters with every mark turned into a space and a space in front, so a request word is found
-/// only where a word STARTS: "ram" finds "ram's horn" but not "Gemara", and "textbook" finds "textbooks".
-String _wordsOf(String text) => ' ${text.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ')}';
-
-/// [from], scored against the request [words] the same way the listings' half scores: 100 for each word found plus
-/// the weight of the best part it was found in. Best first, at most [limit].
-List<({String id, String title, String detail, String route, int score})> suggestServices(
+/// Those of [from] whose name and kind [score] says may answer the request (above 0): the highest score first, then
+/// the name in character order, then the id; at most [limit]. A service run by [notBy] (the student asking) is left
+/// out: nobody is shown their own service as the answer.
+List<SuggestedService> suggestServices(
   List<Business> from,
-  List<String> words, {
+  int Function(String title) score, {
+  String? notBy,
   int limit = 5,
 }) {
-  if (words.isEmpty) return const <({String id, String title, String detail, String route, int score})>[];
-  final List<({String id, String title, String detail, String route, int score})> found =
-      <({String id, String title, String detail, String route, int score})>[];
+  final List<SuggestedService> found = <SuggestedService>[];
   for (final Business b in from) {
-    final List<String> parts = <String>[
-      _wordsOf(b.name),
-      _wordsOf(b.category.label),
-      _wordsOf(b.description),
-    ];
-    int score = 0;
-    for (final String word in words) {
-      for (int i = 0; i < parts.length; i++) {
-        if (parts[i].contains(' $word')) {
-          score += 100 + _weights[i];
-          break;
-        }
-      }
-    }
-    if (score == 0) continue;
+    if (b.ownerId == notBy) continue;
+    final int matched = score('${b.name} ${b.category.label}');
+    if (matched <= 0) continue;
     found.add((
       id: b.id,
       title: b.name,
       detail: '${b.category.label} · ${b.priceNote}',
       route: RoutePaths.service(b.id),
-      score: score,
+      score: matched,
+      ownerId: b.ownerId,
+      ownerName: b.ownerName,
     ));
   }
-  found.sort((a, b) {
+  found.sort((SuggestedService a, SuggestedService b) {
     final int byScore = b.score.compareTo(a.score);
-    return byScore != 0 ? byScore : a.title.compareTo(b.title);
+    if (byScore != 0) return byScore;
+    final int byTitle = a.title.compareTo(b.title);
+    return byTitle != 0 ? byTitle : a.id.compareTo(b.id);
   });
-  return List<({String id, String title, String detail, String route, int score})>.unmodifiable(found.take(limit));
+  return List<SuggestedService>.unmodifiable(found.take(limit));
 }
 
-/// The services that may answer a Looking For request with [words]: only ones the student can browse (Available,
-/// their own college).
-List<({String id, String title, String detail, String route, int score})> serviceSuggestions(
-  WidgetRef ref,
-  List<String> words,
-) =>
-    suggestServices(ref.read(browsableBusinessesProvider), words);
+/// The services that may answer a Looking For request, by [score]: only ones the student can browse (Available,
+/// their own college), and never one of their own.
+List<SuggestedService> serviceSuggestions(WidgetRef ref, int Function(String title) score) => suggestServices(
+      ref.read(browsableBusinessesProvider),
+      score,
+      notBy: ref.read(currentAccountProvider)?.id,
+    );

@@ -11,6 +11,7 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
+import '../messaging/message_kind.dart' as _ic1a4zzs;
 
 abstract class MessageView
     implements _isc.SerializableModel, _isc.ProtocolSerialization {
@@ -20,7 +21,8 @@ abstract class MessageView
     required this.senderId,
     required this.body,
     required this.createdAt,
-  });
+    _ic1a4zzs.MessageKind? kind,
+  }) : kind = kind ?? _ic1a4zzs.MessageKind.text;
 
   factory MessageView({
     required int id,
@@ -28,6 +30,7 @@ abstract class MessageView
     required int senderId,
     required String body,
     required DateTime createdAt,
+    _ic1a4zzs.MessageKind? kind,
   }) = _MessageViewImpl;
 
   factory MessageView.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -39,6 +42,11 @@ abstract class MessageView
       createdAt: _isc.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
+      kind: jsonSerialization['kind'] == null
+          ? null
+          : _ic1a4zzs.MessageKind.fromJson(
+              (jsonSerialization['kind'] as String),
+            ),
     );
   }
 
@@ -52,6 +60,8 @@ abstract class MessageView
 
   DateTime createdAt;
 
+  _ic1a4zzs.MessageKind kind;
+
   /// Returns a shallow copy of this [MessageView]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
@@ -61,6 +71,7 @@ abstract class MessageView
     int? senderId,
     String? body,
     DateTime? createdAt,
+    _ic1a4zzs.MessageKind? kind,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -71,6 +82,7 @@ abstract class MessageView
       'senderId': senderId,
       'body': body,
       'createdAt': createdAt.toJson(),
+      'kind': kind.toJson(),
     };
   }
 
@@ -83,6 +95,7 @@ abstract class MessageView
       'senderId': senderId,
       'body': body,
       'createdAt': createdAt.toJson(),
+      'kind': kind.toJson(),
     };
   }
 
@@ -99,12 +112,14 @@ class _MessageViewImpl extends MessageView {
     required int senderId,
     required String body,
     required DateTime createdAt,
+    _ic1a4zzs.MessageKind? kind,
   }) : super._(
          id: id,
          conversationId: conversationId,
          senderId: senderId,
          body: body,
          createdAt: createdAt,
+         kind: kind,
        );
 
   /// Returns a shallow copy of this [MessageView]
@@ -117,6 +132,7 @@ class _MessageViewImpl extends MessageView {
     int? senderId,
     String? body,
     DateTime? createdAt,
+    _ic1a4zzs.MessageKind? kind,
   }) {
     return MessageView(
       id: id ?? this.id,
@@ -124,6 +140,7 @@ class _MessageViewImpl extends MessageView {
       senderId: senderId ?? this.senderId,
       body: body ?? this.body,
       createdAt: createdAt ?? this.createdAt,
+      kind: kind ?? this.kind,
     );
   }
 }

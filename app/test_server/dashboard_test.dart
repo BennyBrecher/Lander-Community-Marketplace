@@ -28,8 +28,11 @@ import 'package:lcm/features/auth/data/tenants.dart';
 import 'package:lcm/features/listings/data/listing.dart';
 import 'package:lcm/features/listings/data/server_listings.dart';
 import 'package:lcm/features/messages/data/server_chat.dart';
+import 'package:lcm/features/listings/meals/data/meals_providers.dart';
+import 'package:lcm/features/notifications/data/server_notifications.dart';
 
 import '../test/support/pump_app.dart';
+import 'connected_fakes.dart';
 import 'fakes.dart';
 
 /// Keycloak, also noting the address each sign-in was asked to come back to.
@@ -120,6 +123,8 @@ List<Override> _fakes({
   profileServiceProvider.overrideWithValue(profiles),
   listingsApiProvider.overrideWithValue(listings ?? FakeListings()),
   chatApiProvider.overrideWithValue(FakeChat()),
+  mealsApiProvider.overrideWithValue(NoMeals()),
+  notificationsApiProvider.overrideWithValue(NoNotifications()),
   adminApiProvider.overrideWithValue(admin),
 ];
 

@@ -1,0 +1,12 @@
+# Where a staff invitation stands, as the developer dashboard shows it.
+enum: StaffInviteStatus
+serialized: byName
+values:
+  # Sent and not used yet; the link still works.
+  - waiting
+  # The person set a password and signed in: they are college staff now.
+  - accepted
+  # The link ran out before it was used. A developer can send it again.
+  - expired
+  # A developer withdrew it; its sign-in was removed.
+  - withdrawn

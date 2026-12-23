@@ -1,0 +1,18 @@
+# One student's view of one Looking For post on one day, so opening a post scores at most once a day (SDD table
+# T-scoring). The same shape as listing_view and service_view.
+# Server only: the app never receives this row.
+class: LookingForView
+table: looking_for_view
+serverOnly: true
+fields:
+  studentId: int, relation(parent=student, onDelete=NoAction), column=student_id
+  postId: int, relation(parent=looking_for_post, onDelete=NoAction), column=post_id
+  # The UTC day of the view, at midnight.
+  viewedOn: DateTime, column=viewed_on
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  looking_for_view_day_idx:
+    fields: studentId, postId, viewedOn
+    unique: true
+  looking_for_view_post_id_idx:
+    fields: postId

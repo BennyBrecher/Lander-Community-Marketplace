@@ -37,6 +37,7 @@ abstract class Listing
     this.soldToId,
     this.saleOutcome,
     this.saleMarkedAt,
+    this.saleViaPostId,
   }) : status = status ?? _im2ghcvf.ListingStatus.available,
        updatedAt = updatedAt ?? DateTime.now(),
        createdAt = createdAt ?? DateTime.now();
@@ -59,6 +60,7 @@ abstract class Listing
     int? soldToId,
     _i364aauf.ListingSaleOutcome? saleOutcome,
     DateTime? saleMarkedAt,
+    int? saleViaPostId,
   }) = _ListingImpl;
 
   factory Listing.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -106,6 +108,7 @@ abstract class Listing
           : _is.DateTimeJsonExtension.fromJson(
               jsonSerialization['saleMarkedAt'],
             ),
+      saleViaPostId: jsonSerialization['saleViaPostId'] as int?,
     );
   }
 
@@ -148,6 +151,8 @@ abstract class Listing
 
   DateTime? saleMarkedAt;
 
+  int? saleViaPostId;
+
   @override
   _is.Table<int?> get table => t;
 
@@ -172,6 +177,7 @@ abstract class Listing
     int? soldToId,
     _i364aauf.ListingSaleOutcome? saleOutcome,
     DateTime? saleMarkedAt = const _is.$UndefinedDateTime(),
+    int? saleViaPostId,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -194,6 +200,7 @@ abstract class Listing
       if (soldToId != null) 'soldToId': soldToId,
       if (saleOutcome != null) 'saleOutcome': saleOutcome?.toJson(),
       if (saleMarkedAt != null) 'saleMarkedAt': saleMarkedAt?.toJson(),
+      if (saleViaPostId != null) 'saleViaPostId': saleViaPostId,
     };
   }
 
@@ -251,6 +258,7 @@ class _ListingImpl extends Listing {
     int? soldToId,
     _i364aauf.ListingSaleOutcome? saleOutcome,
     DateTime? saleMarkedAt,
+    int? saleViaPostId,
   }) : super._(
          id: id,
          collegeId: collegeId,
@@ -269,6 +277,7 @@ class _ListingImpl extends Listing {
          soldToId: soldToId,
          saleOutcome: saleOutcome,
          saleMarkedAt: saleMarkedAt,
+         saleViaPostId: saleViaPostId,
        );
 
   /// Returns a shallow copy of this [Listing]
@@ -293,6 +302,7 @@ class _ListingImpl extends Listing {
     Object? soldToId = _Undefined,
     Object? saleOutcome = _Undefined,
     DateTime? saleMarkedAt = const _is.$UndefinedDateTime(),
+    Object? saleViaPostId = _Undefined,
   }) {
     return Listing(
       id: id is int? ? id : this.id,
@@ -320,6 +330,7 @@ class _ListingImpl extends Listing {
       saleMarkedAt: saleMarkedAt is _is.UndefinedSentinel
           ? this.saleMarkedAt
           : saleMarkedAt,
+      saleViaPostId: saleViaPostId is int? ? saleViaPostId : this.saleViaPostId,
     );
   }
 }
@@ -417,6 +428,11 @@ class ListingUpdateTable extends _is.UpdateTable<ListingTable> {
         table.saleMarkedAt,
         value,
       );
+
+  _is.ColumnValue<int, int> saleViaPostId(int? value) => _is.ColumnValue(
+    table.saleViaPostId,
+    value,
+  );
 }
 
 class ListingTable extends _is.Table<int?> {
@@ -505,6 +521,11 @@ class ListingTable extends _is.Table<int?> {
       this,
       fieldName: 'saleMarkedAt',
     );
+    saleViaPostId = _is.ColumnInt(
+      'sale_via_post_id',
+      this,
+      fieldName: 'saleViaPostId',
+    );
   }
 
   late final ListingUpdateTable updateTable;
@@ -541,6 +562,8 @@ class ListingTable extends _is.Table<int?> {
 
   late final _is.ColumnDateTime saleMarkedAt;
 
+  late final _is.ColumnInt saleViaPostId;
+
   @override
   List<_is.Column> get columns => [
     id,
@@ -560,6 +583,7 @@ class ListingTable extends _is.Table<int?> {
     soldToId,
     saleOutcome,
     saleMarkedAt,
+    saleViaPostId,
   ];
 }
 

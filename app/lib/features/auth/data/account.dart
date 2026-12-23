@@ -22,8 +22,13 @@ enum AccountRole {
   /// The words the admin dashboard's header uses: "College staff".
   final String label;
 
-  /// True for the two admin kinds, who use the admin dashboard and not the student app.
-  bool get isAdmin => this != AccountRole.student;
+  /// True for college staff only: they use the dashboard INSTEAD of the student app (SRS 2.3 C). A developer is a
+  /// student with the developer dashboard added (the owner's decision of 2026-12-17: "full regular student
+  /// capabilities PLUS dev stuff"), so this is false for them.
+  bool get usesDashboardOnly => this == AccountRole.collegeStaff;
+
+  /// True for the two kinds who may open a dashboard and review services: college staff and developers.
+  bool get mayOpenDashboard => this != AccountRole.student;
 }
 
 @immutable

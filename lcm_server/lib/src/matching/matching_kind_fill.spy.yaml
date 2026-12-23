@@ -1,0 +1,7 @@
+# One kind's line of a filler run: things checked, vectors made, and vectors the embedder did not make.
+class: MatchingKindFill
+fields:
+  kind: EmbeddingKind
+  checked: int
+  embedded: int
+  failed: int

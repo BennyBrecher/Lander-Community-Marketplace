@@ -147,6 +147,28 @@ class OpsSettings {
   final String? siteHost;
 }
 
+/// Where the embedder answers: the container that turns a text into a vector for meaning-based matching
+/// (matching/embedder.dart).
+class EmbedderSettings {
+  const EmbedderSettings({required this.url});
+
+  /// Reads LCM_EMBEDDER_URL, or returns null when it is unset or empty. With no embedder the "Already on
+  /// LCM?" check falls back to its strict word rule and no vectors are made.
+  static EmbedderSettings? fromEnvironment([Map<String, String>? environment]) {
+    final env = environment ?? Platform.environment;
+    final url = _setting(env, 'LCM_EMBEDDER_URL');
+    if (url == null) return null;
+    return EmbedderSettings(
+      url: Uri.parse(
+        url.endsWith('/') ? url.substring(0, url.length - 1) : url,
+      ),
+    );
+  }
+
+  /// The embedder's address on the private network, without a path: `http://embedder:<its port>`.
+  final Uri url;
+}
+
 /// How the server signs in to Keycloak's own admin interface, to remove or look up a sign-in (SDD 6.5).
 class KeycloakAdminSettings {
   const KeycloakAdminSettings({
@@ -154,6 +176,8 @@ class KeycloakAdminSettings {
     required this.realm,
     required this.clientId,
     required this.clientSecret,
+    this.appClientId = 'lcm-app',
+    this.appRedirectUrl,
   });
 
   /// Reads the settings, or returns null when any is missing. The dashboard then deletes LCM's own records
@@ -173,6 +197,11 @@ class KeycloakAdminSettings {
       realm: _setting(env, 'LCM_KEYCLOAK_REALM') ?? 'lcm',
       clientId: clientId,
       clientSecret: secret,
+      appClientId: _setting(env, 'LCM_AUTH_CLIENT_ID') ?? 'lcm-app',
+      appRedirectUrl: switch (_setting(env, 'LCM_SITE_HOST')) {
+        null => null,
+        final host => 'https://$host/',
+      },
     );
   }
 
@@ -184,4 +213,12 @@ class KeycloakAdminSettings {
   /// The name and password of the Keycloak client the server signs in as. It is not a person's login.
   final String clientId;
   final String clientSecret;
+
+  /// The name Keycloak knows the app by (the same LCM_AUTH_CLIENT_ID the app is built with). A staff
+  /// invitation's emailed link names it, so the link can end on LCM.
+  final String appClientId;
+
+  /// Where a staff member lands after setting their password: the site's own address, made from
+  /// LCM_SITE_HOST. Null leaves them on Keycloak's "your account was updated" page.
+  final String? appRedirectUrl;
 }

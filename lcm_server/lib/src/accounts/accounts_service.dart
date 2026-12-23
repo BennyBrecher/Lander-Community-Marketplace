@@ -2,6 +2,7 @@
 // college's list, recording onboarding (SDD table T-server, Accounts). It owns the student and college tables.
 import 'package:serverpod/serverpod.dart';
 
+import '../admin/staff_invite_service.dart';
 import '../generated/protocol.dart';
 import '../shared/auth/keycloak_auth.dart';
 import '../shared/rule_failure.dart';
@@ -22,6 +23,12 @@ extension StudentMarket on Student {
 
   /// True while a developer is browsing a college that is not their own.
   bool get isViewingAnotherCollege => marketCollegeId != collegeId;
+
+  /// True for anyone who does what a student does on LCM: meals, Looking For posts and claims, services and
+  /// bookmarks. A developer is a full student plus the developer tools (the owner's decision, 2026-12-17); college
+  /// staff are not students and stay refused. The one rule those five places call, so they cannot drift apart.
+  bool get usesMarketAsStudent =>
+      role == StudentRole.student || role == StudentRole.developer;
 }
 
 class AccountsService {
@@ -31,7 +38,8 @@ class AccountsService {
   ///
   /// The student is found by the token's user ID, never by anything in the request (SDD 6.1). The first call
   /// from a new Keycloak user creates the profile, and only when Keycloak says the email was verified and the
-  /// email's domain belongs to a college (constraint C5, decision D6). Any other case is refused as forbidden.
+  /// email's domain belongs to a college (constraint C5, decision D6), or a developer's staff invitation made
+  /// the sign-in (admin/staff_invite_service.dart). Any other case is refused as forbidden.
   Future<Student> currentStudent(Session session, {Transaction? tx}) async {
     final keycloakUserId = _keycloakUserId(session);
 
@@ -98,6 +106,16 @@ class AccountsService {
         'sent you.',
       );
     }
+
+    // College staff join only by a developer's invitation, never by the school-email rule below: a sign-in an
+    // invitation made becomes a college_staff profile here, with no wizard to go through.
+    final staff = await const StaffInviteService().accept(
+      session,
+      keycloakUserId,
+      claims,
+      tx: tx,
+    );
+    if (staff != null) return staff;
 
     await SchemaExtras.ensure(session);
     final domain = domainOfEmail(email);

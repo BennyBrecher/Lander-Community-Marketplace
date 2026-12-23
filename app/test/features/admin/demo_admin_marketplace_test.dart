@@ -355,10 +355,14 @@ void main() {
   });
 
   group('rules', () {
-    test('the eight rules start at their defaults, in three groups', () async {
+    test('the nine rules start at their defaults, in four groups', () async {
       final List<RuleRow> rules = (await developer().rules()).valueOrNull!;
-      expect(rules, hasLength(8));
-      expect(rules.map((RuleRow r) => r.group).toSet(), <String>{'Interest scoring', 'Keeping posts', 'Ratings'});
+      // Ten since the Meals rule (2026-12-20).
+      expect(rules, hasLength(9));
+      expect(
+        rules.map((RuleRow r) => r.group).toSet(),
+        <String>{'Interest scoring', 'Keeping posts', 'Ratings', 'Staff'},
+      );
       expect(rules.every((RuleRow r) => !r.changed && r.value == r.defaultValue), isTrue);
       final RuleRow fade = rules.firstWhere((RuleRow r) => r.key == 'interest.half_life_days');
       expect(fade.value, '30');

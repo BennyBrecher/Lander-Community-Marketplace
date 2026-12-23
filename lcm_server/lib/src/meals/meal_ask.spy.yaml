@@ -1,0 +1,29 @@
+# One student's ask for a meal of today: "I have no lunch, can someone give me theirs?" A table of its own, never a
+# Looking For post, so nothing that reads requests (matching, claims, settling, ratings, "students looking for
+# this", the admin request list, expiry notices) can pick one up. One live ask per student per meal time; it ends
+# by itself at that meal's release time (meals/meal_asks.dart).
+# Server only: the app never receives this row; it gets the view classes instead.
+class: MealAsk
+table: meal_ask
+serverOnly: true
+fields:
+  collegeId: int, relation(parent=college, onDelete=NoAction), column=college_id
+  askerId: int, relation(parent=student, onDelete=NoAction), column=asker_id
+  mealType: MealType, column=meal_type
+  # The college's own day, YYYY-MM-DD (New York's calendar), and the meal's release time: the ask ends then.
+  day: String
+  releaseAt: DateTime, column=release_at
+  # The dish asked for, or null for "Any dish". The name is kept as it was.
+  dishId: int?, column=dish_id
+  dishName: String?, column=dish_name
+  note: String?
+  status: MealAskState, default=open
+  # The meal the asker got, by any route, which closed the ask. A plain number: the meal may be purged.
+  offerId: int?, column=offer_id
+  closedAt: DateTime?, column=closed_at
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  meal_ask_today_idx:
+    fields: collegeId, day, status
+  meal_ask_asker_idx:
+    fields: askerId, day

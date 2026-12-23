@@ -3,11 +3,17 @@
 //
 // Serverpod's ids are numbers and the app's are text, so "42" stands for 42. What a conversation is about arrives
 // as a kind and an id; the app turns that into its ChatSubject, with the address of the page that opens it.
+//
+// A message the server marks as a STATUS line (one LCM wrote itself, chat_message.dart) becomes the app's status
+// line: its sender is the student whose doing it reports, not an author, and the conversation shows it without a
+// bubble. A chat that began with one (a hefker meal one student gave the other) is filed under "something else",
+// with the word and the address this file gives it; nobody starts such a chat by writing.
 import 'package:lcm_client/lcm_client.dart' as api;
 
 import '../../../core/backend/server_outcome.dart';
 import '../../../core/demo/outcome.dart';
 import '../../../core/router/route_paths.dart';
+import '../../../core/theme/app_tokens.dart';
 import 'chat_message.dart';
 import 'conversation.dart';
 import 'server_chat.dart';
@@ -23,8 +29,16 @@ class ServerpodChatApi implements ChatApi {
 
   final api.Client _client;
 
-  static ChatMessage _message(api.MessageView m) =>
-      ChatMessage(id: '${m.id}', senderId: '${m.senderId}', text: m.body, at: m.createdAt.toLocal());
+  /// The word in front of a meal chat's title ("Meal · Lunch, Tue 15 Dec"), as the practice copy's is.
+  static const String mealLabel = 'Meal';
+
+  static ChatMessage _message(api.MessageView m) => ChatMessage(
+        id: '${m.id}',
+        senderId: '${m.senderId}',
+        text: m.body,
+        at: m.createdAt.toLocal(),
+        statusLine: m.kind == api.MessageKind.status,
+      );
 
   static ChatSubject _subject(api.ConversationView c) {
     final String id = '${c.contextId}';
@@ -35,15 +49,34 @@ class ServerpodChatApi implements ChatApi {
         ChatSubject(kind: ChatSubjectKind.item, id: id, title: title, route: RoutePaths.listing(id)),
       api.ConversationContextKind.service =>
         ChatSubject(kind: ChatSubjectKind.service, id: id, title: title, route: RoutePaths.service(id)),
-      api.ConversationContextKind.looking_for =>
-        ChatSubject(kind: ChatSubjectKind.lookingFor, id: id, title: title, route: RoutePaths.bounty(id)),
+      // A request chat in which the other student sold the reader a listing through the request names it, so the
+      // chat offers "rate the seller".
+      api.ConversationContextKind.looking_for => ChatSubject(
+          kind: ChatSubjectKind.lookingFor,
+          id: id,
+          title: title,
+          route: RoutePaths.bounty(id),
+          saleListingId: c.saleListingId == null ? null : '${c.saleListingId}',
+        ),
+      // A hefker meal: its id is the meal's, its title the server's ("Lunch, Tue 15 Dec"), and it opens the pass.
+      api.ConversationContextKind.meal => ChatSubject(
+          kind: ChatSubjectKind.other,
+          id: id,
+          title: title,
+          route: RoutePaths.mealPass(id),
+          label: mealLabel,
+          icon: AppIcons.mealPass,
+        ),
     };
   }
 
-  static api.ConversationContextKind _kind(ChatSubjectKind kind) => switch (kind) {
+  /// The server's name for what a NEW conversation is about, or null for a kind nobody starts by writing (the
+  /// server opens such a conversation itself, with a status line).
+  static api.ConversationContextKind? _kind(ChatSubjectKind kind) => switch (kind) {
         ChatSubjectKind.item => api.ConversationContextKind.listing,
         ChatSubjectKind.service => api.ConversationContextKind.service,
         ChatSubjectKind.lookingFor => api.ConversationContextKind.looking_for,
+        ChatSubjectKind.other => null,
       };
 
   static const NotAllowed _gone = NotAllowed('This conversation is no longer in your Chat Archives.');
@@ -68,6 +101,7 @@ class ServerpodChatApi implements ChatApi {
               lastAt: c.lastMessageAt.toLocal(),
               lastText: c.lastMessagePreview,
               lastSenderId: lastSender == null ? null : '$lastSender',
+              lastIsStatusLine: c.lastMessageKind == api.MessageKind.status,
               unread: c.unreadCount,
               pinned: c.pinnedAt != null,
             ),
@@ -85,10 +119,13 @@ class ServerpodChatApi implements ChatApi {
   @override
   Future<SentAnswer> start({required ChatSubject subject, required String text, required String requestId}) async {
     final int? contextId = int.tryParse(subject.id);
-    if (contextId == null) return const SentAnswer(NotAllowed('This is no longer available to message about.'));
+    final api.ConversationContextKind? kind = _kind(subject.kind);
+    if (contextId == null || kind == null) {
+      return const SentAnswer(NotAllowed('This is no longer available to message about.'));
+    }
     try {
       final api.StartConversationResult result =
-          await _client.chat.startConversation(_kind(subject.kind), contextId, text, requestId);
+          await _client.chat.startConversation(kind, contextId, text, requestId);
       final int? conversationId = result.conversationId;
       final api.MessageView? message = result.message;
       return SentAnswer(

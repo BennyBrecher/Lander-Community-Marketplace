@@ -1,0 +1,12 @@
+# Where a trade post stands. Every read works "over" out from the clock.
+enum: MealTradeState
+serialized: byName
+values:
+  # Up: waiting for a pair.
+  - open
+  # Paired: two meals were given to each other. Either side may cancel until the release time.
+  - paired
+  # Its owner deleted it, or cancelled the pair it was in.
+  - deleted
+  # Its meal's release time has passed unpaired.
+  - over

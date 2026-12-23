@@ -204,10 +204,19 @@ class MessagesStore extends Notifier<List<Conversation>> {
   }
 
   /// Adds [message] to [ownerId]'s copy of [id] (made from [template] if they have none), counting it unread unless
-  /// it is their own or they have the conversation open.
-  void _receive(String ownerId, String id, ChatMessage message, Conversation Function() template) {
+  /// it is their own or they have the conversation open. [alreadySeen] is for a status line about something
+  /// [ownerId] did themselves: nobody wrote it, but it is no news to them.
+  void _receive(
+    String ownerId,
+    String id,
+    ChatMessage message,
+    Conversation Function() template, {
+    bool alreadySeen = false,
+  }) {
     final Conversation copy = copyOf(ownerId, id) ?? template();
-    final bool seen = message.senderId == ownerId || (viewing == id && ref.read(currentAccountProvider)?.id == ownerId);
+    final bool seen = alreadySeen ||
+        message.senderId == ownerId ||
+        (viewing == id && ref.read(currentAccountProvider)?.id == ownerId);
     put(copy.copyWith(messages: <ChatMessage>[...copy.messages, message], unread: copy.unread + (seen ? 0 : 1)));
   }
 
@@ -270,6 +279,24 @@ abstract interface class MessagesWrites {
     required String text,
     bool bounty = false,
   });
+
+  /// Practice copy only: LCM itself writes [text] as a status line (chat_message.dart) in the conversation between
+  /// the students [firstId] and [secondId] about [subject], in both their copies. The conversation is made if they
+  /// have none about it. Nobody is notified here: the feature that asks for the line tells whom it wants told.
+  /// [causedBy] is the student whose own doing the line reports, when it is one of the two: it is no news to them,
+  /// so it is not counted unread for them. Returns the conversation's id.
+  ///
+  /// In the server build the server writes such a line itself, as part of the request that caused it, and it arrives
+  /// with the conversation's other messages.
+  String statusLine({
+    required String firstId,
+    required String firstName,
+    required String secondId,
+    required String secondName,
+    required ChatSubject subject,
+    required String text,
+    String? causedBy,
+  });
 }
 
 /// The demo build's writes: the pretend server described at the top of this file.
@@ -286,7 +313,9 @@ class DemoMessagesWrites implements MessagesWrites {
   NotAllowed? get _cannotMessage {
     final Account? me = _me;
     if (me == null) return const NotAllowed('Sign in to send messages.');
-    if (me.role.isAdmin) return const NotAllowed('Admin accounts review LCM; they do not message students.');
+    if (me.role.usesDashboardOnly) {
+      return const NotAllowed('College staff accounts review LCM; they do not message students.');
+    }
     return null;
   }
 
@@ -499,6 +528,47 @@ class DemoMessagesWrites implements MessagesWrites {
       ),
     );
     _hand(subject, conversationId, message, from: from.id, fromName: from.displayName, to: toId);
+    return conversationId;
+  }
+
+  /// Each student's copy gets the same line, with the same id. It is "LCM's own doing", so the demo connection does
+  /// not stop it (the request that caused it has already got through).
+  @override
+  String statusLine({
+    required String firstId,
+    required String firstName,
+    required String secondId,
+    required String secondName,
+    required ChatSubject subject,
+    required String text,
+    String? causedBy,
+  }) {
+    final Conversation? ofFirst = _store._copyAbout(firstId, secondId, subject);
+    final Conversation? ofSecond = _store._copyAbout(secondId, firstId, subject);
+    final String conversationId = ofFirst?.id ?? ofSecond?.id ?? _store._newConversationId();
+    final ChatMessage line = ChatMessage(
+      id: _store._newMessageId(),
+      senderId: lcmSenderId,
+      text: text,
+      at: _store._now,
+      statusLine: true,
+    );
+    void write(String ownerId, String peerId, String peerName) => _store._receive(
+          ownerId,
+          conversationId,
+          line,
+          () => Conversation(
+            id: conversationId,
+            ownerId: ownerId,
+            peerId: peerId,
+            peerName: peerName,
+            subject: subject,
+            startedAt: line.at,
+          ),
+          alreadySeen: causedBy == ownerId,
+        );
+    write(firstId, secondId, secondName);
+    write(secondId, firstId, firstName);
     return conversationId;
   }
 

@@ -334,7 +334,7 @@ void main() {
           final stale = await endpoints.admin.setStudentRole(
             developer.calls,
             target.id,
-            StudentRole.college_staff,
+            StudentRole.developer,
           );
           expect(stale.outcome.field, AdminGate.freshSignInField);
           AdminGate.signInTimeForTests = (_) => now;
@@ -342,14 +342,20 @@ void main() {
           final ok = await endpoints.admin.setStudentRole(
             developer.calls,
             target.id,
-            StudentRole.college_staff,
+            StudentRole.developer,
           );
           expect(ok.outcome.code, OutcomeCode.success);
           expect(
             (await Student.db.findById(session, target.id))!.role,
-            StudentRole.college_staff,
+            StudentRole.developer,
           );
           expect((await lastLine('student.role'))!.targetId, target.id);
+          // Put back, so the rest of the file has its usual developers.
+          await endpoints.admin.setStudentRole(
+            developer.calls,
+            target.id,
+            StudentRole.student,
+          );
 
           final own = await endpoints.admin.setStudentRole(
             developer.calls,
