@@ -1,9 +1,13 @@
 // The "Glass style" control: Liquid, Frosted or Solid. Settings shows it, and so does the glass lab.
 //
+// On the website it offers Frosted and Solid only: Flutter's web engine has no filter that bends what is behind a piece
+// of glass (`ImageFilter.shader`, Flutter 3.47.2), so Liquid cannot be drawn there, on any device.
+//
 // It is a plain (non-glass) control on purpose: it is what you use when glass is hard to read.
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../backend/browser_window.dart';
 import '../theme/app_tokens.dart';
 import 'lcm_glass.dart';
 
@@ -14,6 +18,7 @@ class GlassStylePicker extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bool locked = ref.watch(glassLockedToSolidProvider);
     final GlassMode shown = ref.watch(glassModeProvider);
+    final bool browser = ref.watch(onWebsiteProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -34,10 +39,11 @@ class GlassStylePicker extends ConsumerWidget {
               },
               children: <GlassMode, Widget>{
                 for (final GlassMode mode in GlassMode.values)
-                  mode: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
-                    child: Text(mode.label, style: AppType.subheadStrong),
-                  ),
+                  if (mode != GlassMode.liquid || !browser)
+                    mode: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
+                      child: Text(mode.label, style: AppType.subheadStrong),
+                    ),
               },
             ),
           ),

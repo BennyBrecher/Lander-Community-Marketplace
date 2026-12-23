@@ -86,12 +86,13 @@ import 'tiles/listing_tile.dart';
 import 'tiles/tile_look.dart';
 
 /// The line the seller's own listing page shows when students may be looking for the listing (see the top of this
-/// file). The router hands it in; this page calls it with the listing's [id] and [title], with [announce] true when
-/// the listing was posted a moment ago (the line then opens its list by itself and calls [onAnnounced]), and with the
-/// [padding] to keep around the line when it shows.
+/// file). The router hands it in; this page calls it with the listing's [id], [title] and [details] (its description),
+/// with [announce] true when the listing was posted a moment ago (the line then opens its list by itself and calls
+/// [onAnnounced]), and with the [padding] to keep around the line when it shows.
 typedef ListingRequestsLine = Widget Function({
   required String id,
   required String title,
+  required String details,
   required bool announce,
   required VoidCallback onAnnounced,
   required EdgeInsets padding,
@@ -229,6 +230,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
         : line(
             id: listing.id,
             title: listing.title,
+            details: listing.description,
             announce: _justPosted,
             onAnnounced: () => _justPosted = false,
             padding: padding,

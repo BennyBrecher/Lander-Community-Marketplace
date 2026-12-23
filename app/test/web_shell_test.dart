@@ -60,6 +60,13 @@ void main() {
     expect(ico.sublist(22), png, reason: 'the same bytes: no new image');
   });
 
+  // What the bands do in a browser is checked in a browser; here only that the page's light colour is the app's.
+  test('the script that colours the browser\'s strips knows the light page colour', () {
+    final String page = File('web/index.html').readAsStringSync();
+    expect(page, contains("var light = '${_hex(AppColors.canvas)}';"));
+    expect(page, contains('html, body { margin: 0; background: ${_hex(AppColors.canvas)}; }'));
+  });
+
   test('the page and the manifest name LCM and use its colours', () {
     const String description =
         'LCM, the Lander Community Marketplace: buy, sell and find '

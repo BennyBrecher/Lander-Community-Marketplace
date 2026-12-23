@@ -193,10 +193,6 @@ void main() {
           expect(cutIn(keyed('business-$service')), isEmpty);
           // No average for it anywhere on the board below the rule.
           if (count < 3) expect(averageFor(count), findsNothing);
-          // The TOP RATED card is the spotlight, which needs the same number: its average shows.
-          expect(tester.widget<RatingLine>(keyed('featured-rating')).words,
-              size == laptop ? '4.9 from 7 students' : '4.9 · 7 ratings');
-          expect(cutIn(keyed('business-featured')), isEmpty);
           expect(tester.takeException(), isNull);
         });
 
@@ -308,12 +304,6 @@ void main() {
           final Rect row = tester.getRect(keyed('business-rating-$service'));
           expect(inside(row, card), isTrue, reason: 'line $row, card $card');
 
-          // The TOP RATED card (Calc Clinic, 7 ratings): the same short words, whole beside "TOP RATED".
-          await tester.ensureVisible(keyed('business-featured'));
-          await tester.pumpAndSettle();
-          expect(tester.widget<RatingLine>(keyed('featured-rating')).words, '4.9 · 7 ratings');
-          expect(cutIn(keyed('business-featured')), isEmpty);
-
           // A screen reader hears the sentence, not the short words.
           final SemanticsHandle handle = tester.ensureSemantics();
           final String heard = tester
@@ -328,16 +318,14 @@ void main() {
       }
     }
 
-    testOnDesktop('a laptop\'s cards say what they said: "4.7 from 3 students" and "4.9 from 7 students"', (
+    testOnDesktop('a laptop\'s cards say what they said: "4.7 from 3 students"', (
       WidgetTester tester,
     ) async {
       await openAt(tester, laptop);
       useRatings(containerOf(tester), service, 3);
       await goTo(tester, RoutePaths.services);
       expect(tester.widget<RatingLine>(keyed('business-rating-$service')).words, '4.7 from 3 students');
-      expect(tester.widget<RatingLine>(keyed('featured-rating')).words, '4.9 from 7 students');
       expect(cutIn(keyed('business-$service')), isEmpty);
-      expect(cutIn(keyed('business-featured')), isEmpty);
       expect(tester.takeException(), isNull);
     });
   });

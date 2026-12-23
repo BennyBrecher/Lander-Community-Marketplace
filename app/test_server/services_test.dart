@@ -1,6 +1,6 @@
 // The SERVER build's services (features/businesses/data/server_services.dart and serverpod_services.dart), against
 // stand-ins for the generated client's Business and Listings endpoints: the Service Hub paged to the end with the
-// server's spotlight, search, one service's page asked for once per opening, the student's own services and "am I an
+// server's order, search, one service's page asked for once per opening, the student's own services and "am I an
 // owner", the server's service categories in place of the practice copy's seven, the writes with their request id and
 // the server's field names, each shape's translation, and the ratings section's refresh when a chat is answered.
 // Run with the command in README.md.
@@ -291,15 +291,13 @@ void main() {
   });
 
   group('the Service Hub', () {
-    test('pages through to the end, keeps the server\'s order, and shows the spotlight the first page carries',
-        () async {
+    test('pages through to the end, and keeps the server\'s order', () async {
       final _FakeBusiness business = _FakeBusiness();
       business.onSearch = (String? query, String? cursor) => switch (cursor) {
             null => api.ServiceSearchResult(
                 outcome: _ok(),
                 items: <api.ServiceCard>[_card(5, 'Fade Street', average: 4.8, count: 9), _card(6, 'Quick Trim')],
                 nextCursor: 'p2',
-                spotlight: _card(5, 'Fade Street', average: 4.8, count: 9),
               ),
             _ => api.ServiceSearchResult(
                 outcome: _ok(),
@@ -313,7 +311,6 @@ void main() {
         <String>['search - - $servicesPageSize', 'search - p2 $servicesPageSize'],
       );
       expect(_ids(c.read(visibleBusinessesProvider)), <String>['5', '6', '7'], reason: 'the server\'s order, kept');
-      expect(c.read(featuredBusinessProvider)!.id, '5');
       expect(c.read(serviceRatingSummaryProvider('5'))!.words, '4.8 from 9 students');
       expect(c.read(serviceRatingSummaryProvider('6')), isNull);
       // The shapes: text ids, the owner's username, and a vouch count that is the rating count (no screen shows it).
@@ -323,9 +320,7 @@ void main() {
       expect(fade.tenantId, _me.tenantId);
       expect(fade.vouchCount, 9);
       expect(fade.category.label, 'Barber & grooming');
-      // A filter applies to the spotlight, as on the practice board.
       c.read(businessCategoryFilterProvider.notifier).select(c.read(visibleBusinessesProvider).last.category);
-      expect(c.read(featuredBusinessProvider), isNull);
       expect(_ids(c.read(boardBusinessesProvider)), <String>['7']);
     });
 
@@ -375,7 +370,7 @@ void main() {
       expect(c.read(visibleBusinessesProvider), hasLength(servicesMostPages));
     });
 
-    test('a hub that does not load says so; no spotlight comes without one from the server', () async {
+    test('a hub that does not load says so', () async {
       final _FakeBusiness business = _FakeBusiness();
       business.onSearch = (String? query, String? cursor) =>
           api.ServiceSearchResult(outcome: _no(api.OutcomeCode.temporary_failure, 'Down'), items: <api.ServiceCard>[]);
@@ -383,7 +378,6 @@ void main() {
       await _watch(c, visibleBusinessesProvider);
       expect(c.read(serverServicesProvider).failure, isA<Failed>());
       expect(c.read(visibleBusinessesProvider), isEmpty);
-      expect(c.read(featuredBusinessProvider), isNull);
     });
   });
 

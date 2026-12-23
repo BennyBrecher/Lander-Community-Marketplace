@@ -33,6 +33,7 @@ import '../../../core/glass/lcm_glass.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/brand_logo.dart';
+import '../../../core/widgets/browser_edges.dart';
 import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/main_button.dart';
@@ -149,106 +150,114 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
     // Light clock and battery icons over the deep blue.
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
-      child: GlassSchemeScope(
-        scheme: GlassScheme.light,
-        child: DecoratedBox(
-          decoration: const BoxDecoration(gradient: AppGate.background),
-          child: Stack(
-            children: <Widget>[
-              // The pictures and the card, placed together by _GateLayout: the card rests 58 above the bottom of
-              // the screen (and rides up to 12 above the keyboard); the pictures fill the room above its resting
-              // place. TweenAnimationBuilder glides the card's bottom edge to its new place when the keyboard
-              // comes or goes.
-              Positioned.fill(
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween<double>(
-                    end: keyboard > 0
-                        ? keyboard + AppSpace.s12
-                        : _cardRestBottom,
-                  ),
-                  duration: still ? Duration.zero : AppMotion.move,
-                  curve: AppMotion.moveCurve,
-                  child: _card(scrolls: true),
-                  builder:
-                      (BuildContext context, double cardBottom, Widget? card) =>
-                          CustomMultiChildLayout(
-                            delegate: _GateLayout(
-                              cardBottom: cardBottom,
-                              restBottom: _cardRestBottom,
-                              stageTop: _stageTop,
-                              highest: MediaQuery.paddingOf(context).top + AppSpace.s8,
-                              keyboardUp: keyboard > 0,
-                            ),
-                            children: <Widget>[
-                              // The words at the top, in the room above the card (_GateLayout): on a short phone a line
-                              // the card would reach is not drawn at all, so none shows through the card.
-                              LayoutId(
-                                id: _GatePart.words,
-                                child: AnimatedOpacity(
-                                  opacity: wordsOpacity,
-                                  duration: fade,
-                                  child: ClipRect(
-                                    child: CustomMultiChildLayout(
-                                      delegate: _WordsLayout(),
-                                      children: <Widget>[
-                                        // Decoration to a screen reader, except the wordmark, the app's name.
-                                        LayoutId(
-                                          id: _Words.kicker,
-                                          child: ExcludeSemantics(
-                                            child: Text('LANDER COMMUNITY MARKETPLACE', style: _kicker),
+      child: BrowserEdges(
+        top: AppGate.background.colors.first,
+        bottom: AppGate.background.colors.last,
+        child: GlassSchemeScope(
+          scheme: GlassScheme.light,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(gradient: AppGate.background),
+            child: Stack(
+              children: <Widget>[
+                // The pictures and the card, placed together by _GateLayout: the card rests 58 above the bottom of
+                // the screen (and rides up to 12 above the keyboard); the pictures fill the room above its resting
+                // place. TweenAnimationBuilder glides the card's bottom edge to its new place when the keyboard
+                // comes or goes.
+                Positioned.fill(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(
+                      end: keyboard > 0
+                          ? keyboard + AppSpace.s12
+                          : _cardRestBottom,
+                    ),
+                    duration: still ? Duration.zero : AppMotion.move,
+                    curve: AppMotion.moveCurve,
+                    child: _card(scrolls: true),
+                    builder:
+                        (BuildContext context, double cardBottom, Widget? card) =>
+                            CustomMultiChildLayout(
+                              delegate: _GateLayout(
+                                cardBottom: cardBottom,
+                                restBottom: _cardRestBottom,
+                                stageTop: _stageTop,
+                                highest: MediaQuery.paddingOf(context).top + AppSpace.s8,
+                                keyboardUp: keyboard > 0,
+                              ),
+                              children: <Widget>[
+                                // The words at the top, in the room above the card (_GateLayout): on a short phone a
+                                // line the card would reach is not drawn at all, so none shows through the card.
+                                LayoutId(
+                                  id: _GatePart.words,
+                                  child: AnimatedOpacity(
+                                    opacity: wordsOpacity,
+                                    duration: fade,
+                                    child: ClipRect(
+                                      child: CustomMultiChildLayout(
+                                        delegate: _WordsLayout(),
+                                        children: <Widget>[
+                                          // Decoration to a screen reader, except the wordmark, the app's name.
+                                          LayoutId(
+                                            id: _Words.kicker,
+                                            child: ExcludeSemantics(
+                                              child: Text('LANDER COMMUNITY MARKETPLACE', style: _kicker),
+                                            ),
                                           ),
-                                        ),
-                                        LayoutId(
-                                          id: _Words.wordmark,
-                                          child: const _Wordmark(),
-                                        ),
-                                        LayoutId(
-                                          id: _Words.lead,
-                                          child: Text(signInTaglineLines, semanticsLabel: signInTagline, style: _lead),
-                                        ),
-                                      ],
+                                          LayoutId(
+                                            id: _Words.wordmark,
+                                            child: const _Wordmark(),
+                                          ),
+                                          LayoutId(
+                                            id: _Words.lead,
+                                            child: Text(
+                                              signInTaglineLines,
+                                              semanticsLabel: signInTagline,
+                                              style: _lead,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              LayoutId(
-                                id: _GatePart.pictures,
-                                child: AnimatedOpacity(
-                                  key: const Key('sign-in-pictures'),
-                                  opacity: keyboard > 0 ? 0 : 1,
-                                  duration: fade,
-                                  child: const _PictureStage(),
+                                LayoutId(
+                                  id: _GatePart.pictures,
+                                  child: AnimatedOpacity(
+                                    key: const Key('sign-in-pictures'),
+                                    opacity: keyboard > 0 ? 0 : 1,
+                                    duration: fade,
+                                    child: const _PictureStage(),
+                                  ),
                                 ),
-                              ),
-                              LayoutId(id: _GatePart.card, child: card!),
-                            ],
-                          ),
+                                LayoutId(id: _GatePart.card, child: card!),
+                              ],
+                            ),
+                  ),
                 ),
-              ),
-              // "Is LCM up?": a quiet way to the public status page, top right, clear of the words and the card.
-              // It is here in every sign-in state, because that page is where a stopped database is started. While
-              // the keyboard is up it steps aside with the words: the card rides up to where it sits.
-              Positioned(
-                right: AppSpace.s24,
-                top: MediaQuery.paddingOf(context).top,
-                child: IgnorePointer(
-                  ignoring: keyboard > 0,
-                  child: ExcludeSemantics(
-                    excluding: keyboard > 0,
-                    child: AnimatedOpacity(
-                      opacity: wordsOpacity,
-                      duration: fade,
-                      child: GateLink(
-                        key: const Key('login-status'),
-                        label: 'Is LCM up?',
-                        onBlue: true,
-                        onTap: () => unawaited(context.push(RoutePaths.status)),
+                // "Is LCM up?": a quiet way to the public status page, top right, clear of the words and the card.
+                // It is here in every sign-in state, because that page is where a stopped database is started. While
+                // the keyboard is up it steps aside with the words: the card rides up to where it sits.
+                Positioned(
+                  right: AppSpace.s24,
+                  top: MediaQuery.paddingOf(context).top,
+                  child: IgnorePointer(
+                    ignoring: keyboard > 0,
+                    child: ExcludeSemantics(
+                      excluding: keyboard > 0,
+                      child: AnimatedOpacity(
+                        opacity: wordsOpacity,
+                        duration: fade,
+                        child: GateLink(
+                          key: const Key('login-status'),
+                          label: 'Is LCM up?',
+                          onBlue: true,
+                          onTap: () => unawaited(context.push(RoutePaths.status)),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -258,64 +267,68 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   /// The laptop's gate: one group in the middle of the window, at most [_deskWidth] wide. On the left the words and,
   /// under them, the three pictures; on the right the card, [_deskCardWidth] wide. A short window scrolls.
   Widget _deskGate(BuildContext context) {
-    return GlassSchemeScope(
-      scheme: GlassScheme.light,
-      child: DecoratedBox(
-        decoration: const BoxDecoration(gradient: AppGate.background),
-        child: Stack(
-          children: <Widget>[
-            Positioned.fill(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.s40, vertical: AppSpace.s56),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: _deskWidth),
-                    child: Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              ExcludeSemantics(
-                                child: Text('LANDER COMMUNITY MARKETPLACE', style: _kicker),
-                              ),
-                              const _Wordmark(),
-                              const SizedBox(height: AppSpace.s12),
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 360),
-                                child: Text(signInTaglineLines, semanticsLabel: signInTagline, style: _lead),
-                              ),
-                              const SizedBox(height: AppSpace.s24),
-                              // The pictures' board at its own size, at the start of the column.
-                              SizedBox.fromSize(
-                                key: const Key('sign-in-pictures'),
-                                size: _PictureStage.board,
-                                child: const _PictureStage(),
-                              ),
-                            ],
+    return BrowserEdges(
+      top: AppGate.background.colors.first,
+      bottom: AppGate.background.colors.last,
+      child: GlassSchemeScope(
+        scheme: GlassScheme.light,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(gradient: AppGate.background),
+          child: Stack(
+            children: <Widget>[
+              Positioned.fill(
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.s40, vertical: AppSpace.s56),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: _deskWidth),
+                      child: Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                ExcludeSemantics(
+                                  child: Text('LANDER COMMUNITY MARKETPLACE', style: _kicker),
+                                ),
+                                const _Wordmark(),
+                                const SizedBox(height: AppSpace.s12),
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 360),
+                                  child: Text(signInTaglineLines, semanticsLabel: signInTagline, style: _lead),
+                                ),
+                                const SizedBox(height: AppSpace.s24),
+                                // The pictures' board at its own size, at the start of the column.
+                                SizedBox.fromSize(
+                                  key: const Key('sign-in-pictures'),
+                                  size: _PictureStage.board,
+                                  child: const _PictureStage(),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: AppSpace.s40),
-                        SizedBox(width: _deskCardWidth, child: _card()),
-                      ],
+                          const SizedBox(width: AppSpace.s40),
+                          SizedBox(width: _deskCardWidth, child: _card()),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            // "Is LCM up?": the quiet way to the public status page, top right.
-            Positioned(
-              right: AppSpace.s24,
-              top: AppSpace.s12,
-              child: GateLink(
-                key: const Key('login-status'),
-                label: 'Is LCM up?',
-                onBlue: true,
-                onTap: () => unawaited(context.push(RoutePaths.status)),
+              // "Is LCM up?": the quiet way to the public status page, top right.
+              Positioned(
+                right: AppSpace.s24,
+                top: AppSpace.s12,
+                child: GateLink(
+                  key: const Key('login-status'),
+                  label: 'Is LCM up?',
+                  onBlue: true,
+                  onTap: () => unawaited(context.push(RoutePaths.status)),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

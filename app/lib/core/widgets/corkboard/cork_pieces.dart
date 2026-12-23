@@ -48,6 +48,15 @@ abstract final class CorkMetrics {
   /// How far along from a label's pin (0) towards a card's pin (1) the pull point of a dropping string sits.
   static const double dropReach = 0.1;
 
+  /// The card at the top of a board that opens its form (post_card.dart): the clear band for its pin (28), the gaps (4
+  /// and 16), the button (52) and the bottom padding (20); then a title of up to two lines (50) and a sentence of up to
+  /// two lines (40).
+  static const double postTopGap = 24;
+  static const double postFixedHeight = 120;
+  static const double postTextHeight = 90;
+  static const double postTilt = 0.5 * math.pi / 180;
+  static const double postClearBand = 28;
+
   static const Size tapeFlame = Size(64, 20);
   static const Size tapeWhite = Size(44, 16);
 }
@@ -70,10 +79,6 @@ abstract final class CorkDeskMetrics {
     return math.max(1, ((contentWidth + columnGap) / (least + columnGap)).floor());
   }
 
-  /// How many of [columns] columns the masthead takes at the top of a laptop's board when another piece of paper
-  /// hangs beside it (the spotlight card; the card that posts a request): half, rounded down, so the piece beside it
-  /// is never the smaller of the two.
-  static int mastheadColumns(int columns) => math.max(1, columns ~/ 2);
 }
 
 /// One pushpin: where its middle is, its colour, how big its ball is, and which piece of paper it goes through.

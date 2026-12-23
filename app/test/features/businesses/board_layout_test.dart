@@ -19,10 +19,8 @@ final List<Business> landerBoard = demoBusinesses
     .where((Business b) => b.tenantId == landerCollegeId && b.status == BusinessStatus.available)
     .toList(growable: false);
 
-Business get mostVouched => landerBoard.reduce((Business a, Business b) => b.vouchCount > a.vouchCount ? b : a);
-
 BoardLayout fullBoard({double textScale = 1}) =>
-    BoardLayout.compute(businesses: landerBoard, featured: mostVouched, width: boardWidth, textScale: textScale);
+    BoardLayout.compute(businesses: landerBoard, width: boardWidth, textScale: textScale);
 
 /// The same boards with every card as tall as the words it holds would make it on the phone: here each card is
 /// given its own height (the smallest card plus 0 to 59, by its id), so rows start under their taller card.
@@ -38,19 +36,17 @@ final Map<String, Set<String>> pinnedOnBoard = <String, Set<String>>{
 };
 
 /// Every board the pin and string rules are checked on: the whole board at three text sizes, with even and uneven
-/// cards, without the featured card, with two businesses pinned, each category on its own (what a category chip
+/// cards, with two businesses pinned, each category on its own (what a category chip
 /// shows), and a few "Pinned" boards (none, one, two from different categories).
 List<(String, BoardLayout)> boardsToCheck() {
   BoardLayout board(
     List<Business> businesses, {
-    Business? featured,
     double textScale = 1,
     bool varied = false,
     String? pinnedFrom,
   }) =>
       BoardLayout.compute(
         businesses: businesses,
-        featured: featured,
         width: boardWidth,
         textScale: textScale,
         cardHeight: varied ? variedHeight : null,
@@ -58,23 +54,21 @@ List<(String, BoardLayout)> boardsToCheck() {
       );
   return <(String, BoardLayout)>[
     for (final double scale in <double>[1, 1.3, 2]) ...<(String, BoardLayout)>[
-      ('all at $scale', board(landerBoard, featured: mostVouched, textScale: scale)),
-      ('all at $scale, uneven cards', board(landerBoard, featured: mostVouched, textScale: scale, varied: true)),
+      ('all at $scale', board(landerBoard, textScale: scale)),
+      ('all at $scale, uneven cards', board(landerBoard, textScale: scale, varied: true)),
     ],
-    ('all, no featured card', board(landerBoard)),
-    ('all, two pinned', board(landerBoard, featured: mostVouched, pinnedFrom: 'all, two pinned')),
+    ('all, two pinned', board(landerBoard, pinnedFrom: 'all, two pinned')),
     for (final BusinessCategory c in BusinessCategory.values)
       (
         'only ${c.label}',
-        board(landerBoard.where((Business b) => b.category == c).toList(), featured: mostVouched, varied: true),
+        board(landerBoard.where((Business b) => b.category == c).toList(), varied: true),
       ),
     ('pinned: none', board(const <Business>[])),
-    ('pinned: one', board(<Business>[landerBoard[1]], featured: landerBoard[1], pinnedFrom: 'pinned: one')),
+    ('pinned: one', board(<Business>[landerBoard[1]], pinnedFrom: 'pinned: one')),
     (
       'pinned: two',
       board(
         <Business>[landerBoard[8], landerBoard[16]],
-        featured: landerBoard[8],
         varied: true,
         pinnedFrom: 'pinned: two',
       ),
@@ -206,17 +200,17 @@ void main() {
   });
 
   test('every piece of paper has exactly ONE pin: blue on each card (flame when that business is pinned), flame on '
-      'the masthead, each label, the featured card and the "nothing pinned" card; no tape but on a card\'s corner', () {
+      'the masthead, each label, the card that creates a service and the "nothing pinned" card; no tape but on a card\'s corner', () {
     for (final (String name, BoardLayout layout) in boardsToCheck()) {
       final List<String> pinned = <String>[for (final BoardPin p in layout.pins) p.piece];
       // No piece has two pins...
       expect(pinned.toSet().length, pinned.length, reason: '$name: a piece has two pins');
-      // ...and every piece has one: the masthead, every card, every label, the featured card.
+      // ...and every piece has one: the masthead, the card that creates a service, every card, every label.
       expect(pinned.toSet(), <String>{
         BoardPiece.masthead,
         for (final BoardCard c in layout.cards) BoardPiece.card(c.business),
         for (final BoardGroup g in layout.groups) BoardPiece.label(g.category),
-        if (layout.featured != null) BoardPiece.featured,
+        BoardPiece.post,
         if (layout.emptyCard != null) BoardPiece.empty,
       }, reason: name);
       final Set<String> pinnedCards = <String>{
@@ -244,7 +238,6 @@ void main() {
       for (final BoardGroup group in layout.groups) {
         expect(pinOf(layout, BoardPiece.label(group.category)).at, group.labelPin);
       }
-      if (layout.featured != null) expect(pinOf(layout, BoardPiece.featured).at, layout.featured!.pin);
     }
   });
 
@@ -282,33 +275,34 @@ void main() {
   });
 
   test('a group of one card has one string, label to card; the third card of three has none; an empty board and the '
-      'featured card have none', () {
+      'card that creates a service have none', () {
     final Business deli = landerBoard.firstWhere((Business b) => b.category == BusinessCategory.food);
-    final BoardLayout one = BoardLayout.compute(businesses: <Business>[deli], featured: deli, width: boardWidth);
+    final BoardLayout one = BoardLayout.compute(businesses: <Business>[deli], width: boardWidth);
     expect(one.threads.length, 1);
     expect(one.threads.single.from.piece, BoardPiece.label(BusinessCategory.food));
     expect(one.threads.single.to.piece, BoardPiece.card(deli));
-    // The featured card (here the same business) has its pin and no string.
-    expect(one.threads.any((ThreadSpan s) => s.from.piece == BoardPiece.featured || s.to.piece == BoardPiece.featured),
-        isFalse);
+    // The card that creates a service has its pin and no string.
+    expect(one.threads.any((ThreadSpan s) => s.from.piece == BoardPiece.post || s.to.piece == BoardPiece.post), isFalse);
 
     final List<Business> binding =
         landerBoard.where((Business b) => b.category == BusinessCategory.bookBinding).toList();
     expect(binding.length, 3);
-    final BoardLayout three = BoardLayout.compute(businesses: binding, featured: null, width: boardWidth);
+    final BoardLayout three = BoardLayout.compute(businesses: binding, width: boardWidth);
     expect(three.threads.length, 2);
     final String third = BoardPiece.card(binding[2]);
     expect(three.threads.any((ThreadSpan s) => s.from.piece == third || s.to.piece == third), isFalse);
     expect(three.pins.where((BoardPin p) => p.piece == third).length, 1);
 
-    final BoardLayout empty = BoardLayout.compute(businesses: const <Business>[], featured: null, width: boardWidth);
+    final BoardLayout empty = BoardLayout.compute(businesses: const <Business>[], width: boardWidth);
     expect(empty.threads, isEmpty);
-    // Only the masthead and the card saying there is nothing to pin up, each on its own pin.
-    expect(<String>{for (final BoardPin p in empty.pins) p.piece}, <String>{BoardPiece.masthead, BoardPiece.empty});
+    // Only the masthead, the card that creates a service and the one saying there is nothing to pin up, each on its
+    // own pin.
+    expect(<String>{for (final BoardPin p in empty.pins) p.piece},
+        <String>{BoardPiece.masthead, BoardPiece.post, BoardPiece.empty});
   });
 
   test('every string sags below its pins and never crosses a word: on a card it stays in the clear band, it passes '
-      'under a label\'s icon and words, and it never touches the featured card or the masthead', () {
+      'under a label\'s icon and words, and it never touches the card that creates a service or the masthead', () {
     // Half the string's width (2.4), so the whole string, not just its middle line, is checked.
     const double halfString = 1.2;
     for (final (String name, BoardLayout layout) in boardsToCheck()) {
@@ -334,10 +328,8 @@ void main() {
                 .inflate(2 + halfString);
             expect(words.contains(at), isFalse, reason: '$which crosses the ${group.category.label} strip at $at');
           }
-          if (layout.featured != null) {
-            final Offset onFeatured = turned(at, layout.featured!.rect.center, -layout.featured!.tilt);
-            expect(layout.featured!.rect.inflate(halfString).contains(onFeatured), isFalse, reason: which);
-          }
+          final Offset onPost = turned(at, layout.postCard.center, -CorkMetrics.postTilt);
+          expect(layout.postCard.inflate(halfString).contains(onPost), isFalse, reason: which);
           expect(layout.masthead.inflate(halfString).contains(at), isFalse, reason: which);
         }
         // It sags: somewhere along it, it hangs lower than both of its pins.
@@ -346,43 +338,40 @@ void main() {
     }
   });
 
-  test('the featured business hangs under the masthead, full width, held by one flame pin at the middle of its top '
-      'edge, with no string', () {
+  test('the card that creates a service hangs under the masthead, full width, held by one flame pin at the middle of '
+      'its top edge, with no string; it is as tall as its words when they need more', () {
     final BoardLayout layout = fullBoard();
-    final BoardFeatured featured = layout.featured!;
-    expect(featured.business, mostVouched);
-    expect(featured.rect.top, layout.masthead.bottom + BoardMetrics.featuredTopGap);
-    expect(featured.rect.width, 364);
+    expect(layout.postCard.top, layout.masthead.bottom + CorkMetrics.postTopGap);
+    expect(layout.postCard.width, 364);
+    expect(layout.postCard.height, CorkMetrics.postFixedHeight + CorkMetrics.postTextHeight);
+    final BoardPin pin = layout.pins.singleWhere((BoardPin p) => p.piece == BoardPiece.post);
+    expect(pin.kind, PinKind.flame);
     // Turned with the card's half-degree tilt, the pin moves under a point from the straight card's top middle.
-    expect((featured.pin - Offset(featured.rect.center.dx, featured.rect.top + BoardMetrics.pinInset)).distance,
+    expect((pin.at - Offset(layout.postCard.center.dx, layout.postCard.top + BoardMetrics.pinInset)).distance,
         lessThan(1));
-    expect(layout.pins.where((BoardPin p) => p.piece == BoardPiece.featured).single.kind, PinKind.flame);
     // The first group starts 28 of bare cork below it.
-    expect(layout.groups.first.labelTopLeft.dy, featured.rect.bottom + BoardMetrics.groupTopGap);
-  });
-
-  test('without a featured business the first group follows the masthead', () {
-    final BoardLayout layout = BoardLayout.compute(businesses: landerBoard, featured: null, width: boardWidth);
-    expect(layout.featured, isNull);
-    expect(layout.groups.first.labelTopLeft.dy, layout.masthead.bottom + BoardMetrics.groupTopGap);
+    expect(layout.groups.first.labelTopLeft.dy, layout.postCard.bottom + BoardMetrics.groupTopGap);
+    final BoardLayout tall =
+        BoardLayout.compute(businesses: landerBoard, width: boardWidth, postHeight: (double width) => width);
+    expect(tall.postCard.height, 364);
   });
 
   test('an empty board shows one card saying so, and no groups', () {
-    final BoardLayout layout = BoardLayout.compute(businesses: const <Business>[], featured: mostVouched, width: boardWidth);
+    final BoardLayout layout = BoardLayout.compute(businesses: const <Business>[], width: boardWidth);
     expect(layout.groups, isEmpty);
     expect(layout.cards, isEmpty);
     expect(layout.emptyCard, isNotNull);
-    expect(layout.emptyCard!.top, layout.featured!.rect.bottom + BoardMetrics.groupTopGap);
+    expect(layout.emptyCard!.top, layout.postCard.bottom + BoardMetrics.groupTopGap);
     expect(layout.height, layout.emptyCard!.bottom + 24 + 14 + 14);
   });
 
   test('a filtered board holds only that category, and closes up: no gap where the others were', () {
     final List<Business> food = landerBoard.where((Business b) => b.category == BusinessCategory.food).toList();
-    final BoardLayout layout = BoardLayout.compute(businesses: food, featured: mostVouched, width: boardWidth);
+    final BoardLayout layout = BoardLayout.compute(businesses: food, width: boardWidth);
     expect(layout.groups.length, 1);
     expect(layout.groups.single.category, BusinessCategory.food);
     expect(layout.cards.length, 4);
-    expect(layout.groups.single.labelTopLeft.dy, layout.featured!.rect.bottom + BoardMetrics.groupTopGap);
+    expect(layout.groups.single.labelTopLeft.dy, layout.postCard.bottom + BoardMetrics.groupTopGap);
   });
 
   test('above 130 % text size the board is one column and every card grows with the text', () {

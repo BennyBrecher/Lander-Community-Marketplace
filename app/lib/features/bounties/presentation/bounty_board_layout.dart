@@ -39,13 +39,6 @@ abstract final class BountyBoardMetrics {
   static const double mastheadTextHeight = 122;
   static const double mastheadTilt = -0.6 * math.pi / 180;
 
-  /// The "Post what you're looking for" card: the clear band for its pin (28), the gaps (4 and 16), the button (52)
-  /// and the bottom padding (20); then a title of up to two lines (50) and a sentence of up to two lines (40).
-  static const double postTopGap = 24;
-  static const double postFixedHeight = 120;
-  static const double postTextHeight = 90;
-  static const double postTilt = 0.5 * math.pi / 180;
-
   /// Bare cork between the post card and the first row of notes.
   static const double notesTopGap = 28;
 
@@ -173,7 +166,7 @@ class BountyBoardLayout {
       mastheadHeight == null ? 0 : mastheadHeight(sideBySide ? half : contentWidth),
     );
     final double postCardHeight = math.max(
-      BountyBoardMetrics.postFixedHeight + BountyBoardMetrics.postTextHeight * s,
+      CorkMetrics.postFixedHeight + CorkMetrics.postTextHeight * s,
       postHeight == null ? 0 : postHeight(sideBySide ? half : contentWidth),
     );
     // Side by side, the two are one height, so the notes under them start level.
@@ -203,8 +196,8 @@ class BountyBoardLayout {
     // The card that posts a request (SRS 3.7: "an obvious indicator to press").
     final Rect postCard = sideBySide
         ? Rect.fromLTWH(masthead.right + columnGap, masthead.top, half, topRowHeight)
-        : Rect.fromLTWH(contentLeft, masthead.bottom + BountyBoardMetrics.postTopGap, contentWidth, postCardHeight);
-    pins.add(pinAtTop(postCard, BountyBoardMetrics.postTilt, PinKind.flame, BountyPiece.post));
+        : Rect.fromLTWH(contentLeft, masthead.bottom + CorkMetrics.postTopGap, contentWidth, postCardHeight);
+    pins.add(pinAtTop(postCard, CorkMetrics.postTilt, PinKind.flame, BountyPiece.post));
     double cursor = postCard.bottom;
 
     // The notes, in rows of two (or one).

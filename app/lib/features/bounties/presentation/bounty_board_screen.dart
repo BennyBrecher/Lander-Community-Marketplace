@@ -38,6 +38,8 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/corkboard/board_desk.dart';
 import '../../../core/widgets/corkboard/cork_painters.dart';
 import '../../../core/widgets/corkboard/cork_pieces.dart';
+import '../../../core/widgets/corkboard/post_card.dart';
+import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/student_desk.dart';
 import '../../../core/widgets/tab_page.dart';
@@ -104,6 +106,19 @@ class _BountyBoardScreenState extends ConsumerState<BountyBoardScreen> {
       // The laptop's line under the page's name: the same chips. The board brings no phone margin there.
       deskUnder: desk ? const BountyFilterStrip() : null,
       deskInset: !desk,
+      // The laptop's door to the form, where Home's is.
+      deskActions: <Widget>[
+        DeskButton(
+          key: const Key('shell-post'),
+          label: postRequestWords,
+          icon: AppIcons.add,
+          kind: DeskButtonKind.onBoard,
+          onTap: () {
+            playHaptic(ref, Haptic.selection);
+            unawaited(context.push(RoutePaths.newBounty));
+          },
+        ),
+      ],
       slivers: <Widget>[
         if (failure != null)
           SliverToBoxAdapter(child: BountiesNotLoadedNote(failure: failure, onRetry: tryAgain, desk: desk)),

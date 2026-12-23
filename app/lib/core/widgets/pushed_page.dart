@@ -11,6 +11,7 @@ import '../glass/glass.dart';
 import '../glass/lcm_glass.dart';
 import '../router/leave_page.dart';
 import '../theme/app_tokens.dart';
+import 'browser_edges.dart';
 import 'chrome_backing.dart';
 import 'dashboard/dashboard_layout.dart';
 import 'student_desk.dart';
@@ -114,7 +115,13 @@ class PushedPage extends StatelessWidget {
         // Overlays sit above the page and below the glass header: the right place for the soft backing, which
         // blurs the page away before it reaches the back button or the title.
         bodyOverlays: <Widget>[
-          Positioned.fill(child: ChromeBacking(topCover: headerBottom(context), boardAmount: light ? 0 : 1)),
+          Positioned.fill(
+            child: BrowserEdges(
+              top: ChromeBacking.topPageColour(light ? 0 : 1),
+              bottom: ChromeBacking.bottomPageColour(light ? 0 : 1),
+              child: ChromeBacking(topCover: headerBottom(context), boardAmount: light ? 0 : 1),
+            ),
+          ),
         ],
         body: CustomScrollView(
           controller: controller,

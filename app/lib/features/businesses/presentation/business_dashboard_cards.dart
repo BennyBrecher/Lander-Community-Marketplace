@@ -22,8 +22,8 @@ import '../data/business.dart';
 import '../data/my_business.dart';
 import '../data/my_business_words.dart';
 
-/// The words on the two buttons that are on every page of the dashboard.
-const String createServiceWords = 'Create Service';
+/// The words on one of the two buttons that are on every page of the dashboard. The other's, "Create Service", are
+/// shared with every other door to that form (core/widgets/corkboard/post_card.dart).
 const String refreshWords = 'Refresh';
 
 /// The dashboard's pages. On a phone one shows at a time, chosen from a strip of chips; on the desktop layout each

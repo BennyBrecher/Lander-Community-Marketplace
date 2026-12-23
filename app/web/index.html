@@ -79,6 +79,91 @@
       setTimeout(function () { sign.remove(); }, 1000);
     }, { once: true });
   </script>
+  <!-- The browser's strips above and below the page, on iPhones and iPads. LCM is drawn in one canvas, so Safari cannot
+       see that a page is blue, and its strips stayed pale (the owner, 2026-12-23). So the app keeps the colours of the
+       first and the last row of the page in front in a line of its own in the head: "lcm-edges", top then bottom, such
+       as "#011F55 #002F87" (lib/core/widgets/browser_edges.dart). Not "theme-color": Flutter writes there too, each
+       time the tab's words change.
+
+       What Safari does follow (tried on iOS 26.5) is a solid band fixed to each edge of the page: 12 px tall, over the
+       page, and at an opacity of 0.1 its strip still takes the full colour. Once it has, the strip KEEPS the colour
+       after the band is gone: through two minutes of rest, taps, scrolling, the keyboard, another tab, the lock screen
+       and turning the phone. So at every change of either colour, to any colour, two bands in the new colours lie over
+       the page for 400 ms and are taken away. (They used to stay while a page was blue, and greyed the foot of the
+       tab bar's white pill.) A change to the colours already shown does nothing.
+
+       A page that is light from the start needs no band: the background in the style above is what Safari reads at
+       load. When the page comes back into view, or out of the browser's back-and-forward store, the bands are shown
+       once more, in case Safari forgot. The 400 ms count from when the bands are drawn: a page that takes long to draw
+       itself (Home, after signing in) could use them all up first. The loading sign covers the bands, so they start
+       again once it has gone. No line in the head means a light page, AppColors.canvas. -->
+  <script>
+    (function () {
+      // An iPad may call itself a Mac; no Mac has a touch screen.
+      var apple = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (!apple) return;
+      var light = '#F4F6FA';
+      var shown = [light, light]; // what Safari was last given, top and bottom: at load, the page's own background
+      var needed = false; // true once any band has been shown
+      var bands = [];
+      var turn = 0; // counts the changes
+
+      function pageColours() {
+        var line = document.querySelector('meta[name="lcm-edges"]');
+        var colours = line ? line.content.trim().split(/\s+/) : [];
+        return colours.length === 2 ? colours : [light, light];
+      }
+
+      function band(edge) {
+        var strip = document.createElement('div');
+        strip.setAttribute('aria-hidden', 'true');
+        strip.className = 'lcm-edge';
+        strip.style.cssText = 'position:fixed;left:0;right:0;' + edge +
+          ':0;height:12px;z-index:5;opacity:0.1;pointer-events:none';
+        document.body.appendChild(strip);
+        return strip;
+      }
+
+      function leaveSoon() {
+        var mine = ++turn;
+        var covered = document.getElementById('lcm-loading');
+        function leave() {
+          if (mine !== turn) return; // the colours changed again, and that change has its own 400 ms
+          if (covered) return leaveSoon();
+          bands.forEach(function (strip) { strip.remove(); });
+          bands = [];
+        }
+        // The browser is about to draw the bands at the first of these, and has drawn them by the second.
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () { setTimeout(leave, 400); });
+        });
+      }
+
+      function show(colours) {
+        shown = colours;
+        needed = true;
+        if (!bands.length) bands = [band('top'), band('bottom')];
+        bands.forEach(function (strip, i) { strip.style.background = colours[i]; });
+        leaveSoon();
+      }
+
+      function follow() {
+        var colours = pageColours();
+        if (colours.join() !== shown.join()) show(colours);
+      }
+
+      function again() {
+        if (needed) show(pageColours());
+      }
+
+      new MutationObserver(follow).observe(document.head,
+        { childList: true, subtree: true, attributes: true, attributeFilter: ['content'] });
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) again(); });
+      window.addEventListener('pageshow', again);
+      follow();
+    })();
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

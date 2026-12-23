@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/app.dart';
 import 'package:lcm/core/app_info.dart';
+import 'package:lcm/core/backend/browser_window.dart';
 import 'package:lcm/core/glass/lcm_glass.dart';
 import 'package:lcm/core/storage/preferences.dart';
 import 'package:lcm/core/widgets/haptics.dart';
@@ -149,6 +150,35 @@ void main() {
     await tester.tap(find.text('Liquid'), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(c.read(glassModeProvider), GlassMode.solid);
+  });
+
+  testOnPhone('on the website the control offers Frosted and Solid only', (WidgetTester tester) async {
+    usePhoneScreen(tester);
+    SharedPreferences.setMockInitialValues(<String, Object>{sessionKey: demoStudentId, glassStyleKey: 'liquid'});
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          onWebsiteProvider.overrideWithValue(true),
+          glassShaderSupportedProvider.overrideWithValue(false),
+          listingsLaunchTimeProvider.overrideWithValue(appTestNow),
+          listingsClockProvider.overrideWithValue(() => appTestNow),
+        ],
+        child: const LcmApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final ProviderContainer c = containerOf(tester);
+    await tester.tap(find.byKey(const Key('shell-settings')));
+    await tester.pumpAndSettle();
+    // A saved Liquid is drawn, and shown, as Solid.
+    expect(c.read(glassModeProvider), GlassMode.solid);
+    expect(find.text('Liquid'), findsNothing);
+    expect(find.textContaining('Liquid'), findsNothing);
+    await tester.tap(find.text('Frosted'));
+    await tester.pumpAndSettle();
+    expect(c.read(glassModeProvider), GlassMode.frosted);
   });
 
   testOnPhone('at 200 % text nothing overflows and the switch rows keep their switches', (WidgetTester tester) async {

@@ -1,7 +1,7 @@
 // Unit tests for SRS slice 5's Looking For rules, with no screen: the form's rules (SRS 3.7, 4.1.1); the suggestions
 // (SRS 2.2: never more than five, items and services); posting onto the board; claiming (SRS 3.7: a message tagged as
 // a bounty that tells the requester); settling with a rating (SRS 3.7: off the board, the rating updated, the helper
-// told); two people at once (SRS 6.2); the owner-only checks (SRS 5.2); the spotlight on the highest-rated service
+// told); two people at once (SRS 6.2); the owner-only checks (SRS 5.2); a service's rating apart from its owner's
 // (SRS 1.2); colleges kept apart (SRS 1.2); and the simulated claim.
 //
 // They run inside testWidgets only to borrow its pretend clock: `tester.pump(time)` moves time forward instantly.
@@ -25,7 +25,6 @@ import 'package:lcm/features/bounties/data/bounty_suggestions.dart';
 import 'package:lcm/features/bounties/data/bounty_writes.dart';
 import 'package:lcm/features/bounties/data/match_words.dart';
 import 'package:lcm/features/bounties/data/simulated_claims.dart';
-import 'package:lcm/features/businesses/data/business.dart';
 import 'package:lcm/features/businesses/data/businesses_providers.dart';
 import 'package:lcm/features/businesses/data/service_ratings_providers.dart';
 import 'package:lcm/features/businesses/data/service_suggestions.dart';
@@ -475,55 +474,15 @@ void main() {
     });
   });
 
-  group('the spotlight (SRS 1.2: "the highest rated services"; rule 8, approved 2026-12-14)', () {
-    testRules('the featured service is the best-rated by its OWN ratings, and its owner\'s rating plays no part', (
-      WidgetTester tester,
-      ProviderContainer c,
-    ) async {
-      expect(c.read(featuredBusinessProvider)!.name, 'Calc Clinic');
-      // Twenty five-star ratings for The Thursday Chair's OWNER as a person change nothing: people and services never
-      // mix.
+  group('a service\'s own rating', () {
+    testRules('its owner\'s rating as a person plays no part', (WidgetTester tester, ProviderContainer c) async {
+      final String? before = c.read(serviceRatingSummaryProvider('b02'))?.words;
       for (int i = 0; i < 20; i++) {
         c.read(ratingsStoreProvider.notifier).add(
               Rating(raterId: 'x$i', ratedId: 'owner-b02', stars: 5, bountyId: 'lf-$i', at: testNow),
             );
       }
-      expect(c.read(featuredBusinessProvider)!.name, 'Calc Clinic');
-      // Screen Doctor's two five-star ratings are a better average, but below the rule's three ratings...
-      expect(c.read(serviceRatingSummaryProvider('b13'))!.words, '5.0 from 2 students');
-      // ...until the Rules page asks for two: then it is the spotlight.
-      c.read(spotlightMinRatingsProvider.notifier).set(2);
-      expect(c.read(featuredBusinessProvider)!.name, 'Screen Doctor');
-      // With more ratings asked for than any service has, there is no spotlight.
-      c.read(spotlightMinRatingsProvider.notifier).set(20);
-      expect(c.read(featuredBusinessProvider), isNull);
-    });
-
-    test('the order among services with enough ratings: the average, then how many ratings, then the older', () {
-      const Business a = Business(id: 'a', name: 'A', category: BusinessCategory.food, ownerId: 'oa',
-          ownerName: 'A', tenantId: landerCollegeId, description: '', priceNote: '', hours: '', area: '',
-          vouchCount: 1);
-      const Business b = Business(id: 'b', name: 'B', category: BusinessCategory.food, ownerId: 'ob',
-          ownerName: 'B', tenantId: landerCollegeId, description: '', priceNote: '', hours: '', area: '',
-          vouchCount: 9);
-      const RatingSummary four = RatingSummary(average: 4, count: 3);
-      const RatingSummary fourMany = RatingSummary(average: 4, count: 5);
-      const RatingSummary five = RatingSummary(average: 5, count: 3);
-      expect(ranksAboveForSpotlight(a, five, b, four), isTrue);
-      expect(ranksAboveForSpotlight(a, four, b, fourMany), isFalse);
-      expect(ranksAboveForSpotlight(a, fourMany, b, four), isTrue);
-      // Vouches no longer count: B has more, and still does not rank above A.
-      expect(ranksAboveForSpotlight(b, four, a, four), isFalse, reason: 'two demo services: neither is older');
-      final Business newer = Business(id: 'n', name: 'N', category: BusinessCategory.food, ownerId: 'on',
-          ownerName: 'N', tenantId: landerCollegeId, description: '', priceNote: '', hours: '', area: '',
-          vouchCount: 0, createdAt: DateTime(2026, 12, 1));
-      final Business newest = Business(id: 'm', name: 'M', category: BusinessCategory.food, ownerId: 'om',
-          ownerName: 'M', tenantId: landerCollegeId, description: '', priceNote: '', hours: '', area: '',
-          vouchCount: 0, createdAt: DateTime(2026, 12, 9));
-      expect(ranksAboveForSpotlight(a, four, newer, four), isTrue, reason: 'a demo service was always there');
-      expect(ranksAboveForSpotlight(newer, four, a, four), isFalse);
-      expect(ranksAboveForSpotlight(newer, four, newest, four), isTrue, reason: 'a tie goes to the older service');
-      expect(ranksAboveForSpotlight(newest, four, newer, four), isFalse);
+      expect(c.read(serviceRatingSummaryProvider('b02'))?.words, before);
     });
   });
 

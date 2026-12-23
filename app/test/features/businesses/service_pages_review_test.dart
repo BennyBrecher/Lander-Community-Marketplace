@@ -858,8 +858,8 @@ void main() {
 
   group('18: a board with little on it', () {
     for (final Size size in laptops) {
-      testOnDesktop('at ${at(size)} Bookmarked with nothing bookmarked: the masthead and the note share the top row, '
-          'and the note names the Bookmark button', (WidgetTester tester) async {
+      testOnDesktop('at ${at(size)} Bookmarked with nothing bookmarked: the note hangs in the middle under the top row, '
+          'and names the Bookmark button', (WidgetTester tester) async {
         await openDesk(tester, size);
         await tap(tester, 'tab-services');
         await tap(tester, 'board-chip-bookmarked');
@@ -867,13 +867,10 @@ void main() {
         final Rect board = rectOf(tester, 'corkboard');
         final Rect masthead = tester.getRect(find.byType(BoardMasthead));
         final Rect note = rectOf(tester, 'board-empty');
-        // Side by side, level, the same size, as far from the board's left edge as from its right.
-        expect(note.top, closeTo(masthead.top, 0.5));
-        expect(note.left, greaterThan(masthead.right));
-        expect(note.size.width, closeTo(masthead.size.width, 0.5));
-        expect(note.size.height, closeTo(masthead.size.height, 0.5));
-        expect(masthead.left - board.left, closeTo(board.right - note.right, 1));
-        expect(note.right, greaterThan(board.center.dx + board.width / 4), reason: 'the right half is not bare cork');
+        // Under the masthead and the card that creates a service, in the middle of the board, two columns wide.
+        expect(note.top, greaterThan(masthead.bottom));
+        expect(note.center.dx, closeTo(board.center.dx, 1));
+        expect(note.width, lessThan(board.width));
         // Its words are true here: the bookmark is a button with its word, not a mark in a corner.
         expect(find.descendant(of: keyed('board-empty'), matching: find.text(Corkboard.bookmarkHereOnDeskWords)),
             findsOneWidget);
@@ -883,17 +880,17 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testOnDesktop('at ${at(size)} one category without the spotlight: the masthead and the row of cards hang in '
+      testOnDesktop('at ${at(size)} one category: the two papers at the top fill the row, and the cards hang in '
           'the middle', (WidgetTester tester) async {
         await openDesk(tester, size);
         await tap(tester, 'tab-services');
-        // Barbers: the top rated service is not a barber, so the masthead hangs alone.
         await tap(tester, 'board-chip-barbers');
         await look(tester, '18-barbers-${size.width.round()}');
-        expect(keyed('business-featured'), findsNothing);
         final Rect board = rectOf(tester, 'corkboard');
         final Rect masthead = tester.getRect(find.byType(BoardMasthead));
-        expect(masthead.center.dx, closeTo(board.center.dx, 1));
+        final Rect post = rectOf(tester, 'service-post-card');
+        expect(masthead.left - board.left, closeTo(board.right - post.right, 1));
+        expect(post.width, closeTo(masthead.width, 3));
         final List<Rect> cards = <Rect>[
           for (final Element e in find.byType(BusinessPaperCard).evaluate()) tester.getRect(find.byWidget(e.widget)),
         ]..sort((Rect a, Rect b) => a.left.compareTo(b.left));
@@ -1246,7 +1243,6 @@ void main() {
           tester.widget<MouseRegion>(find.ancestor(of: keyed(key), matching: find.byType(MouseRegion)).first).cursor;
       expect(liftOf('business-b01'), 0);
       expect(cursorOf('business-b01'), SystemMouseCursors.click);
-      expect(cursorOf('business-featured'), SystemMouseCursors.click);
       final TestGesture mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
       addTearDown(mouse.removePointer);
@@ -1337,45 +1333,6 @@ void main() {
   });
 
   group('P2: on a 390 phone', () {
-    testOnPhone('the TOP RATED card shows its whole price, on a second line', (WidgetTester tester) async {
-      await openPhone(tester, narrowPhone);
-      await tester.tap(tab('Services'));
-      await tester.pumpAndSettle();
-      await look(tester, 'P2-top-rated-390');
-      final Business featured = containerOf(tester).read(featuredBusinessProvider)!;
-      expect(featured.priceNote, r'$30 an hour, or $15 each in a group of 3');
-      final Finder price = find.descendant(of: keyed('featured-price'), matching: find.byType(Text));
-      expect(tester.widget<Text>(price).data, featured.priceNote, reason: 'the price ends in "…"');
-      expect(cutIn(keyed('business-featured'), 'top rated'), isEmpty);
-      expect(linesOf(tester, 'featured-price'), 2);
-      // The card grew by that line, so everything on it is still inside it, and the first group starts under it.
-      final Rect card = rectOf(tester, 'business-featured');
-      for (final Element e in find.descendant(of: keyed('business-featured'), matching: find.byType(RichText)).evaluate()) {
-        final Rect words = tester.getRect(find.byWidget(e.widget));
-        expect(words.bottom, lessThanOrEqualTo(card.bottom - 8), reason: (e.widget as RichText).text.toPlainText());
-      }
-      final List<Finder> strips = <Finder>[
-        for (final BusinessCategory c in BusinessCategory.values) keyed('board-group-${c.name}'),
-      ];
-      final double firstStrip = strips
-          .where((Finder f) => f.evaluate().isNotEmpty)
-          .map((Finder f) => tester.getRect(f).top)
-          .reduce((double a, double b) => a < b ? a : b);
-      expect(firstStrip, greaterThan(card.bottom));
-      expect(tester.takeException(), isNull);
-    });
-
-    testOnPhone('on the reference phone the card is as it was: its price on one line', (WidgetTester tester) async {
-      await openPhone(tester, phoneSize);
-      await tester.tap(tab('Services'));
-      await tester.pumpAndSettle();
-      expect(linesOf(tester, 'featured-price'), 1);
-      expect(
-        tester.getSize(keyed('business-featured')).height,
-        BoardMetrics.featuredFixedHeight + BoardMetrics.featuredTextHeight,
-      );
-    });
-
     testOnPhone('the pinned bookmark sits on a disc of the paper\'s white, so what scrolls under it is covered', (
       WidgetTester tester,
     ) async {

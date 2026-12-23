@@ -346,7 +346,8 @@ void main() {
       expect(cutIn(keyed('meals-today')), isEmpty);
       // The one line, when nobody is giving, is one line, and waits lower: under the second section, so the first
       // window is not spent on it.
-      await moveTo(tester, clock, at(16, 31));
+      // (The next morning at ten: since 2026-12-23 there are early dinners to claim as soon as lunch is released.)
+      await moveTo(tester, clock, at(10).add(const Duration(days: 1)));
       expect(wordsIn(keyed('meals-none')).join(),
           'Nobody is giving a meal right now. Want one? Ask for a meal.');
       expect(tester.getSize(keyed('meals-none')).height, lessThan(30));

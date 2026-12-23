@@ -439,11 +439,11 @@ void main() {
       reader.dispose();
     });
 
-    testOnDesktop('the Service Hub: "Top rated" and every service card are Tab stops; Enter opens one', (
+    testOnDesktop('the Service Hub: "Create Service" and every service card are Tab stops; Enter opens one', (
       WidgetTester tester,
     ) async {
       await openStudentAt(tester, RoutePaths.services);
-      await tabTo(tester, 'business-featured', most: 40);
+      await tabTo(tester, 'service-post', most: 40);
       final List<String> cards = <String>[
         for (final Element e in find.byWidgetPredicate((Widget w) {
           final Key? k = w.key;

@@ -37,12 +37,12 @@ void main() {
     await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
     // Home is built from the listings: the first card of its first row is the newest listing in the demo data.
     expect(find.byKey(const Key('card-history-e7')), findsOneWidget);
-    // Services is the Service Hub corkboard, built from the businesses: the featured card and the first business.
+    // Services is the Service Hub corkboard, built from the businesses: the card that creates a service and the first business.
     await tester.tap(tab('Services'));
     await tester.pumpAndSettle();
     expect(titlePill('Service Hub'), findsOneWidget);
     expect(find.byKey(const Key('corkboard')), findsOneWidget);
-    expect(find.byKey(const Key('business-featured')), findsOneWidget);
+    expect(find.byKey(const Key('service-post-card')), findsOneWidget);
     expect(find.byKey(const Key('business-b01')), findsOneWidget);
     // Bounties is the Bounty Board: on the board's blue wall, the Looking For notes of the student's college and the
     // card that posts one (slice 5; until then an empty board, and this test said so).

@@ -4,7 +4,7 @@
 //
 //   - the Service Hub and the Bounty Board: the chips on a bar of their own (one line, or two of about the same
 //     length, never a chip alone on a line); the board as wide as the room, with more columns of paper the wider it
-//     is and no piece of paper a poster; the masthead beside the spotlight card (the card that posts a request);
+//     is and no piece of paper a poster; the masthead beside the card that creates a service (posts a request);
 //   - a service's page and a request's page: two pieces of paper side by side; the owner, Message and the bookmark
 //     (who asked, the claims and the action) on the sheet beside; the ratings row as wide as the words above it,
 //     folding and opening in place; nothing moving when a rating is saved or reported;
@@ -243,7 +243,7 @@ void main() {
   group('the Service Hub', () {
     for (final double width in widths) {
       testOnDesktop('at $width wide: the chips on a bar, the board as wide as the room, the masthead beside the '
-          'spotlight, cards in columns', (WidgetTester tester) async {
+          'card that creates a service, cards in columns', (WidgetTester tester) async {
         await openStudent(tester, Size(width, 900));
         await tapKey(tester, 'tab-services');
         expectFramed(tester);
@@ -267,14 +267,14 @@ void main() {
         final Rect board = tester.getRect(keyed('corkboard'));
         expect(board.left, closeTo(here.left + gutterAt(width), 0.5));
         expect(board.right, closeTo(here.right - gutterAt(width), 0.5));
-        // The masthead and the spotlight card share the top row, the spotlight never the smaller.
+        // The masthead and the card that creates a service share the top row, half each.
         final Rect masthead = tester.getRect(find.byType(BoardMasthead));
-        final Rect spotlight = tester.getRect(keyed('business-featured'));
-        expect(spotlight.top, closeTo(masthead.top, 0.5));
-        expect(spotlight.left, greaterThan(masthead.right));
-        expect(spotlight.width, greaterThanOrEqualTo(masthead.width - 0.5));
+        final Rect post = tester.getRect(keyed('service-post-card'));
+        expect(post.top, closeTo(masthead.top, 0.5));
+        expect(post.left, greaterThan(masthead.right));
+        expect(post.width, closeTo(masthead.width, 3));
         expect(cutIn(find.byType(BoardMasthead), 'masthead'), isEmpty);
-        expect(cutIn(find.byType(FeaturedBusinessCard), 'spotlight'), isEmpty);
+        expect(cutIn(keyed('service-post-card'), 'the card that creates a service'), isEmpty);
         // Cards: as many columns as the layout rule gives this board, none a poster.
         final double content = board.width - 2 * (BoardMetrics.frame + BoardMetrics.corkPadding);
         final int columns = CorkDeskMetrics.columns(content);
@@ -388,7 +388,7 @@ void main() {
       expect(BoardDeskChips.firstLineCount(<double>[300, 300, 300], 320), isNull);
     });
 
-    test('the board\'s laptop layout: columns from the width, the masthead and the spotlight level, strings only '
+    test('the board\'s laptop layout: columns from the width, the masthead and the card beside it level, strings only '
         'between neighbours of a row', () {
       final List<Business> businesses = <Business>[
         for (int i = 0; i < 9; i++)
@@ -407,19 +407,19 @@ void main() {
             vouchCount: 0,
           ),
       ];
-      final BoardLayout phone = BoardLayout.compute(businesses: businesses, featured: businesses.first, width: 420);
+      final BoardLayout phone = BoardLayout.compute(businesses: businesses, width: 420);
       expect(phone.columns, 2);
-      expect(phone.featured!.rect.top, greaterThan(phone.masthead.bottom));
+      expect(phone.postCard.top, greaterThan(phone.masthead.bottom));
       final BoardLayout desk =
-          BoardLayout.compute(businesses: businesses, featured: businesses.first, width: 1000, desk: true);
+          BoardLayout.compute(businesses: businesses, width: 1000, desk: true);
       expect(desk.columns, 4);
-      // The masthead over the first two columns, the spotlight over the other two, tops and bottoms level.
+      // The masthead over the first two columns, the card that creates a service over the other two, tops and bottoms level.
       expect(desk.masthead.left, desk.cards.first.rect.left);
       expect(desk.masthead.right, closeTo(desk.cards[1].rect.right, 0.01));
-      expect(desk.featured!.rect.left, closeTo(desk.cards[2].rect.left, 0.01));
-      expect(desk.featured!.rect.right, closeTo(desk.contentRect.right, 0.01));
-      expect(desk.featured!.rect.top, desk.masthead.top);
-      expect(desk.featured!.rect.bottom, desk.masthead.bottom);
+      expect(desk.postCard.left, closeTo(desk.cards[2].rect.left, 0.01));
+      expect(desk.postCard.right, closeTo(desk.contentRect.right, 0.01));
+      expect(desk.postCard.top, desk.masthead.top);
+      expect(desk.postCard.bottom, desk.masthead.bottom);
       // Five barbers: four on the first row, the fifth alone on the second. Every piece of paper has one pin.
       final List<BoardCard> barbers = desk.cards.take(5).toList();
       expect(barbers[3].rect.left, greaterThan(barbers[2].rect.right));
@@ -432,11 +432,12 @@ void main() {
       for (final BoardCard card in desk.cards) {
         expect(card.rect.right, lessThanOrEqualTo(desk.contentRect.right + 0.01));
       }
-      // With no spotlight the masthead is two columns wide, not the whole board; so is the "nothing here" card.
+      // With nothing to pin up the top row is the same, and the "nothing here" card is two columns wide, in the middle.
       final BoardLayout bare =
-          BoardLayout.compute(businesses: const <Business>[], featured: null, width: 1000, desk: true);
+          BoardLayout.compute(businesses: const <Business>[], width: 1000, desk: true);
       expect(bare.masthead.width, closeTo(desk.masthead.width, 0.01));
       expect(bare.emptyCard!.width, closeTo(desk.masthead.width, 0.01));
+      expect(bare.emptyCard!.center.dx, closeTo(500, 0.01));
     });
   });
 
@@ -1451,7 +1452,7 @@ void main() {
   });
 
   group('at 1023 wide every page is the phone\'s', () {
-    testOnDesktop('the two boards: the strip of glass, two columns, the masthead above the spotlight', (
+    testOnDesktop('the two boards: the strip of glass, two columns, the masthead above the card with the button', (
       WidgetTester tester,
     ) async {
       await openStudent(tester, const Size(1023, 900));
@@ -1463,7 +1464,7 @@ void main() {
       expect(keyed('board-filter-strip'), findsOneWidget);
       expect(columnsOf(tester, find.byType(BusinessPaperCard)), 2);
       expect(
-        tester.getRect(keyed('business-featured')).top,
+        tester.getRect(keyed('service-post-card')).top,
         greaterThan(tester.getRect(find.byType(BoardMasthead)).bottom),
       );
       expect(tester.getRect(keyed('corkboard')).left, CorkMetrics.boardSideInset);

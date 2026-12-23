@@ -14,7 +14,7 @@
 // straight line between its two pins. Design spec, section 4.8.
 //
 // THE PIN AND STRING RULE (Benny, 2026-09-30: "the strings should be connecting other cards"). Every piece of
-// paper on the board has exactly ONE pin: the masthead, each label strip, the featured card, each business card,
+// paper on the board has exactly ONE pin: the masthead, each label strip, the card that creates a service, each business card,
 // and the card that says there is nothing to pin up. A string only ever ties two DIFFERENT pieces of the same
 // category together:
 // each label to the first card of its group, and each card to the card beside it in its row. A card with no
@@ -24,14 +24,16 @@
 //
 // ON A LAPTOP (the students' laptop frame, `desk: true`) the board is as wide as the room beside the rail, so it
 // hangs as many columns of cards as fit comfortably (CorkDeskMetrics, three to five) and no piece of paper is
-// stretched into a poster: the masthead and the spotlight card share the top row, side by side, lined up with the
-// columns under them. The pin and string rule is the same: a row's cards are tied one to the next.
+// stretched into a poster: the masthead and the card that creates a service share the top row, half of it each, as on
+// the Bounty Board. The pin and string rule is the same: a row's cards are tied one to the next.
 //
 // A laptop's board with little on it is hung in its MIDDLE, never against its left edge with bare cork to the right
 // (a filter leaves it so: one category, or Bookmarked):
-//   - nothing to pin up: the masthead and the card that says so share the top row, half of it each;
-//   - no spotlight card: the masthead, two columns wide, hangs in the middle of the top row;
-//   - one category whose cards do not fill a row: its label and its cards hang in the middle too.
+//   - nothing to pin up: the card that says so, two columns wide, hangs in the middle under the top row;
+//   - one category whose cards do not fill a row: its label and its cards hang in the middle.
+//
+// (Until 2026-12-23 the best-rated service hung at the top. The owner took it off the board: a service from one category
+// is of no interest to a student looking for another.)
 // Without `desk` nothing here differs from the phone's board.
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect, Size;
@@ -49,7 +51,7 @@ abstract final class BoardPiece {
   static String card(Business business) => 'card:${business.id}';
   static String label(BusinessCategory category) => 'label:${category.name}';
   static const String masthead = 'masthead';
-  static const String featured = 'featured';
+  static const String post = 'post';
 
   /// The card that says there is nothing to pin up.
   static const String empty = 'empty';
@@ -100,19 +102,6 @@ class BoardGroup {
   final Offset labelPin;
 }
 
-/// The one wide card at the top: the featured business.
-class BoardFeatured {
-  const BoardFeatured({required this.business, required this.rect, required this.tilt, required this.pin});
-
-  final Business business;
-  final Rect rect;
-  final double tilt;
-
-  /// Its one flame pin, centred, 10 below the top edge. No string: the featured card is not part of a group's
-  /// row, and a string from it down to its group would have to cross its own words.
-  final Offset pin;
-}
-
 /// The board's fixed sizes. Everything else is worked out from the board's width and the phone's text size.
 abstract final class BoardMetrics {
   /// The frame's thickness on every side (shared with every board: CorkMetrics).
@@ -158,12 +147,6 @@ abstract final class BoardMetrics {
   static const double mastheadFixedHeight = 56;
   static const double mastheadTextHeight = 122;
   static const double mastheadTilt = -0.6 * math.pi / 180;
-
-  /// The featured card's sizes (a wide card, landscape).
-  static const double featuredTopGap = 24;
-  static const double featuredFixedHeight = 64;
-  static const double featuredTextHeight = 111;
-  static const double featuredTilt = 0.5 * math.pi / 180;
 
   /// Bare cork above each group's label strip, the strip's height, and the gap to its first row of cards.
   static const double groupTopGap = 28;
@@ -214,7 +197,7 @@ class BoardLayout {
     required this.columns,
     required this.cardSize,
     required this.masthead,
-    required this.featured,
+    required this.postCard,
     required this.groups,
     required this.cards,
     required this.pins,
@@ -239,11 +222,12 @@ class BoardLayout {
 
   final Rect masthead;
 
-  final BoardFeatured? featured;
+  /// The card that creates a service (core/widgets/corkboard/post_card.dart).
+  final Rect postCard;
   final List<BoardGroup> groups;
   final List<BoardCard> cards;
 
-  /// Every pin on the board, one per piece of paper (the masthead, the featured card, each label, each card, or
+  /// Every pin on the board, one per piece of paper (the masthead, the card under it, each label, each card, or
   /// the card that says there is nothing to pin up).
   final List<BoardPin> pins;
 
@@ -262,9 +246,8 @@ class BoardLayout {
   /// Works the whole board out.
   ///
   /// [businesses] are the ones the board shows, in the order they should hang (they are grouped by category
-  /// here, in the category list's order; an empty category is left out). [featured] hangs at the top under the
-  /// masthead, whether or not it is also in the list. [width] is the board's width, frame included (420 on the
-  /// reference phone). [textScale] is the phone's text-size setting, 1 for normal.
+  /// here, in the category list's order; an empty category is left out). [width] is the board's width, frame included
+  /// (420 on the reference phone). [textScale] is the phone's text-size setting, 1 for normal.
   ///
   /// [cardHeight] says how tall a business's card must be to show all its words at [cardWidth] (the screen
   /// measures them, because only it knows the font). A card is that tall, or the smallest card size
@@ -273,18 +256,17 @@ class BoardLayout {
   /// [pinnedIds] are the businesses the student pinned. Their card's one pin is flame instead of blue: that pin
   /// is how the board shows it (review round 3: a separate pushpin badge on the card read as a second pin).
   ///
-  /// [featuredHeight] says how tall the featured card must be at [cardWidth] to show its words (the screen measures
-  /// them: a long price takes a second line). The card is that tall, or its usual height if that is more.
+  /// [postHeight] says how tall the card that creates a service must be at the width it is given to show its words (the
+  /// screen measures them). The card is that tall, or its usual height if that is more.
   ///
   /// [desk] true lays the board out for a laptop (see the top of this file): columns by width, the masthead and the
-  /// spotlight card side by side, and a board with little on it hung in its middle.
+  /// card that creates a service side by side, and a board with little on it hung in its middle.
   static BoardLayout compute({
     required List<Business> businesses,
-    required Business? featured,
     required double width,
     double textScale = 1,
     double Function(Business business, double cardWidth)? cardHeight,
-    double Function(Business featured, double cardWidth)? featuredHeight,
+    double Function(double cardWidth)? postHeight,
     Set<String> pinnedIds = const <String>{},
     bool desk = false,
   }) {
@@ -301,24 +283,17 @@ class BoardLayout {
     final double cardWidth = (contentWidth - (columns - 1) * columnGap) / columns;
     // The width of [n] columns side by side, gaps included.
     double across(int n) => n * cardWidth + (n - 1) * columnGap;
-    // On a laptop the masthead shares the top row with the spotlight card, each lined up with the columns under it;
-    // alone, it is two columns wide, never the whole board.
-    final int mastheadColumns = !desk || columns == 1
-        ? columns
-        : featured == null
-            ? math.min(2, columns)
-            : CorkDeskMetrics.mastheadColumns(columns);
-    final double mastheadHeight = BoardMetrics.mastheadFixedHeight + BoardMetrics.mastheadTextHeight * s;
-    final bool sideBySide = desk && columns > 1 && featured != null;
-    // The featured card's width is known before its height: beside the masthead on a laptop, the whole row otherwise.
-    final double featuredWidth = sideBySide ? across(columns - mastheadColumns) : contentWidth;
-    final double featuredTall = math.max(
-      BoardMetrics.featuredFixedHeight + BoardMetrics.featuredTextHeight * s,
-      featured == null || featuredHeight == null ? 0 : featuredHeight(featured, featuredWidth),
+    // On a laptop the masthead and the card that creates a service share the top row, half of it each: both carry a
+    // sentence that needs the room.
+    final bool sideBySide = desk && columns > 1;
+    final double topWidth = sideBySide ? (contentWidth - columnGap) / 2 : contentWidth;
+    final double mastheadTall = BoardMetrics.mastheadFixedHeight + BoardMetrics.mastheadTextHeight * s;
+    final double postTall = math.max(
+      CorkMetrics.postFixedHeight + CorkMetrics.postTextHeight * s,
+      postHeight == null ? 0 : postHeight(topWidth),
     );
-    // A laptop's board with nothing to pin up: the masthead and the card that says so, half the top row each.
-    final bool emptyBeside = desk && columns > 1 && featured == null && businesses.isEmpty;
-    final double halfRow = (contentWidth - columnGap) / 2;
+    // Side by side, the two are one height, so the row under them starts level.
+    final double topRowHeight = math.max(mastheadTall, postTall);
     final double emptyHeight = BoardMetrics.emptyCardFixedHeight + BoardMetrics.emptyCardTextHeight * s;
     final double smallestCard = BoardMetrics.cardFixedHeight + BoardMetrics.cardTextHeight * s;
     double heightOf(Business business) =>
@@ -332,23 +307,8 @@ class BoardLayout {
     // 20 points above its words. (It had two strips of tape until review round 3: two of anything on one piece of
     // paper is what Benny asked to be rid of.)
     final double mastheadTop = BoardMetrics.frame + BoardMetrics.mastheadTopGap;
-    final double mastheadWidth = !desk
-        ? contentWidth
-        : emptyBeside
-            ? halfRow
-            : across(mastheadColumns);
-    final Rect masthead = Rect.fromLTWH(
-      // Alone on a laptop's top row (no spotlight beside it), it hangs in the middle of the row.
-      contentLeft + (desk && !sideBySide && !emptyBeside ? (contentWidth - mastheadWidth) / 2 : 0),
-      mastheadTop,
-      mastheadWidth,
-      // Side by side, the two are one height, so the row under them starts level.
-      sideBySide
-          ? math.max(mastheadHeight, featuredTall)
-          : emptyBeside
-              ? math.max(mastheadHeight, emptyHeight)
-              : mastheadHeight,
-    );
+    final Rect masthead =
+        Rect.fromLTWH(contentLeft, mastheadTop, topWidth, sideBySide ? topRowHeight : mastheadTall);
     pins.add(
       BoardPin(
         at: _turned(Offset(masthead.center.dx, masthead.top + BoardMetrics.pinInset), masthead.center,
@@ -357,21 +317,19 @@ class BoardLayout {
         piece: BoardPiece.masthead,
       ),
     );
-    double cursor = masthead.bottom;
-
-    // The featured card: one wide card under the masthead, held by one pin at the middle of its top edge.
-    BoardFeatured? featuredCard;
-    if (featured != null) {
-      final Rect rect = sideBySide
-          ? Rect.fromLTWH(masthead.right + columnGap, masthead.top, featuredWidth, masthead.height)
-          : Rect.fromLTWH(contentLeft, cursor + BoardMetrics.featuredTopGap, featuredWidth, featuredTall);
-      final Offset pin =
-          _turned(Offset(rect.center.dx, rect.top + BoardMetrics.pinInset), rect.center, BoardMetrics.featuredTilt);
-      featuredCard = BoardFeatured(business: featured, rect: rect, tilt: BoardMetrics.featuredTilt, pin: pin);
-      pins.add(BoardPin(at: pin, kind: PinKind.flame, piece: BoardPiece.featured));
-      // No tape on the featured card: tape on its bottom corner sat on the owner's name in the simulator.
-      cursor = rect.bottom;
-    }
+    // The card that creates a service: under the masthead (beside it on a laptop), held by one pin.
+    final Rect postCard = sideBySide
+        ? Rect.fromLTWH(masthead.right + columnGap, mastheadTop, topWidth, topRowHeight)
+        : Rect.fromLTWH(contentLeft, masthead.bottom + CorkMetrics.postTopGap, topWidth, postTall);
+    pins.add(
+      BoardPin(
+        at: _turned(Offset(postCard.center.dx, postCard.top + BoardMetrics.pinInset), postCard.center,
+            CorkMetrics.postTilt),
+        kind: PinKind.flame,
+        piece: BoardPiece.post,
+      ),
+    );
+    double cursor = postCard.bottom;
 
     // The groups: one per category that has a business, in the category list's order.
     final List<BoardGroup> groups = <BoardGroup>[];
@@ -483,17 +441,16 @@ class BoardLayout {
       cursor = groupBottom;
     }
 
-    // Nothing to pin up: one white card with a sentence on it, under the masthead (beside it on a laptop).
+    // Nothing to pin up: one white card with a sentence on it, under the others (in the middle on a laptop).
     Rect? emptyCard;
     if (groups.isEmpty) {
-      emptyCard = emptyBeside
-          ? Rect.fromLTWH(masthead.right + columnGap, masthead.top, halfRow, masthead.height)
-          : Rect.fromLTWH(
-              contentLeft,
-              cursor + BoardMetrics.groupTopGap,
-              desk ? across(math.min(2, columns)) : contentWidth,
-              emptyHeight,
-            );
+      final double emptyWidth = desk ? across(math.min(2, columns)) : contentWidth;
+      emptyCard = Rect.fromLTWH(
+        contentLeft + (contentWidth - emptyWidth) / 2,
+        cursor + BoardMetrics.groupTopGap,
+        emptyWidth,
+        emptyHeight,
+      );
       // Its one pin, flame like the other notes from the board itself, in the 20 points above its words.
       pins.add(
         BoardPin(
@@ -515,7 +472,7 @@ class BoardLayout {
       columns: columns,
       cardSize: Size(cardWidth, smallestCard),
       masthead: masthead,
-      featured: featuredCard,
+      postCard: postCard,
       groups: groups,
       cards: cards,
       pins: pins,

@@ -264,8 +264,9 @@ const double tabLabelFitWithin = 0.01;
 
 /// How far each label of a NARROWED bar is drawn from the middle of its own fifth, so that none touches the selected
 /// tab's pill and the outer two stay clear of the bar's round ends. [widths] are the labels' drawn widths, left to
-/// right, in a bar [barWidth] wide; the middle tab is the selected one (in the shell the bar is narrowed only on Home,
-/// the middle tab, by the Post button beside it), and it does not move.
+/// right, in a bar [barWidth] wide; [selected] is the selected tab's place (the middle one, Home, when not given; since
+/// 2026-12-23 the Post button also narrows the bar on Services and Looking For), and its label stays in the middle of its
+/// pill.
 ///
 /// WHY (2026-12-21): the glass package cuts its bar into equal tabs and fills a whole one with the pill, so it cannot
 /// give "Looking For" more room than "Home". With every label in the middle of an equal slot, "Looking For" ended
@@ -274,18 +275,25 @@ const double tabLabelFitWithin = 0.01;
 /// them: the end of the bar, the labels, the pill. The end keeps at least [endAir].
 ///
 /// Tapping is not moved: each tab still answers on its own fifth, and every label stays over its own.
-List<double> tabLabelShifts({required double barWidth, required List<double> widths, required double endAir}) {
+List<double> tabLabelShifts({
+  required double barWidth,
+  required List<double> widths,
+  required double endAir,
+  int? selected,
+}) {
   final int count = widths.length;
   final List<double> shifts = List<double>.filled(count, 0);
   if (count < 3 || count.isEven) return shifts;
-  final int middle = count ~/ 2;
+  final int lit = selected ?? count ~/ 2;
   final double fifth = barWidth / count;
-  // The package's pill: one of [count] equal pieces of the bar less 4 at each end. (The solid bar's is narrower.)
-  final double pill = (barWidth - 2 * AppMetrics.tabPillInset) / count;
-  final double side = AppMetrics.tabPillInset + pill * middle;
+  // The package's pill. (The solid bar's is narrower on Home, and the same on the others.)
+  final double pill = narrowPillWidth(barWidth, count);
+  shifts[lit] = glassPillShift(index: lit, count: count);
 
   /// The labels [of] one side, from the bar's end inward to the pill.
   void share(List<int> of, {required bool fromLeft}) {
+    if (of.isEmpty) return;
+    final double side = AppMetrics.tabPillInset + pill * of.length;
     final double air = side - of.fold<double>(0, (double sum, int i) => sum + widths[i]);
     final double end = math.max(endAir, air / (of.length + 1));
     final double between = (air - end) / of.length;
@@ -297,10 +305,14 @@ List<double> tabLabelShifts({required double barWidth, required List<double> wid
     }
   }
 
-  share(<int>[for (int i = 0; i < middle; i++) i], fromLeft: true);
-  share(<int>[for (int i = count - 1; i > middle; i--) i], fromLeft: false);
+  share(<int>[for (int i = 0; i < lit; i++) i], fromLeft: true);
+  share(<int>[for (int i = count - 1; i > lit; i--) i], fromLeft: false);
   return shifts;
 }
+
+/// How wide the glass package's pill is in a bar [barWidth] wide with [count] tabs: one of that many equal pieces of the bar
+/// less 4 at each end.
+double narrowPillWidth(double barWidth, int count) => (barWidth - 2 * AppMetrics.tabPillInset) / count;
 
 /// How far the middle of the glass package's pill is from the middle of tab [index]'s fifth of the bar. The package
 /// lays its pill out in the bar less 4 at each end and its tabs in the whole bar, so the first tab's pill is 3.2
@@ -318,6 +330,7 @@ class LcmGlassTabBar extends ConsumerWidget implements PreferredSizeWidget {
     required this.onTabSelected,
     this.boardAmount = 0,
     this.labelRoom,
+    this.bottomGap = AppMetrics.tabBarBottomGap,
     super.key,
   });
 
@@ -330,6 +343,10 @@ class LcmGlassTabBar extends ConsumerWidget implements PreferredSizeWidget {
   /// inside the selected tab's pill, and on Home beside the Post button). Null = no limit: labels keep their normal
   /// size.
   final double? labelRoom;
+
+  /// How far the pill floats above the bottom of the screen. The room above the pill is always
+  /// [AppMetrics.tabBarBottomGap].
+  final double bottomGap;
 
   /// The style the labels share right now ([AppType.tabLabel], at the size [fitTabLabels] picks), and how wide each of
   /// them is drawn in it.
@@ -377,7 +394,7 @@ class LcmGlassTabBar extends ConsumerWidget implements PreferredSizeWidget {
 
   /// The pill plus the gap above and below it.
   @override
-  Size get preferredSize => const Size.fromHeight(AppMetrics.tabBarHeight + 2 * AppMetrics.tabBarBottomGap);
+  Size get preferredSize => Size.fromHeight(AppMetrics.tabBarBottomGap + AppMetrics.tabBarHeight + bottomGap);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -394,24 +411,34 @@ class LcmGlassTabBar extends ConsumerWidget implements PreferredSizeWidget {
 
     // LayoutBuilder hands its builder the room the bar has at this moment, which shrinks and grows as the Post
     // button beside it comes and goes.
-    final Widget bar = LayoutBuilder(
+    Widget barAt(double place) => LayoutBuilder(
       builder: (BuildContext context, BoxConstraints room) {
         // At its full width every label sits in the middle of the pill that lights behind it. Narrowed, the labels
         // beside the selected tab are set clear of its pill and of the bar's round ends ([tabLabelShifts]). They glide
         // there with the bar, by as much of the way as the button beside it has come in.
         final double narrowed = ((screen - room.maxWidth) / (AppCards.postButton + AppCards.postButtonGap)).clamp(0, 1);
         final double barWidth = room.maxWidth - 2 * AppMetrics.tabBarSideInset;
-        final List<double> beside = tabLabelShifts(
+        List<double> besideAt(int lit) => tabLabelShifts(
           barWidth: barWidth,
           widths: labels.widths,
           endAir: AppMetrics.tabBarEndAir,
+          selected: lit,
         );
+        // Between two tabs that both have the Post button the labels glide to their new places with the pill.
+        final List<double> from = besideAt(place.floor());
+        final List<double> to = besideAt(place.ceil());
+        final double along = place - place.floorToDouble();
+        // On a narrowed bar "Looking For" needs nearly the whole of its fifth: there a selected tab other than Home has
+        // the package's full pill in the solid bar too, with squarer corners in both. (Not squarer on the first or last
+        // tab: that pill would stick out of the bar's round end.)
+        final double squeeze = selectedIndex == tabs.length ~/ 2 ? 0 : narrowed;
+        final double corners = selectedIndex == 0 || selectedIndex == tabs.length - 1 ? 0 : squeeze;
         // The solid bar's pill is in the middle of the tab's fifth; the package's is not ([glassPillShift]).
         final List<double> shifts = <double>[
           for (int i = 0; i < tabs.length; i++)
             lerpDouble(
               mode == GlassMode.solid ? 0 : glassPillShift(index: i, count: tabs.length),
-              beside[i],
+              lerpDouble(from[i], to[i], along),
               narrowed,
             )!,
         ];
@@ -426,6 +453,8 @@ class LcmGlassTabBar extends ConsumerWidget implements PreferredSizeWidget {
             unselected: unselected,
             labelStyle: labels.style,
             shifts: shifts,
+            squeeze: squeeze,
+            radius: _pillRadius(corners),
           );
         }
         Widget glass({bool resting = false, bool clear = false}) => GlassTabBar.bottom(
@@ -453,24 +482,42 @@ class LcmGlassTabBar extends ConsumerWidget implements PreferredSizeWidget {
           verticalPadding: AppMetrics.tabBarBottomGap,
           iconSize: AppMetrics.tabIcon,
           indicatorColor: pill,
-          indicatorBorderRadius: AppMetrics.tabIndicatorRadius,
+          indicatorBorderRadius: _pillRadius(corners),
           // Under the clear glass of a moving pill (Frosted only) the tab has the pill's own colour ([_PillAtRest]).
           selectedIconColor: clear ? pill : selected,
           unselectedIconColor: unselected,
           settings: lcmGlassBetween(GlassTier.chrome, mode, boardAmount),
           quality: lcmGlassQuality(mode),
         );
-        if (mode != GlassMode.frosted) return glass();
         return _PillAtRest(
           selectedIndex: selectedIndex,
-          builder: ({required bool resting, required bool clear}) => glass(resting: resting, clear: clear),
+          builder: ({required bool resting, required bool clear}) =>
+              glass(resting: resting, clear: clear && mode == GlassMode.frosted),
         );
       },
     );
 
-    return MediaQuery.withClampedTextScaling(maxScaleFactor: AppType.chromeMaxTextScale, child: bar);
+    final Widget bar = TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: selectedIndex.toDouble()),
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : AppMotion.move,
+      curve: AppMotion.moveCurve,
+      builder: (BuildContext context, double place, Widget? _) => barAt(place),
+    );
+    final Widget scaled = MediaQuery.withClampedTextScaling(maxScaleFactor: AppType.chromeMaxTextScale, child: bar);
+    if (bottomGap == AppMetrics.tabBarBottomGap) return scaled;
+    // The glass package takes one number for the room above the pill and the room under it. So the bar is laid out as
+    // it always is, and what is too much of the (empty) room under the pill hangs off the bottom of the screen.
+    const double full = AppMetrics.tabBarHeight + 2 * AppMetrics.tabBarBottomGap;
+    return SizedBox(
+      height: preferredSize.height,
+      child: OverflowBox(alignment: Alignment.topCenter, minHeight: full, maxHeight: full, child: scaled),
+    );
   }
 }
+
+/// The corners of the selected tab's pill, [squeeze] of the way to the narrowed bar's ([AppMetrics.tabIndicatorRadiusNarrow]).
+double _pillRadius(double squeeze) =>
+    lerpDouble(AppMetrics.tabIndicatorRadius, AppMetrics.tabIndicatorRadiusNarrow, squeeze)!;
 
 /// The opaque stand-in for the glass tab bar: same size, same colours, nothing showing through.
 class _SolidTabBar extends StatelessWidget {
@@ -484,6 +531,8 @@ class _SolidTabBar extends StatelessWidget {
     required this.unselected,
     required this.labelStyle,
     required this.shifts,
+    required this.squeeze,
+    required this.radius,
   });
 
   final List<LcmTab> tabs;
@@ -497,6 +546,12 @@ class _SolidTabBar extends StatelessWidget {
 
   /// How far each tab's icon and label are drawn from the middle of its fifth ([tabLabelShifts]).
   final List<double> shifts;
+
+  /// How far the pill is on its way to the glass package's own shape (0 to 1): as wide as it.
+  final double squeeze;
+
+  /// The pill's corners.
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
@@ -526,21 +581,28 @@ class _SolidTabBar extends StatelessWidget {
           ),
           child: Stack(
             children: <Widget>[
-              AnimatedAlign(
-                alignment: Alignment(pillX, 0),
-                duration: still ? Duration.zero : AppMotion.move,
-                curve: AppMotion.moveCurve,
-                child: FractionallySizedBox(
-                  widthFactor: 1 / tabs.length,
-                  heightFactor: 1,
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppMetrics.tabPillInset),
-                    child: DecoratedBox(
-                      key: const Key('tab-pill'),
-                      decoration: ShapeDecoration(
-                        color: pill,
-                        shape: const RoundedSuperellipseBorder(
-                          borderRadius: BorderRadius.all(Radius.circular(AppMetrics.tabIndicatorRadius)),
+              // At rest the pill is its fifth less 4 on every side; squeezed, a fifth of the bar less 4 at its ends.
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: AppMetrics.tabPillInset * squeeze),
+                child: AnimatedAlign(
+                  alignment: Alignment(pillX, 0),
+                  duration: still ? Duration.zero : AppMotion.move,
+                  curve: AppMotion.moveCurve,
+                  child: FractionallySizedBox(
+                    widthFactor: 1 / tabs.length,
+                    heightFactor: 1,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        vertical: AppMetrics.tabPillInset,
+                        horizontal: AppMetrics.tabPillInset * (1 - squeeze),
+                      ),
+                      child: DecoratedBox(
+                        key: const Key('tab-pill'),
+                        decoration: ShapeDecoration(
+                          color: pill,
+                          shape: RoundedSuperellipseBorder(
+                            borderRadius: BorderRadius.all(Radius.circular(radius)),
+                          ),
                         ),
                       ),
                     ),
@@ -602,14 +664,15 @@ class _SolidTabBar extends StatelessWidget {
   }
 }
 
-/// Says what the glass bar's pill is doing, for the two things the package gets wrong about the tab under it (Frosted).
+/// Says what the glass bar's pill is doing, for the two things the package gets wrong about the tab under it.
 ///
 /// AT REST ([resting]; 2026-12-22): the package draws every label twice, in the selected colour inside a shape round
 /// the pill and in the other colour outside it. That shape's corners are twice as round as the pill's, so they cut
 /// across the ends of the two widest labels: the foot of the "r" of "Looking For" was gone, the foot of the "B" of
-/// "Bookmarks" dark. While the pill lies still, both copies of the selected tab are therefore drawn alike.
+/// "Bookmarks" dark. While the pill lies still, both copies of the selected tab are therefore drawn alike. (In Liquid
+/// too since 2026-12-23: on the narrowed bar "Looking For" is as wide as that shape.)
 ///
-/// MOVING ([clear]; 2026-12-23): as soon as the pill moves the package fades its colour out and draws plain glass, and
+/// MOVING ([clear], Frosted only; 2026-12-23): as soon as the pill moves the package fades its colour out and draws plain glass, and
 /// the white name of the tab under it could not be read on the white bar (nor a blue one on the blue bar) until it
 /// arrived. (Tinting that glass does not help: it lies over the names, not under them.) Then the tab under it has the
 /// pill's own colour. How clear the pill is differs from one move to the next, so it is not timed but read, once a

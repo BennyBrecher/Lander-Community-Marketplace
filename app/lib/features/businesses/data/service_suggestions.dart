@@ -43,17 +43,9 @@ List<SuggestedService> suggestServices(
   final List<SuggestedService> found = <SuggestedService>[];
   for (final Business b in from) {
     if (b.ownerId == notBy) continue;
-    final int matched = score('${b.name} ${b.category.label}');
+    final int matched = score(_words(b));
     if (matched <= 0) continue;
-    found.add((
-      id: b.id,
-      title: b.name,
-      detail: '${b.category.label} · ${b.priceNote}',
-      route: RoutePaths.service(b.id),
-      score: matched,
-      ownerId: b.ownerId,
-      ownerName: b.ownerName,
-    ));
+    found.add(_row(b, matched));
   }
   found.sort((SuggestedService a, SuggestedService b) {
     final int byScore = b.score.compareTo(a.score);
@@ -71,3 +63,32 @@ List<SuggestedService> serviceSuggestions(WidgetRef ref, int Function(String tit
       score,
       notBy: ref.read(currentAccountProvider)?.id,
     );
+
+/// The words a service is read by: its name and its kind.
+String _words(Business b) => '${b.name} ${b.category.label}';
+
+/// [b] as one row of the suggestions.
+SuggestedService _row(Business b, int score) => (
+      id: b.id,
+      title: b.name,
+      detail: '${b.category.label} · ${b.priceNote}',
+      route: RoutePaths.service(b.id),
+      score: score,
+      ownerId: b.ownerId,
+      ownerName: b.ownerName,
+    );
+
+/// The PRACTICE copy's same services for the board's meaning engine (features/bounties/data/practice_meaning.dart,
+/// `MatchCandidate`): each one's row, the parts of the text the model reads, and its words. None has a score yet.
+List<({SuggestedService suggestion, List<String> textParts, String wordsTitle})> serviceCandidates(WidgetRef ref) {
+  final String? me = ref.read(currentAccountProvider)?.id;
+  return <({SuggestedService suggestion, List<String> textParts, String wordsTitle})>[
+    for (final Business b in ref.read(browsableBusinessesProvider))
+      if (b.ownerId != me)
+        (
+          suggestion: _row(b, 0),
+          textParts: <String>[b.name, b.category.label, b.description],
+          wordsTitle: _words(b),
+        ),
+  ];
+}

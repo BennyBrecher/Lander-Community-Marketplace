@@ -144,12 +144,10 @@ class ServerpodServicesApi implements ServicesApi {
     try {
       final api.ServiceSearchResult result =
           await _business.searchServices(query: words, cursor: cursor, pageSize: servicesPageSize);
-      final api.ServiceCard? spotlight = result.spotlight;
       return switch (outcomeFrom(result.outcome)) {
         Succeeded() => ServicesPage.page(
             <ServiceRecord>[for (final api.ServiceCard card in result.items) serviceFromCard(card)],
             nextCursor: result.nextCursor,
-            spotlight: spotlight == null ? null : serviceFromCard(spotlight),
             spotlightMinRatings: result.spotlightMinRatings,
           ),
         final Failed failed => ServicesPage.failed(failed),

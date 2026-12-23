@@ -5,7 +5,7 @@
 // bell sits beside the gear, with the count of new notifications (SRS 3.3, 3.5). The bottom
 // follows the SRS (changed by the SRS, 2026-10-25): five tabs - Services, Looking For, Home, Chats,
 // Bookmarks - and,
-// on Home, the round "+" beside them that opens the post-a-listing form (SRS 3.2). Spec 4.0; the order and its
+// on Services, Looking For and Home, the round "+" beside them that opens that tab's form (SRS 3.2; [shellPostDoors]). Spec 4.0; the order and its
 // reasons are in docs/srs-conformance-plan.md, section 2.2.
 //
 // IN A LAPTOP-WIDTH WINDOW the shell draws the students' laptop frame instead (student_frame.dart): a rail down the
@@ -13,17 +13,23 @@
 // page has the room beside it. No glass header, no tab bar, no round "+": Home shows "Post a listing" as a button
 // on its own bar. The same tabs, the same pages and the same counts; only the drawing differs. When the student hides
 // the rail, the frame shows the phone's tab bar at the bottom instead (student_frame.dart).
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../backend/browser_window.dart';
 import '../glass/glass.dart';
 import '../glass/lcm_glass.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/account_avatar.dart';
+import '../widgets/chrome_backing.dart';
+import '../widgets/corkboard/post_card.dart';
 import '../widgets/dashboard/dashboard_layout.dart';
 import '../widgets/haptics.dart';
+import '../widgets/tab_page.dart';
 import 'route_paths.dart';
 import 'student_frame.dart';
 
@@ -67,15 +73,17 @@ const List<ShellTab> shellTabs = <ShellTab>[
   ),
 ];
 
-/// THE POST BUTTON: a round glass "+" beside the tab bar, on Home only, that opens the post-a-listing form.
+/// THE POST BUTTON: a round glass "+" beside the tab bar that opens the form of the tab it is on, the same page the
+/// tab's own buttons open. By the tab's place in [shellTabs]; [label] is what those buttons say, spoken here.
 ///
-/// ON, BECAUSE THE SRS SAYS SO (SRS 3.2, Posting an item: "the '+' button on the bottom right of the home page";
-/// it settles design spec section 10, question 1, 2026-10-25). It sits in the strip the tab bar already covers,
-/// so nothing floats over a card (spec 8, rule 6). "Post a listing" on the Account page opens the same form.
-const bool showPostButtonOnHome = true;
-
-/// Which tab the Post button belongs to: Home, the middle entry of [shellTabs].
-const int postButtonTabIndex = 2;
+/// On Home because the SRS says so (SRS 3.2, Posting an item: "the '+' button on the bottom right of the home page"),
+/// and on the two boards since 2026-12-23 (the owner). Chats and Bookmarks have nothing to post, so none. It sits in the
+/// strip the tab bar already covers, so nothing floats over a card (spec 8, rule 6).
+const Map<int, ({String label, String route})> shellPostDoors = <int, ({String label, String route})>{
+  0: (label: createServiceWords, route: RoutePaths.newService),
+  1: (label: postRequestWords, route: RoutePaths.newBounty),
+  2: (label: postListingWords, route: RoutePaths.postListing),
+};
 
 /// Which tab carries the count of unread messages: Chats (SRS 3.5; slice 4).
 const int chatsTabIndex = 3;
@@ -149,6 +157,9 @@ class _AppShellState extends ConsumerState<AppShell> {
     final ShellTab current = shellTabs[navigationShell.currentIndex];
     final bool still = MediaQuery.disableAnimationsOf(context);
     final bool desk = isDesktopWidth(context);
+    final double barGap = ref.watch(floatingAddressBubbleProvider)
+        ? AppMetrics.tabBarBottomGapInBrowserTab
+        : AppMetrics.tabBarBottomGap;
 
     // TweenAnimationBuilder glides a number to a new target whenever the target changes. Here the number is
     // "how far into the board's colours are we": 0 on a light page, 1 on Services and Bounties. Everything that changes
@@ -238,11 +249,13 @@ class _AppShellState extends ConsumerState<AppShell> {
             ),
           ),
           bottomBar: _ShellBottomBar(
-            showPost: showPostButtonOnHome && navigationShell.currentIndex == postButtonTabIndex,
+            postLabel: shellPostDoors[navigationShell.currentIndex]?.label,
             boardAmount: boardAmount,
             onPost: () {
+              final String? form = shellPostDoors[navigationShell.currentIndex]?.route;
+              if (form == null) return;
               playHaptic(ref, Haptic.selection);
-              context.push(RoutePaths.postListing);
+              context.push(form);
             },
             tabBar: LcmGlassTabBar(
               key: const Key('shell-tab-bar'),
@@ -261,9 +274,10 @@ class _AppShellState extends ConsumerState<AppShell> {
               selectedIndex: navigationShell.currentIndex,
               onTabSelected: (int index) => _selectTab(ref, index),
               boardAmount: boardAmount,
+              bottomGap: barGap,
             ),
           ),
-          body: pages!,
+          body: TabBarGap(gap: barGap, child: pages!),
         );
       },
     );
@@ -301,36 +315,41 @@ Widget shellGlassBar(
 /// The widest a tab label may be drawn on this screen. The longest label ("Looking For") is drawn exactly this wide
 /// when it would otherwise be wider, and the other four share its size (`fitTabLabels` in glass_bar.dart).
 ///
-/// A label is tight in two places, and the smaller answer counts:
+/// A label is tight in three places, and the smallest answer counts:
 ///   SELECTED, on the bar at its full width (the screen less 20 on each side). The label has to sit inside its
 ///   pill, which is a fifth of the bar less the 4 it stops short of each edge, with air on both sides.
-///   ON HOME, where the Post button and its gap narrow the bar. Five labels stand side by side, each in a slot at
-///   least as wide as itself, with air between the row and both of the bar's round ends.
-/// On the 440-wide reference phone "Looking For" then fits at about 10.5 points; on a 393-wide iPhone at about 8.7.
+///   BESIDE THE POST BUTTON, which with its gap narrows the bar (on Services, Looking For and Home). Five labels stand
+///   side by side, each in a slot at least as wide as itself, with air between the row and both of the bar's round ends.
+///   SELECTED ON THE NARROWED BAR ("Looking For" itself, since 2026-12-23): inside its pill, which is nearly the whole
+///   fifth there ([narrowPillWidth]), with the little air its squarer corners leave it.
+/// On the 440-wide reference phone "Looking For" then fits at about 10.2 points; on a 393-wide iPhone at about 8.4.
 double _tabLabelRoom(BuildContext context) {
   final double bar = MediaQuery.sizeOf(context).width - 2 * AppMetrics.tabBarSideInset;
   final double inPill = bar / shellTabs.length - 2 * AppMetrics.tabPillInset - 2 * AppMetrics.tabLabelPillAir;
-  final double besideBar = showPostButtonOnHome ? AppCards.postButton + AppCards.postButtonGap : 0;
-  final double onHome = (bar - besideBar - 2 * AppMetrics.tabBarEndAir) / shellTabs.length;
-  return inPill < onHome ? inPill : onHome;
+  final double narrowed = bar - AppCards.postButton - AppCards.postButtonGap;
+  final double besideButton = (narrowed - 2 * AppMetrics.tabBarEndAir) / shellTabs.length;
+  final double inNarrowPill = narrowPillWidth(narrowed, shellTabs.length) - 2 * AppMetrics.tabLabelNarrowPillAir;
+  return math.min(inPill, math.min(besideButton, inNarrowPill));
 }
 
-/// The bottom of the shell: the tab bar, and beside it (on Home) the round Post button.
+/// The bottom of the shell: the tab bar, and beside it (on the tabs with a form) the round Post button.
 ///
 /// When the Post button is showing, the tab bar gives up 72 points on its right: the button's 64 and a gap of 8
 /// (spec 4.0). Nothing floats over a card: the button lives in the same strip the tab bar already covers. The
-/// narrowed bar sets the four labels beside Home clear of its round ends and of Home's pill (`tabLabelShifts` in
+/// narrowed bar sets the other four labels clear of its round ends and of the selected tab's pill (`tabLabelShifts` in
 /// glass_bar.dart); the bar sees its own width, so that follows `amount` by itself.
 class _ShellBottomBar extends StatelessWidget implements PreferredSizeWidget {
   const _ShellBottomBar({
     required this.tabBar,
-    required this.showPost,
+    required this.postLabel,
     required this.boardAmount,
     required this.onPost,
   });
 
   final LcmGlassTabBar tabBar;
-  final bool showPost;
+
+  /// What the Post button opens, spoken; null on a tab that has none.
+  final String? postLabel;
   final double boardAmount;
   final VoidCallback onPost;
 
@@ -342,7 +361,7 @@ class _ShellBottomBar extends StatelessWidget implements PreferredSizeWidget {
     final bool still = MediaQuery.disableAnimationsOf(context);
     // `amount` glides from 0 (no button, full-width tab bar) to 1 (button shown, tab bar narrowed).
     return TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: showPost ? 1 : 0),
+      tween: Tween<double>(end: postLabel != null ? 1 : 0),
       duration: still ? Duration.zero : AppMotion.move,
       curve: AppMotion.moveCurve,
       builder: (BuildContext context, double amount, Widget? _) {
@@ -358,29 +377,66 @@ class _ShellBottomBar extends StatelessWidget implements PreferredSizeWidget {
             if (amount > 0)
               Positioned(
                 right: AppMetrics.tabBarSideInset,
-                bottom: AppMetrics.tabBarBottomGap,
+                bottom: tabBar.bottomGap,
                 child: IgnorePointer(
                   ignoring: amount < 1,
                   child: Transform.scale(
                     scale: amount,
                     child: LcmGlassIconButton(
                       key: const Key('shell-post'),
-                      label: 'Post a listing',
+                      // (Shrinking away on a tab with none, it cannot be pressed and says nothing.)
+                      label: postLabel ?? '',
                       size: AppCards.postButton,
                       tier: GlassTier.chrome,
                       boardAmount: boardAmount,
                       onPressed: onPost,
-                      // The "+" is Lander blue: one of the few places the accent rules allow a blue icon.
-                      child: const Icon(AppIcons.add, size: AppSpace.s32, color: AppColors.brandBlue),
+                      // The "+" is Lander blue: one of the few places the accent rules allow a blue icon. On the
+                      // boards' dark glass it is white, as every icon there is.
+                      child: Icon(
+                        AppIcons.add,
+                        size: AppSpace.s32,
+                        color: Color.lerp(AppColors.brandBlue, AppColors.white, boardAmount),
+                      ),
                     ),
                   ),
                 ),
+              ),
+            // Over Safari's address bubble the page ends 4 under the bar, before the bar's shadow has faded, and the
+            // shadow was cut in a straight line there. In those 4 points it fades into the page's own colour, which
+            // Safari's strip goes on with.
+            if (tabBar.bottomGap < AppMetrics.tabBarBottomGap)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: tabBar.bottomGap,
+                child: IgnorePointer(child: _ShadowEnd(ground: ChromeBacking.bottomPageColour(boardAmount))),
               ),
           ],
         );
       },
     );
   }
+}
+
+/// Fades what is under it into [ground], from nothing at its top to all of it a point above its bottom edge.
+class _ShadowEnd extends StatelessWidget {
+  const _ShadowEnd({required this.ground});
+
+  final Color ground;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    key: const Key('tab-bar-shadow-end'),
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: <Color>[AppColors.clearOf(ground), ground, ground],
+        stops: const <double>[0, 0.75, 1],
+      ),
+    ),
+  );
 }
 
 /// What is behind every tab page: the pale canvas, with the corkboard's dark wall fading in over it on the two board

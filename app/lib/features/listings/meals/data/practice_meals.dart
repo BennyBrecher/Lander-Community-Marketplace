@@ -607,6 +607,17 @@ const List<ScriptedMeal> practiceMealScript = <ScriptedMeal>[
   (type: MealType.dinner, giverId: 's9', posted: MealClock(18, 40), dish: null, taken: ('s10', MealClock(18, 49))),
   (type: MealType.dinner, giverId: 's12', posted: MealClock(20, 30), dish: null, taken: null),
   (type: MealType.dinner, giverId: 's6', posted: MealClock(17, 31), dish: 'Poppers', taken: null),
+  // Added 2026-12-23, at the end so the meals above keep their ids. Lunch is released at 4:30 PM and the first dinner
+  // appears at 5:15 PM, so for 45 minutes there was nothing to claim. These two fill the gap, and are claimed as that
+  // dinner appears, so the evening goes on as it always did.
+  (
+    type: MealType.dinner,
+    giverId: 's11',
+    posted: MealClock(16, 0),
+    dish: 'Schnitzel Sandwich',
+    taken: ('s1', MealClock(17, 15)),
+  ),
+  (type: MealType.dinner, giverId: 's7', posted: MealClock(16, 25), dish: null, taken: ('s5', MealClock(17, 15))),
 ];
 
 /// The id of the [index]th scripted meal (counting from 1) on [day]: "meal-20260929-1".

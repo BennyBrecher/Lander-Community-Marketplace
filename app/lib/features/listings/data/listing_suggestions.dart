@@ -52,21 +52,7 @@ List<SuggestedListing> suggestListings(
     // The whole title, course code and all: it is what the seller wrote.
     final int matched = score(l.title);
     if (matched <= 0) continue;
-    final String category = catalog.shownNameOf(l.categorySlug);
-    final String price = switch (l.format) {
-      SaleFormat.free => 'Free',
-      SaleFormat.auction => 'Auction · current bid \$${l.currentPrice}',
-      SaleFormat.priced => '\$${l.price}',
-    };
-    found.add((
-      id: l.id,
-      title: displayTitle(l),
-      detail: '$category · $price',
-      route: RoutePaths.listing(l.id),
-      score: matched,
-      ownerId: l.seller.id,
-      ownerName: l.seller.name,
-    ));
+    found.add(_row(l, matched, catalog));
   }
   found.sort((SuggestedListing a, SuggestedListing b) {
     final int byScore = b.score.compareTo(a.score);
@@ -85,3 +71,35 @@ List<SuggestedListing> listingSuggestions(WidgetRef ref, int Function(String tit
       catalog: ref.read(categoryCatalogProvider),
       notBy: ref.read(currentStudentProvider).id,
     );
+
+/// [l] as one row of the suggestions.
+SuggestedListing _row(Listing l, int score, CategoryCatalog catalog) {
+  final String category = catalog.shownNameOf(l.categorySlug);
+  final String price = switch (l.format) {
+    SaleFormat.free => 'Free',
+    SaleFormat.auction => 'Auction · current bid \$${l.currentPrice}',
+    SaleFormat.priced => '\$${l.price}',
+  };
+  return (
+    id: l.id,
+    title: displayTitle(l),
+    detail: '$category · $price',
+    route: RoutePaths.listing(l.id),
+    score: score,
+    ownerId: l.seller.id,
+    ownerName: l.seller.name,
+  );
+}
+
+/// The PRACTICE copy's same listings for the board's meaning engine (features/bounties/data/practice_meaning.dart,
+/// `MatchCandidate`): each one's row, the parts of the text the model reads, and its title. Which of them answer is the
+/// board's to say, so none is left out here and none has a score yet.
+List<({SuggestedListing suggestion, List<String> textParts, String wordsTitle})> listingCandidates(WidgetRef ref) {
+  final CategoryCatalog catalog = ref.read(categoryCatalogProvider);
+  final String me = ref.read(currentStudentProvider).id;
+  return <({SuggestedListing suggestion, List<String> textParts, String wordsTitle})>[
+    for (final Listing l in ref.read(browsableListingsProvider))
+      if (l.seller.id != me)
+        (suggestion: _row(l, 0, catalog), textParts: <String>[l.title, l.description], wordsTitle: l.title),
+  ];
+}

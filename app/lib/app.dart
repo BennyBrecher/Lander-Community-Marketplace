@@ -10,6 +10,7 @@ import 'core/glass/glass.dart';
 import 'core/router/app_router.dart';
 import 'core/router/route_paths.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/browser_edges.dart';
 import 'core/widgets/maintenance_notice.dart';
 import 'features/admin/data/admin_api.dart';
 import 'features/admin/data/admin_models.dart';
@@ -58,25 +59,28 @@ class LcmApp extends ConsumerWidget {
         // stops at 80 %). Passing false switches that path off; LCM's own solid mode (core/glass/glass_mode.dart)
         // handles the setting instead, and it is fully opaque.
         reduceTransparency: false,
-        // Text needs a Material ancestor to get its default style. This one is invisible: it paints nothing.
-        child: Material(
-          type: MaterialType.transparency,
-          child: BrowserTabTitle(
-            router: router,
-            child: MaintenanceNoticeHost(
-              watching: signedIn,
-              check: () => lcmReach(ref.read(adminApiProvider)),
-              onOpenStatus: () => unawaited(router.push(RoutePaths.status)),
-              // The demo build never has a failed request to start from: it asks at sign-in, and again whenever the
-              // practice dashboard stops or starts its made-up database.
-              checkOnStart: !usesServer,
-              changes: usesServer ? null : ref.read(demoAdminApiProvider).databaseMoves,
-              child: NotificationBannerHost(
-                // A tab's own address is gone to, never pushed (core/router/open_route.dart).
-                onOpen: (String route) => openRoute(router, route),
-                pageInFront: () => addressInFront(router.routerDelegate.currentConfiguration).path,
-                pageChanges: router.routerDelegate,
-                child: page ?? const SizedBox.shrink(),
+        // In an iPhone's or iPad's browser: gives the strips above and below the page the colours of the page in front.
+        child: BrowserEdgesWatcher(
+          // Text needs a Material ancestor to get its default style. This one is invisible: it paints nothing.
+          child: Material(
+            type: MaterialType.transparency,
+            child: BrowserTabTitle(
+              router: router,
+              child: MaintenanceNoticeHost(
+                watching: signedIn,
+                check: () => lcmReach(ref.read(adminApiProvider)),
+                onOpenStatus: () => unawaited(router.push(RoutePaths.status)),
+                // The demo build never has a failed request to start from: it asks at sign-in, and again whenever the
+                // practice dashboard stops or starts its made-up database.
+                checkOnStart: !usesServer,
+                changes: usesServer ? null : ref.read(demoAdminApiProvider).databaseMoves,
+                child: NotificationBannerHost(
+                  // A tab's own address is gone to, never pushed (core/router/open_route.dart).
+                  onOpen: (String route) => openRoute(router, route),
+                  pageInFront: () => addressInFront(router.routerDelegate.currentConfiguration).path,
+                  pageChanges: router.routerDelegate,
+                  child: page ?? const SizedBox.shrink(),
+                ),
               ),
             ),
           ),

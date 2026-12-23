@@ -25,6 +25,7 @@ import '../../../../core/glass/lcm_glass.dart';
 import '../../../../core/router/leave_page.dart';
 import '../../../../core/router/route_paths.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/widgets/browser_edges.dart';
 import '../../../../core/widgets/fade_mask.dart';
 import '../../../../core/widgets/corkboard/board_desk.dart' show ClosesOnEscape;
 import '../../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
@@ -329,60 +330,64 @@ class _MealPassScreenState extends ConsumerState<MealPassScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // White clock and battery icons over the deep blue.
       value: SystemUiOverlayStyle.light,
-      child: DecoratedBox(
-        key: const Key('meal-pass-page'),
-        decoration: const BoxDecoration(gradient: AppMeals.passGround),
-        child: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Padding(
-                padding: EdgeInsets.fromLTRB(AppSpace.chromeInset, short ? 0 : AppSpace.s2, AppSpace.chromeInset, 0),
-                child: Align(alignment: Alignment.centerRight, child: close),
-              ),
-              if (ticket != null) ...<Widget>[
-                SizedBox(height: short ? 0 : AppSpace.s8),
-                Expanded(child: _ScrollWithBar(phone: true, child: ticket)),
-                if (actions != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s4, AppSpace.gutter, AppSpace.s16),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: AppMeals.passWidth),
-                        child: actions,
-                      ),
-                    ),
-                  )
-                else
-                  const SizedBox(height: AppSpace.s16),
-              ] else
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (BuildContext context, BoxConstraints room) => SingleChildScrollView(
-                      // At least 16 under the last action on every phone, the iPhone SE too, above the safe area
-                      // (round 4 R12: it was 0 on a short screen).
-                      padding: EdgeInsets.fromLTRB(
-                        AppSpace.gutter,
-                        short ? 0 : AppSpace.s8,
-                        AppSpace.gutter,
-                        AppSpace.s16,
-                      ),
-                      child: ConstrainedBox(
-                        // At least as tall as the room, so a pass shorter than the screen sits in its middle.
-                        constraints: BoxConstraints(
-                          minHeight: room.maxHeight - (short ? 0 : AppSpace.s8) - AppSpace.s16,
+      child: BrowserEdges(
+        top: AppMeals.passGround.colors.first,
+        bottom: AppMeals.passGround.colors.last,
+        child: DecoratedBox(
+          key: const Key('meal-pass-page'),
+          decoration: const BoxDecoration(gradient: AppMeals.passGround),
+          child: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Padding(
+                  padding: EdgeInsets.fromLTRB(AppSpace.chromeInset, short ? 0 : AppSpace.s2, AppSpace.chromeInset, 0),
+                  child: Align(alignment: Alignment.centerRight, child: close),
+                ),
+                if (ticket != null) ...<Widget>[
+                  SizedBox(height: short ? 0 : AppSpace.s8),
+                  Expanded(child: _ScrollWithBar(phone: true, child: ticket)),
+                  if (actions != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s4, AppSpace.gutter, AppSpace.s16),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: AppMeals.passWidth),
+                          child: actions,
                         ),
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: AppMeals.passWidth),
-                            child: content,
+                      ),
+                    )
+                  else
+                    const SizedBox(height: AppSpace.s16),
+                ] else
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (BuildContext context, BoxConstraints room) => SingleChildScrollView(
+                        // At least 16 under the last action on every phone, the iPhone SE too, above the safe area
+                        // (round 4 R12: it was 0 on a short screen).
+                        padding: EdgeInsets.fromLTRB(
+                          AppSpace.gutter,
+                          short ? 0 : AppSpace.s8,
+                          AppSpace.gutter,
+                          AppSpace.s16,
+                        ),
+                        child: ConstrainedBox(
+                          // At least as tall as the room, so a pass shorter than the screen sits in its middle.
+                          constraints: BoxConstraints(
+                            minHeight: room.maxHeight - (short ? 0 : AppSpace.s8) - AppSpace.s16,
+                          ),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: AppMeals.passWidth),
+                              child: content,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

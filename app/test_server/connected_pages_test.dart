@@ -370,6 +370,9 @@ void main() {
     // Account lists her own service (the dashboard's answer, then its whole page); its edit opens the form filled in.
     await tester.tap(find.byKey(const Key('shell-account')));
     await tester.pumpAndSettle();
+    // The practice build's switch between the two demo students is not here (features/account, demo_person_switch.dart).
+    expect(find.byKey(const Key('account-demo-switch'), skipOffstage: false), findsNothing);
+    expect(find.textContaining('Demo', skipOffstage: false), findsNothing);
     expect(find.byKey(const Key('account-service-9'), skipOffstage: false), findsOneWidget);
     await _open(tester, RoutePaths.editService('9'));
     expect(find.byType(ServiceFormScreen), findsOneWidget);

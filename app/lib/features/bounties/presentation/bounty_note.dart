@@ -12,8 +12,7 @@ import 'package:flutter/widgets.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/corkboard/cork_painters.dart';
 import '../../../core/widgets/corkboard/paper_sheet.dart';
-import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
-import '../../../core/widgets/main_button.dart';
+import '../../../core/widgets/corkboard/post_card.dart';
 import '../../../core/widgets/student_desk.dart';
 import '../../../core/widgets/whole_word_text.dart';
 import '../data/bounty.dart';
@@ -374,30 +373,6 @@ class BountyMasthead extends StatelessWidget {
   }
 }
 
-/// A sentence on one of the board's papers that takes as many lines as the paper has room for, and only when even
-/// those are too few ends at a whole word ([WholeWordText]), never in the middle of one.
-class RoomyText extends StatelessWidget {
-  const RoomyText(this.text, {required this.style, super.key});
-
-  final String text;
-  final TextStyle style;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints room) {
-          final TextPainter line = TextPainter(
-            text: TextSpan(text: ' ', style: DefaultTextStyle.of(context).style.merge(style)),
-            textDirection: TextDirection.ltr,
-            textScaler: MediaQuery.textScalerOf(context),
-          );
-          final double lineHeight = line.preferredLineHeight;
-          line.dispose();
-          final int lines = room.maxHeight.isFinite ? (room.maxHeight / lineHeight).floor() : 99;
-          return WholeWordText(text, style: style, maxLines: lines < 1 ? 1 : lines);
-        },
-      );
-}
-
 /// The card that posts a request (SRS 3.7, Post A Bounty: "an obvious indicator to press which will bring a popup
 /// form onscreen"): white paper held by a flame pin, a title, one sentence, and the board's one main button.
 ///
@@ -422,94 +397,23 @@ class PostRequestCard extends StatelessWidget {
   static const String postRequestSentence =
       "Post what you need and what you'd pay. Students who can help will message you.";
   static const String postMealSentence = 'Ask for a meal or trade yours. Meals are free.';
-  static const String _title = 'Looking for something?';
-  static const String _action = "Post what you're looking for";
-  static const double _buttonHeight = 52;
 
-  /// Three are needed only at 200 % on a 320-wide screen.
-  static const int _titleLines = 3;
+  static BoardPostWords _words(String sentence) =>
+      (title: 'Looking for something?', sentence: sentence, action: postRequestWords);
 
-  /// How tall a phone's card [width] wide must be to show all of its words and its button, whose words take two lines
-  /// at a large text size (at 200 % on a 375-wide phone the button ran 8 points past the card, and [sentence] had no
-  /// room at all: found 2026-12-21). At the usual sizes the card's own height is more than this.
-  static double heightFor(BuildContext context, double width, String sentence) {
-    final TextStyle base = DefaultTextStyle.of(context).style;
-    final double inside = width - 2 * AppSpace.s20;
-    double tall(String words, TextStyle style, double room, {int? lines}) {
-      final TextPainter painter = TextPainter(
-        text: TextSpan(text: words, style: base.merge(style)),
-        textDirection: TextDirection.ltr,
-        textScaler: MediaQuery.textScalerOf(context),
-        maxLines: lines,
-      )..layout(maxWidth: room);
-      final double height = painter.height;
-      painter.dispose();
-      return height;
-    }
-
-    final double button = tall(_action, AppType.headline, inside - 2 * AppSpace.s12) + 2 * AppSpace.s12;
-    return (BountyBoardMetrics.clearBand +
-            tall(_title, AppType.title3, inside, lines: _titleLines) +
-            AppSpace.s4 +
-            tall(sentence, AppType.subhead, inside) +
-            AppSpace.s16 +
-            (button < _buttonHeight ? _buttonHeight : button) +
-            AppSpace.s20)
-        .ceilToDouble();
-  }
+  /// How tall a phone's card [width] wide must be ([BoardPostCard.heightFor]).
+  static double heightFor(BuildContext context, double width, String sentence) =>
+      BoardPostCard.heightFor(context, width, _words(sentence));
 
   @override
-  Widget build(BuildContext context) {
-    return Positioned.fromRect(
-      rect: rect,
-      child: PaperSheet(
+  Widget build(BuildContext context) => BoardPostCard(
         key: const Key('bounty-post-card'),
-        colour: AppBoard.paperWhite,
-        tilt: BountyBoardMetrics.postTilt,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpace.s20, BountyBoardMetrics.clearBand, AppSpace.s20, AppSpace.s20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              const Text(_title, style: AppType.title3, maxLines: _titleLines, overflow: TextOverflow.ellipsis),
-              const SizedBox(height: AppSpace.s4),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.topLeft,
-                  child: RoomyText(
-                    sentence,
-                    style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
-                  ),
-                ),
-              ),
-              if (desk)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: DeskButton(
-                    key: const Key('bounty-post'),
-                    label: _action,
-                    icon: AppIcons.add,
-                    kind: DeskButtonKind.filled,
-                    height: DeskButton.dialogHeight,
-                    onTap: onPost,
-                  ),
-                )
-              else
-                MainButton(
-                  key: const Key('bounty-post'),
-                  label: _action,
-                  height: _buttonHeight,
-                  // Half the usual room each side of the words, so they stay on one line on a 375-wide phone. (The
-                  // words are in the middle of a button as wide as the card, so a wider phone looks the same.)
-                  sidePadding: AppSpace.s12,
-                  onPressed: onPost,
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+        buttonKey: const Key('bounty-post'),
+        rect: rect,
+        words: _words(sentence),
+        desk: desk,
+        onPost: onPost,
+      );
 }
 
 /// The white card shown when the board has no notes to pin up (or none of the kind chosen).

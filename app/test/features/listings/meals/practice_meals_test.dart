@@ -140,9 +140,15 @@ void main() {
       expect(await offered(c), <String>['lunch Dov Brenner']);
       clock.now = at(14, 5);
       expect(await offered(c), <String>['lunch Dov Brenner', 'lunch Naftali Stern']);
-      // 4:30 PM: lunch is released. Unclaimed lunches are over; lunch is closed.
+      // 4:30 PM: lunch is released. Unclaimed lunches are over; lunch is closed. Two early dinners are up already, so
+      // there is something to claim until the first evening dinner comes (2026-12-23: there was nothing until 5:15).
       clock.now = at(16, 30);
-      expect(await offered(c), isEmpty);
+      expect(await offered(c), <String>['dinner Binyomin Feuer', 'dinner Eitan Roth']);
+      clock.now = at(17, 14);
+      expect(await offered(c), hasLength(2));
+      clock.now = at(17, 15);
+      expect(await offered(c), <String>['dinner Meir Danziger'], reason: 'the early two are claimed as his appears');
+      clock.now = at(16, 30);
       MealsToday t = await today(c);
       expect(t.period(MealType.lunch)!.open, isFalse);
       expect(t.period(MealType.dinner)!.open, isTrue);

@@ -388,6 +388,9 @@ enum DeskButtonKind {
   /// A solid pill with white words: the one thing a page or a dialog is for (Add a college, Delete for good).
   filled,
 
+  /// The filled button on a corkboard page's blue wall, where a blue pill would not be seen: white, with blue words.
+  onBoard,
+
   /// Words alone, with a grey pill only under the mouse: Cancel, and links in the rail.
   plain,
 }
@@ -446,6 +449,10 @@ class DeskButton extends StatelessWidget {
                 ? (colour == AppColors.danger ? AppColors.dangerDeep : AppColors.brandBlueDeep)
                 : (colour == AppColors.danger ? AppColors.danger : AppColors.brandBlue),
             AppColors.white,
+          ),
+          DeskButtonKind.onBoard => (
+            s.hovered || s.pressed ? AppBoard.paperBlue : AppColors.white,
+            s.enabled ? AppColors.brandBlue : AppColors.inkTertiary,
           ),
           DeskButtonKind.soft => (
             s.pressed ? AppColors.quietFillPressed : (s.hovered ? AppColors.quietFillHover : AppColors.quietFill),

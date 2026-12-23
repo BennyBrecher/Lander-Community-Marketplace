@@ -39,6 +39,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/app_info.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/glass/lcm_glass.dart';
 import '../../../core/router/route_paths.dart';
@@ -58,6 +59,7 @@ import '../../auth/data/account.dart';
 import '../../auth/data/ratings.dart';
 import '../../auth/data/session.dart';
 import '../../auth/data/tenants.dart';
+import 'demo_person_switch.dart';
 import 'ratings_about_me_screen.dart' show myRatingsTitle;
 
 class AccountScreen extends ConsumerWidget {
@@ -137,6 +139,7 @@ class AccountScreen extends ConsumerWidget {
               _DeskProfile(account: account, studies: studies, rating: rating, college: college, ownerChip: ownerChip),
             ],
           ),
+          if (appIsDemo) ...const <Widget>[SizedBox(height: AppSpace.groupGap), DemoPersonSwitch()],
           const SizedBox(height: AppSpace.groupGap),
           DeskGroup(
             label: 'Details',
@@ -312,6 +315,10 @@ class AccountScreen extends ConsumerWidget {
             ),
           ),
         ),
+        if (appIsDemo) ...const <Widget>[
+          SliverPadding(padding: EdgeInsets.only(top: AppSpace.s24)),
+          SliverToBoxAdapter(child: DemoPersonSwitch()),
+        ],
         const SliverPadding(padding: EdgeInsets.only(top: AppSpace.s24)),
         SliverToBoxAdapter(child: itemsSection),
         if (servicesSection != null) ...<Widget>[

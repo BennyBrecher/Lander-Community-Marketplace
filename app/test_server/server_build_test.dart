@@ -273,13 +273,13 @@ void main() {
     final ProviderContainer c = containerOf(tester);
 
     // Services: the Service Hub's own board, with no note, and no demo service on it (the server's hub is empty
-    // here, so no card and no spotlight).
+    // here, so no card but the one that creates a service).
     await tester.tap(tab('Services'));
     await tester.pumpAndSettle();
     expect(titlePill('Service Hub'), findsOneWidget);
     expect(find.byKey(const Key('services-not-connected')), findsNothing);
     expect(find.byKey(const Key('corkboard')), findsOneWidget);
-    expect(find.byKey(const Key('business-featured')), findsNothing);
+    expect(find.byKey(const Key('service-post-card')), findsOneWidget);
     expect(find.text('Not connected yet'), findsNothing);
 
     // Bounties: the Bounty Board's own board, with its chips and the card that posts a request, and the server's

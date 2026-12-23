@@ -22,7 +22,15 @@ Future<void> showDemoAccountsSheet(BuildContext context, WidgetRef ref) async {
       ? await showDeskDialog<String>(context, builder: sheet)
       : await showLcmGlassSheet<String>(context: context, halfHeight: 0.58, builder: sheet);
   if (chosen == null || !context.mounted) return;
-  if (ref.read(sessionProvider.notifier).signInAs(chosen)) playHaptic(ref, Haptic.success);
+  becomeDemoPerson(ref, chosen);
+}
+
+/// Signs in as the demo person [accountId], as choosing them on the sheet does: true when it did. The Account page's
+/// switch between the two demo students (features/account/presentation/demo_person_switch.dart) comes here too.
+bool becomeDemoPerson(WidgetRef ref, String accountId) {
+  final bool signedIn = ref.read(sessionProvider.notifier).signInAs(accountId);
+  if (signedIn) playHaptic(ref, Haptic.success);
+  return signedIn;
 }
 
 class _DemoAccountsSheet extends StatelessWidget {

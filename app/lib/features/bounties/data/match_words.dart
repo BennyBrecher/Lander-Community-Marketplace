@@ -1,5 +1,5 @@
 // The words of matching, for the PRACTICE copy: when something on LCM may answer a Looking For request, and when a
-// request may be answered by a listing just posted. A copy, rule for rule, of the STRICT WORD RULE the server falls
+// request may be answered by a listing just posted, while the meaning engine (practice_meaning.dart) has no answer. A copy, rule for rule, of the STRICT WORD RULE the server falls
 // back to when its meaning engine cannot be reached (lcm_server/lib/src/matching/match_words.dart): keep the two the
 // same.
 //

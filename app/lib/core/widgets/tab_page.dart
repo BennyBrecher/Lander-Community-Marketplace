@@ -18,12 +18,29 @@ import 'package:flutter/widgets.dart';
 import '../glass/glass.dart';
 import '../glass/lcm_glass.dart';
 import '../theme/app_tokens.dart';
+import 'browser_edges.dart';
 import 'chrome_backing.dart';
 import 'student_desk.dart';
 
 /// What lies under the top and bottom edges of a page whose ground changes as it scrolls (Services: the wall
 /// above the board, then the cork), and how wide the solid side columns are. Null = the page colour.
 typedef BackingGrounds = ({Color? top, Color? bottom, double edges});
+
+/// Tells the tabs' pages how far the tab bar floats above the bottom of the screen, so the room they leave for it
+/// moves with it. The shell puts it round them when it draws the bar; with none, the gap is the usual one.
+class TabBarGap extends InheritedWidget {
+  const TabBarGap({required this.gap, required super.child, super.key});
+
+  final double gap;
+
+  /// How far up from the bottom of the screen the tab bar reaches ([AppMetrics.tabBarReach], at the usual gap).
+  static double reachOf(BuildContext context) =>
+      AppMetrics.tabBarHeight +
+      (context.dependOnInheritedWidgetOfExactType<TabBarGap>()?.gap ?? AppMetrics.tabBarBottomGap);
+
+  @override
+  bool updateShouldNotify(TabBarGap oldWidget) => oldWidget.gap != gap;
+}
 
 class TabPage extends StatelessWidget {
   const TabPage({
@@ -85,7 +102,7 @@ class TabPage extends StatelessWidget {
   /// How much empty room to leave after the last item, so it can scroll fully clear of the tab bar AND of the
   /// soft edge above it: 142 on the reference phone.
   static double contentBottom(BuildContext context) =>
-      MediaQuery.paddingOf(context).bottom + AppMetrics.contentBottomAllowance;
+      MediaQuery.paddingOf(context).bottom + TabBarGap.reachOf(context) + AppMetrics.chromeFade;
 
   @override
   Widget build(BuildContext context) {
@@ -203,7 +220,7 @@ class TabPageCentre extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: box),
         child: Padding(
-          padding: EdgeInsets.only(top: bottomRoom - AppMetrics.contentBottomAllowance),
+          padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).bottom),
           child: Center(child: child),
         ),
       ),
@@ -270,13 +287,18 @@ class _BackingState extends State<_Backing> {
   @override
   Widget build(BuildContext context) {
     final BackingGrounds? grounds = _grounds ?? widget.groundsAt?.call(0, double.infinity);
-    return ChromeBacking(
-      topCover: widget.topCover,
-      bottomCover: AppMetrics.tabBarReach,
-      boardAmount: widget.boardAmount,
-      topGround: grounds?.top,
-      bottomGround: grounds?.bottom,
-      edges: grounds?.edges ?? 0,
+    // The backing is solid at both edges of the screen, so its colours are the page's first and last rows.
+    return BrowserEdges(
+      top: grounds?.top ?? ChromeBacking.topPageColour(widget.boardAmount),
+      bottom: grounds?.bottom ?? ChromeBacking.bottomPageColour(widget.boardAmount),
+      child: ChromeBacking(
+        topCover: widget.topCover,
+        bottomCover: TabBarGap.reachOf(context),
+        boardAmount: widget.boardAmount,
+        topGround: grounds?.top,
+        bottomGround: grounds?.bottom,
+        edges: grounds?.edges ?? 0,
+      ),
     );
   }
 }

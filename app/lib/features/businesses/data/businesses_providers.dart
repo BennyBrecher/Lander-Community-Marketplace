@@ -11,7 +11,7 @@
 //   - college staff see their own college's services in the admin dashboard, a developer every college's.
 //
 // THE TWO BUILDS. The practice copy works all of this out on the phone, from its made-up services. The server build
-// asks Serverpod (server_services.dart): the Service Hub is the server's browse, with the server's spotlight; one
+// asks Serverpod (server_services.dart): the Service Hub is the server's browse; one
 // service's page is the server's getService (which also decides who may open it); the student's own services come
 // from their business dashboard's answer (getMyBusiness); bookmarks are the server's (server_service_bookmarks.dart).
 // The providers below keep their names and shapes in both builds, so the screens are the same.
@@ -26,7 +26,6 @@ import '../../../core/demo/demo_clock.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/storage/preferences.dart';
 import '../../auth/data/account.dart';
-import '../../auth/data/ratings.dart';
 import '../../auth/data/session.dart';
 import '../../auth/data/tenants.dart';
 import '../../notifications/data/notifications_repository.dart';
@@ -36,7 +35,6 @@ import 'my_business.dart';
 import 'my_business_providers.dart';
 import 'server_service_bookmarks.dart';
 import 'server_services.dart';
-import 'service_ratings_providers.dart';
 
 // ─── The catalogue ────────────────────────────────────────────────────────────
 
@@ -237,61 +235,6 @@ final Provider<List<Business>> boardBusinessesProvider = Provider<List<Business>
   if (!ref.watch(bookmarkedOnlyProvider)) return visible;
   final Set<String> bookmarked = ref.watch(bookmarkedBusinessIdsProvider);
   return visible.where((Business b) => bookmarked.contains(b.id)).toList();
-});
-
-/// True when the service [a] (rated [ra]) belongs higher in the spotlight than [b] (rated [rb]), both of which have
-/// enough ratings: the higher average; then more ratings (rule 8, approved 2026-12-14); then the older service, as
-/// the server decides (lcm_server/lib/src/ratings/ratings_service.dart, spotlight). A demo service has no date (it was
-/// "always" there), so it counts as older than one sent from this phone; between two with the same date (or none)
-/// neither ranks above, and the one found first keeps its place.
-bool ranksAboveForSpotlight(Business a, RatingSummary ra, Business b, RatingSummary rb) {
-  if (ra.average != rb.average) return ra.average > rb.average;
-  if (ra.count != rb.count) return ra.count > rb.count;
-  final DateTime? since = a.createdAt;
-  final DateTime? otherSince = b.createdAt;
-  if (since == otherSince) return false;
-  if (since == null) return true;
-  if (otherSince == null) return false;
-  return since.isBefore(otherSince);
-}
-
-/// The one business the board features at the top, or null when there is none to show.
-///
-/// THE SPOTLIGHT (SRS 1.2: "we'll also shine a spotlight on the highest rated services"; rule 8, approved
-/// 2026-12-14): the service with the highest average of ITS OWN ratings among the services with at least the Rules
-/// page's "Ratings for the spotlight" ratings (3 unless changed). Ties go to more ratings, then to the older service
-/// ([ranksAboveForSpotlight]). When no service has enough ratings, there is no spotlight. Its owner's own rating plays
-/// no part: a person's rating and a service's never mix.
-///
-/// A filter applies to the featured card too: with "Barbers" chosen, a sandwich business must not sit at the
-/// top of the board. So while a category (or Bookmarked) is on, the featured business shows only if the filter
-/// lets it through.
-///
-/// The server build shows the server's own spotlight (the first page of its browse carries it), chosen by the same
-/// rule with the server's copy of the Rules page; the filter applies to it the same way.
-final Provider<Business?> featuredBusinessProvider = Provider<Business?>((Ref ref) {
-  if (usesServer) {
-    final String? id = ref.watch(serverServicesProvider.select((ServerServicesState s) => s.spotlightId));
-    final Business? spotlight = id == null ? null : ref.watch(serverBusinessesByIdProvider)[id];
-    if (spotlight == null || !spotlight.isAvailable) return null;
-    final bool filtered = ref.watch(businessCategoryFilterProvider) != null || ref.watch(bookmarkedOnlyProvider);
-    return filtered && !ref.watch(boardBusinessesProvider).contains(spotlight) ? null : spotlight;
-  }
-  final int least = ref.watch(spotlightMinRatingsProvider);
-  Business? best;
-  RatingSummary? bestRating;
-  for (final Business b in ref.watch(browsableBusinessesProvider)) {
-    final RatingSummary? rating = ref.watch(serviceRatingSummaryProvider(b.id));
-    if (rating == null || rating.count < least) continue;
-    if (best == null || bestRating == null || ranksAboveForSpotlight(b, rating, best, bestRating)) {
-      best = b;
-      bestRating = rating;
-    }
-  }
-  if (best == null) return null;
-  final bool filtered = ref.watch(businessCategoryFilterProvider) != null || ref.watch(bookmarkedOnlyProvider);
-  if (filtered && !ref.watch(boardBusinessesProvider).contains(best)) return null;
-  return best;
 });
 
 // ─── Bookmarked services (the Services tab of Bookmarks) ──────────────────────

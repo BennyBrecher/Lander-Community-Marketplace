@@ -1,18 +1,18 @@
 // The Services tab, the SRS's "Service Hub": the corkboard of student-run businesses, and nothing else. No item
-// listings, no "Book now" (AGENTS.md rule 7; design spec 4.8). Since slice 5 the card at the top is the TOP RATED
-// service, with its own rating (SRS 1.2: "shine a spotlight on the highest rated services"; rule 8, approved
-// 2026-12-14), and none when no service has enough ratings. Its only data is lib/features/businesses/data, and it
+// listings, no "Book now" (AGENTS.md rule 7; design spec 4.8). The card at the top creates a service, as the Bounty
+// Board's posts a request. (Until 2026-12-23 it showed the best-rated service. The owner took that off: a service from
+// one category is of no interest to a student looking for another.) Its only data is lib/features/businesses/data, and it
 // shows only the Available services of the student's own college: one waiting for review, turned down or delisted is
 // never on it (SRS 3.4, 4.1.3).
 //
 // Top to bottom: the shell's header (drawn by app_shell.dart), a glass strip of filter chips (All, Bookmarked, one
-// per category), then the board: a framed cork wall with the masthead, the featured business, and every
+// per category), then the board: a framed cork wall with the masthead, the card that creates a service, and every
 // business pinned up under its category's label strip. Tapping a card opens its flyer (business_flyer.dart), where
 // the student can bookmark it (SRS 3.3; the "Pin to my board" button until slice 3).
 //
 // IN THE STUDENTS' LAPTOP FRAME (core/router/student_frame.dart) the page is laid out for the room beside the rail:
 // the chips are a line of their own under the page's name, every one showing at once (they wrap in a narrow window);
-// the board fills the room and hangs as many columns of cards as fit, with the masthead and the spotlight card side
+// the board fills the room and hangs as many columns of cards as fit, with the masthead and the card that creates a service side
 // by side at its top (board_layout.dart). The same chips, the same cards, the same taps. A chip there brings its
 // group up under the bar when the page can scroll that far, and otherwise leaves the page at its top (it never stops
 // part of the way, with the masthead cut in half under the bar). A card answers the mouse.
@@ -23,6 +23,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/backend/backend.dart';
 import '../../../core/backend/server_bookmarks.dart';
@@ -32,6 +33,7 @@ import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/corkboard/board_desk.dart';
 import '../../../core/widgets/corkboard/cork_painters.dart';
+import '../../../core/widgets/corkboard/post_card.dart';
 import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/fade_mask.dart';
 import '../../../core/widgets/haptics.dart';
@@ -99,7 +101,6 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
       } else if (!showingAll) {
         final BoardLayout layout = BoardLayout.compute(
           businesses: ref.read(boardBusinessesProvider),
-          featured: ref.read(featuredBusinessProvider),
           width: MediaQuery.sizeOf(context).width - 2 * boardSideInset,
           textScale: MediaQuery.textScalerOf(context).scale(1),
           cardHeight: (Business b, double cardWidth) => BusinessPaperCard.heightFor(
@@ -108,8 +109,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
             context: context,
             rating: ref.read(shownServiceRatingProvider(b.id)),
           ),
-          featuredHeight: (Business b, double cardWidth) =>
-              FeaturedBusinessCard.heightFor(b, cardWidth: cardWidth, context: context),
+          postHeight: (double width) => BoardPostCard.heightFor(context, width, createServiceCard),
         );
         // Scroll offset 0 puts the page's top at the top of the screen; the board starts boardTopGap (12) into
         // the page, so an offset equal to a strip's y on the board leaves 12 of air above the strip.
@@ -159,6 +159,19 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
       // The laptop's line under the page's name: the same chips, all showing. The board brings no phone margin there.
       deskUnder: desk ? BoardFilterStrip(onChosen: _showResult) : null,
       deskInset: !desk,
+      // The laptop's door to the form, where Home's is.
+      deskActions: <Widget>[
+        DeskButton(
+          key: const Key('shell-post'),
+          label: createServiceWords,
+          icon: AppIcons.add,
+          kind: DeskButtonKind.onBoard,
+          onTap: () {
+            playHaptic(ref, Haptic.selection);
+            unawaited(context.push(RoutePaths.newService));
+          },
+        ),
+      ],
       slivers: <Widget>[
         if (failure != null)
           SliverToBoxAdapter(child: ServicesNotLoadedNote(failure: failure, onRetry: tryAgain, desk: desk)),
@@ -481,10 +494,17 @@ class _FilterChip extends StatelessWidget {
 
 /// The board: worked out by [BoardLayout], drawn as a stack of positioned paper and painters.
 ///
-/// Layers, bottom to top: the frame and the cork; the paper (masthead, featured card, cards, label strips); the
+/// Layers, bottom to top: the frame and the cork; the paper (masthead, the card that creates a service, cards, label strips); the
 /// tape; the strings' shadows and then the strings (tied on after the paper went up, so they lie over it, but
 /// only across a card's clear band and under a label's words, never over a word); the pins (a string is tied
 /// round a pin, under its head).
+/// The words of the card that creates a service: the twin of the Bounty Board's "Looking for something?".
+const BoardPostWords createServiceCard = (
+  title: 'Offering a service?',
+  sentence: 'Post what you do and what you charge. Students who need it will message you.',
+  action: createServiceWords,
+);
+
 class Corkboard extends ConsumerWidget {
   const Corkboard({this.desk = false, this.onLaidOut, super.key});
 
@@ -501,7 +521,6 @@ class Corkboard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final List<Business> businesses = ref.watch(boardBusinessesProvider);
-    final Business? featured = ref.watch(featuredBusinessProvider);
     // A bookmarked business keeps the flame pushpin the pinned ones had (plan 2.6).
     final Set<String> pinnedIds = ref.watch(bookmarkedBusinessIdsProvider);
     // Each service's own rating as students see it (its average only once it has enough ratings), shown on its card
@@ -518,15 +537,12 @@ class Corkboard extends ConsumerWidget {
         builder: (BuildContext context, BoxConstraints constraints) {
           final BoardLayout layout = BoardLayout.compute(
             businesses: businesses,
-            featured: featured,
             width: constraints.maxWidth,
             textScale: textScale,
             // Each card is as tall as its words (measured here, where the font is known).
             cardHeight: (Business b, double cardWidth) =>
                 BusinessPaperCard.heightFor(b, cardWidth: cardWidth, context: context, rating: ratings[b.id]),
-            // The featured card is a line taller when its price needs a second line.
-            featuredHeight: (Business b, double cardWidth) =>
-                FeaturedBusinessCard.heightFor(b, cardWidth: cardWidth, context: context),
+            postHeight: desk ? null : (double width) => BoardPostCard.heightFor(context, width, createServiceCard),
             // A pinned business shows it with its own pin, in flame.
             pinnedIds: pinnedIds,
             desk: desk,
@@ -551,8 +567,17 @@ class Corkboard extends ConsumerWidget {
                   ),
                 ),
                 BoardMasthead(rect: layout.masthead),
-                if (layout.featured != null)
-                  FeaturedBusinessCard(featured: layout.featured!, onTap: () => open(layout.featured!.business)),
+                BoardPostCard(
+                  key: const Key('service-post-card'),
+                  buttonKey: const Key('service-post'),
+                  rect: layout.postCard,
+                  words: createServiceCard,
+                  desk: desk,
+                  onPost: () {
+                    playHaptic(ref, Haptic.medium);
+                    unawaited(context.push(RoutePaths.newService));
+                  },
+                ),
                 for (final BoardCard card in layout.cards)
                   BusinessPaperCard(
                     card: card,

@@ -68,6 +68,10 @@ class ChromeBacking extends StatelessWidget {
   /// points, so the strip right under a control's rim is still fully covered.
   static const double holdShare = 0.25;
 
+  /// The page colour under the top edge and under the bottom one: the pale canvas, or the board's wall.
+  static Color topPageColour(double boardAmount) => Color.lerp(AppColors.canvas, AppBoard.wallTop, boardAmount)!;
+  static Color bottomPageColour(double boardAmount) => Color.lerp(AppColors.canvas, AppBoard.wallBottom, boardAmount)!;
+
   /// The cover for one edge, as gradient colours and the places they sit ("stops", 0 at the screen's edge, 1
   /// where the backing ends).
   ///
@@ -98,8 +102,8 @@ class ChromeBacking extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final EdgeInsets safe = MediaQuery.paddingOf(context);
-    final Color topPage = Color.lerp(AppColors.canvas, AppBoard.wallTop, boardAmount)!;
-    final Color bottomPage = Color.lerp(AppColors.canvas, AppBoard.wallBottom, boardAmount)!;
+    final Color topPage = topPageColour(boardAmount);
+    final Color bottomPage = bottomPageColour(boardAmount);
     // With no bottom bar, the backing covers just the home bar's strip.
     final double bottom = bottomCover ?? safe.bottom;
 

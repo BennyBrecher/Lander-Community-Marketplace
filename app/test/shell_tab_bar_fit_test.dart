@@ -1,9 +1,10 @@
-// The tab bar's five words on phones of every width, 375 (iPhone SE) to 440 (iPhone 17 Pro Max), on Home (where the
-// "+" narrows the bar) and with each of the five tabs selected:
+// The tab bar's five words on phones of every width, 320 to 440 (iPhone 17 Pro Max), with each of the five tabs
+// selected: on Services, Looking For and Home the "+" narrows the bar, on Chats and Bookmarks it runs the full width:
 //   - every label is whole, at the one size all five share, and not squeezed;
-//   - the selected label sits inside its pill with at least AppMetrics.tabLabelPillAir (5) on each side;
+//   - the selected label sits inside its pill with at least AppMetrics.tabLabelPillAir (5) on each side (on
+//     Services and Looking For, whose bar is narrowed, AppMetrics.tabLabelNarrowPillAir);
 //   - the first and last labels keep at least AppMetrics.tabBarEndAir (8) from the bar's round ends;
-//   - neighbouring labels keep a clear gap, each icon stays above its own label, and the "+" is still there on Home.
+//   - neighbouring labels keep a clear gap, each icon stays above its own label, and the "+" is there on the three.
 // The defect (2026-12-16): on any phone narrower than the 440-wide reference one, "Bookmarks" at the normal 11 points
 // did not fit. It ran to the bar's round right end on Home, and to its pill's edge when selected.
 //
@@ -13,6 +14,8 @@
 //      package's widgets and the pill is where the package puts it.
 //   3. The two sums themselves, with the widths the iPhone's own font gives the five words.
 // A widget test is not a phone: the simulator is still where the bar has to be looked at (AGENTS.md, rule 6).
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
@@ -43,6 +46,13 @@ const List<String> pages = <String>['Home', 'Services', 'Looking For', 'Chats', 
 /// The least clear space between two neighbouring labels: about two of their own spaces. (It was 8 while "Bounties"
 /// stood between "Services" and "Home"; "Looking For" is longer, and leaves 7 on a 375 phone and 5.7 on a 320 one.)
 const double leastGap = 5;
+
+/// True on the tabs with the "+" beside the bar.
+bool hasPost(String page) => shellPostDoors.containsKey(shellTabs.indexWhere((ShellTab t) => t.label == page));
+
+/// The air the selected label of [page] keeps inside its pill.
+double pillAirOn(String page) =>
+    hasPost(page) && page != 'Home' ? AppMetrics.tabLabelNarrowPillAir : AppMetrics.tabLabelPillAir;
 
 /// Makes the pretend screen [phone].
 Future<void> usePhone(WidgetTester tester, Phone phone) async {
@@ -113,9 +123,9 @@ void main() {
           await tester.pumpAndSettle();
           final String where = '$page selected, ${phone.name}';
 
-          // The "+" is on Home and nowhere else, and it is still the 64 circle.
+          // The "+" is on Services, Looking For and Home and nowhere else, and it is still the 64 circle.
           final Finder post = find.byKey(const Key('shell-post'));
-          if (page == 'Home') {
+          if (hasPost(page)) {
             expect(tester.getSize(post), const Size.square(AppCards.postButton), reason: where);
           } else {
             expect(post, findsNothing, reason: where);
@@ -144,8 +154,8 @@ void main() {
           // The selected label, inside its pill with the room on both sides, and in the middle of it.
           final Rect pill = tester.getRect(find.byKey(const Key('tab-pill')));
           final Rect selected = tester.getRect(solidWords(page));
-          expect(selected.left - pill.left, greaterThanOrEqualTo(AppMetrics.tabLabelPillAir - 0.01), reason: where);
-          expect(pill.right - selected.right, greaterThanOrEqualTo(AppMetrics.tabLabelPillAir - 0.01), reason: where);
+          expect(selected.left - pill.left, greaterThanOrEqualTo(pillAirOn(page) - 0.01), reason: where);
+          expect(pill.right - selected.right, greaterThanOrEqualTo(pillAirOn(page) - 0.01), reason: where);
           expect(selected.center.dx, closeTo(pill.center.dx, 0.01), reason: '$where: the label is off its pill');
           expect(selected.top, greaterThan(pill.top), reason: where);
           expect(selected.bottom, lessThan(pill.bottom), reason: where);
@@ -155,8 +165,8 @@ void main() {
       });
     }
 
-    testOnPhone('off Home every label is in the middle of its own fifth; on Home only Home is, and each label is still '
-        'over the fifth that answers its tap', (WidgetTester tester) async {
+    testOnPhone('with no "+" every label is in the middle of its own fifth; on Home only Home is, and with a "+" each '
+        'label is still over the fifth that answers its tap', (WidgetTester tester) async {
       await pumpApp(tester, signedIn: true);
       double offCentre(String label) =>
           tester.getRect(solidWords(label)).center.dx - tester.getRect(tab(label)).center.dx;
@@ -165,13 +175,28 @@ void main() {
       for (final ShellTab t in shellTabs) {
         expect(offCentre(t.label), closeTo(0, 0.01), reason: t.label);
       }
-      await tester.tap(tab('Home'));
-      await tester.pumpAndSettle();
-      expect(offCentre('Home'), closeTo(0, 0.01));
-      for (final ShellTab t in shellTabs) {
-        final Rect fifth = tester.getRect(tab(t.label));
-        final double middle = tester.getRect(solidWords(t.label)).center.dx;
-        expect(middle, inInclusiveRange(fifth.left + 10, fifth.right - 10), reason: t.label);
+      for (final String page in <String>['Services', 'Looking For', 'Home']) {
+        await tester.tap(tab(page));
+        await tester.pumpAndSettle();
+        if (page == 'Home') expect(offCentre('Home'), closeTo(0, 0.01));
+        for (final ShellTab t in shellTabs) {
+          final Rect fifth = tester.getRect(tab(t.label));
+          final double middle = tester.getRect(solidWords(t.label)).center.dx;
+          expect(middle, inInclusiveRange(fifth.left + 10, fifth.right - 10), reason: '${t.label} on $page');
+        }
+      }
+    });
+
+    testOnPhone('the selected pill has squarer corners on Looking For only: on Services they would stick out of the bar\'s '
+        'round end', (WidgetTester tester) async {
+      await pumpApp(tester, signedIn: true);
+      for (final String page in pages) {
+        await tester.tap(tab(page));
+        await tester.pumpAndSettle();
+        final ShapeDecoration pill =
+            tester.widget<DecoratedBox>(find.byKey(const Key('tab-pill'))).decoration as ShapeDecoration;
+        final double radius = page == 'Looking For' ? AppMetrics.tabIndicatorRadiusNarrow : AppMetrics.tabIndicatorRadius;
+        expect((pill.shape as RoundedSuperellipseBorder).borderRadius, BorderRadius.circular(radius), reason: page);
       }
     });
 
@@ -184,9 +209,7 @@ void main() {
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
           await pumpApp(tester, signedIn: true);
           await usePhone(tester, phone);
-          // (At 200 % on a 320 screen the Service Hub's top card has a rating line with no room of its own: not the
-          // bar's, so that page is left out there.)
-          for (final String page in pages.where((String p) => textSize < 2 || p != 'Services')) {
+          for (final String page in pages) {
             await tester.tap(tab(page));
             await tester.pumpAndSettle();
             final String where = '$page selected, ${phone.name}, ${(textSize * 100).round()} %';
@@ -203,8 +226,8 @@ void main() {
             );
             final Rect pill = tester.getRect(find.byKey(const Key('tab-pill')));
             final Rect selected = tester.getRect(solidWords(page));
-            expect(selected.left - pill.left, greaterThanOrEqualTo(AppMetrics.tabLabelPillAir - 0.01), reason: where);
-            expect(pill.right - selected.right, greaterThanOrEqualTo(AppMetrics.tabLabelPillAir - 0.01),
+            expect(selected.left - pill.left, greaterThanOrEqualTo(pillAirOn(page) - 0.01), reason: where);
+            expect(pill.right - selected.right, greaterThanOrEqualTo(pillAirOn(page) - 0.01),
                 reason: where);
             expectClearOfPill(drawn, pill, shellTabs.indexWhere((ShellTab t) => t.label == page), where);
             expect(selected.center.dx, closeTo(pill.center.dx, 1), reason: where);
@@ -315,7 +338,7 @@ void main() {
           await tester.tapAt(tester.getCenter(glassWords(page).first));
           await tester.pumpAndSettle();
           final String where = '$page selected, ${phone.name}';
-          expect(find.byKey(const Key('shell-post')), page == 'Home' ? findsOneWidget : findsNothing, reason: where);
+          expect(find.byKey(const Key('shell-post')), hasPost(page) ? findsOneWidget : findsNothing, reason: where);
 
           // The bar: the package's widget less the 20 it keeps clear on each side.
           final Rect whole = tester.getRect(find.byType(GlassTabBar));
@@ -331,7 +354,7 @@ void main() {
             closeTo(
               phone.size.width -
                   AppMetrics.tabBarSideInset -
-                  (page == 'Home' ? AppCards.postButton + AppCards.postButtonGap : 0),
+                  (hasPost(page) ? AppCards.postButton + AppCards.postButtonGap : 0),
               0.01,
             ),
             reason: where,
@@ -358,10 +381,11 @@ void main() {
           final int at = shellTabs.indexWhere((ShellTab t) => t.label == page);
           final Rect selected = drawn[at];
           // Its own air inside the pill; and inside the narrower shape it is lit in, where it stands up to 3.2 to one
-          // side, at least 2 points, so no letter of it falls outside and keeps the other colour.
+          // side, at least 2 points, so no letter of it falls outside and keeps the other colour. (Not on Services and
+          // Looking For: the narrowed bar has no room for that, and at rest both copies are one colour: see above.)
           for (final (Rect shape, double air) in <(Rect, double)>[
-            (pillOf(bar, at), AppMetrics.tabLabelPillAir - 0.01),
-            (litOf(bar, at), 2),
+            (pillOf(bar, at), pillAirOn(page) - 0.01),
+            if (!hasPost(page) || page == 'Home') (litOf(bar, at), 2),
           ]) {
             expect(selected.left - shape.left, greaterThanOrEqualTo(air),
                 reason: '$where: ${selected.left - shape.left} on the left');
@@ -420,9 +444,10 @@ void main() {
     double roomOn(double screen) {
       final double bar = screen - 2 * AppMetrics.tabBarSideInset;
       final double inPill = bar / n - 2 * AppMetrics.tabPillInset - 2 * AppMetrics.tabLabelPillAir;
-      final double onHome =
-          (bar - AppCards.postButton - AppCards.postButtonGap - 2 * AppMetrics.tabBarEndAir) / n;
-      return inPill < onHome ? inPill : onHome;
+      final double narrowed = bar - AppCards.postButton - AppCards.postButtonGap;
+      final double besideButton = (narrowed - 2 * AppMetrics.tabBarEndAir) / n;
+      final double inNarrowPill = narrowPillWidth(narrowed, n) - 2 * AppMetrics.tabLabelNarrowPillAir;
+      return <double>[inPill, besideButton, inNarrowPill].reduce(math.min);
     }
 
     /// The size the bar gives the labels on a screen [screen] wide (before the phone's text-size setting, [textScale],
@@ -447,18 +472,19 @@ void main() {
       expect(widthOf('Looking For', base), closeTo(64.65, 0.01));
     });
 
-    test('the size the labels share: 10.4 on the 440 phone, smaller and never under the floor on narrower ones', () {
+    test('the size the labels share: 10.2 on the 440 phone, smaller and never under the floor on narrower ones', () {
       final Map<double, double> sizes = <double, double>{
         for (final Phone phone in phones) phone.size.width: fitOn(phone.size.width).size,
       };
-      // What fits is 6.03, 8.02, 8.57, 8.69, 9.02, 10.10 and 10.48; each is taken down to a whole tenth of a point.
+      // (Each is what fits, taken down to a whole tenth of a point. Until 2026-12-23, when "Looking For" had the bar's
+      // whole width while selected, they were up to 0.2 larger.)
       expect(sizes[320], closeTo(6.0, 0.0001));
-      expect(sizes[375], closeTo(8.0, 0.0001));
-      expect(sizes[390], closeTo(8.5, 0.0001));
-      expect(sizes[393], closeTo(8.6, 0.0001));
-      expect(sizes[402], closeTo(9.0, 0.0001));
-      expect(sizes[430], closeTo(10.1, 0.0001));
-      expect(sizes[440], closeTo(10.4, 0.0001));
+      expect(sizes[375], closeTo(7.8, 0.0001));
+      expect(sizes[390], closeTo(8.3, 0.0001));
+      expect(sizes[393], closeTo(8.4, 0.0001));
+      expect(sizes[402], closeTo(8.8, 0.0001));
+      expect(sizes[430], closeTo(9.9, 0.0001));
+      expect(sizes[440], closeTo(10.2, 0.0001));
       for (final double size in sizes.values) {
         expect(size, greaterThanOrEqualTo(AppType.tabLabelSmallest));
       }
@@ -475,7 +501,9 @@ void main() {
         expect(widthOf('Looking For', byProportion), greaterThan(room + 0.1), reason: phone.name);
         final ({double size, double widest}) fit = fitOn(phone.size.width);
         expect(fit.size, lessThan(byProportion), reason: phone.name);
-        expect(fit.widest, lessThanOrEqualTo(room + tabLabelFitWithin), reason: phone.name);
+        if (fit.size > AppType.tabLabelSmallest) {
+          expect(fit.widest, lessThanOrEqualTo(room + tabLabelFitWithin), reason: phone.name);
+        }
         // No smaller than it has to be: a tenth of a point of size, about 0.6 of a point of "Looking For", at most.
         expect(fit.widest, greaterThan(room - 0.6), reason: '${phone.name}: the labels could be larger');
       }
@@ -494,22 +522,31 @@ void main() {
         final double inPill = (fullBar / n - 2 * AppMetrics.tabPillInset - drawn) / 2;
         expect(inPill, greaterThanOrEqualTo(AppMetrics.tabLabelPillAir - tabLabelFitWithin), reason: phone.name);
 
-        // Home: with the iPhone font's own widths, on each side of Home's pill the two labels keep 8 from the bar's end
-        // and clear air between them and before the pill.
+        // On the three tabs with the "+": with the iPhone font's own widths, the selected label is in the middle of its
+        // pill, and on each side of it the labels keep 8 from the bar's end and clear air between them and the pill.
         final List<double> widths = <double>[for (final ShellTab t in shellTabs) widthOf(t.label, fit.size)];
-        final List<double> shifts =
-            tabLabelShifts(barWidth: homeBar, widths: widths, endAir: AppMetrics.tabBarEndAir);
-        Rect label(int i) {
-          final double centre = homeBar / n * (i + 0.5) + shifts[i];
-          return Rect.fromLTRB(centre - widths[i] / 2, 0, centre + widths[i] / 2, 1);
-        }
+        for (final int at in shellPostDoors.keys) {
+          final String where = '${phone.name}, ${shellTabs[at].label} selected';
+          final List<double> shifts =
+              tabLabelShifts(barWidth: homeBar, widths: widths, endAir: AppMetrics.tabBarEndAir, selected: at);
+          Rect label(int i) {
+            final double centre = homeBar / n * (i + 0.5) + shifts[i];
+            return Rect.fromLTRB(centre - widths[i] / 2, 0, centre + widths[i] / 2, 1);
+          }
 
-        final double pill = (homeBar - 2 * AppMetrics.tabPillInset) / n;
-        final Rect lit = Rect.fromLTWH(AppMetrics.tabPillInset + 2 * pill, 0, pill, 1);
-        expect(shifts[2], 0, reason: phone.name);
-        final List<Rect> row = <Rect>[for (int i = 0; i < n; i++) label(i)];
-        expectRowFits(row, 0, homeBar, phone.name);
-        expectClearOfPill(row, lit, 2, phone.name);
+          final double pill = narrowPillWidth(homeBar, n);
+          final Rect lit = Rect.fromLTWH(AppMetrics.tabPillInset + at * pill, 0, pill, 1);
+          final List<Rect> row = <Rect>[for (int i = 0; i < n; i++) label(i)];
+          expect(row[at].center.dx, closeTo(lit.center.dx, 0.01), reason: where);
+          expect(row[at].left - lit.left,
+              // (On the 320 screen the labels are at their floor, and "Looking For" keeps 1.)
+              greaterThanOrEqualTo(fit.size > AppType.tabLabelSmallest
+                  ? pillAirOn(shellTabs[at].label) - tabLabelFitWithin
+                  : 1),
+              reason: where);
+          expectRowFits(row, 0, homeBar, where);
+          expectClearOfPill(row, lit, at, where);
+        }
         // And no label is wider than its fifth, which would squeeze it.
         expect(homeBar / n, greaterThanOrEqualTo(drawn), reason: phone.name);
       }
@@ -525,19 +562,21 @@ void main() {
         // The same size on the screen, so the same width, as at the normal setting.
         expect(large.size * big, closeTo(normal.size, 0.0001), reason: phone.name);
         expect(large.widest, closeTo(normal.widest, 0.0001), reason: phone.name);
-        expect(large.widest, lessThanOrEqualTo(room + tabLabelFitWithin), reason: phone.name);
+        if (normal.size > AppType.tabLabelSmallest) {
+          expect(large.widest, lessThanOrEqualTo(room + tabLabelFitWithin), reason: phone.name);
+        }
       }
-      // The reference phone: 11 at 130 % would be 14.3 and "Looking For" 81 wide in 62 of room. It stays the 10.4 on
+      // The reference phone: 11 at 130 % would be 14.3 and "Looking For" 81 wide in 61 of room. It stays the 10.2 on
       // the screen it is at the normal setting.
-      expect(fitOn(440, textScale: big).size * big, closeTo(10.4, 0.0001));
-      // A 768-wide window (a tablet held upright uses the phone's bar): 127.6 of room, so the labels follow the
+      expect(fitOn(440, textScale: big).size * big, closeTo(10.2, 0.0001));
+      // A 768-wide window (a tablet held upright uses the phone's bar): 126.6 of room, so the labels follow the
       // setting to 14.3 on the screen.
-      expect(roomOn(768), closeTo(127.6, 0.01));
+      expect(roomOn(768), closeTo(126.6, 0.01));
       expect(fitOn(768, textScale: big).size, base);
       // A smaller text setting (85 %): on the reference phone 9.35 on the screen; on the 393-wide one 9.35 would be
-      // 56.1 wide in 52.6 of room, so it is the same 8.6 as at the normal setting.
+      // 56.1 wide in 51.6 of room, so it is the same 8.4 as at the normal setting.
       expect(fitOn(440, textScale: 0.85).size, base);
-      expect(fitOn(393, textScale: 0.85).size * 0.85, closeTo(8.6, 0.0001));
+      expect(fitOn(393, textScale: 0.85).size * 0.85, closeTo(8.4, 0.0001));
       // And smaller still (75 %): 8.25 on the screen fits everywhere, so the labels are simply that small.
       expect(fitOn(393, textScale: 0.75).size, base);
     });
@@ -551,6 +590,11 @@ void main() {
       // A larger least at the end is kept, and what is left is shared by the rest.
       final List<double> ends = tabLabelShifts(barWidth: 200, widths: <double>[30, 20, 30, 20, 30], endAir: 20);
       expect(20 + ends[0] - 15, closeTo(20, 0.0001), reason: 'the first label starts 20 in');
+      // The first tab selected: its label in the middle of its pill (4 in, 38.4 wide), the others clear of it.
+      final List<double> first =
+          tabLabelShifts(barWidth: 200, widths: <double>[30, 20, 30, 20, 30], endAir: 4, selected: 0);
+      expect(20 + first[0], closeTo(4 + 38.4 / 2, 0.0001));
+      expect(60 + first[1] - 10, greaterThan(4 + 38.4));
       expect(tabLabelShifts(barWidth: 200, widths: <double>[50], endAir: 8), <double>[0]);
       expect(tabLabelShifts(barWidth: 200, widths: <double>[50, 50], endAir: 8), <double>[0, 0]);
     });

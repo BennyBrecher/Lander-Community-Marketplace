@@ -43,6 +43,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/app_info.dart';
+import '../../../core/backend/browser_window.dart';
 import '../../../core/demo/demo_clock.dart';
 import '../../../core/demo/demo_network.dart';
 import '../../../core/demo/demo_simulation.dart';
@@ -133,6 +134,7 @@ class SettingsScreen extends ConsumerWidget {
     final bool locked = ref.watch(glassLockedToSolidProvider);
     final String? pickup = ref.watch(usualPickupSpotProvider);
     final bool haptics = ref.watch(hapticsEnabledProvider);
+    final bool browser = ref.watch(onWebsiteProvider);
     final bool desk = StudentDesk.of(context);
     // The words are a laptop's from the width a laptop's layouts start at, whether or not the page is in the frame.
     final bool laptop = isDesktopWidth(context);
@@ -144,6 +146,9 @@ class SettingsScreen extends ConsumerWidget {
       label: 'Appearance',
       note: locked
           ? null
+          : browser
+              ? 'Frosted blurs what is behind the glass, Solid hides it. Increase Contrast, in this device\'s '
+                  'settings, forces\u00A0Solid.'
           : laptop
               ? 'Liquid bends what is behind LCM\'s glass, Frosted only blurs it, Solid hides it. Reduce Transparency '
                   'and Increase Contrast, in this device\'s settings, force\u00A0Solid.'

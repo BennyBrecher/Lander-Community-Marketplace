@@ -3,9 +3,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lcm/core/backend/browser_window.dart';
+import 'package:lcm/core/glass/glass.dart' show GlassTabBar;
 import 'package:lcm/core/glass/lcm_glass.dart';
 import 'package:lcm/core/router/app_shell.dart';
+import 'package:lcm/core/router/route_paths.dart';
 import 'package:lcm/core/theme/app_tokens.dart';
 import 'package:lcm/core/widgets/account_avatar.dart';
 import 'package:lcm/core/widgets/chrome_backing.dart';
@@ -135,22 +140,96 @@ void main() {
     expect(find.byKey(const Key('shell-post')), findsNothing);
   });
 
-  test('the Post circle is on: SRS 3.2 puts a "+" at the bottom right of Home (it settles spec 10, question 1)', () {
-    expect(showPostButtonOnHome, isTrue);
-    expect(shellTabs[postButtonTabIndex].label, 'Home');
-  });
-
-  testOnPhone('the Post circle shows on Home only, at the bar\'s right end; the other four tabs get the full width', (
+  testOnPhone('over Safari\'s floating address bubble the bar, the "+" and the room the pages leave all sit lower', (
     WidgetTester tester,
   ) async {
+    const double gap = AppMetrics.tabBarBottomGapInBrowserTab;
+    for (final GlassMode mode in <GlassMode>[GlassMode.solid, GlassMode.frosted]) {
+      await pumpApp(
+        tester,
+        signedIn: true,
+        mode: mode,
+        overrides: <Override>[floatingAddressBubbleProvider.overrideWithValue(true)],
+      );
+      // The "+" and the pill end level, 4 above the bottom of the page.
+      expect(tester.getRect(find.byKey(const Key('shell-post'))).bottom, phoneSize.height - gap, reason: mode.name);
+      final Finder bar = find.byType(LcmGlassTabBar);
+      if (mode == GlassMode.solid) {
+        expect(tester.getRect(tab('Services')).bottom, phoneSize.height - gap);
+        expect(tester.getRect(tab('Services')).height, AppMetrics.tabBarHeight);
+      } else {
+        final Rect glass = tester.getRect(find.descendant(of: bar, matching: find.byType(GlassTabBar)));
+        expect(glass.bottom - AppMetrics.tabBarBottomGap, phoneSize.height - gap);
+      }
+      // The bar's shadow has faded into the page's colour by the page's last row, right across it.
+      expect(
+        tester.getRect(find.byKey(const Key('tab-bar-shadow-end'))),
+        Rect.fromLTRB(0, phoneSize.height - gap, phoneSize.width, phoneSize.height),
+      );
+      // The room above the pill is what it always was.
+      expect(tester.getRect(bar).top, phoneSize.height - gap - AppMetrics.tabBarHeight - AppMetrics.tabBarBottomGap);
+      // The soft edge follows the bar, and so does the end of the page.
+      final Iterable<ChromeBacking> backings = tester.widgetList<ChromeBacking>(
+        find.descendant(of: find.byType(HomeScreen), matching: find.byType(ChromeBacking)),
+      );
+      expect(backings.single.bottomCover, AppMetrics.tabBarHeight + gap);
+      expect(
+        TabPage.contentBottom(tester.element(find.byType(HomeRowSection).first)),
+        phoneSafeBottom + AppMetrics.tabBarHeight + gap + AppMetrics.chromeFade,
+      );
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testOnPhone('over Safari\'s floating address bubble the last thing on Home still scrolls clear of the bar, and a '
+      'tap on the bar still lands', (WidgetTester tester) async {
+    await pumpApp(
+      tester,
+      signedIn: true,
+      overrides: <Override>[floatingAddressBubbleProvider.overrideWithValue(true)],
+    );
+    final Finder page = find.descendant(of: find.byType(TabPage), matching: find.byType(Scrollable)).first;
+    for (int i = 0; i < 8; i++) {
+      await tester.drag(page, const Offset(0, -2000), warnIfMissed: false);
+      await tester.pumpAndSettle();
+    }
+    const double room = AppMetrics.tabBarHeight + AppMetrics.tabBarBottomGapInBrowserTab + AppMetrics.chromeFade;
+    final double last = tester.getRect(find.byType(HomeRowSection).last).bottom;
+    expect(last, lessThanOrEqualTo(phoneSize.height - phoneSafeBottom - room + AppSpace.rowGap));
+    expect(last, greaterThan(phoneSize.height - phoneSafeBottom - AppMetrics.contentBottomAllowance));
+    await tester.tapAt(tester.getRect(tab('Chats')).bottomCenter - const Offset(0, 2));
+    await tester.pumpAndSettle();
+    expect(titlePill('Chat Archives'), findsOneWidget);
+  });
+
+  testOnPhone('on the website opened from the Home Screen the bar keeps its usual 20', (WidgetTester tester) async {
+    await pumpApp(
+      tester,
+      signedIn: true,
+      overrides: <Override>[
+        onWebsiteProvider.overrideWithValue(true),
+        floatingAddressBubbleProvider.overrideWithValue(false),
+      ],
+    );
+    expect(find.byKey(const Key('tab-bar-shadow-end')), findsNothing);
+    expect(tester.getRect(tab('Services')).bottom, phoneSize.height - AppMetrics.tabBarBottomGap);
+    expect(
+      tester.getRect(find.byKey(const Key('shell-post'))).bottom,
+      phoneSize.height - AppMetrics.tabBarBottomGap,
+    );
+  });
+
+  testOnPhone('the "+" shows on Services, Looking For and Home, at the bar\'s right end; Chats and Bookmarks get the full '
+      'width', (WidgetTester tester) async {
     await pumpApp(tester, signedIn: true);
+    const Set<String> withPost = <String>{'Services', 'Looking For', 'Home'};
     for (final String name in <String>['Home', 'Services', 'Looking For', 'Chats', 'Bookmarks', 'Home']) {
       await tester.tap(tab(name));
       await tester.pumpAndSettle();
       final double left = tester.getRect(tab('Services')).left;
       final double right = tester.getRect(tab('Bookmarks')).right;
       expect(left, AppMetrics.tabBarSideInset, reason: name);
-      if (name == 'Home') {
+      if (withPost.contains(name)) {
         // The circle sits in the strip the bar covers, 8 right of the pill, its right edge where the pill's was.
         final Rect post = tester.getRect(find.byKey(const Key('shell-post')));
         expect(post.size, const Size.square(AppCards.postButton), reason: name);
@@ -161,6 +240,34 @@ void main() {
         expect(find.byKey(const Key('shell-post')), findsNothing, reason: name);
         expect(right, phoneSize.width - AppMetrics.tabBarSideInset, reason: name);
       }
+    }
+  });
+
+  testOnPhone('each tab\'s "+" says and opens that tab\'s own form; between two tabs with one it never shrinks', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester, signedIn: true);
+    final Finder post = find.byKey(const Key('shell-post'));
+    for (final (String name, String label, String form) in <(String, String, String)>[
+      ('Services', 'Create Service', RoutePaths.newService),
+      ('Looking For', "Post what you're looking for", RoutePaths.newBounty),
+      ('Home', 'Post a listing', RoutePaths.postListing),
+    ]) {
+      await tester.tap(tab(name));
+      // All through the change of tab the button is there at its full size, and the bar beside it stays narrow.
+      for (int i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 40));
+        expect(tester.getSize(post), const Size.square(AppCards.postButton), reason: name);
+        expect(tester.getRect(post).left - tester.getRect(tab('Bookmarks')).right, AppCards.postButtonGap);
+      }
+      await tester.pumpAndSettle();
+      expect(tester.widget<LcmGlassIconButton>(post).label, label);
+      await tester.tap(post);
+      await tester.pumpAndSettle();
+      final GoRouter router = GoRouter.of(tester.element(find.byType(LcmGlassTabBar, skipOffstage: false)));
+      expect(router.routerDelegate.currentConfiguration.last.matchedLocation, form, reason: name);
+      router.pop();
+      await tester.pumpAndSettle();
     }
   });
 
@@ -250,13 +357,17 @@ void main() {
     final double inPill = bar / shellTabs.length - 2 * AppMetrics.tabPillInset - 2 * AppMetrics.tabLabelPillAir;
     final double onHome =
         (bar - AppCards.postButton - AppCards.postButtonGap - 2 * AppMetrics.tabBarEndAir) / shellTabs.length;
-    final double room = inPill < onHome ? inPill : onHome;
+    // And, since the "+" is on Looking For too (2026-12-23), what its own pill leaves on the narrowed bar.
+    final double inNarrowPill =
+        narrowPillWidth(bar - AppCards.postButton - AppCards.postButtonGap, shellTabs.length) -
+            2 * AppMetrics.tabLabelNarrowPillAir;
+    final double room = <double>[inPill, onHome, inNarrowPill].reduce((double a, double b) => a < b ? a : b);
 
-    // 100 %: "Looking For" (since 2026-12-21; before it "Bookmarks" was the longest, and fitted at 11) is 2.7 points
+    // 100 %: "Looking For" (since 2026-12-21; before it "Bookmarks" was the longest, and fitted at 11) is 3.7 points
     // too wide at the normal size, so all five share a smaller one that fits.
     expect(widest, greaterThan(room));
     final double usual = tabLabelFontSize(widestScaled: widest, room: room, textScale: 1);
-    expect(usual, closeTo(10.5, 0.1));
+    expect(usual, closeTo(10.4, 0.1));
     expect(widest * usual / AppType.tabLabel.fontSize!, lessThanOrEqualTo(room + 0.01));
 
     // 130 %: the same size on the screen.

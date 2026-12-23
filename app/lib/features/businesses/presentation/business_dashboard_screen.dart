@@ -31,6 +31,7 @@ import '../../../core/demo/outcome.dart';
 import '../../../core/glass/lcm_glass.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/corkboard/post_card.dart';
 import '../../../core/widgets/dashboard/dashboard_all_time.dart';
 import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/dashboard/dashboard_notice.dart';

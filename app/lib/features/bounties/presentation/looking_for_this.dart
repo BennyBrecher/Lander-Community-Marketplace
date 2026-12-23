@@ -47,6 +47,7 @@ import '../../messages/presentation/message_someone.dart';
 import '../data/bounty.dart';
 import '../data/bounty_chat.dart';
 import '../data/bounty_writes.dart';
+import '../data/practice_match_alerts.dart';
 import '../data/request_matches.dart';
 import 'sheet_row_action.dart';
 
@@ -83,17 +84,18 @@ String offerWordsFor(AnswerableThing thing) => thing.kind == BountyKind.item
     : 'Hi, I run “${thing.title}” on LCM. Is it what you are looking for?';
 
 /// The line for a LISTING, in the shape its page asks for (listings/presentation/listing_detail_screen.dart): the
-/// router hands the page this function, and the page calls it with the listing's id and title.
+/// router hands the page this function, and the page calls it with the listing's id, title and description.
 Widget listingRequestsLine({
   required String id,
   required String title,
+  required String details,
   required bool announce,
   required VoidCallback onAnnounced,
   required EdgeInsets padding,
 }) =>
     LookingForThisLine(
       key: ValueKey<String>('requests-for-$id'),
-      thing: (kind: BountyKind.item, id: id, title: title),
+      thing: (kind: BountyKind.item, id: id, title: title, details: details),
       announce: announce,
       onAnnounced: onAnnounced,
       padding: padding,
@@ -138,6 +140,13 @@ class _LookingForThisLineState extends ConsumerState<LookingForThisLine> {
   /// The page this line sits on, and its arrival (a slide or a fade) while the list waits for that to end.
   ModalRoute<Object?>? _page;
   Animation<double>? _arriving;
+
+  @override
+  void initState() {
+    super.initState();
+    // The practice copy: the students whose requests it may answer hear of it (the server does this by itself).
+    if (widget.announce && !usesServer) unawaited(ref.read(practiceMatchAlertsProvider).posted(widget.thing));
+  }
 
   @override
   void didChangeDependencies() {

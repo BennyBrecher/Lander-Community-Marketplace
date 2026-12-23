@@ -30,6 +30,10 @@ abstract final class AppColors {
   /// The page background.
   static const Color canvas = Color(0xFFF4F6FA);
 
+  /// [colour] with none of it showing: where a fade INTO [colour] starts. (A fade from plain transparent would pass
+  /// through grey on its way.) Here so that no screen writes an opacity of its own.
+  static Color clearOf(Color colour) => colour.withValues(alpha: 0);
+
   /// Panels, fields, paper.
   static const Color surface = Color(0xFFFFFFFF);
 
@@ -717,14 +721,29 @@ abstract final class AppMetrics {
   /// the largest size that leaves it (the reference phone leaves 5.1 at the normal 11 points).
   static const double tabLabelPillAir = 5;
 
+  /// The same on the bar the Post button narrows, where a selected tab's pill is nearly its whole fifth and "Looking
+  /// For" nearly fills it: 1.5, which with [tabIndicatorRadiusNarrow]'s squarer corners keeps every letter on the pill.
+  static const double tabLabelNarrowPillAir = 1.5;
+
+  /// The pill's corners there, for "Looking For": at 22 they would cut the foot of the "L" and the "r". ("Services",
+  /// a shorter word at the bar's round end, keeps 22: a squarer pill would stick out of that end.)
+  static const double tabIndicatorRadiusNarrow = 18;
+
   /// The least distance between an end of the bar and the first or last label. The bar's ends are round, and at
   /// the labels' height the glass has already curved about 6 points in, so a label nearer than this touches the rim.
-  /// It matters on Home, where the Post button narrows the bar: there the labels are set clear of both ends and of
+  /// It matters where the Post button narrows the bar: there the labels are set clear of both ends and of
   /// the selected tab's pill (`tabLabelShifts` in core/glass/glass_bar.dart).
   static const double tabBarEndAir = 8;
 
   /// How far the tab bar's bottom edge floats above the bottom of the screen.
   static const double tabBarBottomGap = 20;
+
+  /// The same in a tab of Safari 26 or newer on an iPhone. There the page ends 16 points above Safari's floating
+  /// address bubble (measured on iOS 26.5, 2026-12-23), so 20 more left 36 points of empty page between the two. At 4
+  /// the bar ends 20 above the bubble, as far as it keeps from the screen's sides. Not in older Safaris or other
+  /// browsers: they have a solid toolbar at the page's foot, and 4 above that would look stuck to it
+  /// (core/backend/browser_window.dart).
+  static const double tabBarBottomGapInBrowserTab = 4;
 
   /// How far up from the bottom of the screen the tab bar reaches: the pill (64) and the gap under it (20).
   static const double tabBarReach = tabBarHeight + tabBarBottomGap;

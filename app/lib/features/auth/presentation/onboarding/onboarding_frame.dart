@@ -14,6 +14,7 @@ import '../../../../core/glass/lcm_glass.dart';
 import '../../../../core/router/route_paths.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/util/words.dart' show keepLastTwo;
+import '../../../../core/widgets/browser_edges.dart';
 import '../../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../../core/widgets/main_button.dart';
@@ -122,9 +123,13 @@ class OnboardingFrame extends StatelessWidget {
   /// The wizard's ground: the sign-in screen's blue, with light clock and battery icons over it.
   Widget _backdrop(Widget child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
-        child: GlassSchemeScope(
-          scheme: GlassScheme.light,
-          child: DecoratedBox(decoration: const BoxDecoration(gradient: AppGate.background), child: child),
+        child: BrowserEdges(
+          top: AppGate.background.colors.first,
+          bottom: AppGate.background.colors.last,
+          child: GlassSchemeScope(
+            scheme: GlassScheme.light,
+            child: DecoratedBox(decoration: const BoxDecoration(gradient: AppGate.background), child: child),
+          ),
         ),
       );
 

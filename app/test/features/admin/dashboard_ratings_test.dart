@@ -3,7 +3,7 @@
 // (rules approved 2026-12-14): All, Reported, Removed; who wrote each one (staff only) and what a person's rating was
 // for; Keep, Restore and Remove with a reason of 3 to 300 characters that its writer is told, on one line at a phone
 // row's end; 50 at a time with "Show more" and a true count; the open reports beside Ratings in the rail; staff see
-// their own college only; and the Rules page's spotlight rule, which moves the practice Service Hub's spotlight.
+// their own college only; and the Rules page's spotlight rule, which reaches the practice Service Hub.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/core/router/route_paths.dart';
@@ -17,7 +17,6 @@ import 'package:lcm/features/admin/presentation/dashboard_desktop.dart';
 import 'package:lcm/features/admin/presentation/dashboard_ratings.dart';
 import 'package:lcm/features/admin/presentation/dashboard_screen.dart';
 import 'package:lcm/features/auth/data/people.dart';
-import 'package:lcm/features/businesses/data/businesses_providers.dart';
 import 'package:lcm/features/businesses/data/demo_service_ratings.dart';
 import 'package:lcm/features/businesses/data/service_ratings_providers.dart';
 import 'package:lcm/features/notifications/data/app_notification.dart';
@@ -101,7 +100,7 @@ void main() {
       expect(sample.rows.every((RatingRow r) => r.collegeId == 'sample'), isTrue);
     });
 
-    testOnPhone('the spotlight rule is on the practice Rules page and moves the practice Service Hub\'s spotlight', (
+    testOnPhone('the spotlight rule is on the practice Rules page and reaches the practice Service Hub', (
       WidgetTester tester,
     ) async {
       await pumpApp(tester, sessionId: demoDeveloperId, clock: () => dashNow);
@@ -112,12 +111,10 @@ void main() {
       expect(<String>[rule.value, rule.defaultValue], <String>['3', '3']);
       expect(<double>[rule.min, rule.max], <double>[1, 20]);
       expect(rule.kind, RuleKind.wholeNumber);
-      expect(containerOf(tester).read(featuredBusinessProvider)!.name, 'Calc Clinic');
       await demoApi(tester).setRule(spotlightRuleKey, '2');
       expect(containerOf(tester).read(spotlightMinRatingsProvider), 2);
-      expect(containerOf(tester).read(featuredBusinessProvider)!.name, 'Screen Doctor');
       await demoApi(tester).resetRule(spotlightRuleKey);
-      expect(containerOf(tester).read(featuredBusinessProvider)!.name, 'Calc Clinic');
+      expect(containerOf(tester).read(spotlightMinRatingsProvider), 3);
       expect((await demoApi(tester).setRule(spotlightRuleKey, '21')).problemOrNull, isNotNull);
     });
   });

@@ -4,6 +4,7 @@
 // (lib/core/widgets/not_connected.dart). The server build's own routes are checked in test_server/. The last two
 // tests are about the DEMO boards, which were left alone: each keeps the on-cork card it already had.
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/core/theme/app_tokens.dart';
 import 'package:lcm/core/widgets/corkboard/cork_pieces.dart';
@@ -39,7 +40,10 @@ Future<void> pumpPage(
   addTearDown(tester.view.reset);
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-  await tester.pumpWidget(MaterialApp(home: Material(type: MaterialType.transparency, child: child)));
+  // In a ProviderScope, as in the app: a tab's page asks a provider whether the browser's strips are followed.
+  await tester.pumpWidget(
+    ProviderScope(child: MaterialApp(home: Material(type: MaterialType.transparency, child: child))),
+  );
 }
 
 /// The cork inside the board's frame, on the screen.

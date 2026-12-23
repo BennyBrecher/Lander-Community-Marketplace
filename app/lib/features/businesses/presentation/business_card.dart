@@ -1,4 +1,4 @@
-// The paper on the corkboard: a business card, the featured card, the masthead, a category's label strip, and
+// The paper on the corkboard: a business card, the masthead, a category's label strip, and
 // the card shown when there is nothing to pin up. All of it is paper: cut corners (radius 3), a paper shadow,
 // no outline, and never glass (design spec 3.4: "anything on the board is paper").
 //
@@ -9,7 +9,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/corkboard/cork_painters.dart';
@@ -207,149 +206,6 @@ class CategoryEmblem extends StatelessWidget {
       child: DecoratedBox(
         decoration: const ShapeDecoration(color: AppColors.emblemFill, shape: CircleBorder()),
         child: Icon(category.icon, size: iconSize, color: AppColors.brandBlue),
-      ),
-    );
-  }
-}
-
-/// The wide card at the top of the board: the featured business, landscape, held by one flame pin: the TOP RATED
-/// service (SRS 1.2; rule 8, approved 2026-12-14), and its kicker says so with the service's own rating beside it.
-///
-/// Its price takes a second line when it needs one ([heightFor] tells the board, which makes the card that much
-/// taller): on a narrow phone a long price was cut after "in a…".
-class FeaturedBusinessCard extends ConsumerWidget {
-  const FeaturedBusinessCard({required this.featured, required this.onTap, super.key});
-
-  final BoardFeatured featured;
-  final VoidCallback onTap;
-
-  /// The card's margins at its sides, its emblem, and the gap between the emblem and the words.
-  static const double sidePadding = AppSpace.s20;
-  static const double emblemSize = 48;
-  static const double emblemGap = AppSpace.s12;
-
-  /// The most lines the price takes.
-  static const int priceMaxLines = 2;
-
-  static final TextStyle priceStyle = AppType.subheadStrong.copyWith(color: AppColors.brandBlue);
-
-  /// How many lines [b]'s price takes on a card [cardWidth] wide: one, or two when one is not enough.
-  static int priceLinesFor(Business b, {required double cardWidth, required BuildContext context}) {
-    final TextPainter painter = TextPainter(
-      text: TextSpan(text: b.priceNote, style: DefaultTextStyle.of(context).style.merge(priceStyle)),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: priceMaxLines,
-    )..layout(maxWidth: math.max(0, cardWidth - 2 * sidePadding - emblemSize - emblemGap));
-    final int lines = painter.computeLineMetrics().length;
-    painter.dispose();
-    return lines.clamp(1, priceMaxLines);
-  }
-
-  /// How tall the card for [b] must be when it is [cardWidth] wide: its usual height, and one more line when the
-  /// price needs a second one.
-  static double heightFor(Business b, {required double cardWidth, required BuildContext context}) {
-    final double s = MediaQuery.textScalerOf(context).scale(1);
-    return BoardMetrics.featuredFixedHeight +
-        BoardMetrics.featuredTextHeight * s +
-        _lines(AppType.subheadStrong, priceLinesFor(b, cardWidth: cardWidth, context: context) - 1, s);
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final Business b = featured.business;
-    final double s = MediaQuery.textScalerOf(context).scale(1);
-    final ShownServiceRating? rating = ref.watch(shownServiceRatingProvider(b.id));
-    final int priceLines = priceLinesFor(b, cardWidth: featured.rect.width, context: context);
-    return Positioned.fromRect(
-      rect: featured.rect,
-      child: RepaintBoundary(
-        child: Semantics(
-          button: true,
-          label: rating == null
-              ? 'Featured. ${businessSentence(b)}'
-              : 'Top rated, ${rating.spoken}. ${businessSentence(b)}',
-          excludeSemantics: true,
-          child: _AnswersTheMouse(
-            tilt: featured.tilt,
-            child: PaperSheet(
-              key: const Key('business-featured'),
-              colour: AppBoard.paperWhite,
-              tilt: featured.tilt,
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(sidePadding, BoardMetrics.clearBand, sidePadding, AppSpace.s16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    CategoryEmblem(category: b.category, size: emblemSize, iconSize: 26),
-                    const SizedBox(width: emblemGap),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          // The kicker's line: "TOP RATED" and the rating, which never grows past the line's height
-                          // (the layout budgets one kicker line), so a long rating is cut with "…", never overflows.
-                          SizedBox(
-                            height: _lines(AppType.kicker, 1, s),
-                            child: Row(
-                              children: <Widget>[
-                                Text(
-                                  rating == null ? 'FEATURED' : 'TOP RATED',
-                                  style: AppType.kicker.copyWith(color: AppColors.brandBlue),
-                                ),
-                                if (rating != null) ...<Widget>[
-                                  const SizedBox(width: AppSpace.s8),
-                                  Flexible(
-                                    child: RatingLine(
-                                      key: const Key('featured-rating'),
-                                      words: boardRatingWords(context, rating),
-                                      spoken: rating.spoken,
-                                      style: AppType.kicker.copyWith(
-                                        color: AppColors.inkSecondary,
-                                        letterSpacing: 0,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: AppSpace.s4),
-                          SizedBox(
-                            height: _lines(AppType.title3, 1, s),
-                            child: WholeWordText(b.name, style: AppType.title3, maxLines: 1),
-                          ),
-                          const SizedBox(height: AppSpace.s4),
-                          SizedBox(
-                            height: _lines(AppType.footnote, 2, s),
-                            child: WholeWordText(b.description, style: AppType.footnote, maxLines: 2),
-                          ),
-                          const SizedBox(height: AppSpace.s8),
-                          SizedBox(
-                            height: _lines(AppType.subheadStrong, priceLines, s),
-                            child: WholeWordText(
-                              b.priceNote,
-                              key: const Key('featured-price'),
-                              style: priceStyle,
-                              maxLines: priceLines,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpace.s2),
-                          SizedBox(
-                            height: _lines(AppType.caption, 1, s),
-                            child: WholeWordText('${b.hours} · ${ownerLine(b)}', style: AppType.caption, maxLines: 1),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

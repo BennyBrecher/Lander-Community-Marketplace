@@ -12,7 +12,9 @@
 // sheet shows them: each one opens its page, or opens a message to whoever posted it with the request's own words
 // already written (the form keeps everything typed either way), and "Post anyway" posts the request; with none, it
 // is posted at once. This page knows neither listings nor services: the router hands it two finders, one from each
-// world, and they are asked about the request's TITLE only, by a strict rule (bounty_suggestions.dart).
+// world, and they are asked about the request's TITLE only, by a strict rule (bounty_suggestions.dart). A practice
+// copy built with an embedder's address matches by MEANING first, as the server does (practice_meaning.dart); the
+// strict rule then answers only when the embedder does not.
 //
 // IN THE STUDENTS' LAPTOP FRAME (core/router/student_frame.dart) the form is laid out like the listing form: the
 // fields in a column at a width a form reads well at, and beside them a PREVIEW of the note as it will hang on the
@@ -75,6 +77,7 @@ import '../data/bounty_category.dart';
 import '../data/bounty_draft.dart';
 import '../data/bounty_suggestions.dart';
 import '../data/bounty_writes.dart';
+import '../data/practice_meaning.dart';
 import '../data/server_bounties.dart';
 import 'bounty_board_layout.dart';
 import 'bounty_category_picker.dart';
@@ -96,6 +99,8 @@ class PostBountyScreen extends ConsumerStatefulWidget {
     this.editingId,
     this.findItems,
     this.findServices,
+    this.allItems,
+    this.allServices,
     this.forMeal = false,
     this.mealTrade = false,
     this.mealPage,
@@ -116,6 +121,11 @@ class PostBountyScreen extends ConsumerStatefulWidget {
   /// request is posted without suggestions.
   final SuggestionFinder? findItems;
   final SuggestionFinder? findServices;
+
+  /// The practice copy's meaning engine reads every thing of both worlds (practice_meaning.dart). It answers first; the
+  /// finders, by the word rule, answer when it cannot.
+  final CandidateSource? allItems;
+  final CandidateSource? allServices;
 
   @override
   ConsumerState<PostBountyScreen> createState() => _PostBountyScreenState();
@@ -166,7 +176,13 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
   void initState() {
     super.initState();
     final String? id = widget.editingId;
-    if (id == null) return;
+    if (id == null) {
+      if (usesServer) return;
+      // The practice copy: the model reads what is on LCM while the student writes, so Confirm does not wait for it.
+      final PracticeMeaning meaning = ref.read(practiceMeaningProvider);
+      if (meaning.configured) unawaited(meaning.warmUp(_everything().expand((List<MatchCandidate> c) => c)));
+      return;
+    }
     if (usesServer) {
       // The server build: the request is asked for (bountyToEditProvider), and the page says it is loading until it
       // answers. Listened to while the form waits, so the fetch is not thrown away half way.
@@ -262,7 +278,12 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
       _send(ref.read(bountyWritesProvider).saveEdit(editing.id, _draft));
       return;
     }
-    final List<KindedSuggestion> found = _suggestions();
+    if (_sending) return;
+    // With no embedder nothing is waited for: the word rule answers at once.
+    final List<KindedSuggestion> found = ref.read(practiceMeaningProvider).configured
+        ? await _whileSending(_suggestionsByMeaning)
+        : _suggestions();
+    if (!mounted) return;
     if (found.isNotEmpty) {
       playHaptic(ref, Haptic.selection);
       FocusScope.of(context).unfocus();
@@ -377,6 +398,28 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
       kind: _draft.kind,
     );
   }
+
+  /// The practice copy's things already on LCM that may answer this request by what the words MEAN, as the server finds
+  /// them (practice_meaning.dart); by the word rule when the embedder gives no answer, or not in time.
+  Future<List<KindedSuggestion>> _suggestionsByMeaning() async {
+    final [List<MatchCandidate> items, List<MatchCandidate> services] = _everything();
+    return await ref
+            .read(practiceMeaningProvider)
+            .answersTo(
+              title: _draft.title,
+              details: _draft.details,
+              kind: _draft.kind,
+              items: items,
+              services: services,
+            ) ??
+        _suggestions();
+  }
+
+  /// Every item and every service the router's two sources know, items first.
+  List<List<MatchCandidate>> _everything() => <List<MatchCandidate>>[
+        widget.allItems?.call(ref) ?? const <MatchCandidate>[],
+        widget.allServices?.call(ref) ?? const <MatchCandidate>[],
+      ];
 
   void _send(Outcome outcome) {
     if (!mounted) return;

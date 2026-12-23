@@ -2,8 +2,8 @@
 // the calls of [ServiceRatingsApi] answered from them under the same rules as the server (rules approved
 // 2026-12-14; lcm_server/lib/src/ratings/ratings_service.dart).
 //
-// The made-up ratings: a few demo services carry several each, so the Service Hub's spotlight has a service to
-// shine on (Calc Clinic, 4.9 from 7 students); the demo business owner's Dorm Room Haircuts carries three from the
+// The made-up ratings: a few demo services carry several each, so the Service Hub shows averages to
+// compare (Calc Clinic, 4.9 from 7 students); the demo business owner's Dorm Room Haircuts carries three from the
 // students in his made-up chats, one of which he reported; and the demo student wrote one about Late Night Deli Run
 // that staff removed, so every state of "Rate this service" can be seen from the demo sign-ins. Every text here is
 // invented.

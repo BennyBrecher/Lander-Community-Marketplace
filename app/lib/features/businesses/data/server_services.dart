@@ -5,7 +5,7 @@
 //
 // How the pieces fit:
 // - [ServerServices] holds the services the app has fetched: the Service Hub's (searchServices with no words, every
-//   page up to [servicesMostPages], with the spotlight the server picks on the first page), and every other service
+//   page up to [servicesMostPages]; the server's pick of a spotlight service is not used), and every other service
 //   the app has seen: a search result, a bookmark, a service opened in full (getService), the student's own. It
 //   fetches the hub when a student signs in, after each write, and every [servicesRefreshEvery] while LCM is open.
 // - A service's page calls getService ONCE PER OPENING ([serviceOpeningProvider]): that call is what records a view
@@ -193,20 +193,15 @@ class ServicesPage {
   const ServicesPage.page(
     List<ServiceRecord> this.services, {
     this.nextCursor,
-    this.spotlight,
     this.spotlightMinRatings,
   }) : failure = null;
   const ServicesPage.failed(Failed this.failure)
       : services = null,
         nextCursor = null,
-        spotlight = null,
         spotlightMinRatings = null;
 
   final List<ServiceRecord>? services;
   final String? nextCursor;
-
-  /// The server's spotlight (first page of a browse only), or null.
-  final ServiceRecord? spotlight;
 
   /// The server's rule ratings.spotlight_min_ratings as it stands now, or null when the answer did not say.
   final int? spotlightMinRatings;
@@ -337,7 +332,6 @@ class ServerServicesState {
   const ServerServicesState({
     this.hubIds = const <String>[],
     this.records = const <String, ServiceRecord>{},
-    this.spotlightId,
     this.loading = false,
     this.failure,
     this.reachedLimit = false,
@@ -348,9 +342,6 @@ class ServerServicesState {
 
   /// Every service held, by id: the hub's and every other one seen. A full copy wins over a card.
   final Map<String, ServiceRecord> records;
-
-  /// The spotlight the server picked on the hub's first page, or null when no service has enough ratings.
-  final String? spotlightId;
 
   /// True until the first fetch of the hub has answered.
   final bool loading;
@@ -366,7 +357,6 @@ class ServerServicesState {
       other is ServerServicesState &&
       listEquals(other.hubIds, hubIds) &&
       mapEquals(other.records, records) &&
-      other.spotlightId == spotlightId &&
       other.loading == loading &&
       other.failure == failure &&
       other.reachedLimit == reachedLimit;
@@ -375,7 +365,6 @@ class ServerServicesState {
   int get hashCode => Object.hash(
         Object.hashAll(hubIds),
         Object.hashAllUnordered(records.values),
-        spotlightId,
         loading,
         failure,
         reachedLimit,
@@ -442,7 +431,6 @@ class ServerServices extends Notifier<ServerServicesState> {
     if (!ref.mounted) return;
     unawaited(ref.read(serverServiceCategoriesProvider.notifier).refresh());
     final List<ServiceRecord> found = <ServiceRecord>[];
-    ServiceRecord? spotlight;
     String? cursor;
     bool more = false;
     final int round = _round;
@@ -455,7 +443,6 @@ class ServerServices extends Notifier<ServerServicesState> {
           state = ServerServicesState(
             hubIds: state.hubIds,
             records: state.records,
-            spotlightId: state.spotlightId,
             failure: answer.failure ?? const Failed(FailureReason.serviceDown),
             reachedLimit: state.reachedLimit,
           );
@@ -463,7 +450,6 @@ class ServerServices extends Notifier<ServerServicesState> {
         }
         break;
       }
-      if (page == 0) spotlight = answer.spotlight;
       takeSpotlightMinRatings(ref, answer.spotlightMinRatings);
       found.addAll(services);
       cursor = answer.nextCursor;
@@ -471,7 +457,7 @@ class ServerServices extends Notifier<ServerServicesState> {
       if (!more) break;
     }
     final Map<String, ServiceRecord> records = Map<String, ServiceRecord>.of(state.records);
-    for (final ServiceRecord r in <ServiceRecord>[...found, ?spotlight]) {
+    for (final ServiceRecord r in found) {
       records[r.id] = _merged(records[r.id], r);
     }
     // The server's page marker is a place in its list, so a service added between two pages can come twice.
@@ -482,7 +468,6 @@ class ServerServices extends Notifier<ServerServicesState> {
           if (seen.add(r.id)) r.id,
       ]),
       records: Map<String, ServiceRecord>.unmodifiable(records),
-      spotlightId: spotlight?.id,
       reachedLimit: more,
     );
   }
@@ -522,7 +507,6 @@ class ServerServices extends Notifier<ServerServicesState> {
     state = ServerServicesState(
       hubIds: state.hubIds,
       records: Map<String, ServiceRecord>.unmodifiable(records),
-      spotlightId: state.spotlightId,
       loading: state.loading,
       failure: state.failure,
       reachedLimit: state.reachedLimit,
@@ -565,7 +549,6 @@ class ServerServices extends Notifier<ServerServicesState> {
           if (h != id) h,
       ]),
       records: Map<String, ServiceRecord>.unmodifiable(<String, ServiceRecord>{...state.records}..remove(id)),
-      spotlightId: state.spotlightId == id ? null : state.spotlightId,
       loading: state.loading,
       failure: state.failure,
       reachedLimit: state.reachedLimit,

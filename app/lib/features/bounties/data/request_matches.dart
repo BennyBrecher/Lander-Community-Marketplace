@@ -11,7 +11,8 @@
 // THE TWO BUILDS. The server build asks Serverpod (lookingFor.findRequestsFor), which compares meaning and answers
 // best first, at most five. The practice copy works it out on the phone from its made-up requests with the strict
 // word rule (match_words.dart): a request is listed when the thing's title holds most of the request title's
-// meaningful words. One shared word is not enough.
+// meaningful words. One shared word is not enough. When it was built with an embedder's address it compares meaning as
+// the server does (practice_meaning.dart, at the seller's bar), and the word rule answers only when that cannot.
 //
 // A FETCH THAT FAILS SHOWS NOTHING. The answer is then an empty list, the same as "nobody is looking": the prompt and
 // the line are extras, and posting never waits for them.
@@ -25,11 +26,13 @@ import '../../auth/data/session.dart';
 import 'bounties_providers.dart';
 import 'bounty.dart';
 import 'match_words.dart';
+import 'practice_meaning.dart';
 import 'server_bounties.dart';
 
 /// A listing or a service of the signed-in student's, as the Bounty Board is told of it: whether it is an item or a
-/// service, its id, and the words it is known by (a listing's title; a service's name and kind).
-typedef AnswerableThing = ({BountyKind kind, String id, String title});
+/// service, its id, the words it is known by (a listing's title; a service's name and kind), and its description, which
+/// the practice copy's meaning engine reads too.
+typedef AnswerableThing = ({BountyKind kind, String id, String title, String details});
 
 /// The most requests listed for one thing (the server's limit too).
 const int maxRequestMatches = 5;
@@ -75,6 +78,12 @@ List<RequestMatch> practiceRequestMatches(
   return List<RequestMatch>.unmodifiable(found.take(maxRequestMatches));
 }
 
+/// Those of [all] a thing of [ownerId]'s could answer at the college [tenantId]: open, and another student's.
+List<Bounty> requestsOpenTo(Iterable<Bounty> all, {required String ownerId, required String tenantId}) => <Bounty>[
+      for (final Bounty b in all)
+        if (b.tenantId == tenantId && b.isOpen && b.ownerId != ownerId) b,
+    ];
+
 /// The requests [thing] may answer, best first, at most five; empty when there are none and when the fetch failed.
 /// A page watches it while it is open, so it is asked for once per opening (the server counts each ask as a search);
 /// `ref.invalidate` asks again, as the list does after a message was sent.
@@ -91,8 +100,22 @@ final requestMatchesProvider =
   final Account? me = ref.watch(currentAccountProvider);
   if (me == null || me.role.usesDashboardOnly) return const <RequestMatch>[];
   if (demoNetworkFailure(ref.watch(demoConnectionProvider)) != null) return const <RequestMatch>[];
+  final List<Bounty> all = ref.watch(allBountiesProvider);
+  final List<ScoredRequest>? byMeaning = await ref.watch(practiceMeaningProvider).requestsFor(
+        kind: thing.kind,
+        textParts: <String>[thing.title, thing.details],
+        wordsTitle: thing.title,
+        requests: requestsOpenTo(all, ownerId: me.id, tenantId: me.tenantId),
+        bar: sellerBar,
+      );
+  if (byMeaning != null) {
+    return <RequestMatch>[
+      for (final ScoredRequest hit in byMeaning)
+        RequestMatch(request: hit.request, score: (hit.score * 100).round(), claimedByMe: hit.request.claimedBy(me.id)),
+    ];
+  }
   return practiceRequestMatches(
-    ref.watch(allBountiesProvider),
+    all,
     thingTitle: thing.title,
     ownerId: me.id,
     tenantId: me.tenantId,

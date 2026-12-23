@@ -27,6 +27,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/util/words.dart';
+import '../../../core/widgets/corkboard/post_card.dart';
 import '../../../core/widgets/dashboard/dashboard_all_time.dart';
 import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/dashboard/dashboard_desktop_shell.dart';

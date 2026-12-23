@@ -817,6 +817,8 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
               : PostBountyScreen(
                   findItems: listingSuggestions,
                   findServices: serviceSuggestions,
+                  allItems: listingCandidates,
+                  allServices: serviceCandidates,
                   forMeal: _mealStart(s) != null,
                   mealTrade: _mealStart(s) == 'trade',
                   mealPage: _mealPage,

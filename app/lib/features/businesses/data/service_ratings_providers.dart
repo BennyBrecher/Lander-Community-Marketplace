@@ -1,5 +1,5 @@
-// Which [ServiceRatingsApi] the running app uses, each service's rating for its card, the Service Hub's spotlight
-// rule, and how much of a service's rating students see ([ShownServiceRating]).
+// Which [ServiceRatingsApi] the running app uses, each service's rating for its card, the rule for how many
+// ratings are enough to show an average, and how much of a service's rating students see ([ShownServiceRating]).
 //
 // - The DEMO build answers from the ratings it keeps in memory (demo_service_ratings.dart).
 // - The SERVER build asks Serverpod (serverpod_service_ratings.dart), given the app's one Serverpod client.
@@ -68,7 +68,7 @@ final Provider<Object?> serviceRatingsChangedProvider = Provider<Object?>(
   (Ref ref) => (usesServer ? null : ref.watch(demoServiceRatingsProvider), ref.watch(serviceChatProgressProvider)),
 );
 
-/// The service [serviceId]'s own rating, for its card and the spotlight, or null while nobody rated it. The server
+/// The service [serviceId]'s own rating, for its card, or null while nobody rated it. The server
 /// build reads the one the service's card (or its page) came with.
 final serviceRatingSummaryProvider = Provider.family<RatingSummary?, String>((Ref ref, String serviceId) {
   if (usesServer) {
@@ -81,13 +81,14 @@ final serviceRatingSummaryProvider = Provider.family<RatingSummary?, String>((Re
 });
 
 /// The Rules page's "Ratings for the spotlight" (the server's rule ratings.spotlight_min_ratings): the fewest ratings
-/// a service needs before it can be the Service Hub's spotlight. 3 unless changed; 1 to 20.
+/// a service needs before students see its average. 3 unless changed; 1 to 20. (Its name is from the spotlight card the
+/// Service Hub had until 2026-12-23, which asked for the same number.)
 const int spotlightMinRatingsDefault = 3;
 const int spotlightMinRatingsLowest = 1;
 const int spotlightMinRatingsHighest = 20;
 
-/// The spotlight's rule as the Service Hub uses it. In the demo build the practice Rules page changes it (the router
-/// hands the dashboard the way in). In the server build the server applies the rule to the spotlight itself, and its
+/// That rule as the student app uses it. In the demo build the practice Rules page changes it (the router
+/// hands the dashboard the way in). In the server build the server's
 /// answers about services (the hub, its search, a service's page) say the rule's current value, which
 /// [takeSpotlightMinRatings] copies here, so the averages students see follow the same rule.
 class SpotlightMinRatings extends Notifier<int> {
@@ -113,8 +114,8 @@ String serviceRatingCountWords(int count) => '$count ${count == 1 ? 'rating' : '
 String averageShowsFromWords(int least) => 'An average shows once a service has ${serviceRatingCountWords(least)}.';
 
 /// A service's rating as STUDENTS see it (rule approved by Benny 2026-12-16: "hide average until 3rd"). The average
-/// shows only once the service has at least [least] ratings, the same "enough" as the spotlight's
-/// ([spotlightMinRatingsProvider]), so the two never disagree; below that only how many ("2 ratings"), and each
+/// shows only once the service has at least [least] ratings
+/// ([spotlightMinRatingsProvider]); below that only how many ("2 ratings"), and each
 /// rating can still be read on the service's page. Its owner's own views (the business dashboard, "My services") and
 /// the staff and developer dashboards show the true average at any count, so they do not use this.
 @immutable

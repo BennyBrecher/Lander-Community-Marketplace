@@ -1,6 +1,6 @@
 // The DEMO build's service ratings (features/businesses/data/demo_service_ratings.dart), with no screen: the made-up
 // ratings and the notifications that tell of them agree; each state "Rate this service" can be in for each demo
-// sign-in; rating (one voice, the entries, the refusals, the owner told); reporting; and the spotlight's rule. The
+// sign-in; rating (one voice, the entries, the refusals, the owner told); reporting; and the rule for showing an average. The
 // rules were approved on 2026-12-14.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,10 +32,9 @@ Future<ServiceRatingsPage> _page(ProviderContainer c, String serviceId) async =>
 
 void main() {
   group('the made-up ratings', () {
-    test('Calc Clinic is the spotlight with 4.9 from 7 students; the counts are the shown ratings only', () async {
+    test('Calc Clinic has 4.9 from 7 students; the counts are the shown ratings only', () async {
       final ProviderContainer c = await _as(demoStudentId);
       expect(c.read(serviceRatingSummaryProvider('b20'))!.words, '4.9 from 7 students');
-      expect(c.read(featuredBusinessProvider)!.name, 'Calc Clinic');
       // Late Night Deli Run: four shown, the demo student's removed one not counted.
       expect(c.read(serviceRatingSummaryProvider('b09'))!.words, '4.5 from 4 students');
       expect(c.read(serviceRatingSummaryProvider('b24')), isNull, reason: 'nobody rated it');

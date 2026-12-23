@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/core/theme/app_tokens.dart';
+import 'package:lcm/core/widgets/corkboard/post_card.dart';
 import 'package:lcm/core/widgets/corkboard/cork_painters.dart';
 import 'package:lcm/core/widgets/main_button.dart';
 import 'package:lcm/core/widgets/tab_page.dart';
@@ -19,6 +20,7 @@ import 'package:lcm/features/businesses/data/businesses_repository.dart';
 import 'package:lcm/features/businesses/presentation/board_layout.dart';
 import 'package:lcm/features/businesses/presentation/business_card.dart';
 import 'package:lcm/features/businesses/presentation/business_flyer.dart';
+import 'package:lcm/features/businesses/presentation/service_form_screen.dart';
 import 'package:lcm/features/businesses/presentation/services_screen.dart';
 import 'package:lcm/features/listings/data/listings_providers.dart' show savedListingIdsKeyFor;
 import 'package:lcm/features/messages/data/messages_repository.dart';
@@ -137,23 +139,27 @@ void expectNoLooseStrings(WidgetTester tester) {
 }
 
 void main() {
-  testOnPhone('the board holds the masthead, the top-rated business as featured, a strip per category with its '
+  testOnPhone('the board holds the masthead, the card that creates a service, a strip per category with its '
       'count, and every one of the 25 businesses exactly once', (WidgetTester tester) async {
     await openServices(tester);
     expect(find.text('Run by students, for students.'), findsOneWidget);
     expect(find.text('Message them directly. Things for sale live on Home.'), findsOneWidget);
 
-    // Featured: since slice 5 the TOP-RATED service (SRS 1.2: "a spotlight on the highest rated services"), the one
-    // whose owner has the highest rating: Calc Clinic, 4.9 from 7 students in the demo ratings. (Until slice 5 it was
-    // the most-vouched business, a placeholder; this test changed with the rule.) The vouch count is never shown.
-    final Business topRated = containerOf(tester).read(featuredBusinessProvider)!;
-    expect(topRated.name, 'Calc Clinic');
-    final Finder featured = find.byKey(const Key('business-featured'));
-    expect(find.descendant(of: featured, matching: find.text('TOP RATED')), findsOneWidget);
-    // (On a phone's card the average is written short since 2026-12-16; a screen reader hears the whole sentence.)
-    expect(find.descendant(of: featured, matching: find.text('4.9 · 7 ratings')), findsOneWidget);
-    expect(find.descendant(of: featured, matching: find.textContaining('Calc Clinic')), findsOneWidget);
-    expect(find.textContaining('${topRated.vouchCount}'), findsNothing, reason: 'the vouch count is never shown');
+    // The card that creates a service, under the masthead. (Until 2026-12-23 the best-rated service hung there.)
+    final Finder post = find.byKey(const Key('service-post-card'));
+    expect(find.descendant(of: post, matching: find.text('Offering a service?')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: post,
+        matching: find.text('Post what you do and what you charge. Students who need it will message you.'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.descendant(of: post, matching: find.text('Create Service')), findsOneWidget);
+    expect(find.text('TOP RATED'), findsNothing);
+    expect(tester.getRect(post).top, greaterThan(tester.getRect(find.byType(BoardMasthead)).bottom));
+    // The best-rated service is an ordinary card, with its own rating.
+    expect(find.descendant(of: card('b20'), matching: find.text('4.9 · 7 ratings')), findsOneWidget);
 
     // A label strip per category, in the file's order, each saying its count to a screen reader.
     for (final BusinessCategory c in BusinessCategory.values) {
@@ -178,7 +184,6 @@ void main() {
     expect(fadeStreet.height, greaterThanOrEqualTo(44));
     final BoardCard first = BoardLayout.compute(
       businesses: landerBoard,
-      featured: topRated,
       width: phoneSize.width - 2 * boardSideInset,
     ).cards.first;
     expect(first.business.id, 'b01');
@@ -204,8 +209,8 @@ void main() {
     expect(containerOf(tester).read(boardBusinessesProvider).length, 4);
     // The board walked to the group: its label strip sits 12 under where content starts, not under the header.
     expect(tester.getTopLeft(group(BusinessCategory.techRepair)).dy, closeTo(contentTop(tester) + 12, 3));
-    // The featured business (a tutoring business) is not a tech-repair business, so the filter hides it too.
-    expect(find.byKey(const Key('business-featured')), findsNothing);
+    // The card that creates a service stays, whatever the filter.
+    expect(find.byKey(const Key('service-post-card'), skipOffstage: false), findsOneWidget);
 
     await choose(tester, 'techRepair');
     expect(await isChosen(tester, 'all'), isTrue);
@@ -367,11 +372,24 @@ void main() {
     expect(titlePill('Service Hub'), findsOneWidget);
   });
 
-  testOnPhone('the featured card opens the same flyer; tapping the dimmed board closes it', (WidgetTester tester) async {
+  testOnPhone('"Create Service" on the board and the "+" both open the service form', (WidgetTester tester) async {
     await openServices(tester);
-    await tester.tap(find.byKey(const Key('business-featured')));
+    for (final String door in <String>['service-post', 'shell-post']) {
+      await tester.tap(find.byKey(Key(door)));
+      await tester.pumpAndSettle();
+      expect(find.byType(ServiceFormScreen), findsOneWidget, reason: door);
+      Navigator.of(tester.element(find.byType(ServiceFormScreen))).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(ServiceFormScreen), findsNothing, reason: door);
+    }
+  });
+
+  testOnPhone('tapping the dimmed board closes a flyer', (WidgetTester tester) async {
+    await openServices(tester);
+    await scrollBoardTo(tester, card('b01'));
+    await tester.tap(card('b01'));
     await tester.pumpAndSettle();
-    expect(keyedText('flyer-name', 'Calc Clinic'), findsOneWidget);
+    expect(keyedText('flyer-name', 'Fade Street'), findsOneWidget);
     // The dimmed board is one "Close" stop for a screen reader; a tap on it closes the flyer. (Beside the paper: a
     // flyer with its ratings fills the room under the header.)
     await tester.tapAt(const Offset(6, 500));
@@ -412,11 +430,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
-    // The flyer at 200 % scrolls inside its paper instead of overflowing (the featured card is the one on the
-    // screen at the top; every card opens the same flyer).
+    // The flyer at 200 % scrolls inside its paper instead of overflowing (every card opens the same flyer).
     await tester.drag(page, const Offset(0, 20000), warnIfMissed: false);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('business-featured')));
+    await scrollBoardTo(tester, card('b20'));
+    await tester.tap(card('b20'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('flyer-name')), findsOneWidget);
@@ -424,34 +442,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('flyer-message')), findsOneWidget);
-  });
-
-  testOnPhone('the featured business hides under a category filter it does not belong to, and stays under its own', (
-    WidgetTester tester,
-  ) async {
-    await openServices(tester);
-    final Business featured = containerOf(tester).read(featuredBusinessProvider)!;
-    expect(featured.name, 'Calc Clinic');
-    expect(featured.category, BusinessCategory.tutoring);
-    expect(find.byKey(const Key('business-featured')), findsOneWidget);
-
-    // Barbers: a tutoring business must not sit on top of the barbers.
-    await choose(tester, 'barbers');
-    expect(containerOf(tester).read(featuredBusinessProvider), isNull);
-    expect(find.byKey(const Key('business-featured')), findsNothing);
-    expect(find.text('Calc Clinic'), findsNothing);
-
-    // Its own category: it is featured again.
-    await choose(tester, 'tutoring');
-    expect(containerOf(tester).read(featuredBusinessProvider), featured);
-
-    // Bookmarked, with nothing bookmarked: the filter lets nothing through, the featured card included.
-    await choose(tester, 'bookmarked');
-    expect(containerOf(tester).read(featuredBusinessProvider), isNull);
-
-    // All: back at the top of the board.
-    await choose(tester, 'all');
-    expect(find.byKey(const Key('business-featured')), findsOneWidget);
   });
 
   testWidgets('a card is as tall as its words: a longer description makes a taller card', (WidgetTester tester) async {
@@ -500,7 +490,6 @@ void main() {
     final Finder board = find.byKey(const Key('corkboard'));
     final double smallest = BoardMetrics.cardFixedHeight + BoardMetrics.cardTextHeight;
     for (final Business b in landerBoard) {
-      if (card(b.id).evaluate().isEmpty) continue; // the featured business sits on its own wide card
       Finder words(String text) => find.descendant(
             of: card(b.id),
             matching: find.byWidgetPredicate((Widget w) => w is WholeWordText && w.text == text),
@@ -579,7 +568,7 @@ void main() {
     final List<Widget> layers = boardLayers(tester);
     final int lastPaper = layers.lastIndexWhere((Widget w) =>
         w is BoardMasthead ||
-        w is FeaturedBusinessCard ||
+        w is BoardPostCard ||
         w is BusinessPaperCard ||
         w is CategoryLabelStrip ||
         w is EmptyBoardCard ||
@@ -608,6 +597,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BusinessPaperCard), findsNothing);
     expect(drawnStrings(tester), isEmpty);
-    expect(<String>{for (final BoardPin p in drawnPins(tester)) p.piece}, <String>{BoardPiece.masthead, BoardPiece.empty});
+    expect(<String>{for (final BoardPin p in drawnPins(tester)) p.piece},
+        <String>{BoardPiece.masthead, BoardPiece.post, BoardPiece.empty});
   });
 }
