@@ -25,13 +25,14 @@ import '../../auth/data/account.dart';
 import '../../auth/data/session.dart';
 import 'bounties_providers.dart';
 import 'bounty.dart';
+import 'bounty_category.dart';
 import 'match_words.dart';
 import 'practice_meaning.dart';
+import 'practice_world.dart';
 import 'server_bounties.dart';
 
 /// A listing or a service of the signed-in student's, as the Bounty Board is told of it: whether it is an item or a
-/// service, its id, the words it is known by (a listing's title; a service's name and kind), and its description, which
-/// the practice copy's meaning engine reads too.
+/// service, its id, its title (a listing's title; a service's name), and its description.
 typedef AnswerableThing = ({BountyKind kind, String id, String title, String details});
 
 /// The most requests listed for one thing (the server's limit too).
@@ -101,10 +102,14 @@ final requestMatchesProvider =
   if (me == null || me.role.usesDashboardOnly) return const <RequestMatch>[];
   if (demoNetworkFailure(ref.watch(demoConnectionProvider)) != null) return const <RequestMatch>[];
   final List<Bounty> all = ref.watch(allBountiesProvider);
+  final PracticeThing? known = ref.watch(practiceWorldProvider).thing?.call(thing.kind, thing.id);
+  final List<BountyCategory> categories = ref.watch(allBountyCategoriesProvider);
   final List<ScoredRequest>? byMeaning = await ref.watch(practiceMeaningProvider).requestsFor(
         kind: thing.kind,
-        textParts: <String>[thing.title, thing.details],
-        wordsTitle: thing.title,
+        textParts: known?.textParts ?? <String>[thing.title, thing.details],
+        wordsTitle: known?.wordsTitle ?? thing.title,
+        category: known?.category,
+        categoryOf: (Bounty b) => topBountyCategoryId(categories, b.categoryId),
         requests: requestsOpenTo(all, ownerId: me.id, tenantId: me.tenantId),
         bar: sellerBar,
       );
@@ -116,7 +121,7 @@ final requestMatchesProvider =
   }
   return practiceRequestMatches(
     all,
-    thingTitle: thing.title,
+    thingTitle: known?.wordsTitle ?? thing.title,
     ownerId: me.id,
     tenantId: me.tenantId,
   );

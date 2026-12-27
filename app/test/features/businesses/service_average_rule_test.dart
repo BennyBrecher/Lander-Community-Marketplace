@@ -524,6 +524,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(keyed('bounty-kind-item'));
       await tester.pumpAndSettle();
+      await pickBountyCategory(tester, 'judaica');
       await tester.enterText(keyed('bounty-details'), "A ram's horn that is kosher.");
       await tester.enterText(keyed('bounty-budget'), '40');
       await tester.pumpAndSettle();

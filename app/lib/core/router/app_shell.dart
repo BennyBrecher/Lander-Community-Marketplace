@@ -315,21 +315,19 @@ Widget shellGlassBar(
 /// The widest a tab label may be drawn on this screen. The longest label ("Looking For") is drawn exactly this wide
 /// when it would otherwise be wider, and the other four share its size (`fitTabLabels` in glass_bar.dart).
 ///
-/// A label is tight in three places, and the smallest answer counts:
+/// A label is tight in two places, and the smaller answer counts:
 ///   SELECTED, on the bar at its full width (the screen less 20 on each side). The label has to sit inside its
 ///   pill, which is a fifth of the bar less the 4 it stops short of each edge, with air on both sides.
 ///   BESIDE THE POST BUTTON, which with its gap narrows the bar (on Services, Looking For and Home). Five labels stand
 ///   side by side, each in a slot at least as wide as itself, with air between the row and both of the bar's round ends.
-///   SELECTED ON THE NARROWED BAR ("Looking For" itself, since 2026-12-23): inside its pill, which is nearly the whole
-///   fifth there ([narrowPillWidth]), with the little air its squarer corners leave it.
-/// On the 440-wide reference phone "Looking For" then fits at about 10.2 points; on a 393-wide iPhone at about 8.4.
+/// (Selected on the narrowed bar, "Looking For" has a pill as wide as it needs: `narrowPillExtra` in glass_bar.dart.)
+/// On the 440-wide reference phone "Looking For" then fits at about 10.4 points; on a 393-wide iPhone at about 8.6.
 double _tabLabelRoom(BuildContext context) {
   final double bar = MediaQuery.sizeOf(context).width - 2 * AppMetrics.tabBarSideInset;
   final double inPill = bar / shellTabs.length - 2 * AppMetrics.tabPillInset - 2 * AppMetrics.tabLabelPillAir;
   final double narrowed = bar - AppCards.postButton - AppCards.postButtonGap;
   final double besideButton = (narrowed - 2 * AppMetrics.tabBarEndAir) / shellTabs.length;
-  final double inNarrowPill = narrowPillWidth(narrowed, shellTabs.length) - 2 * AppMetrics.tabLabelNarrowPillAir;
-  return math.min(inPill, math.min(besideButton, inNarrowPill));
+  return math.min(inPill, besideButton);
 }
 
 /// The bottom of the shell: the tab bar, and beside it (on the tabs with a form) the round Post button.

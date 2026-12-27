@@ -52,10 +52,17 @@ Future<void> _type(WidgetTester tester, String key, String text) async {
   await tester.pumpAndSettle();
 }
 
-/// Fills the Looking For form with a request for [title] (an item), [details] and [budget].
-Future<void> _fill(WidgetTester tester, {required String title, required String details, String budget = '40'}) async {
+/// Fills the Looking For form with a request for [title], [details] and [budget], filed under [category].
+Future<void> _fill(
+  WidgetTester tester, {
+  required String title,
+  required String details,
+  String budget = '40',
+  String category = 'other',
+}) async {
   await _type(tester, 'bounty-title', title);
-  await _tapKey(tester, 'bounty-kind-item');
+  await _tapKey(tester, category == 'barber-grooming' ? 'bounty-kind-service' : 'bounty-kind-item');
+  await pickBountyCategory(tester, category);
   await _type(tester, 'bounty-details', details);
   await _type(tester, 'bounty-budget', budget);
 }
@@ -92,7 +99,7 @@ void main() {
   });
 
   testOnPhone('posting: Confirm with nothing filled names each field; filled in, LCM first shows up to five things '
-      'already listed, items and services; Post anyway puts the note on the board, newest first', (
+      'already listed; Post anyway puts the note on the board, newest first', (
     WidgetTester tester,
   ) async {
     await pumpApp(tester, signedIn: true, overrides: <Override>[withoutPracticeSaleChats]);
@@ -100,7 +107,7 @@ void main() {
     await _openBoard(tester);
     await _tapKey(tester, 'bounty-post');
     expect(find.byType(PostBountyScreen), findsOneWidget);
-    expect(find.textContaining('Required', findRichText: true), findsNWidgets(4));
+    expect(find.textContaining('Required', findRichText: true), findsNWidgets(5));
 
     await _tapKey(tester, 'bounty-submit');
     for (final String field in <String>['title', 'kind', 'details', 'budget']) {
@@ -111,15 +118,17 @@ void main() {
     // (Until 2026-12-17 this asked for a "Calculus textbook" and was offered Calc Clinic too, on the one shared word.
     // Under the strict rule a thing's title must hold most of the request title's words: here the title's one
     // meaningful word, "calculus", is in both.)
-    await _fill(tester, title: 'Help with calculus', details: 'For MAT 201 this semester, any edition is fine.');
+    await _fill(tester, title: 'Help with calculus', details: 'For MAT 201 this semester, any edition is fine.',
+        category: 'textbooks');
     await _tapKey(tester, 'bounty-submit');
-    // The suggestions step: never more than five, the calculus textbook (an item) and Calc Clinic (a service).
+    // The suggestions step: never more than five. By the word rule only what is in the request's category is read, as on
+    // the server: the calculus textbook, and not Calc Clinic.
     expect(find.byKey(const Key('bounty-suggestions')), findsOneWidget);
     expect(find.text('Is it already on LCM?'), findsOneWidget);
     final int shown = find.byWidgetPredicate((Widget w) => w.key is ValueKey<String> &&
         (w.key! as ValueKey<String>).value.startsWith('suggestion-')).evaluate().length;
-    expect(shown, inInclusiveRange(2, 5));
-    expect(find.byKey(const Key('suggestion-service-b20')), findsOneWidget);
+    expect(shown, inInclusiveRange(1, 5));
+    expect(find.byKey(const Key('suggestion-service-b20')), findsNothing);
     expect(find.textContaining('Calculus: Early Transcendentals'), findsOneWidget);
     await _tapKey(tester, 'bounty-post-anyway');
 
@@ -147,7 +156,8 @@ void main() {
     // (Until 2026-12-17 this asked for a "Haircut before Shabbos" and was offered The Thursday Chair because its
     // DESCRIPTION says "Shabbos". The strict rule reads a service's name and kind only: "The Thursday Chair", Barbers.)
     await _tapKey(tester, 'bounty-post');
-    await _fill(tester, title: 'A barber for Thursday', details: 'A fade, at night if possible.');
+    await _fill(tester, title: 'A barber for Thursday', details: 'A fade, at night if possible.',
+        category: 'barber-grooming');
     await _tapKey(tester, 'bounty-submit');
     expect(find.byKey(const Key('bounty-suggestions')), findsOneWidget);
     await _tapKey(tester, 'suggestion-service-b02');

@@ -95,7 +95,7 @@ final List<_Question> _questions = <_Question>[
     final Outcome posted = containerOf(tester).read(bountyWritesProvider).post(
           const BountyDraft(
             title: 'A graphing calculator for the statistics final',
-            kind: BountyKind.item,
+            kind: BountyKind.item, categoryId: 'other',
             details: 'For one week.',
             budget: '15',
           ),

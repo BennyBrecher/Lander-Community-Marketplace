@@ -42,6 +42,7 @@ Future<Bounty> _postRequest(WidgetTester tester) async {
   await _goTo(tester, RoutePaths.newBounty);
   await _type(tester, 'bounty-title', 'Shofar for Elul');
   await _tapKey(tester, 'bounty-kind-item');
+  await pickBountyCategory(tester, 'judaica');
   await _type(tester, 'bounty-details', "A ram's horn that is kosher.");
   await _type(tester, 'bounty-budget', '40');
   await _tapKey(tester, 'bounty-submit');

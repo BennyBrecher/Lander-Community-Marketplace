@@ -52,7 +52,7 @@ final StoredAccount dina =
 /// A ready request for a mini fridge.
 const BountyDraft fridge = BountyDraft(
   title: 'Mini fridge for my dorm room',
-  kind: BountyKind.item,
+  kind: BountyKind.item, categoryId: 'other',
   details: 'Anything that fits under a desk, working and clean.',
   budget: '50',
 );
@@ -127,7 +127,7 @@ void main() {
     test('every field is required, with one plain sentence each; a budget of \$0 is allowed', () {
       expect(const BountyDraft().problems().keys, BountyField.values);
       expect(const BountyDraft().missingSentence(),
-          "Still needed: what you need, item, service or meal, details and the most you'd pay.");
+          "Still needed: what you need, a category, details and the most you'd pay.");
       expect(fridge.problems(), isEmpty);
       expect(fridge.copyWith(budget: '0').problems(), isEmpty);
       expect(fridge.copyWith(budget: '10000').problems()[BountyField.budget], r'Keep it under $10000.');

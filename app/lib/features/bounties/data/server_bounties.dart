@@ -656,7 +656,7 @@ class ServerLookingForWrites implements LookingForWrites {
   @override
   Future<Outcome> post(BountyDraft draft, {String? answerCheckId}) async {
     // The form's own rules first, so a mistake is answered at once; Serverpod checks its rules again.
-    final Map<BountyField, String> problems = draft.problems(needsCategory: true);
+    final Map<BountyField, String> problems = draft.problems();
     if (problems.isNotEmpty) return _invalid(problems);
     final bool same = draft == _lastDraft && answerCheckId == _lastCheckId && _lastPostRequestId != null;
     final String requestId = same ? _lastPostRequestId! : newRequestId();
@@ -679,7 +679,7 @@ class ServerLookingForWrites implements LookingForWrites {
 
   @override
   Future<Outcome> saveEdit(String id, BountyDraft draft) async {
-    final Map<BountyField, String> problems = draft.problems(needsCategory: true);
+    final Map<BountyField, String> problems = draft.problems();
     if (problems.isNotEmpty) return _invalid(problems);
     final BountyWriteAnswer answer = await _api.update(id, draft);
     return _kept(id, answer);

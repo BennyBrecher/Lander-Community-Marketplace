@@ -9,9 +9,8 @@
 // (match_words.dart), as the server does.
 //
 // THE SCORE of a thing for a request: its closeness (the cosine of the angle between the two vectors), less the
-// request's floor, less [headStart] when it is the other kind of thing (an item for a request for a service). On the
-// server a request also names a category, and a thing in the same one gains the head start; the practice copy's form
-// asks only "an item or a service?", which the server scores this same way.
+// request's floor, plus [headStart] when it is in the request's top-level category, less [headStart] when it is the
+// other kind of thing (an item for a request for a service).
 //
 // THE VECTORS are kept in memory by their text: the made-up things' are asked for once, together, when they are first
 // needed, and a thing posted or changed since is asked for by itself.
@@ -48,10 +47,10 @@ const int _shortlist = 20;
 /// How long a press waits for the engine before the word rule answers instead.
 const Duration meaningPatience = Duration(seconds: 2);
 
-/// One thing on LCM as its own world hands it to the engine, in plain values: the row to show if it answers, the parts
-/// of the text the model reads ([thingText]), and the words "beside the point" reads (a listing's title; a service's
+/// One thing on LCM as its own world hands it to the engine, in plain values: the row to show if it answers, the id of
+/// its top-level category, the parts of the text the model reads ([thingText]), and the words "beside the point" reads (a listing's title; a service's
 /// name and kind).
-typedef MatchCandidate = ({MatchSuggestion suggestion, List<String> textParts, String wordsTitle});
+typedef MatchCandidate = ({MatchSuggestion suggestion, String? category, List<String> textParts, String wordsTitle});
 
 /// A world's things the student could be shown: available, their college's, not their own.
 typedef CandidateSource = List<MatchCandidate> Function(WidgetRef ref);
@@ -68,6 +67,9 @@ class PracticeMeaning {
   final Map<String, List<double>> _vectors = <String, List<double>>{};
   Future<bool>? _making;
 
+  /// Called each time the embedder has answered (practice_match_alerts.dart catches up then).
+  void Function()? onAnswer;
+
   bool get configured => _embedder.configured;
 
   /// Makes the vectors of [candidates] and of the ordinary posts in the background, so the first check does not wait.
@@ -76,12 +78,14 @@ class PracticeMeaning {
     await _make(<String>[...ordinaryPosts, for (final MatchCandidate c in candidates) thingText(c.textParts)]);
   }
 
-  /// The things among [items] and [services] that may answer a request for a [kind], best first, at most five; null
+  /// The things among [items] and [services] that may answer a request for a [kind] filed under the top-level category
+  /// [category], best first, at most five; null
   /// when there are no vectors now, or not in time.
   Future<List<KindedSuggestion>?> answersTo({
     required String title,
     required String details,
     required BountyKind? kind,
+    required String? category,
     required List<MatchCandidate> items,
     required List<MatchCandidate> services,
   }) => _inTime(() async {
@@ -105,7 +109,13 @@ class PracticeMeaning {
             (
               shown: (kind: k, match: c.suggestion),
               words: c.wordsTitle,
-              score: _score(request, floor, thingText(c.textParts), otherKind: kind != null && kind != k),
+              score: _score(
+                request,
+                floor,
+                thingText(c.textParts),
+                sameCategory: category != null && category == c.category,
+                otherKind: kind != null && kind != k,
+              ),
             ),
         ]..sort(_better))
             .where((({KindedSuggestion shown, String words, double score}) c) => c.score >= answerBar)
@@ -122,11 +132,14 @@ class PracticeMeaning {
   });
 
   /// The [requests] that the [kind] thing with these [textParts] may answer at [bar], best first, at most [limit]; null
-  /// when there are no vectors now, or not in time. [wordsTitle] as in [MatchCandidate].
+  /// when there are no vectors now, or not in time. [wordsTitle] and [category] as in [MatchCandidate]; [categoryOf] is
+  /// a request's top-level category.
   Future<List<ScoredRequest>?> requestsFor({
     required BountyKind kind,
     required List<String> textParts,
     required String wordsTitle,
+    required String? category,
+    required String? Function(Bounty request) categoryOf,
     required List<Bounty> requests,
     required double bar,
     int limit = maxSuggestions,
@@ -142,7 +155,13 @@ class PracticeMeaning {
     final List<ScoredRequest> hits = <ScoredRequest>[];
     for (final Bounty b in requests) {
       final List<double> request = _directionOf(requestTexts(b.title, b.details));
-      final double score = _score(request, _floorOf(request), thing, otherKind: b.kind != kind) -
+      final double score = _score(
+            request,
+            _floorOf(request),
+            thing,
+            sameCategory: category != null && category == categoryOf(b),
+            otherKind: b.kind != kind,
+          ) -
           (besideThePoint(requestShape(b.title), wordsTitle) ? besidePenalty : 0);
       if (score >= bar) hits.add((request: b, score: score));
     }
@@ -164,8 +183,14 @@ class PracticeMeaning {
     return byKind != 0 ? byKind : a.shown.match.id.compareTo(b.shown.match.id);
   }
 
-  double _score(List<double> request, double floor, String thing, {required bool otherKind}) =>
-      _dot(request, _vectors[thing]!) - floor - (otherKind ? headStart : 0);
+  double _score(
+    List<double> request,
+    double floor,
+    String thing, {
+    required bool sameCategory,
+    required bool otherKind,
+  }) =>
+      _dot(request, _vectors[thing]!) - floor + (sameCategory ? headStart : 0) - (otherKind ? headStart : 0);
 
   /// How close [request] is to posts in general: its average closeness to the ordinary posts.
   double _floorOf(List<double> request) {
@@ -214,6 +239,7 @@ class PracticeMeaning {
     for (int i = 0; i < texts.length; i++) {
       _vectors[texts[i]] = _unit(got[i]);
     }
+    onAnswer?.call();
     return true;
   }
 

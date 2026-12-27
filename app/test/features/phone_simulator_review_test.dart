@@ -112,6 +112,7 @@ Future<void> _toMessageSeller(WidgetTester tester, _Phone phone, {GlassMode mode
   await openAddress(tester, RoutePaths.newBounty);
   await _type(tester, 'bounty-title', 'Graphing calculator');
   await _tap(tester, 'bounty-kind-item');
+  await pickBountyCategory(tester, 'electronics');
   await _type(tester, 'bounty-details', 'For the stats final.');
   await _type(tester, 'bounty-budget', '40');
   await _tap(tester, 'bounty-submit');
@@ -316,7 +317,7 @@ void main() {
       await pumpApp(tester, signedIn: true);
       await _use(tester, _iphone15);
       containerOf(tester).read(bountyWritesProvider).post(
-            const BountyDraft(title: 'Shofar for Elul', kind: BountyKind.item, details: "A ram's horn.", budget: '40'),
+            const BountyDraft(title: 'Shofar for Elul', kind: BountyKind.item, categoryId: 'other', details: "A ram's horn.", budget: '40'),
           );
       final Bounty mine =
           containerOf(tester).read(openBountiesProvider).firstWhere((Bounty b) => b.ownerId == demoStudentId);

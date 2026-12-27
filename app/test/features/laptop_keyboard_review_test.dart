@@ -250,8 +250,8 @@ void main() {
       await press(tester, LogicalKeyboardKey.enter);
       expect(heardSelected(tester, 'bounty-kind-service'), isTrue);
       expect(heardSelected(tester, 'bounty-kind-item'), isFalse);
-      // Past the Meal choice and the title, which now comes after the question (2026-12-20).
-      await tabTo(tester, 'bounty-details', most: 3);
+      // Past the Meal choice, the title (after the question since 2026-12-20) and the category.
+      await tabTo(tester, 'bounty-details', most: 4);
       expect(find.descendant(of: keyed('bounty-details'), matching: find.byType(EditableText)), findsOneWidget);
       expect(
         tester.widget<EditableText>(find.descendant(of: keyed('bounty-details'), matching: find.byType(EditableText)))
@@ -676,6 +676,7 @@ void main() {
         'Desk lamp',
       );
       await tester.tap(keyed('bounty-kind-item').last);
+      await pickBountyCategory(tester, 'home-furniture-kitchen');
       await tester.enterText(
         find.descendant(of: keyed('bounty-details'), matching: find.byType(EditableText)),
         'For my dorm desk.',

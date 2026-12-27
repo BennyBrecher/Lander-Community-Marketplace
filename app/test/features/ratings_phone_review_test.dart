@@ -183,7 +183,7 @@ ServiceRatingsPage Function(String) unrated({bool mayRate = false, RateRefusal? 
 /// Posts a Looking For request as the demo student and waits for a simulated student to claim it. Its id.
 Future<String> postAndGetClaimed(WidgetTester tester) async {
   final Outcome posted = containerOf(tester).read(bountyWritesProvider).post(
-        const BountyDraft(title: 'Ride to the train', kind: BountyKind.item, details: 'Sunday morning.', budget: '5'),
+        const BountyDraft(title: 'Ride to the train', kind: BountyKind.item, categoryId: 'other', details: 'Sunday morning.', budget: '5'),
       );
   final String id = (posted as Succeeded).id!;
   await tester.pump(simulatedClaimDelay);

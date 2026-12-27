@@ -32,7 +32,7 @@ typedef MatchSuggestion = ({
 typedef TitleScore = int Function(String title);
 
 /// A finder: the request's [TitleScore] in, the matching items (or services) out, best first.
-typedef SuggestionFinder = List<MatchSuggestion> Function(WidgetRef ref, TitleScore score);
+typedef SuggestionFinder = List<MatchSuggestion> Function(WidgetRef ref, TitleScore score, {Set<String>? among});
 
 /// The most suggestions shown (SRS 2.2: "the top 5").
 const int maxSuggestions = 5;

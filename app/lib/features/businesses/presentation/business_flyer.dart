@@ -94,6 +94,14 @@ import 'service_ratings_section.dart';
 Future<void> showBusinessFlyer(BuildContext context, Business business) =>
     context.push<void>(RoutePaths.service(business.id));
 
+/// The Bounty Board's line on an owner's own service: who may be looking for it.
+typedef ServiceRequestsLine = Widget Function({
+  required String id,
+  required String name,
+  required String details,
+  required EdgeInsets padding,
+});
+
 /// The page the router shows at `/service/<id>`: the flyer of that service. A see-through page, so the blurred page
 /// it was opened from shows behind the paper.
 class ServiceFlyerPage extends Page<void> {
@@ -102,11 +110,16 @@ class ServiceFlyerPage extends Page<void> {
     this.openRating = false,
     this.openRatings = false,
     this.frame,
+    this.requestsLine,
     super.key,
     super.name,
   });
 
   final String businessId;
+
+  /// For the owner: the line that says students may be looking for the service (the Bounty Board's; the router hands it
+  /// in).
+  final ServiceRequestsLine? requestsLine;
 
   /// Puts the flyer in the students' laptop frame (the router hands it in: core/router/student_frame.dart). In a
   /// laptop-width window the rail then stays beside the dimmed board; on a phone it changes nothing.
@@ -153,8 +166,12 @@ class _FlyerRoute extends PageRoute<void> {
 
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
-    final Widget flyer =
-        BusinessFlyer(businessId: _page.businessId, openRating: _page.openRating, openRatings: _page.openRatings);
+    final Widget flyer = BusinessFlyer(
+      businessId: _page.businessId,
+      openRating: _page.openRating,
+      openRatings: _page.openRatings,
+      requestsLine: _page.requestsLine,
+    );
     return _page.frame?.call(flyer) ?? flyer;
   }
 
@@ -190,7 +207,13 @@ enum _Viewer {
 }
 
 class BusinessFlyer extends ConsumerWidget {
-  const BusinessFlyer({required this.businessId, this.openRating = false, this.openRatings = false, super.key});
+  const BusinessFlyer({
+    required this.businessId,
+    this.openRating = false,
+    this.openRatings = false,
+    this.requestsLine,
+    super.key,
+  });
 
   final String businessId;
 
@@ -199,6 +222,9 @@ class BusinessFlyer extends ConsumerWidget {
 
   /// True starts the ratings open.
   final bool openRatings;
+
+  /// See [ServiceFlyerPage.requestsLine].
+  final ServiceRequestsLine? requestsLine;
 
   /// The least room between the header row (where the close button sits) and the paper's top edge. The tape
   /// overhangs the paper by about 9 points, so this keeps it clear of the button.
@@ -256,6 +282,7 @@ class BusinessFlyer extends ConsumerWidget {
           bookmarked: bookmarked,
           openRating: openRating,
           openRatings: openRatings,
+          requestsLine: requestsLine,
           now: ref.watch(servicesNowProvider),
           onBookmark: () => ref.read(bookmarkedBusinessIdsProvider.notifier).toggle(business.id),
           onMessage: () => _message(context, ref, business),
@@ -650,6 +677,7 @@ class _FlyerPaper extends StatelessWidget {
     required this.bookmarked,
     required this.openRating,
     required this.openRatings,
+    required this.requestsLine,
     required this.now,
     required this.onBookmark,
     required this.onMessage,
@@ -661,6 +689,7 @@ class _FlyerPaper extends StatelessWidget {
   final bool bookmarked;
   final bool openRating;
   final bool openRatings;
+  final ServiceRequestsLine? requestsLine;
   final DateTime now;
   final VoidCallback onBookmark;
   final VoidCallback onMessage;
@@ -753,6 +782,13 @@ class _FlyerPaper extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpace.s24),
               ],
+              if (viewer == _Viewer.owner && b.isAvailable && requestsLine != null)
+                requestsLine!(
+                  id: b.id,
+                  name: b.name,
+                  details: b.description,
+                  padding: const EdgeInsets.only(bottom: AppSpace.s24),
+                ),
               // The service's own rating in one row, which opens to "Rate this service" and what
               // students wrote. A service that was never on the Service Hub has no ratings to show
               // anyone but its owner.

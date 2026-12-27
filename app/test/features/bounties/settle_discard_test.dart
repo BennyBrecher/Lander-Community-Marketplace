@@ -138,7 +138,7 @@ Future<(_Browser, String, String)> _open(WidgetTester tester, {required bool lap
   final Outcome posted = c.read(bountyWritesProvider).post(
         const BountyDraft(
           title: 'Someone to hem a suit',
-          kind: BountyKind.service,
+          kind: BountyKind.service, categoryId: 'other-service',
           details: 'Two inches off the trousers before Shabbos.',
           budget: '15',
         ),

@@ -357,17 +357,13 @@ void main() {
     final double inPill = bar / shellTabs.length - 2 * AppMetrics.tabPillInset - 2 * AppMetrics.tabLabelPillAir;
     final double onHome =
         (bar - AppCards.postButton - AppCards.postButtonGap - 2 * AppMetrics.tabBarEndAir) / shellTabs.length;
-    // And, since the "+" is on Looking For too (2026-12-23), what its own pill leaves on the narrowed bar.
-    final double inNarrowPill =
-        narrowPillWidth(bar - AppCards.postButton - AppCards.postButtonGap, shellTabs.length) -
-            2 * AppMetrics.tabLabelNarrowPillAir;
-    final double room = <double>[inPill, onHome, inNarrowPill].reduce((double a, double b) => a < b ? a : b);
+    final double room = inPill < onHome ? inPill : onHome;
 
-    // 100 %: "Looking For" (since 2026-12-21; before it "Bookmarks" was the longest, and fitted at 11) is 3.7 points
+    // 100 %: "Looking For" (since 2026-12-21; before it "Bookmarks" was the longest, and fitted at 11) is 2.7 points
     // too wide at the normal size, so all five share a smaller one that fits.
     expect(widest, greaterThan(room));
     final double usual = tabLabelFontSize(widestScaled: widest, room: room, textScale: 1);
-    expect(usual, closeTo(10.4, 0.1));
+    expect(usual, closeTo(10.5, 0.1));
     expect(widest * usual / AppType.tabLabel.fontSize!, lessThanOrEqualTo(room + 0.01));
 
     // 130 %: the same size on the screen.

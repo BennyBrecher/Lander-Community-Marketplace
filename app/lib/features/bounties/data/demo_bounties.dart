@@ -10,8 +10,10 @@ import '../../auth/data/people.dart';
 import '../../auth/data/tenants.dart';
 import 'bounties_repository.dart';
 import 'bounty.dart';
+import 'bounty_category.dart';
 
-/// The demo posts, newest first, with [launchedAt] as "now".
+/// The demo posts, newest first, with [launchedAt] as "now". Each is filed under a category of the shared list, by its
+/// short name.
 List<Bounty> demoBounties(DateTime launchedAt) {
   Bounty post(
     String id,
@@ -22,6 +24,7 @@ List<Bounty> demoBounties(DateTime launchedAt) {
     String details,
     int budget,
     Duration ago, {
+    required String category,
     String tenantId = landerCollegeId,
   }) => Bounty(
     id: id,
@@ -33,6 +36,7 @@ List<Bounty> demoBounties(DateTime launchedAt) {
     details: details,
     budget: budget,
     postedAt: launchedAt.subtract(ago),
+    categoryId: category,
   );
 
   return List<Bounty>.unmodifiable(<Bounty>[
@@ -45,6 +49,7 @@ List<Bounty> demoBounties(DateTime launchedAt) {
       'The left hinge on my Dell laptop is loose and the screen wobbles. Looking for someone who has done it before.',
       50,
       const Duration(minutes: 40),
+      category: BountySlug.techRepair,
     ),
     post(
       'lf-2',
@@ -55,6 +60,7 @@ List<Bounty> demoBounties(DateTime launchedAt) {
       'A hard case for a fedora, any brand. Mine cracked on the way back from yeshiva.',
       25,
       const Duration(hours: 3),
+      category: BountySlug.hats,
     ),
     post(
       'lf-3',
@@ -65,6 +71,7 @@ List<Bounty> demoBounties(DateTime launchedAt) {
       'Navy dress pants, about an inch shorter each, before Shabbos this week.',
       20,
       const Duration(hours: 6),
+      category: BountySlug.tailoring,
     ),
     post(
       'lf-4',
@@ -75,6 +82,7 @@ List<Bounty> demoBounties(DateTime launchedAt) {
       'Any TI-84 for the last two weeks of the semester. I will give it back with fresh batteries.',
       15,
       const Duration(hours: 20),
+      category: BountySlug.calculators,
     ),
     post(
       'lf-5',
@@ -85,6 +93,7 @@ List<Bounty> demoBounties(DateTime launchedAt) {
       'About ten boxes on Sunday afternoon, from 150th St to the main dorm. Pizza on me as well.',
       30,
       const Duration(days: 1, hours: 4),
+      category: BountySlug.moving,
     ),
     post(
       'lf-6',
@@ -95,6 +104,7 @@ List<Bounty> demoBounties(DateTime launchedAt) {
       'A wooden lectern to learn at, the kind that sits on a desk. Used is fine.',
       0,
       const Duration(days: 2),
+      category: BountySlug.furniture,
     ),
     post(
       demoShelfRequestId,
@@ -105,6 +115,7 @@ List<Bounty> demoBounties(DateTime launchedAt) {
       'Anything up to about three feet tall, for books and a few seforim in my dorm room.',
       20,
       demoShelfRequestPostedAgo,
+      category: BountySlug.furniture,
     ).copyWith(
       claims: <BountyClaim>[
         BountyClaim(
@@ -124,6 +135,7 @@ List<Bounty> demoBounties(DateTime launchedAt) {
       'One pair for BIO 101 lab, any size.',
       10,
       const Duration(hours: 5),
+      category: BountySlug.calculators,
       tenantId: sampleCollegeId,
     ),
     post(
@@ -135,6 +147,7 @@ List<Bounty> demoBounties(DateTime launchedAt) {
       'Five pages for English composition, due Thursday.',
       20,
       const Duration(days: 1),
+      category: BountySlug.tutoring,
       tenantId: sampleCollegeId,
     ),
   ]);

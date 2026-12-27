@@ -9,13 +9,17 @@
 // One rule above all, the server's: the embedder never breaks a caller. Unset, stopped, slow or answering nonsense, it
 // answers "no vectors" (null) and the caller goes on without meaning.
 //
-// The request itself is browser code (practice_embedder_web.dart); anywhere else the stand-in answers null.
+// The request itself is practice_embedder_web.dart's in a browser and practice_embedder_io.dart's in an installed app. In
+// the iPhone simulator the address is the same as in a browser on this Mac (http://127.0.0.1:<port>); the Android emulator
+// reaches the Mac as http://10.0.2.2:<port>.
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/backend/backend.dart';
-import 'practice_embedder_stub.dart' if (dart.library.js_interop) 'practice_embedder_web.dart' as platform;
+import 'practice_embedder_stub.dart'
+    if (dart.library.js_interop) 'practice_embedder_web.dart'
+    if (dart.library.io) 'practice_embedder_io.dart' as platform;
 
 /// Where the embedder answers, or empty.
 const String practiceEmbedderUrl = String.fromEnvironment('LCM_PRACTICE_EMBEDDER_URL');

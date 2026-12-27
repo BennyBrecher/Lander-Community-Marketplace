@@ -25,6 +25,7 @@ import 'bounties_repository.dart';
 import 'bounty.dart';
 import 'bounty_category.dart';
 import 'demo_bounties.dart';
+import 'practice_world.dart';
 import 'server_bounties.dart';
 
 /// The moment the app opened, read once, so the demo posts' "3h ago" is measured from one instant. Tests freeze the
@@ -206,20 +207,25 @@ final Provider<DateTime> bountiesNowProvider = Provider<DateTime>((Ref ref) {
   return now;
 });
 
-/// The categories the post form offers: none in the practice copy (it asks "an item or a service?"), and in the
-/// server build every open category of every board, grouped by board, each top-level one followed by those under it
-/// (empty until the list comes).
+/// Every category a post may be filed under, retired ones too, so an old post keeps its name (empty in the server build
+/// until the list comes).
+final Provider<List<BountyCategory>> allBountyCategoriesProvider = Provider<List<BountyCategory>>(
+  (Ref ref) => usesServer
+      ? ref.watch(serverBountyCategoriesProvider)
+      : ref.watch(practiceWorldProvider).categories?.call(ref) ?? const <BountyCategory>[],
+);
+
+/// The categories the post form offers: every open category of every board, grouped by board, each top-level one
+/// followed by those under it.
 final Provider<List<BountyCategory>> bountyCategoriesProvider = Provider<List<BountyCategory>>(
-  (Ref ref) =>
-      usesServer ? offeredBountyCategories(ref.watch(serverBountyCategoriesProvider)) : const <BountyCategory>[],
+  (Ref ref) => offeredBountyCategories(ref.watch(allBountyCategoriesProvider)),
 );
 
 /// The name of the category [id] (retired ones too, so an old post keeps its name), or null when the app does not
-/// know it: always in the practice copy.
-final bountyCategoryLabelProvider = Provider.family<String?, String?>((Ref ref, String? id) {
-  if (!usesServer || id == null) return null;
-  return bountyCategoryById(ref.watch(serverBountyCategoriesProvider), id)?.label;
-});
+/// know it.
+final bountyCategoryLabelProvider = Provider.family<String?, String?>(
+  (Ref ref, String? id) => bountyCategoryById(ref.watch(allBountyCategoriesProvider), id)?.label,
+);
 
 /// The post [id] for its edit form (and the settle page), which reads it once when it opens: the practice copy's at
 /// once; in the server build the whole page, fetched first when the app does not hold it whole (an edit address

@@ -43,7 +43,7 @@ const ServiceDraft _service = ServiceDraft(
 );
 
 const BountyDraft _request =
-    BountyDraft(title: 'Shofar for Elul', kind: BountyKind.item, details: "A ram's horn.", budget: '40');
+    BountyDraft(title: 'Shofar for Elul', kind: BountyKind.item, categoryId: 'other', details: "A ram's horn.", budget: '40');
 
 /// The lamp (p2), sold by the simulated Moshe Kaplowitz (s1).
 const ChatSubject _lamp = ChatSubject(kind: ChatSubjectKind.item, id: 'p2', title: 'Desk lamp', route: '/listing/p2');

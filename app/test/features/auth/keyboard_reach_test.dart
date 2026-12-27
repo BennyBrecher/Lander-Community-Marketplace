@@ -182,6 +182,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(_keyed('bounty-kind-item'));
       await tester.pumpAndSettle();
+      await pickBountyCategory(tester, 'judaica');
       for (final (String box, String words) in <(String, String)>[
         ('bounty-details', "A ram's horn that is kosher."),
         ('bounty-budget', '40'),

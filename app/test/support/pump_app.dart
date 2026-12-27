@@ -109,6 +109,18 @@ Future<void> pumpFor(WidgetTester tester, Duration time) async {
   }
 }
 
+/// Files the Looking For form's request under the category [slug] of the shared list, as a student does: the row, then the
+/// category on the list it opens.
+Future<void> pickBountyCategory(WidgetTester tester, String slug) async {
+  for (final String key in <String>['bounty-category', 'bounty-category-$slug']) {
+    // To the middle: at an edge the form's own foot would lie over it.
+    await Scrollable.ensureVisible(tester.element(find.byKey(Key(key)).last), alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key(key)).last);
+    await tester.pumpAndSettle();
+  }
+}
+
 /// Finds the page title [title] inside the glass title pill, so a page name is not confused with a tab label
 /// of the same word.
 Finder titlePill(String title) => find.descendant(of: find.byKey(const Key('title-pill')), matching: find.text(title));

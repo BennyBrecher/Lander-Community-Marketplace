@@ -142,7 +142,7 @@ void main() {
     await pumpApp(tester, signedIn: true);
     final BountyWrites writes = containerOf(tester).read(bountyWritesProvider);
     final Outcome posted = writes.post(
-      const BountyDraft(title: 'Ride to the train', kind: BountyKind.item, details: 'Sunday morning.', budget: '5'),
+      const BountyDraft(title: 'Ride to the train', kind: BountyKind.item, categoryId: 'other', details: 'Sunday morning.', budget: '5'),
     );
     final String id = (posted as Succeeded).id!;
     // A simulated student claims it a few seconds later.
@@ -177,7 +177,7 @@ void main() {
     await pumpApp(tester, signedIn: true);
     final BountyWrites writes = containerOf(tester).read(bountyWritesProvider);
     final Outcome posted = writes.post(
-      const BountyDraft(title: 'Ride to the train', kind: BountyKind.item, details: 'Sunday morning.', budget: '5'),
+      const BountyDraft(title: 'Ride to the train', kind: BountyKind.item, categoryId: 'other', details: 'Sunday morning.', budget: '5'),
     );
     final String id = (posted as Succeeded).id!;
     await tester.pump(simulatedClaimDelay);

@@ -721,14 +721,6 @@ abstract final class AppMetrics {
   /// the largest size that leaves it (the reference phone leaves 5.1 at the normal 11 points).
   static const double tabLabelPillAir = 5;
 
-  /// The same on the bar the Post button narrows, where a selected tab's pill is nearly its whole fifth and "Looking
-  /// For" nearly fills it: 1.5, which with [tabIndicatorRadiusNarrow]'s squarer corners keeps every letter on the pill.
-  static const double tabLabelNarrowPillAir = 1.5;
-
-  /// The pill's corners there, for "Looking For": at 22 they would cut the foot of the "L" and the "r". ("Services",
-  /// a shorter word at the bar's round end, keeps 22: a squarer pill would stick out of that end.)
-  static const double tabIndicatorRadiusNarrow = 18;
-
   /// The least distance between an end of the bar and the first or last label. The bar's ends are round, and at
   /// the labels' height the glass has already curved about 6 points in, so a label nearer than this touches the rim.
   /// It matters where the Post button narrows the bar: there the labels are set clear of both ends and of

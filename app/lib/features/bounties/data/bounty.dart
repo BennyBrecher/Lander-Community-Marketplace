@@ -5,7 +5,7 @@
 // A post names its owner and the students who claimed it by account id and name only. It never points at a listing
 // or a service, so this feature imports neither world (AGENTS.md rule 7; data_boundary_test.dart checks).
 //
-// The server build fills in a few more parts the practice copy leaves empty (its category, its expiry, a claim count
+// The server build fills in a few more parts the practice copy leaves empty (its expiry, a claim count
 // from a card, whether the signed-in student claimed it); server_bounties.dart says where each comes from.
 import 'package:flutter/foundation.dart';
 
@@ -131,10 +131,12 @@ class Bounty {
   /// When it was settled or taken down (server build: settled, or taken down or run out).
   final DateTime? closedAt;
 
-  // ─── Server build only (null or false in the practice copy, which has no categories and no expiry) ───
 
-  /// The server's id of the post's category ("14"). Any open category of any board: item, service or request-only.
+  /// The id of the post's category (bounty_category.dart). Any open category of any board: item, service or
+  /// request-only. Null only on a meal's note.
   final String? categoryId;
+
+  // ─── Server build only (null or false in the practice copy, which has no expiry) ───
 
   /// True when that category is request-only (Gigs & jobs, Rides: things a student does for you). [kind] is then
   /// [BountyKind.service], which is where the server's Services chip puts it.

@@ -201,7 +201,7 @@ String postClaimedRequest(WidgetTester tester) {
   final Outcome posted = c.read(bountyWritesProvider).post(
         const BountyDraft(
           title: 'Someone to hem a suit',
-          kind: BountyKind.service,
+          kind: BountyKind.service, categoryId: 'other-service',
           details: 'Two inches off the trousers before Shabbos.',
           budget: '15',
         ),
@@ -1084,7 +1084,7 @@ void main() {
       final ProviderContainer c = containerOf(tester);
       c.read(simulatedStudentsProvider.notifier).set(on: false);
       final String id = (c.read(bountyWritesProvider).post(
-            const BountyDraft(title: 'A desk lamp', kind: BountyKind.item, details: 'Any lamp.', budget: '0'),
+            const BountyDraft(title: 'A desk lamp', kind: BountyKind.item, categoryId: 'other', details: 'Any lamp.', budget: '0'),
           ) as Succeeded)
           .id!;
       await openAddress(tester, RoutePaths.bounty(id));
@@ -1126,6 +1126,7 @@ void main() {
         // opened. This one's only meaningful word, "calculus", is in a listing's title and in a service's name.)
         await type(tester, 'bounty-title', 'Help with calculus');
         await tapVisible(tester, 'bounty-kind-item');
+        await pickBountyCategory(tester, 'textbooks');
         await type(tester, 'bounty-details', 'For MAT 201 this semester, any edition is fine.');
         await type(tester, 'bounty-budget', '40');
         for (final String words in <String>[
@@ -1230,7 +1231,7 @@ void main() {
         final ProviderContainer c = containerOf(tester);
         final String claimed = postClaimedRequest(tester);
         final String quiet = (c.read(bountyWritesProvider).post(
-              const BountyDraft(title: 'A desk lamp', kind: BountyKind.item, details: 'Any lamp.', budget: '0'),
+              const BountyDraft(title: 'A desk lamp', kind: BountyKind.item, categoryId: 'other', details: 'Any lamp.', budget: '0'),
             ) as Succeeded)
             .id!;
         await openAddress(tester, RoutePaths.account);

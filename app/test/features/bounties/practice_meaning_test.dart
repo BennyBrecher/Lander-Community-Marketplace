@@ -11,15 +11,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/core/router/app_router.dart';
+import 'package:lcm/core/demo/outcome.dart';
 import 'package:lcm/core/router/route_paths.dart';
+import 'package:lcm/features/auth/data/people.dart';
 import 'package:lcm/features/bounties/data/bounties_providers.dart';
 import 'package:lcm/features/bounties/data/bounty.dart';
+import 'package:lcm/features/bounties/data/bounty_category.dart';
 import 'package:lcm/features/bounties/data/bounty_suggestions.dart';
 import 'package:lcm/features/bounties/data/practice_embedder.dart';
 import 'package:lcm/features/bounties/data/practice_match_alerts.dart';
 import 'package:lcm/features/bounties/data/practice_meaning.dart';
 import 'package:lcm/features/bounties/data/practice_meaning_texts.dart';
 import 'package:lcm/features/bounties/data/request_matches.dart';
+import 'package:lcm/features/bounties/presentation/looking_for_this.dart';
+import 'package:lcm/features/businesses/data/business.dart';
+import 'package:lcm/features/businesses/data/businesses_providers.dart';
+import 'package:lcm/features/businesses/data/service_suggestions.dart';
+import 'package:lcm/features/businesses/data/service_writes.dart';
 import 'package:lcm/features/notifications/data/app_notification.dart';
 import 'package:lcm/features/notifications/data/notifications_repository.dart';
 
@@ -60,8 +68,9 @@ class FakeEmbedder implements PracticeEmbedder {
   }
 }
 
-MatchCandidate thing(String title, {String details = 'Fine.', String? words}) => (
+MatchCandidate thing(String title, {String details = 'Fine.', String? words, String? category}) => (
       suggestion: (id: title, title: title, detail: '', route: '/$title', score: 0, ownerId: 's1', ownerName: 'Moshe'),
+      category: category,
       textParts: <String>[title, details],
       wordsTitle: words ?? title,
     );
@@ -77,6 +86,7 @@ Future<List<String>?> found(
     title: title,
     details: 'Details.',
     kind: kind,
+    category: null,
     items: <MatchCandidate>[for (final String t in items) thing(t)],
     services: <MatchCandidate>[for (final String t in services) thing(t)],
   );
@@ -152,6 +162,37 @@ void main() {
           <String>['service thing 40', 'item thing 35']);
     });
 
+    test('a thing in the request\'s top-level category starts ahead, in both directions', () async {
+      final FakeEmbedder even = FakeEmbedder(<String, double>{'thing': 0.40});
+      final List<KindedSuggestion>? got = await PracticeMeaning(even).answersTo(
+        title: 'zqrequest',
+        details: 'Details.',
+        kind: BountyKind.item,
+        category: 'electronics',
+        items: <MatchCandidate>[thing('thing a', category: 'other'), thing('thing b', category: 'electronics')],
+        services: <MatchCandidate>[thing('thing c', category: 'tech-repair')],
+      );
+      // (The service, 10 behind the best, is past the spread.)
+      expect(<String>[for (final KindedSuggestion s in got!) '${s.match.title} ${s.match.score}'],
+          <String>['thing b 45', 'thing a 40']);
+
+      Bounty request(String id, String category) => Bounty(
+            id: id, ownerId: 'x', ownerName: 'X', tenantId: 'lander', kind: BountyKind.item, title: 'zqrequest $id', //
+            details: '', budget: 1, postedAt: DateTime(2026), categoryId: category,
+          );
+      final List<ScoredRequest>? asked = await PracticeMeaning(even).requestsFor(
+        kind: BountyKind.item,
+        textParts: <String>['thing', 'Fine.'],
+        wordsTitle: 'thing',
+        category: 'electronics',
+        categoryOf: (Bounty b) => b.categoryId,
+        requests: <Bounty>[request('1', 'other'), request('2', 'electronics')],
+        bar: sellerBar,
+      );
+      expect(<String>[for (final ScoredRequest h in asked!) '${h.request.id} ${(h.score * 100).round()}'],
+          <String>['2 45', '1 40']);
+    });
+
     test('a thing that only matches what the request is FOR is beside the point', () async {
       final FakeEmbedder close = FakeEmbedder(<String, double>{'AirPods': 0.9});
       expect(await found(close, title: 'Case for my AirPods', items: <String>['AirPods Pro']), isEmpty);
@@ -176,7 +217,8 @@ void main() {
       expect(kept.asked, hasLength(ordinaryPosts.length + 1));
       for (int i = 0; i < 2; i++) {
         final List<KindedSuggestion>? got = await meaning.answersTo(
-          title: 'zqrequest', details: 'Details.', kind: null, items: items, services: const <MatchCandidate>[], //
+          title: 'zqrequest', details: 'Details.', kind: null, category: null, items: items, //
+          services: const <MatchCandidate>[],
         );
         expect(got, hasLength(1));
       }
@@ -202,6 +244,7 @@ void main() {
       unawaited(containerOf(tester).read(appRouterProvider).push(RoutePaths.newBounty));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('bounty-kind-item')));
+      await pickBountyCategory(tester, 'appliances');
       final Finder boxes = find.byType(EditableText);
       await tester.enterText(boxes.at(0), title);
       await tester.enterText(boxes.at(1), 'For my room.');
@@ -251,6 +294,122 @@ void main() {
       expect(find.textContaining('Sending'), findsNothing);
       await tester.pumpAndSettle();
       expect(find.textContaining('Mini fridge, 3.2'), findsOneWidget);
+    });
+  });
+
+  testOnPhone('every made-up request is filed under an open category of its kind; so is every kind of service', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester, signedIn: true);
+    final ProviderContainer c = containerOf(tester);
+    final List<BountyCategory> open = c.read(bountyCategoriesProvider);
+    for (final Bounty b in c.read(allBountiesProvider).where((Bounty b) => !b.isMealNote)) {
+      expect(bountyCategoryById(open, b.categoryId)?.kind, b.kind, reason: b.title);
+    }
+    for (final Business b in c.read(allBusinessesProvider)) {
+      expect(bountyCategoryById(open, sharedCategoryOf(b))?.board, BountyBoard.service, reason: b.name);
+    }
+    // The list is the server's own, name for name and in its order.
+    final String seed = File('../lcm_server/lib/src/listings/category_seed.dart').readAsStringSync();
+    final List<String> server = <String>[
+      for (final RegExpMatch m in RegExp(r"slug: '([^']+)',\s+name: '([^']+)',\s+sortOrder: (\d+)").allMatches(seed))
+        '${m.group(1)} ${m.group(2)} ${m.group(3)}',
+    ];
+    expect(server, isNotEmpty);
+    expect(
+      <String>{for (final BountyCategory k in c.read(allBountyCategoriesProvider)) '${k.slug} ${k.label} ${k.order}'},
+      server.toSet(),
+    );
+  });
+
+  group('a new service, and an embedder that was away', () {
+    Future<ProviderContainer> open(WidgetTester tester, PracticeEmbedder embedder, {String? as, DateTime Function()? clock}) async {
+      await pumpApp(
+        tester,
+        signedIn: as == null,
+        sessionId: as,
+        clock: clock,
+        overrides: <Override>[practiceEmbedderProvider.overrideWithValue(embedder)],
+      );
+      return containerOf(tester);
+    }
+
+    List<AppNotification> told(ProviderContainer c) => <AppNotification>[
+          for (final AppNotification n in c.read(notificationsStoreProvider))
+            if (n.title.contains('may match your request')) n,
+        ];
+
+    testOnPhone('staff approve a service: the students who asked hear of it once, in the server\'s words', (
+      WidgetTester tester,
+    ) async {
+      final ProviderContainer c =
+          await open(tester, FakeEmbedder(<String, double>{'Orgo Office Hours': 0.9}), as: demoStaffId);
+      expect(told(c), isEmpty);
+      expect(c.read(serviceWritesProvider).approve('b25'), isA<Succeeded>());
+      await tester.pumpAndSettle();
+      final List<AppNotification> notices = told(c);
+      expect(notices, isNotEmpty);
+      expect(notices.every((AppNotification n) => n.title.startsWith('A new service may match your request “')), isTrue);
+      expect(notices.map((AppNotification n) => n.body).toSet(), <String>{'Orgo Office Hours'});
+      expect(notices.first.route, RoutePaths.service('b25'));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testOnPhone('the owner of a service sees who is looking for it, on its page', (WidgetTester tester) async {
+      final ProviderContainer c = await open(
+        tester,
+        FakeEmbedder(<String, double>{'Dorm Room Haircuts': 0.9}),
+        as: demoOwnerId,
+      );
+      final Business mine =
+          c.read(allBusinessesProvider).firstWhere((Business b) => b.name == 'Dorm Room Haircuts');
+      unawaited(c.read(appRouterProvider).push(RoutePaths.service(mine.id)));
+      await tester.pumpAndSettle();
+      expect(find.byKey(ValueKey<String>('requests-for-${mine.id}')), findsOneWidget);
+      expect(find.text(lookingForThisLineWords(maxRequestMatches)), findsOneWidget);
+    });
+
+    const AnswerableThing fridge = (kind: BountyKind.item, id: 'p1', title: 'Mini fridge', details: '');
+    const ({String id, String tenantId}) seller = (id: 'someone', tenantId: 'lander');
+
+    testOnPhone('what was posted while the embedder was silent is told of when it next answers anything, once', (
+      WidgetTester tester,
+    ) async {
+      final FakeEmbedder embedder = FakeEmbedder(<String, double>{'Mini fridge, 3.2': 0.9})..down = true;
+      final ProviderContainer c = await open(tester, embedder);
+      await c.read(practiceMatchAlertsProvider).posted(fridge, owner: seller);
+      expect(told(c), isEmpty);
+      embedder.down = false;
+      await c.read(practiceMeaningProvider).warmUp(const <MatchCandidate>[]);
+      await tester.pumpAndSettle();
+      final int once = told(c).length;
+      expect(once, greaterThan(0));
+      await tester.pump(PracticeMatchAlerts.sweepEvery * 2);
+      expect(told(c), hasLength(once));
+    });
+
+    testOnPhone('and with nobody using it, at the next ten-minute try; never after a day', (WidgetTester tester) async {
+      DateTime now = DateTime(2026, 12, 23, 12);
+      final FakeEmbedder embedder = FakeEmbedder(<String, double>{'Mini fridge, 3.2': 0.9})..down = true;
+      final ProviderContainer c = await open(tester, embedder, clock: () => now);
+      await c.read(practiceMatchAlertsProvider).posted(fridge, owner: seller);
+      await tester.pump(PracticeMatchAlerts.sweepEvery);
+      expect(told(c), isEmpty, reason: 'still silent');
+      embedder.down = false;
+      await tester.pump(PracticeMatchAlerts.sweepEvery);
+      await tester.pumpAndSettle();
+      final int once = told(c).length;
+      expect(once, greaterThan(0));
+
+      embedder.down = true;
+      const AnswerableThing lamp = (kind: BountyKind.item, id: 'p2', title: 'Desk lamp', details: '');
+      await c.read(practiceMatchAlertsProvider).posted(lamp, owner: seller);
+      now = now.add(const Duration(days: 1, minutes: 1));
+      embedder.down = false;
+      await tester.pump(PracticeMatchAlerts.sweepEvery);
+      await tester.pumpAndSettle();
+      expect(told(c), hasLength(once));
+      expect(embedder.asked.where((String t) => t.startsWith('Desk lamp with USB')), hasLength(1), reason: 'not tried again');
     });
   });
 

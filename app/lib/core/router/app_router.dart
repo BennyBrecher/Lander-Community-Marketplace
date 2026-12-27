@@ -65,7 +65,10 @@ import '../../features/auth/presentation/onboarding/server_steps.dart';
 import '../../features/bookmarks/presentation/bookmarks_screen.dart';
 import '../../features/bounties/data/bounties_providers.dart';
 import '../../features/bounties/data/bounty.dart';
+import '../../features/bounties/data/bounty_category.dart';
 import '../../features/bounties/data/match_words.dart';
+import '../../features/bounties/data/practice_match_alerts.dart';
+import '../../features/bounties/data/practice_world.dart';
 import '../../features/bounties/presentation/bounty_board_screen.dart';
 import '../../features/bounties/presentation/bounty_detail.dart';
 import '../../features/bounties/presentation/looking_for_this.dart';
@@ -87,6 +90,7 @@ import '../../features/businesses/presentation/service_review_queue.dart';
 import '../../features/businesses/presentation/service_search_results.dart';
 import '../../features/businesses/presentation/services_screen.dart';
 import '../../features/listings/data/category_catalog.dart';
+import '../../features/listings/data/category_providers.dart';
 import '../../features/listings/data/demo_category_store.dart';
 import '../../features/listings/data/home_feed.dart';
 import '../../features/listings/data/listing.dart';
@@ -498,6 +502,42 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
     if (sales is DemoListingSalesApi) sales.requestRule = wordRuleScore;
   }
 
+  // The demo build's matching: the Bounty Board reads the category list, a listing and a service through this file
+  // (features/bounties/data/practice_world.dart), and hears from it when staff approve a service, which may be what a
+  // student asked for (the server's check runs then too).
+  if (!usesServer) {
+    ref.read(practiceWorldProvider)
+      ..categories = ((Ref board) => <BountyCategory>[
+            for (final CatalogCategory c in board.watch(categoryCatalogProvider).rows)
+              BountyCategory(
+                id: c.slug,
+                slug: c.slug,
+                label: c.name,
+                board: switch (c.board) {
+                  CategoryBoard.item => BountyBoard.item,
+                  CategoryBoard.service => BountyBoard.service,
+                  CategoryBoard.request => BountyBoard.request,
+                },
+                order: c.sortOrder,
+                parentId: c.parentSlug,
+                retired: c.retired,
+              ),
+          ])
+      ..thing = (BountyKind kind, String id) => _practiceThing(ref.read, kind, id);
+    ref.listen<List<Business>>(allBusinessesProvider, (List<Business>? before, List<Business> now) {
+      final Map<String, BusinessStatus> was = <String, BusinessStatus>{for (final Business b in before ?? now) b.id: b.status};
+      for (final Business b in now) {
+        if (!b.isAvailable || was[b.id] != BusinessStatus.waiting) continue;
+        unawaited(
+          ref.read(practiceMatchAlertsProvider).posted(
+            (kind: BountyKind.service, id: b.id, title: b.name, details: b.description),
+            owner: (id: b.ownerId, tenantId: b.tenantId),
+          ),
+        );
+      }
+    });
+  }
+
   // The app's one page stack, given a name so that a conversation's route, listed under the Chats tab below, can
   // say that its page opens on this stack, over the tabs, and not inside the tab.
   final GlobalKey<NavigatorState> pageStack = GlobalKey<NavigatorState>(debugLabel: 'page stack');
@@ -791,6 +831,7 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
               ? null
               : (Widget flyer) => _framed(s, flyer, onBoard: true),
           businessId: s.pathParameters['id']!,
+          requestsLine: serviceRequestsLine,
           // "?rate=1": the ask to rate a service opens its flyer with the rating sheet (and its ratings open).
           openRating: s.uri.queryParameters['rate'] == '1',
           // "?ratings=1": any other notification about its ratings opens its flyer with the ratings open.
@@ -949,6 +990,32 @@ List<Bounty> _mealNotes(WidgetRef ref) => <Bounty>[
     ];
 
 void _openMealNote(BuildContext context, WidgetRef ref, Bounty note) => openMealBoardNote(context, ref, note.id);
+
+/// The listing or service [id] as the practice copy's matching reads it, or null when there is none.
+PracticeThing? _practiceThing(T Function<T>(ProviderListenable<T>) read, BountyKind kind, String id) {
+  if (kind == BountyKind.item) {
+    for (final Listing l in read(allListingsProvider)) {
+      if (l.id != id) continue;
+      return (
+        category: topCategoryOf(l, read(categoryCatalogProvider)),
+        textParts: listingTextParts(l),
+        wordsTitle: l.title,
+        isUp: l.isAvailable,
+      );
+    }
+    return null;
+  }
+  for (final Business b in read(allBusinessesProvider)) {
+    if (b.id != id) continue;
+    return (
+      category: sharedCategoryOf(b),
+      textParts: serviceTextParts(b),
+      wordsTitle: serviceWords(b),
+      isUp: b.isAvailable,
+    );
+  }
+  return null;
+}
 
 /// The practice dashboard's way to the demo build's meal menu (features/admin/data/meal_menu_port.dart): the meals'
 /// own store (practice_menu_store.dart), in the dashboard's plain values. A college's id is its tenant id here.

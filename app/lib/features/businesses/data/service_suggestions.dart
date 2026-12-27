@@ -43,7 +43,7 @@ List<SuggestedService> suggestServices(
   final List<SuggestedService> found = <SuggestedService>[];
   for (final Business b in from) {
     if (b.ownerId == notBy) continue;
-    final int matched = score(_words(b));
+    final int matched = score(serviceWords(b));
     if (matched <= 0) continue;
     found.add(_row(b, matched));
   }
@@ -57,15 +57,19 @@ List<SuggestedService> suggestServices(
 }
 
 /// The services that may answer a Looking For request, by [score]: only ones the student can browse (Available,
-/// their own college), and never one of their own.
-List<SuggestedService> serviceSuggestions(WidgetRef ref, int Function(String title) score) => suggestServices(
-      ref.read(browsableBusinessesProvider),
+/// their own college), and never one of their own; given [among], only those ids.
+List<SuggestedService> serviceSuggestions(WidgetRef ref, int Function(String title) score, {Set<String>? among}) =>
+    suggestServices(
+      <Business>[
+        for (final Business b in ref.read(browsableBusinessesProvider))
+          if (among == null || among.contains(b.id)) b,
+      ],
       score,
       notBy: ref.read(currentAccountProvider)?.id,
     );
 
 /// The words a service is read by: its name and its kind.
-String _words(Business b) => '${b.name} ${b.category.label}';
+String serviceWords(Business b) => '${b.name} ${b.category.label}';
 
 /// [b] as one row of the suggestions.
 SuggestedService _row(Business b, int score) => (
@@ -79,16 +83,33 @@ SuggestedService _row(Business b, int score) => (
     );
 
 /// The PRACTICE copy's same services for the board's meaning engine (features/bounties/data/practice_meaning.dart,
-/// `MatchCandidate`): each one's row, the parts of the text the model reads, and its words. None has a score yet.
-List<({SuggestedService suggestion, List<String> textParts, String wordsTitle})> serviceCandidates(WidgetRef ref) {
+/// `MatchCandidate`): each one's row, its category, the parts of the text the model reads, and its words. None has a score yet.
+List<({SuggestedService suggestion, String? category, List<String> textParts, String wordsTitle})> serviceCandidates(WidgetRef ref) {
   final String? me = ref.read(currentAccountProvider)?.id;
-  return <({SuggestedService suggestion, List<String> textParts, String wordsTitle})>[
+  return <({SuggestedService suggestion, String? category, List<String> textParts, String wordsTitle})>[
     for (final Business b in ref.read(browsableBusinessesProvider))
       if (b.ownerId != me)
         (
           suggestion: _row(b, 0),
-          textParts: <String>[b.name, b.category.label, b.description],
-          wordsTitle: _words(b),
+          category: sharedCategoryOf(b),
+          textParts: serviceTextParts(b),
+          wordsTitle: serviceWords(b),
         ),
   ];
 }
+
+/// The parts of [b]'s text the model reads.
+List<String> serviceTextParts(Business b) => <String>[b.name, b.category.label, b.description];
+
+/// The short name [b]'s category has in the shared category list (the one requests are filed under): each of the practice
+/// copy's seven has its own there.
+String? sharedCategoryOf(Business b) => switch (b.category) {
+      BusinessCategory.barbers => 'barber-grooming',
+      BusinessCategory.tailoring => 'tailoring-alterations',
+      BusinessCategory.food => 'food-catering',
+      BusinessCategory.techRepair => 'tech-repair',
+      BusinessCategory.bookBinding => 'design-printing-book-binding',
+      BusinessCategory.tutoring => 'tutoring-lessons',
+      BusinessCategory.sukkahBuilding => 'sukkah-building-holiday-help',
+      _ => null,
+    };

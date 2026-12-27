@@ -131,7 +131,7 @@ String postClaimedRequest(WidgetTester tester) {
   final Outcome posted = c.read(bountyWritesProvider).post(
         const BountyDraft(
           title: 'Someone to hem a suit',
-          kind: BountyKind.service,
+          kind: BountyKind.service, categoryId: 'other-service',
           details: 'Two inches.',
           budget: '15',
         ),
@@ -230,7 +230,7 @@ void main() {
         final ProviderContainer c = containerOf(tester);
         c.read(simulatedStudentsProvider.notifier).set(on: false);
         final String id = (c.read(bountyWritesProvider).post(
-              const BountyDraft(title: 'A desk lamp', kind: BountyKind.item, details: 'Any lamp.', budget: '10'),
+              const BountyDraft(title: 'A desk lamp', kind: BountyKind.item, categoryId: 'other', details: 'Any lamp.', budget: '10'),
             ) as Succeeded)
             .id!;
         await openAddress(tester, RoutePaths.account);
@@ -305,7 +305,7 @@ void main() {
         final ProviderContainer c = containerOf(tester);
         // Posted as a student does: the simulated claim and its message arrive about eight seconds later.
         final String id = (c.read(bountyWritesProvider).post(
-              const BountyDraft(title: 'A desk lamp', kind: BountyKind.item, details: 'Any lamp.', budget: '10'),
+              const BountyDraft(title: 'A desk lamp', kind: BountyKind.item, categoryId: 'other', details: 'Any lamp.', budget: '10'),
             ) as Succeeded)
             .id!;
         await tester.pump(simulatedClaimDelay + const Duration(seconds: 1));
@@ -351,7 +351,7 @@ void main() {
         final String helper = c.read(bountyByIdProvider(quiet))!.claims.single.claimantId;
         // Before anyone claims a request, the controls are in the same places, Settle Bounty greyed.
         final String fresh = (c.read(bountyWritesProvider).post(
-              const BountyDraft(title: 'A kettle', kind: BountyKind.item, details: 'Any kettle.', budget: '5'),
+              const BountyDraft(title: 'A kettle', kind: BountyKind.item, categoryId: 'other', details: 'Any kettle.', budget: '5'),
             ) as Succeeded)
             .id!;
         await landOn(tester, RoutePaths.bounty(fresh));

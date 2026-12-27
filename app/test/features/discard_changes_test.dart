@@ -155,7 +155,7 @@ class _Form {
 /// A request of the demo student's own, for the edit form to open.
 Future<String> _myRequest(WidgetTester tester) async {
   containerOf(tester).read(bountyWritesProvider).post(
-        const BountyDraft(title: 'Shofar for Elul', kind: BountyKind.item, details: "A ram's horn.", budget: '40'),
+        const BountyDraft(title: 'Shofar for Elul', kind: BountyKind.item, categoryId: 'other', details: "A ram's horn.", budget: '40'),
       );
   final Bounty mine = containerOf(tester)
       .read(openBountiesProvider)
@@ -224,6 +224,7 @@ final List<_Form> _forms = <_Form>[
     fill: (WidgetTester tester) async {
       await _type(tester, 'bounty-title', 'Shofar for Elul');
       await _tap(tester, 'bounty-kind-item');
+      await pickBountyCategory(tester, 'judaica');
       await _type(tester, 'bounty-details', "A ram's horn that is kosher.");
       await _type(tester, 'bounty-budget', '40');
     },
@@ -357,6 +358,8 @@ void _waysOut(String size, bool laptop, List<_Way> ways) {
       if (chosen != null) {
         await _chooseOtherChip(tester, form.chips);
         await _tap(tester, chosen);
+        // A request's category goes with its kind, so it is picked again.
+        if (form.chips == 'bounty-kind-') await pickBountyCategory(tester, 'other');
       }
       await _type(tester, form.box, before);
       await _tap(tester, form.cancel);

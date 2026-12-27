@@ -1,13 +1,25 @@
-// The categories a Looking For post may be filed under in the SERVER build: every open category of every board (item,
-// service and request-only), from the server's one category list (listings.listCategories, the same call the service
-// form uses). Plain values, so the Bounty Board never imports the listings world's category catalogue (AGENTS.md
-// rule 7). The practice copy has no categories: its form asks "an item or a service?" instead.
+// The categories a Looking For post may be filed under: every open category of every board (item, service and
+// request-only), from the server's one category list (listings.listCategories, the same call the service form uses). The
+// practice copy's are its own copy of that list, which the router hands over (practice_world.dart). Plain values, so the
+// Bounty Board never imports the listings world's category catalogue (AGENTS.md rule 7).
 import 'package:flutter/foundation.dart';
 
 import 'bounty.dart';
 
 /// The server's short name for Meals, under Food (its category list): a request filed there hears of a meal given.
 const String mealsBountyCategorySlug = 'meals';
+
+/// More of the server's short names: the categories the practice copy's made-up requests are filed under. (Here, and not
+/// with those requests, because they are the live list's own words.)
+abstract final class BountySlug {
+  static const String techRepair = 'tech-repair';
+  static const String hats = 'hats-bags-watches-accessories';
+  static const String tailoring = 'tailoring-alterations';
+  static const String calculators = 'calculators-study-supplies';
+  static const String moving = 'moving-hauling';
+  static const String furniture = 'furniture';
+  static const String tutoring = 'tutoring-lessons';
+}
 
 /// Which board a category belongs to on the server.
 enum BountyBoard {
@@ -33,7 +45,7 @@ class BountyCategory {
     this.retired = false,
   });
 
-  /// The server's id, as text ("14").
+  /// The server's id, as text ("14"); in the practice copy its short name.
   final String id;
 
   /// The server's short name ("electronics"), which a listing card names its category by.
@@ -110,4 +122,10 @@ BountyCategory? bountyCategoryById(List<BountyCategory> all, String? id) {
     if (c.id == id) return c;
   }
   return null;
+}
+
+/// The top-level category of the category [id] among [all] (itself when it is one), or null when there is none.
+String? topBountyCategoryId(List<BountyCategory> all, String? id) {
+  final BountyCategory? c = bountyCategoryById(all, id);
+  return c == null ? null : c.parentId ?? c.id;
 }

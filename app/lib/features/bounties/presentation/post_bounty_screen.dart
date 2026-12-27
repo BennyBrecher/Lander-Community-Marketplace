@@ -27,9 +27,10 @@
 // the one the page was last drawn with: two changes before the next redraw (type in one box, Tab, type in the next)
 // used to lose the first, and the box then showed words the form did not have.
 //
-// THE SERVER BUILD (features/bounties/data/server_bounties.dart) differs in four places, on a phone and a laptop alike:
-//   - "What kind of thing?" takes the place of "An item or a service?": the server files every request under one of
-//     its open categories, of any board, picked from a list (bounty_category_picker.dart);
+// "WHAT KIND OF THING?" asks for a category of the kind chosen, picked from a list (bounty_category_picker.dart): the
+// server files every request under one, and so does the practice copy.
+//
+// THE SERVER BUILD (features/bounties/data/server_bounties.dart) differs in three places, on a phone and a laptop alike:
 //   - "Is it already on LCM?" asks the SERVER (findAnswers) when Confirm is pressed, once, with the category picked
 //     (the server compares what the request means, and is sharper when told its category); the rows are shown in
 //     the server's order, best first; and what the student then does (post anyway, keep editing, open one, message
@@ -374,7 +375,7 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
     }
   }
 
-  /// The server build's category picker: opens the list, and files the request under the one picked (its kind
+  /// The category picker: opens the list, and files the request under the one picked (its kind
   /// follows it, so the preview and the "Already on LCM?" check know it).
   Future<void> _pickCategory() async {
     playHaptic(ref, Haptic.selection);
@@ -387,17 +388,32 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
 
   /// The practice copy's things already on LCM that may answer this request: each finder is handed how well a title
   /// answers what the student wrote under "What are you looking for?" (bounty_suggestions.dart). The details never
-  /// make a match by themselves.
+  /// make a match by themselves. As on the server, only things in the request's top-level category are read (any service,
+  /// for a request-only category).
   List<KindedSuggestion> _suggestions() {
     final TitleScore score = titleScoreFor(_draft.title);
-    final SuggestionFinder? items = widget.findItems;
-    final SuggestionFinder? services = widget.findServices;
+    final BountyCategory? picked = bountyCategoryById(ref.read(allBountyCategoriesProvider), _draft.categoryId);
+    final String? top = _topCategory;
+    final Set<String> services = <String>{};
+    final Set<String> items = <String>{};
+    final [List<MatchCandidate> allItems, List<MatchCandidate> allServices] = _everything();
+    for (final (Set<String> ids, List<MatchCandidate> things) in <(Set<String>, List<MatchCandidate>)>[
+      if (picked?.board != BountyBoard.request) (items, allItems),
+      (services, allServices),
+    ]) {
+      for (final MatchCandidate c in things) {
+        if (top == null || picked?.board == BountyBoard.request || c.category == top) ids.add(c.suggestion.id);
+      }
+    }
     return topSuggestions(
-      items: items == null ? const <MatchSuggestion>[] : items(ref, score),
-      services: services == null ? const <MatchSuggestion>[] : services(ref, score),
+      items: widget.findItems?.call(ref, score, among: items) ?? const <MatchSuggestion>[],
+      services: widget.findServices?.call(ref, score, among: services) ?? const <MatchSuggestion>[],
       kind: _draft.kind,
     );
   }
+
+  /// The top-level category the request is filed under, or null while none is picked.
+  String? get _topCategory => topBountyCategoryId(ref.read(allBountyCategoriesProvider), _draft.categoryId);
 
   /// The practice copy's things already on LCM that may answer this request by what the words MEAN, as the server finds
   /// them (practice_meaning.dart); by the word rule when the embedder gives no answer, or not in time.
@@ -409,6 +425,7 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
               title: _draft.title,
               details: _draft.details,
               kind: _draft.kind,
+              category: _topCategory,
               items: items,
               services: services,
             ) ??
@@ -511,10 +528,9 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
                 onTap: () {
                   playHaptic(ref, Haptic.selection);
                   setState(() => _meal = false);
-                  // The server build files a request under a category of that kind: one of the other kind goes.
-                  final BountyCategory? category = usesServer
-                      ? bountyCategoryById(ref.read(serverBountyCategoriesProvider), _draft.categoryId)
-                      : null;
+                  // A request is filed under a category of that kind: one of the other kind goes.
+                  final BountyCategory? category =
+                      bountyCategoryById(ref.read(allBountyCategoriesProvider), _draft.categoryId);
                   _change(
                     category != null && category.kind != k
                         ? BountyDraft(title: _draft.title, details: _draft.details, budget: _draft.budget, kind: k)
@@ -643,17 +659,15 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
             ),
             BountyField.title,
           ),
-          if (usesServer) ...<Widget>[
-            // The server build: a category of that kind as well (see the top of this file).
-            const SizedBox(height: AppSpace.s16),
-            const FormFieldLabel('What kind of thing?', required: true),
-            BountyCategoryField(
-              key: const Key('bounty-category'),
-              chosen: bountyCategoryById(ref.watch(serverBountyCategoriesProvider), d.categoryId),
-              error: problems.containsKey(BountyField.kind),
-              onTap: () => unawaited(_pickCategory()),
-            ),
-          ],
+          // A category of that kind as well (see the top of this file).
+          const SizedBox(height: AppSpace.s16),
+          const FormFieldLabel('What kind of thing?', required: true),
+          BountyCategoryField(
+            key: const Key('bounty-category'),
+            chosen: bountyCategoryById(ref.watch(allBountyCategoriesProvider), d.categoryId),
+            error: problems.containsKey(BountyField.kind),
+            onTap: () => unawaited(_pickCategory()),
+          ),
           ...errorFor(BountyField.kind),
           const SizedBox(height: AppSpace.s16),
           FormFieldLabel('Details', required: true, key: _fieldKeys[BountyField.details]),

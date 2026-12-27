@@ -101,6 +101,21 @@ Widget listingRequestsLine({
       padding: padding,
     );
 
+/// The line for a SERVICE, on its owner's own look at its page (businesses/presentation/business_flyer.dart), handed over
+/// the same way. It never opens by itself: a service comes onto the board when staff approve it, not when its owner is
+/// looking.
+Widget serviceRequestsLine({
+  required String id,
+  required String name,
+  required String details,
+  required EdgeInsets padding,
+}) =>
+    LookingForThisLine(
+      key: ValueKey<String>('requests-for-$id'),
+      thing: (kind: BountyKind.service, id: id, title: name, details: details),
+      padding: padding,
+    );
+
 /// The quiet line on the seller's own page, and the list it opens. See the top of this file.
 class LookingForThisLine extends ConsumerStatefulWidget {
   const LookingForThisLine({

@@ -32,7 +32,7 @@ final StoredAccount sara = testAccount();
 
 const BountyDraft fridge = BountyDraft(
   title: 'Mini fridge for my dorm room',
-  kind: BountyKind.item,
+  kind: BountyKind.item, categoryId: 'other',
   details: 'Anything that fits under a desk, working and clean.',
   budget: '50',
 );
@@ -152,12 +152,13 @@ void main() {
     test('the draft asks "an item or a service?" here; the server build\'s rule asks for a category instead', () {
       expect(const BountyDraft().problems().keys, BountyField.values);
       expect(fridge.problems(), isEmpty);
-      final Map<BountyField, String> server = fridge.problems(needsCategory: true);
+      final Map<BountyField, String> server =
+          BountyDraft(title: fridge.title, kind: fridge.kind, details: fridge.details, budget: '40').problems();
       expect(server, <BountyField, String>{BountyField.kind: 'Choose what kind of thing you are looking for.'});
-      expect(fridge.copyWith(categoryId: '14').problems(needsCategory: true), isEmpty);
-      expect(const BountyDraft(title: 'x', details: 'y', budget: '0', categoryId: '3').problems(needsCategory: true),
+      expect(fridge.copyWith(categoryId: '14').problems(), isEmpty);
+      expect(const BountyDraft(title: 'x', details: 'y', budget: '0', categoryId: '3').problems(),
           isEmpty, reason: 'no item-or-service answer is needed beside a category');
-      expect(const BountyDraft().missingSentence(needsCategory: true),
+      expect(const BountyDraft().missingSentence(),
           "Still needed: what you need, a category, details and the most you'd pay.");
       expect(fridge.copyWith(categoryId: '14'), isNot(fridge));
     });

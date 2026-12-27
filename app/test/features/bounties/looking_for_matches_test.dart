@@ -561,10 +561,15 @@ void main() {
   });
 
   group('B. is it already on LCM?', () {
-    Future<void> fillRequest(WidgetTester tester, {required String title, required String details}) async {
+    Future<void> fillRequest(WidgetTester tester, {
+      required String title,
+      required String details,
+      String category = 'electronics',
+    }) async {
       await _open(tester, RoutePaths.newBounty);
       await _type(tester, 'bounty-title', title);
       await _tap(tester, 'bounty-kind-item');
+      await pickBountyCategory(tester, category);
       await _type(tester, 'bounty-details', details);
       await _type(tester, 'bounty-budget', '40');
       await _tap(tester, 'bounty-submit');

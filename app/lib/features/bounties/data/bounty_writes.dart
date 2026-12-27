@@ -115,6 +115,7 @@ class BountyWrites {
       details: draft.details.trim(),
       budget: draft.budgetDollars!,
       postedAt: _now,
+      categoryId: draft.categoryId,
     );
     _store.put(posted);
     // Demo only: a simulated student claims it a few seconds later, so settling and rating can be shown on one phone.
@@ -138,6 +139,7 @@ class BountyWrites {
         title: draft.title.trim(),
         details: draft.details.trim(),
         budget: draft.budgetDollars,
+        categoryId: draft.categoryId,
       ),
     );
     return Succeeded(id: id);

@@ -90,6 +90,7 @@ void main() {
       await tap(tester, laptop ? find.byKey(StudentRail.keyOf(RailSpot.bounties)) : tab('Looking For'));
       await tap(tester, keyed('bounty-post'));
       await tap(tester, keyed('bounty-kind-item'));
+      await pickBountyCategory(tester, 'appliances');
       await type(tester, 'bounty-title', 'Compact refrigerator');
       await type(tester, 'bounty-details', 'Something small for my dorm room.');
       await type(tester, 'bounty-budget', '40');

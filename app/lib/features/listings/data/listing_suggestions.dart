@@ -64,9 +64,13 @@ List<SuggestedListing> suggestListings(
 }
 
 /// The listings that may answer a Looking For request, by [score]: only ones the student can browse (available, their
-/// own college), and never one of their own.
-List<SuggestedListing> listingSuggestions(WidgetRef ref, int Function(String title) score) => suggestListings(
-      ref.read(browsableListingsProvider),
+/// own college), and never one of their own; given [among], only those ids.
+List<SuggestedListing> listingSuggestions(WidgetRef ref, int Function(String title) score, {Set<String>? among}) =>
+    suggestListings(
+      <Listing>[
+        for (final Listing l in ref.read(browsableListingsProvider))
+          if (among == null || among.contains(l.id)) l,
+      ],
       score,
       catalog: ref.read(categoryCatalogProvider),
       notBy: ref.read(currentStudentProvider).id,
@@ -92,14 +96,28 @@ SuggestedListing _row(Listing l, int score, CategoryCatalog catalog) {
 }
 
 /// The PRACTICE copy's same listings for the board's meaning engine (features/bounties/data/practice_meaning.dart,
-/// `MatchCandidate`): each one's row, the parts of the text the model reads, and its title. Which of them answer is the
+/// `MatchCandidate`): each one's row, its top-level category, the parts of the text the model reads, and its title. Which of them answer is the
 /// board's to say, so none is left out here and none has a score yet.
-List<({SuggestedListing suggestion, List<String> textParts, String wordsTitle})> listingCandidates(WidgetRef ref) {
+List<({SuggestedListing suggestion, String? category, List<String> textParts, String wordsTitle})> listingCandidates(WidgetRef ref) {
   final CategoryCatalog catalog = ref.read(categoryCatalogProvider);
   final String me = ref.read(currentStudentProvider).id;
-  return <({SuggestedListing suggestion, List<String> textParts, String wordsTitle})>[
+  return <({SuggestedListing suggestion, String? category, List<String> textParts, String wordsTitle})>[
     for (final Listing l in ref.read(browsableListingsProvider))
       if (l.seller.id != me)
-        (suggestion: _row(l, 0, catalog), textParts: <String>[l.title, l.description], wordsTitle: l.title),
+        (
+          suggestion: _row(l, 0, catalog),
+          category: topCategoryOf(l, catalog),
+          textParts: listingTextParts(l),
+          wordsTitle: l.title,
+        ),
   ];
+}
+
+/// The parts of [l]'s text the model reads.
+List<String> listingTextParts(Listing l) => <String>[l.title, l.description];
+
+/// The short name of the top-level category [l] is filed under, or null when [catalog] does not know it.
+String? topCategoryOf(Listing l, CategoryCatalog catalog) {
+  final CatalogCategory? c = catalog.bySlug(l.categorySlug);
+  return c == null ? null : c.parentSlug ?? c.slug;
 }
