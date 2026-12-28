@@ -7,6 +7,7 @@ import '../generated/protocol.dart';
 import '../shared/cursor.dart';
 import '../shared/rule_failure.dart';
 import '../shared/schema_extras.dart';
+import 'auction_rules.dart';
 import 'listing_rows.dart';
 
 /// When fewer than this many listings match the words, near-misses on the title are added (SDD 4.4, TB2).
@@ -66,14 +67,18 @@ class ListingSearch {
     await SchemaExtras.ensure(session);
 
     // Every value a student typed travels as a named parameter (@name), never pasted into the SQL text.
+    final now = AuctionClock.now();
     final parameters = <String, Object?>{
       'college': caller.marketCollegeId,
+      'now': auctionSqlTime(now),
     };
     final filters = <String>[
       // Tenant scoping: the college comes from the caller's own profile, never from the request (SDD 5.4).
       // (A developer browsing another college from the dashboard is the one exception; see StudentMarket.)
       'l.college_id = @college',
       "l.status = 'available'",
+      // An auction that no longer takes bids is not for sale, whether or not anything has closed it yet.
+      listingAuctionLiveSql,
     ];
     if (categorySlugs != null && categorySlugs.isNotEmpty) {
       final ids = await _categoryIds(session, categorySlugs);
@@ -142,8 +147,9 @@ class ListingSearch {
     final shown = hasMore ? rows.sublist(0, size) : rows.toList();
     return ListingSearchResult(
       outcome: successOutcome(),
-      items: shown.map(listingCardFromRow).toList(),
+      items: shown.map((row) => listingCardFromRow(row, now)).toList(),
       nextCursor: hasMore ? encodeCursor([offset + size]) : null,
+      now: now,
     );
   }
 

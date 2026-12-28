@@ -1,0 +1,15 @@
+# What watchAuction sends: one auction's public numbers after a saved change. Nothing in it names
+# a student, and nothing in it is about the watcher.
+class: AuctionEvent
+fields:
+  auctionId: int
+  listingId: int
+  status: AuctionStatus
+  startingPriceCents: int
+  minIncrementCents: int
+  currentBidCents: int?
+  minimumNextBidCents: int
+  bidCount: int
+  endsAt: DateTime
+  closedAt: DateTime?
+  now: DateTime

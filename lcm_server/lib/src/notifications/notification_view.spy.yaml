@@ -20,6 +20,9 @@ fields:
   # For meal_claimed, meal_released and meal_offered: the meal, as the recipient may see it now (null once it is
   # gone). Null for every other kind.
   meal: MealOfferView?
+  # For every row whose subject is an auction: that auction as the reader may see it now.
+  # Null once the auction is gone. Null for every other subject.
+  auction: AuctionView?
   # For rating_ask about a listing (a sale or an auction won): the chat about it where the recipient and the
   # seller both wrote, which the app opens with the rating sheet up; null when there is none. Null for every other
   # kind.

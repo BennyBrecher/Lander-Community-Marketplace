@@ -1,11 +1,11 @@
 // The bid sheet and the offer sheet: one panel with an amount between a minus and a plus button. "Place bid"
 // opens it on an auction; "Make offer" opens it on a fixed-price listing. Spec 4.6.
 //
-// A BID IS REAL (in the phone's memory; there is no backend yet). It goes through ListingWrites.bid, which answers
-// with an Outcome: the bid is placed and the listing's price goes up; or it is refused because someone else bid
-// first and the amount no longer clears the new lowest bid (SRS 6.2; the sheet then moves the amount up to that
-// lowest bid); or the request failed (the demo connection), and the button becomes "Try again". The amount steps
-// by the auction's own minimum increase (SRS 3.2).
+// A BID IS REAL (the server build sends it to LCM's server; the practice copy keeps it in the phone's memory). It
+// goes through ListingWrites.bid, which answers with an Outcome: the bid is placed and the listing's price goes up;
+// or it is refused because someone else bid first and the amount no longer clears the new lowest bid (SRS 6.2; the
+// sheet then moves the amount up to that lowest bid); or the request failed (the connection), and the button becomes
+// "Try again". The amount steps by the auction's own minimum increase (SRS 3.2).
 //
 // AN OFFER IS A CHAT MESSAGE (slice 4; plan 2.7 and open question 7: "Make offer" is not in the SRS, so it is kept
 // as a message). Pressing "Offer $40" sends "Offer: $40" to the seller in the conversation about this item, with the
@@ -19,7 +19,24 @@
 // greys the button out and says the least in red, in the pretend server's own words ("Your bid must be at least
 // $105."). And the line about the demo says "this computer", and that a reload forgets the bid, because both are
 // true there.
+//
+// BIDDING ON THE SERVER (2026-12-27). The same sheet in both builds; the words are in data/auction_words.dart.
+// - The line under the amount: in the server build the two rules of a bid ("A bid cannot be taken back. …"), on both
+//   layouts; the practice copy keeps its two "Demo:" lines.
+// - A bid above twice the lowest bid is asked about once more: the first press sends nothing and says so in red, the
+//   button reads "Yes, bid $500", and a second press sends it. Changing the amount puts both back.
+// - "Bid placed" says where the student stands by the auction as LCM answered it: the top bidder; outbid already (a
+//   repeated request after a lost answer can say so); or, for a bid in the auction's last moment, that LCM is
+//   recording the result. While it shows it FOLLOWS the auction in the store: a rival's bid turns "You are the top
+//   bidder" into "Another student has bid more since", and the end into the result, with no press.
+// - Someone bid first: the amount moves up to the new lowest bid and the button reads "Bid again $55".
+// - A refusal that pressing again cannot change (the auction has ended, it is the student's own listing, they already
+//   lead) is said in red and the button reads "Close". After "the auction has ended" the line under the amount says
+//   how it ended.
+// - A dot typed in the laptop's box is shown, not dropped: the box turns red, the line reads "Whole dollars only,
+//   no cents." and the button sends nothing until the box holds digits alone. (An offer's box too.)
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoTextField;
 import 'package:flutter/services.dart';
@@ -27,6 +44,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/backend/backend.dart';
 import '../../../core/demo/demo_simulation.dart';
 import '../../../core/demo/outcome.dart';
 import '../../../core/glass/lcm_glass.dart';
@@ -40,6 +58,7 @@ import '../../../core/widgets/main_button.dart';
 import '../../../core/widgets/message_sheet.dart';
 import '../../../core/widgets/price_tag.dart';
 import '../../messages/data/messages_repository.dart';
+import '../data/auction_words.dart';
 import '../data/listing.dart';
 import '../data/listing_chat.dart';
 import '../data/listing_words.dart';
@@ -69,14 +88,51 @@ const String bidNoticeOnLaptop =
 String amountTooLowWords(AmountKind kind, int least) =>
     'Your ${kind == AmountKind.bid ? 'bid' : 'offer'} must be at least ${PriceTag.format(least.toDouble())}.';
 
+/// What "Bid placed" says to the student who leads, and what "Offer sent" says: the longest sentences the sheet
+/// holds, written here once so that [showAmountSheet] can measure them before the sheet opens.
+String _topBidderWords(String amount, Listing listing) =>
+    'You are the top bidder at $amount on "${displayTitle(listing)}". The listing shows your bid now.';
+String _offerSentWords(String amount, Listing listing) =>
+    'Your $amount offer on "${displayTitle(listing)}" is in your chat with ${listing.seller.name}, and they have '
+    'been told.';
+
+/// How tall the phone's sheet must be for its last page: "Bid placed" with "Done", or "Offer sent" with "Open chat"
+/// and "Done". Measured with an amount one digit longer than the one the sheet opens at, so the sentence of a raised
+/// bid fits too. "Bid placed" changes its sentence while it shows (a rival's bid, the end), and the sheet's height is
+/// fixed as it opens, so every sentence it can come to hold is measured and the tallest counts.
+double _confirmationHeight(BuildContext context, Listing listing) {
+  final bool bid = listing.auction != null;
+  final int dollars = 10 * (bid ? nextBidFloor(listing) : listing.price);
+  final String amount = PriceTag.format(dollars.toDouble());
+  double fitted(String message) => SheetConfirmation.fittedHeight(
+        context,
+        title: bid ? 'Bid placed' : 'Offer sent',
+        message: message,
+        withAction: !bid,
+      );
+  if (!bid) return fitted(_offerSentWords(amount, listing));
+  return <String>[
+    _topBidderWords(amount, listing),
+    bidPlacedOutbidWords(dollars),
+    bidPlacedRecordingWords(dollars),
+    wonWords(dollars),
+  ].map(fitted).reduce(math.max);
+}
+
 /// Opens the bid sheet for an auction, or the offer sheet for anything else.
 Future<void> showAmountSheet(BuildContext context, {required Listing listing}) {
   if (isDesktopWidth(context)) {
     return showDeskDialog<void>(context, builder: (BuildContext context) => AmountSheet(listing: listing));
   }
+  // Half the screen, as it always was, unless the sheet's last page needs more. In Safari on a small iPhone the
+  // browser's own bars leave half the window too short for "Bid placed", and its "Done" button was cut off at the
+  // sheet's lower edge (seen on an iPhone SE, 2026-12-27).
+  final double needed = _confirmationHeight(context, listing);
+  final bool halfHolds = needed <= 0.5 * MediaQuery.sizeOf(context).height - lcmSheetFloat;
   return showLcmGlassSheet<void>(
     context: context,
     halfHeight: 0.5,
+    panelHeight: halfHolds ? null : needed,
     builder: (BuildContext context) => AmountSheet(listing: listing),
   );
 }
@@ -105,8 +161,12 @@ class _AmountSheetState extends ConsumerState<AmountSheet> {
   );
   final FocusNode _boxFocus = FocusNode();
 
-  /// True while the laptop's box has nothing in it: there is no amount to send.
+  /// True while the laptop's box holds no amount to send: nothing at all, or something that is not whole dollars.
   bool _blank = false;
+
+  /// True while the laptop's box holds a dot. LCM takes whole dollars, so nothing is sent and the red line says so
+  /// ([wholeDollarsWords]).
+  bool _cents = false;
 
   /// The answer to the last press, once there is one.
   Outcome? _outcome;
@@ -119,6 +179,17 @@ class _AmountSheetState extends ConsumerState<AmountSheet> {
 
   /// The last offer sent, so "Try again" sends the same message again instead of a second one.
   SendAttempt? _offer;
+
+  /// True from the press that was not sent, because the bid is above twice the lowest bid, until the student presses
+  /// again or changes the amount.
+  bool _asking = false;
+
+  /// The amount the student has said yes to at that second ask: a "Try again" of the same bid does not ask a third
+  /// time.
+  int? _saidYesTo;
+
+  /// The bid LCM accepted, in dollars: what "Bid placed" names, whatever the auction's top bid has become since.
+  int? _placed;
 
   AmountKind get _kind => widget.listing.auction == null ? AmountKind.offer : AmountKind.bid;
 
@@ -158,8 +229,16 @@ class _AmountSheetState extends ConsumerState<AmountSheet> {
     setState(() {
       _amount = next;
       _blank = false;
+      _cents = false;
+      _forgetAsk();
     });
     _showInBox();
+  }
+
+  /// The amount changed: what was asked about the amount before no longer counts.
+  void _forgetAsk() {
+    _asking = false;
+    _saidYesTo = null;
   }
 
   /// Writes [_amount] into the laptop's box, with the cursor after it.
@@ -169,14 +248,18 @@ class _AmountSheetState extends ConsumerState<AmountSheet> {
     _box.value = TextEditingValue(text: digits, selection: TextSelection.collapsed(offset: digits.length));
   }
 
-  /// The laptop's box was typed in: whole dollars only (the box takes digits alone).
+  /// The laptop's box was typed in: whole dollars only. The box takes digits, and a dot so that it is not dropped
+  /// unseen ("7.5" used to become $75): with one in it there is no amount, and the sheet says why.
   void _typed(String text) {
-    final int? dollars = int.tryParse(text);
+    final bool cents = hasCents(text);
+    final int? dollars = cents ? null : int.tryParse(text);
     setState(() {
+      _cents = cents;
       _blank = dollars == null;
       if (dollars != null) _amount = dollars;
       // A new amount answers the last refusal: its sentence goes.
       if (_outcome is Invalid) _outcome = null;
+      _forgetAsk();
     });
   }
 
@@ -216,23 +299,67 @@ class _AmountSheetState extends ConsumerState<AmountSheet> {
       unawaited(_sendOffer());
       return;
     }
-    setState(() => _sending = true);
-    final Outcome outcome =
-        await ref.read(listingWritesProvider).bid(_seen.id, _amount, seenTopBid: _seen.currentPrice);
+    // LCM refused this bid for good, and the button reads "Close": Enter in the laptop's box closes too.
+    if (_outcome is NotAllowed) {
+      unawaited(Navigator.of(context).maybePop());
+      return;
+    }
+    // A bid above twice the lowest bid is asked about once more before it is sent (a slip of the finger: $500 for
+    // $50). The first press sends nothing.
+    if (bidNeedsSecondAsk(floor: _floor, amount: _amount) && _saidYesTo != _amount) {
+      if (!_asking) {
+        playHaptic(ref, Haptic.selection);
+        setState(() {
+          _asking = true;
+          _outcome = null;
+        });
+        return;
+      }
+      _saidYesTo = _amount;
+    }
+    setState(() {
+      _asking = false;
+      _sending = true;
+    });
+    final int sent = _amount;
+    final Outcome outcome = await ref.read(listingWritesProvider).bid(_seen.id, sent, seenTopBid: _seen.currentPrice);
     if (!mounted) return;
     _sending = false;
-    if (outcome is Invalid) {
-      // Someone bid first. Show the listing as it is now, and move the amount up to the new lowest bid.
-      final Listing? now = ref.read(listingByIdProvider(_seen.id));
-      if (now != null) {
-        _seen = now;
+    // Any answer of LCM's came with the auction as it is now (the store has it already): the sheet shows that, and
+    // the next try is made against it. A request that did not get through changed nothing.
+    final Listing? now = outcome is Failed ? null : ref.read(listingByIdProvider(_seen.id));
+    if (now != null) {
+      _seen = now;
+      // Someone bid first: the amount moves up to the new lowest bid.
+      if (outcome is Invalid) {
         if (_blank || _amount < _floor) _amount = _floor;
         _blank = false;
+        _cents = false;
         _showInBox();
       }
     }
+    if (outcome is Succeeded) _placed = sent;
     playHaptic(ref, outcome.succeeded ? Haptic.success : Haptic.error);
     setState(() => _outcome = outcome);
+  }
+
+  /// What "Bid placed" says after a bid of [sent] dollars, by the auction as [listing] has it: the store's copy,
+  /// which LCM's answer was written into and which a rival's bid and the end change afterwards.
+  /// It is not always "you are the top bidder": a repeated request after a lost answer is answered with the auction
+  /// as it is NOW, a bid accepted in the last instant is read after the end, and another student can bid more while
+  /// this page is still open.
+  String _wordsAfterBid(int sent, Listing listing) {
+    final String amount = PriceTag.format(sent.toDouble());
+    final String leading = _topBidderWords(amount, listing);
+    final Auction? auction = listing.auction;
+    if (auction == null) return leading;
+    final bool live = auction.isLiveAt(ref.read(listingsClockProvider)());
+    if (live && auction.leading) return leading;
+    if (auction.recorded && auction.wonByMe) return wonWords(auction.currentBid);
+    // Between the deadline and the stored close LCM says neither "leading" nor "won": the student who is about to
+    // win must not read that another student bid more.
+    if (!live && !auction.recorded) return bidPlacedRecordingWords(sent);
+    return bidPlacedOutbidWords(sent);
   }
 
   /// Closes the sheet and opens the conversation the offer went into.
@@ -257,19 +384,26 @@ class _AmountSheetState extends ConsumerState<AmountSheet> {
     final Widget spring = dialog ? const SizedBox(height: AppSpace.s24) : const Spacer();
 
     if (outcome is Succeeded) {
+      // "Bid placed" is chosen again each time the store's copy of the auction changes, and at each tick of the
+      // listings' clock (the end is a moment, not a change): it went on saying "You are the top bidder" after a
+      // rival had bid more (seen in the practice copy with Rival bidder on, 2026-12-27). A listing that has left
+      // the store keeps the sentence of the copy last seen.
+      String placed = '';
+      if (kind == AmountKind.bid) {
+        ref.watch(listingsNowProvider);
+        placed = _wordsAfterBid(_placed ?? _amount, ref.watch(listingByIdProvider(listing.id)) ?? listing);
+      }
       return Padding(
         padding: margin,
         child: kind == AmountKind.bid
             ? SheetConfirmation(
                 title: 'Bid placed',
-                message: 'You are the top bidder at $amount on "${displayTitle(listing)}". The listing shows your bid '
-                    'now.',
+                message: placed,
                 onDone: () => Navigator.of(context).maybePop(),
               )
             : SheetConfirmation(
                 title: 'Offer sent',
-                message: 'Your $amount offer on "${displayTitle(listing)}" is in your chat with '
-                    '${listing.seller.name}, and they have been told.',
+                message: _offerSentWords(amount, listing),
                 onDone: () => Navigator.of(context).maybePop(),
                 actionLabel: outcome.id == null ? null : 'Open chat',
                 onAction: outcome.id == null ? null : () => _openChat(outcome.id!),
@@ -278,12 +412,20 @@ class _AmountSheetState extends ConsumerState<AmountSheet> {
     }
 
     final Auction? auction = listing.auction;
+    // LCM refused the bid for good (the auction has ended, it is the student's own listing, they already lead):
+    // pressing again would be refused again, so the button closes the sheet. An offer's sheet is as it was.
+    final bool closes = kind == AmountKind.bid && outcome is NotAllowed;
+    // After such a refusal the auction as LCM answered it may be over: the line under the amount then says how it
+    // ended, in place of a next bid nobody can make.
+    final bool over = closes && auction != null && !auction.isLiveAt(ref.read(listingsClockProvider)());
     final String helper = auction != null
-        ? auction.bidCount == 0
-            ? 'Starting bid ${PriceTag.format(listing.currentPrice.toDouble())} · no bids yet · steps of '
-                '${PriceTag.format(auction.minIncrease.toDouble())}'
-            : 'Top bid ${PriceTag.format(listing.currentPrice.toDouble())} · next bid at least '
-                '${PriceTag.format(nextBidFloor(listing).toDouble())}'
+        ? over
+            ? (auction.bidCount == 0 ? nobodyBidWords : endedTopBidWords(auction.currentBid))
+            : auction.bidCount == 0
+                ? 'Starting bid ${PriceTag.format(listing.currentPrice.toDouble())} · no bids yet · steps of '
+                    '${PriceTag.format(auction.minIncrease.toDouble())}'
+                : 'Top bid ${PriceTag.format(listing.currentPrice.toDouble())} · next bid at least '
+                    '${PriceTag.format(nextBidFloor(listing).toDouble())}'
         : 'Asking price ${PriceTag.format(listing.price.toDouble())} · ${listing.seller.name} can say yes or no';
 
     // What went wrong last time, in words, and whether pressing again makes sense.
@@ -296,18 +438,48 @@ class _AmountSheetState extends ConsumerState<AmountSheet> {
     // The laptop's box can hold an amount under the least LCM takes (the phone's buttons never get there): it says
     // so at once, where a refusal would.
     final bool tooLow = dialog && !_blank && _amount < _floor;
-    final String? problem = tooLow ? amountTooLowWords(kind, _floor) : refused;
+    // It can also hold a dot: that is said the same way, before anything else.
+    final bool cents = dialog && _cents;
+    // The second ask of a bid above twice the lowest bid: in red, where a refusal would be.
+    final bool asking = _asking && !_blank && !tooLow;
+    final String? problem = cents
+        ? wholeDollarsWords
+        : tooLow
+            ? amountTooLowWords(kind, _floor)
+            : asking
+                ? askAgainWords(_floor, _amount)
+                : refused;
     final bool failed = outcome is Failed;
+    // Someone bid first (the one refusal filed under "amount"): its sentence shows, and the button says to bid again.
+    final bool bidAgain =
+        kind == AmountKind.bid && outcome is Invalid && outcome.problems.containsKey('amount');
     final String confirmLabel = _sending
         ? 'Sending…'
-        : failed
-            ? 'Try again'
-            // With no amount LCM would take, the greyed button names no amount.
-            : _blank || tooLow
-                ? kind.verb
-                : '${kind.verb} $amount';
-    final VoidCallback? confirm = canRetry && !_sending && _sendable ? _confirm : null;
-    final String notice = dialog && kind == AmountKind.bid ? bidNoticeOnLaptop : kind.notice;
+        : closes
+            ? 'Close'
+            : failed
+                ? 'Try again'
+                // With no amount LCM would take, the greyed button names no amount.
+                : _blank || tooLow
+                    ? kind.verb
+                    : asking
+                        ? yesBidLabel(_amount)
+                        : bidAgain
+                            ? '$bidAgainLabel $amount'
+                            : '${kind.verb} $amount';
+    final VoidCallback? confirm = closes
+        ? () => Navigator.of(context).maybePop()
+        : canRetry && !_sending && _sendable
+            ? _confirm
+            : null;
+    // The practice copy says its bidders are made up; a real bid gets the two rules it is placed under.
+    final String notice = kind != AmountKind.bid
+        ? kind.notice
+        : usesServer
+            ? bidRulesNotice
+            : dialog
+                ? bidNoticeOnLaptop
+                : kind.notice;
 
     return Padding(
       padding: margin,
@@ -338,7 +510,7 @@ class _AmountSheetState extends ConsumerState<AmountSheet> {
                   controller: _box,
                   focusNode: _boxFocus,
                   spoken: kind == AmountKind.bid ? 'Your bid, in dollars' : 'Your offer, in dollars',
-                  error: tooLow,
+                  error: tooLow || cents,
                   onChanged: _typed,
                   onSubmitted: () => unawaited(_confirm()),
                 ),
@@ -401,7 +573,8 @@ class _AmountSheetState extends ConsumerState<AmountSheet> {
               label: confirmLabel,
               onPressed: confirm,
               cancelKey: const Key('amount-cancel'),
-              onCancel: () => Navigator.of(context).maybePop(),
+              // "Close" beside "Cancel" would be two buttons for one thing.
+              onCancel: closes ? null : () => Navigator.of(context).maybePop(),
             )
           else
             MainButton(key: const Key('amount-confirm'), label: confirmLabel, onPressed: confirm),
@@ -413,8 +586,9 @@ class _AmountSheetState extends ConsumerState<AmountSheet> {
 
 /// The laptop's box for the amount: a dollar sign and the digits, large, in the middle of a white box whose outline
 /// is darker under the mouse, bright blue while it is typed in and red while the amount is under the least LCM takes
-/// (the look of the dashboards' boxes). Whole dollars only, six digits at most (the filters' price boxes take the
-/// same); Enter presses the dialog's button. It opens holding the keyboard.
+/// or is not whole dollars (the look of the dashboards' boxes). Six characters at most (the filters' price boxes
+/// take the same): digits, and a dot, which the sheet answers in red rather than drop. Enter presses the dialog's
+/// button. It opens holding the keyboard.
 class _AmountBox extends StatefulWidget {
   const _AmountBox({
     required this.controller,
@@ -509,7 +683,7 @@ class _AmountBoxState extends State<_AmountBox> {
                         keyboardType: TextInputType.number,
                         textInputAction: TextInputAction.done,
                         inputFormatters: <TextInputFormatter>[
-                          FilteringTextInputFormatter.digitsOnly,
+                          FilteringTextInputFormatter.allow(dollarKeys),
                           LengthLimitingTextInputFormatter(6),
                         ],
                         padding: EdgeInsets.zero,

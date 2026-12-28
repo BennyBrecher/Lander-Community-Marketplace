@@ -13,13 +13,16 @@
 // FORM FEEDBACK (SRS 4.1.1): the fields that must be filled say "Required" before anything is pressed, and the line
 // above the button says what is still needed. Pressing the button with something wrong does not post: each wrong
 // field gets a red outline and a plain sentence under it, the form scrolls to the first one, and everything else
-// typed stays as it was.
+// typed stays as it was. Two things are said at once, without waiting for the button, because each answers what the
+// student has just done: a dot typed in a box for dollars ("Whole dollars only, no cents."; the box used to drop
+// the dot, so 5.50 became $550), and the end-time wheels turning back from a time outside their limits.
 //
-// THERE IS NO BACKEND YET. The button sends the draft through ListingWrites (listings_providers.dart), the pretend
-// server, which answers with an Outcome. Posted: the listing's own page opens (for a new listing it is told so, and
-// then says whether students are looking for it), and the listing lives in the phone's memory until the app is
-// closed. Failed (Settings → Demo controls → Connection): a red sentence above the button says so, the button becomes
-// "Try again", and nothing typed is lost (SRS 4.4, connection failure).
+// THE TWO BUILDS. The button sends the draft through ListingWrites (listings_providers.dart), which answers with an
+// Outcome: LCM's server in the server build, a pretend one in the practice copy, where the listing lives in the
+// phone's memory until the app is closed. Posted: the listing's own page opens (for a new listing it is told so, and
+// then says whether students are looking for it). Failed (no connection; in the practice copy Settings → Demo
+// controls → Connection): a red sentence above the button says so, the button becomes "Try again", and nothing typed
+// is lost (SRS 4.4, connection failure).
 //
 // A PHOTO comes from the phone's photo library, or its camera when it has one (SRS 4.2), and is kept in memory with
 // the listing. Uploading it waits for the server.
@@ -28,6 +31,18 @@
 // its title reads "Edit listing", and "Save changes" writes the listing back under its original id. Only the
 // student who posted it may (SRS 5.2). A delete button sits top right (SRS 3.2, Removing an Item Listing): it asks
 // once more, then the listing turns Unbrowsable, and then asks "Did it sell?" (did_it_sell_sheet.dart).
+// In the server build the listing is READ IN FULL before the fields show (LCM's loading sign meanwhile; a read that
+// failed says so, with "Try again"): a card's short row, which is all My listings may hold, has no description and
+// no exact auction numbers, and a form filled from it would save the description empty and the increase as $5.
+//
+// AN AUCTION BEING EDITED (bidding, 2026-12-27). With bids, its price rules are fixed: the sale-format switch, the
+// starting bid, the minimum increase and the end time show greyed and cannot be changed, with one sentence under
+// them saying why, and they are saved exactly as they were read. The preview card then shows the auction as it
+// stands, "Top bid $8" over "2 bids", on the phone and the laptop: the box below still holds what it started at, and
+// the card must not repeat that as if it were the price. With no bid they can change; opening the end-time
+// wheels no longer moves an exact end time by itself (only turning a wheel does). Once it has ended there is no form
+// at all: the page says so and has one button, "Did it sell?" when it had bids (it takes the listing down and asks
+// whether it was handed over), "Delete listing" when nobody bid.
 //
 // IN THE STUDENTS' LAPTOP FRAME the form is two columns under a bar (a back control that cancels, the title, and
 // "Delete listing" when editing): the fields in a column of a width a form reads well at, and the live preview beside
@@ -55,8 +70,8 @@ import '../../../core/router/leave_page.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/badge.dart';
+import '../../../core/widgets/brand_spinner.dart';
 import '../../../core/widgets/chrome_backing.dart';
-import '../../../core/widgets/confirm_sheet.dart';
 import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/discard_changes.dart';
@@ -72,6 +87,7 @@ import '../../../core/widgets/pushed_page.dart';
 import '../../../core/widgets/student_desk.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../core/widgets/whole_word_text.dart';
+import '../data/auction_words.dart';
 import '../data/category_catalog.dart';
 import '../data/category_providers.dart';
 import '../data/listing.dart';
@@ -98,8 +114,9 @@ class PostListingScreen extends ConsumerStatefulWidget {
   ConsumerState<PostListingScreen> createState() => _PostListingScreenState();
 }
 
-/// Why the form refuses to open for editing.
-enum _CannotEdit { notYours, deleted }
+/// Why the form refuses to open for editing: another student's listing, one already deleted, or an auction that has
+/// ended while its listing is still up.
+enum _CannotEdit { notYours, deleted, ended }
 
 class _PostListingScreenState extends ConsumerState<PostListingScreen> {
   ListingDraft _draft = const ListingDraft();
@@ -111,8 +128,15 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
   /// The listing being edited, read once when the form opens. Null for a new listing.
   Listing? _editing;
 
-  /// Set when the listing asked for may not be edited here (another student's, or already deleted).
+  /// Set when the listing asked for may not be edited here (another student's, already deleted, or an auction that
+  /// has ended).
   _CannotEdit? _cannotEdit;
+
+  /// Server build, editing: true until the listing was read in full, so no field shows what a card's short row has.
+  bool _loading = false;
+
+  /// Why that read did not get through, or null.
+  Failed? _loadFailure;
 
   /// True once the button was pressed with something wrong: from then on each wrong field shows its sentence, and
   /// the sentences follow the typing (a fixed field loses its red at once).
@@ -130,6 +154,10 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
   /// When the end-time wheels were opened (their limits are counted from then), or null while they are closed.
   DateTime? _wheelsOpenedAt;
 
+  /// True from the moment the open wheels turned back from a time outside their limits until the student's next
+  /// allowed choice: the sentence about the limits shows under them meanwhile.
+  bool _wheelsRefused = false;
+
   // One controller per text box. A controller holds what was typed.
   final TextEditingController _title = TextEditingController();
   final TextEditingController _price = TextEditingController();
@@ -141,6 +169,14 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
   final Map<DraftField, GlobalKey> _fieldKeys = <DraftField, GlobalKey>{
     for (final DraftField field in DraftField.values) field: GlobalKey(debugLabel: 'post-${field.name}'),
   };
+
+  /// The line "Bidding ends …", the one just above the end time's red sentence (see [_scrollTo]).
+  final GlobalKey _endWordsKey = GlobalKey(debugLabel: 'post-end-words-line');
+
+  /// The sentence the wheels' refusal shows, and the bar at the form's foot it must not come up behind (see
+  /// [_onWheelsRefused]).
+  final GlobalKey _endRefusedKey = GlobalKey(debugLabel: 'post-end-refused-line');
+  final GlobalKey _barKey = GlobalKey(debugLabel: 'post-submit-bar');
 
   @override
   void initState() {
@@ -154,7 +190,31 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
       _start = _draft;
       return;
     }
-    final Listing? listing = ref.read(listingByIdProvider(id));
+    if (usesServer) {
+      // The fields wait for the listing in full: the copy held may be a card's short row.
+      _loading = true;
+      unawaited(_readForEdit(id));
+      return;
+    }
+    _openFor(ref.read(listingByIdProvider(id)));
+  }
+
+  /// Server build: reads the listing [id] in full, then fills the form from it.
+  Future<void> _readForEdit(String id) async {
+    final ListingAnswer answer = await ref.read(serverListingsProvider.notifier).load(id);
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _loadFailure = answer.failure;
+      // The store's copy is the read's, with any newer word of its auction; the answer's own stands in for it if
+      // the store kept none.
+      if (answer.failure == null) _openFor(ref.read(listingByIdProvider(id)) ?? answer.listing);
+    });
+  }
+
+  /// Fills the form from [listing], the one being edited, or notes why it may not be edited here. Null (no such
+  /// listing) leaves the form as a new listing's.
+  void _openFor(Listing? listing) {
     if (listing == null) return;
     if (listing.seller.id != ref.read(currentStudentProvider).id) {
       _cannotEdit = _CannotEdit.notYours;
@@ -165,6 +225,12 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
       return;
     }
     _editing = listing;
+    final Auction? auction = listing.auction;
+    if (auction != null && !auction.isLiveAt(_now)) {
+      // No form: LCM would refuse every change. The page offers what is left to do.
+      _cannotEdit = _CannotEdit.ended;
+      return;
+    }
     _draft = ListingDraft.fromListing(listing);
     _title.text = _draft.title;
     _price.text = _draft.priceText;
@@ -175,6 +241,10 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
   }
 
   bool get _isEdit => _editing != null;
+
+  /// True for an auction that has bids: its sale format, starting bid, minimum increase and end time are fixed, so
+  /// the form shows them greyed and sends them back as they were read.
+  bool get _rulesLocked => (_editing?.auction?.bidCount ?? 0) > 0;
 
   @override
   void dispose() {
@@ -191,6 +261,8 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
   void _change(ListingDraft next) => setState(() {
         _draft = next;
         _serverProblems = const <DraftField, String>{};
+        // The wheels go with the Auction format, and what they said goes with them.
+        if (!next.isAuction) _wheelsRefused = false;
       });
 
   void _choose(ListingDraft next) {
@@ -242,34 +314,70 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
   /// now, or closes them again. (They sit in the form, not in a sheet: a glass sheet takes every up-and-down drag
   /// for itself, so wheels inside one could not be turned; seen in the simulator, 2026-10-25.)
   void _toggleWheels() {
+    if (_rulesLocked) return;
     playHaptic(ref, Haptic.selection);
     if (_wheelsOpenedAt != null) {
-      setState(() => _wheelsOpenedAt = null);
+      setState(() {
+        _wheelsOpenedAt = null;
+        _wheelsRefused = false;
+      });
       return;
     }
     final DateTime now = _now;
     final _EndTimeRange range = _EndTimeRange(now);
     setState(() {
       _wheelsOpenedAt = now;
+      _wheelsRefused = false;
+      // An exact end time the draft already holds (an auction being edited came with one) stays as it is until a
+      // wheel is turned. Writing the wheels' own rounding of it here changed the deadline of an auction whose wheels
+      // were only opened and closed, and LCM judges a changed deadline against its one-hour rule again.
+      if (_draft.endsAt != null) return;
       _draft = _draft.endingAt(range.clamp(_EndTimeRange.upToStep(_draft.endTime(now))));
       _serverProblems = const <DraftField, String>{};
     });
   }
 
-  /// The sentences shown under fields right now.
+  /// The wheels were let go on a time less than an hour or more than a week away and are turning back to the nearest
+  /// allowed one. They did it without a word (2026-12-27): now the sentence about the limits shows under them. On a
+  /// short phone that line can come up behind the bar at the form's foot, so the page then goes where a rejected end
+  /// time takes it ([_scrollTo]); a line already in view moves nothing.
+  void _onWheelsRefused() {
+    if (!_wheelsRefused) setState(() => _wheelsRefused = true);
+    // Measured once the line has been drawn.
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+      if (!mounted) return;
+      final RenderObject? line = _endRefusedKey.currentContext?.findRenderObject();
+      final RenderObject? bar = _barKey.currentContext?.findRenderObject();
+      if (line is! RenderBox || bar is! RenderBox || !line.attached || !bar.attached) return;
+      final double lineEnd = line.localToGlobal(Offset(0, line.size.height)).dy;
+      if (lineEnd > bar.localToGlobal(Offset.zero).dy - AppMetrics.chromeFade) _scrollTo(DraftField.endTime);
+    });
+  }
+
+  /// The student left the wheels on an allowed time: what the wheels said is answered.
+  void _onWheelsAllowed() {
+    if (_wheelsRefused) setState(() => _wheelsRefused = false);
+  }
+
+  /// The sentences shown under fields right now. Until the button is pressed, only the one about a dot in a box for
+  /// dollars: it answers what was just typed, and waiting for the button would leave "5.50" looking taken.
   Map<DraftField, String> _shownProblems(DateTime now) => <DraftField, String>{
-        if (_tried) ..._draft.problems(now: now, editing: _editing),
+        for (final MapEntry<DraftField, String> found in _draft.problems(now: now, editing: _editing).entries)
+          if (_tried || found.value == wholeDollarsWords) found.key: found.value,
         ..._serverProblems,
       };
 
-  /// Scrolls so the field [field] sits a little below the header.
+  /// Scrolls so the field [field] sits a little below the header. The end time's red sentence is drawn under the
+  /// wheels, and on a small phone the wheels fill what shows below the field's name; so while the wheels are open the
+  /// page goes to the line just above that sentence instead, half-way down, and both the wheels and the sentence show.
   void _scrollTo(DraftField field) {
-    final BuildContext? target = _fieldKeys[field]?.currentContext;
+    final bool underWheels = field == DraftField.endTime && _wheelsOpenedAt != null;
+    final BuildContext? target = (underWheels ? _endWordsKey : _fieldKeys[field])?.currentContext;
     if (target == null) return;
     unawaited(
       Scrollable.ensureVisible(
         target,
-        alignment: 0.25,
+        alignment: underWheels ? 0.5 : 0.25,
         duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : AppMotion.move,
         curve: AppMotion.moveCurve,
       ),
@@ -339,50 +447,42 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
     }
   }
 
-  /// The delete button (edit only). SRS 3.2: it asks once more, and Delete turns the listing Unbrowsable.
+  /// The delete button (edit only). SRS 3.2: it asks once more, and Delete turns the listing Unbrowsable. The steps
+  /// and their words are [deleteAndAsk]'s (did_it_sell_sheet.dart), so that the listing's own page can run the very
+  /// same ones ("Take it down" on an auction that ended with no bid).
   Future<void> _delete() async {
     final Listing? editing = _editing;
     if (editing == null) return;
     playHaptic(ref, Haptic.selection);
-    // After a delete the form is left first: there is nothing more to save on it, and its "Ready to save" line must
-    // not stay behind the question. What follows is asked from the navigator's place, which stays when the form has
-    // gone.
-    final BuildContext stays = Navigator.of(context).context;
-    final bool deleted = await showConfirmSheet(
+    await deleteAndAsk(
       context,
-      title: 'Delete this listing?',
-      message: 'It leaves Home and search at once. Anyone who bookmarked it sees "Item No Longer Available" for 30 '
-          'days; after that it is gone for good.',
-      confirmLabel: 'Delete',
-      cancelLabel: 'Keep it',
-      notDone: 'Not deleted',
-      onConfirm: () => ref.read(listingWritesProvider).remove(editing.id),
-      confirmKey: const Key('delete-confirm'),
-      cancelKey: const Key('delete-cancel'),
-      // In a laptop-width window a dialog in the middle of it, as "Did it sell?" after it is.
-      asDialog: isDesktopWidth(context),
-    );
-    if (!deleted || !mounted || !stays.mounted) return;
-    AsksBeforeDiscarding.release(context);
-    leavePage(context);
-    // Then "Did it sell?" (rules approved by Benny): the seller may name the buyer, say someone else or that it did
-    // not sell, or say nothing. It is asked after the take-down, so the take-down never waits on it.
-    String? notAsked;
-    await askDidItSell(stays, listing: editing, problem: (String why) => notAsked = why);
-    if (!stays.mounted) return;
-    // The toast lives above every page, where the form went back to (Account), and the listing now shows there as
-    // taken down. That page has no tab bar, so in a laptop-width window the toast sits low.
-    showLcmToast(
-      stays,
-      message: notAsked == null
-          ? 'Listing deleted. Bookmarks show it as no longer available for 30 days.'
-          : 'Listing deleted. $notAsked You can say who bought it under My listings.',
-      bottomGap: isDesktopWidth(stays) ? toastGapWithoutTabBar : null,
+      editing,
+      // After a delete the form is left first: there is nothing more to save on it, and its "Ready to save" line must
+      // not stay behind the question. What follows is asked from the navigator's place, which stays when the form has
+      // gone, and its toast shows where the form went back to (Account), where the listing now shows as taken down.
+      onDeleted: () {
+        if (!mounted) return;
+        AsksBeforeDiscarding.release(context);
+        leavePage(context);
+      },
     );
   }
 
-  /// What the preview card shows while the form is still half empty.
-  Listing _preview(Seller seller, DateTime now) {
+  /// "Did it sell?" on the page of an auction that ended with bids: it asks once, takes the listing down and asks
+  /// whether it was handed over (did_it_sell_sheet.dart). Once the listing is down there is nothing left to do here,
+  /// so the page is left, as it is after a delete.
+  Future<void> _didItSell(Listing ended) async {
+    playHaptic(ref, Haptic.selection);
+    await takeDownAndAsk(context, ended);
+    if (!mounted) return;
+    final Listing? now = ref.read(listingByIdProvider(ended.id));
+    if (now == null || !now.isAvailable) leavePage(context);
+  }
+
+  /// What the preview card shows while the form is still half empty. [standing] is the auction being edited as the
+  /// app holds it now, when it has bids: the card then shows where it stands (its top bid, its bids) and not what it
+  /// started at.
+  Listing _preview(Seller seller, DateTime now, {Auction? standing}) {
     final ListingDraft d = _draft;
     final int amount = d.isFree ? 0 : (d.price ?? 0);
     return Listing(
@@ -398,7 +498,9 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
       photoCount: d.photo == null ? 0 : 1,
       photo: d.photo,
       course: d.course.trim().isEmpty ? null : d.course.trim().toUpperCase(),
-      auction: d.isAuction ? Auction(currentBid: amount, bidCount: 0, endsAt: d.endTime(now)) : null,
+      auction: !d.isAuction
+          ? null
+          : standing ?? Auction(currentBid: amount, bidCount: 0, endsAt: d.endTime(now)),
     );
   }
 
@@ -407,7 +509,61 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
   Widget build(BuildContext context) => AsksBeforeDiscarding(changed: _draft != _start, child: _page(context));
 
   Widget _page(BuildContext context) {
+    // Server build: the listing is being read in full, or that read did not get through.
+    final Failed? loadFailure = _loadFailure;
+    if (_loading || loadFailure != null) {
+      return PushedPage(
+        title: 'Edit listing',
+        slivers: <Widget>[
+          SliverToBoxAdapter(
+            child: loadFailure == null
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: AppSpace.s32, vertical: AppSpace.s40 + AppSpace.s24),
+                    child: Center(child: BrandSpinner(key: Key('post-loading'), size: AppMetrics.spinnerPage)),
+                  )
+                : EmptyState(
+                    key: const Key('post-load-failed'),
+                    icon: AppIcons.connection,
+                    title: 'This listing did not load',
+                    message: loadFailure.plainSentence,
+                    actionLabel: 'Try again',
+                    actionKey: const Key('post-load-retry'),
+                    onAction: () {
+                      setState(() {
+                        _loading = true;
+                        _loadFailure = null;
+                      });
+                      unawaited(_readForEdit(widget.editingId!));
+                    },
+                  ),
+          ),
+        ],
+      );
+    }
+
     final _CannotEdit? cannot = _cannotEdit;
+    final Listing? ended = cannot == _CannotEdit.ended ? _editing : null;
+    if (ended != null) {
+      // An auction that has ended: nothing about it can change. With bids its seller says whether it was handed
+      // over; with none, all that is left is to take it down.
+      final bool hadBids = (ended.auction?.bidCount ?? 0) > 0;
+      return PushedPage(
+        title: 'Edit listing',
+        slivers: <Widget>[
+          SliverToBoxAdapter(
+            child: EmptyState(
+              key: const Key('post-ended'),
+              icon: AppIcons.bids,
+              title: 'This auction has ended',
+              message: auctionEndedNoEditWords,
+              actionLabel: hadBids ? didItSellTitle : 'Delete listing',
+              actionKey: Key(hadBids ? 'post-did-it-sell' : 'post-delete'),
+              onAction: hadBids ? () => unawaited(_didItSell(ended)) : () => unawaited(_delete()),
+            ),
+          ),
+        ],
+      );
+    }
     if (cannot != null) {
       // SRS 5.2: only the student who posted a listing may change it.
       return PushedPage(
@@ -468,6 +624,23 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
     /// well it could not join the box's own entry (two "text fields" never merge).
     Widget named(String name, Widget box) => Semantics(container: true, label: name, child: box);
 
+    // An auction with bids: its sale format, its two numbers and its end time show greyed and cannot be changed.
+    final bool locked = _rulesLocked;
+    // The same auction as the app holds it now (a bid can land while the form is open), for the preview card.
+    final Listing? editing = _editing;
+    final Auction? held = editing == null ? null : (ref.watch(listingByIdProvider(editing.id)) ?? editing).auction;
+    final Auction? standing = held != null && held.bidCount > 0 ? held : null;
+    // The switch's parts: the formats LCM offers for a new listing, and the one the listing being edited already has
+    // (an auction stays an auction on its own form, whether or not a new one can be posted here).
+    final List<SaleFormat> formats = <SaleFormat>[
+      for (final SaleFormat format in SaleFormat.values)
+        if (offeredSaleFormats.contains(format) || format == _editing?.format) format,
+    ];
+
+    /// [part] greyed and out of reach while the auction's rules are fixed; as it is otherwise. [name] is the part's
+    /// own, for its key ("post-locked-price").
+    Widget fixed(String name, Widget part) => locked ? _Locked(key: Key('post-locked-$name'), child: part) : part;
+
     /// [part] marked for the laptop page as a box with what belongs under it ([KeepInView]); the phone's is unchanged.
     Widget deskKept(Widget part) => desk ? KeepInView(child: part) : part;
 
@@ -482,30 +655,37 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
 
     // The two number boxes and the sentence under the second, built once: the phone stacks them, the laptop sets an
     // auction's two side by side.
-    final Widget priceBox = named(
-      d.isAuction ? 'Starting bid, in whole dollars' : 'Price, in whole dollars',
-      FormTextBox(
-        key: const Key('post-price'),
-        controller: _price,
-        placeholder: '0',
-        prefix: '\$',
-        keyboard: TextInputType.number,
-        formatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-        error: problems.containsKey(DraftField.price),
-        onChanged: (String text) => _change(d.copyWith(priceText: text)),
+    final Widget priceBox = fixed(
+      'price',
+      named(
+        d.isAuction ? 'Starting bid, in whole dollars' : 'Price, in whole dollars',
+        FormTextBox(
+          key: const Key('post-price'),
+          controller: _price,
+          placeholder: '0',
+          prefix: '\$',
+          keyboard: TextInputType.number,
+          // Digits, and a dot so that it is not dropped unseen: the sentence under the box answers it.
+          formatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(dollarKeys)],
+          error: problems.containsKey(DraftField.price),
+          onChanged: (String text) => _change(d.copyWith(priceText: text)),
+        ),
       ),
     );
-    final Widget increaseBox = named(
-      'Minimum bid increase, in whole dollars',
-      FormTextBox(
-        key: const Key('post-increase'),
-        controller: _increase,
-        placeholder: '$defaultBidIncrease',
-        prefix: '\$',
-        keyboard: TextInputType.number,
-        formatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-        error: problems.containsKey(DraftField.increase),
-        onChanged: (String text) => _change(d.copyWith(increaseText: text)),
+    final Widget increaseBox = fixed(
+      'increase',
+      named(
+        'Minimum bid increase, in whole dollars',
+        FormTextBox(
+          key: const Key('post-increase'),
+          controller: _increase,
+          placeholder: '$defaultBidIncrease',
+          prefix: '\$',
+          keyboard: TextInputType.number,
+          formatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(dollarKeys)],
+          error: problems.containsKey(DraftField.increase),
+          onChanged: (String text) => _change(d.copyWith(increaseText: text)),
+        ),
       ),
     );
     const Widget increaseMeaning = Padding(
@@ -528,7 +708,7 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
         // photo buttons at the end. It used to grow into the full standard card once there was a
         // title or a photo, which pushed Condition down under the Post bar.
         _PreviewLine(
-          listing: _preview(seller, now),
+          listing: _preview(seller, now, standing: standing),
           hasTitle: d.title.trim().isNotEmpty,
           // Until a price is typed (or Free is chosen), the line says "Price" in grey.
           hasPrice: d.isFree || d.price != null,
@@ -619,58 +799,61 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
       GroupedPanel(
         label: 'Price',
         children: <Widget>[
-          KeyedSubtree(
-            key: _fieldKeys[DraftField.format],
-            child: _SwitchWidth(
-              desk: desk,
-              // Each of the three parts is a stop for the Tab key, chosen by Enter or Space, with the ring round it
-              // (2026-12-17). The switch's own keyboard place is left out: it was one stop for the chosen part only,
-              // changed with the arrow keys, and showed no ring. The stops lie over the parts and take no taps.
-              // The switch is as wide as its parts need (on a laptop less than its 360-point column, more so with two
-              // parts in the server build): the stops lie over the switch only, one over each part (2026-12-17: they
-              // were laid over the whole column, so the first ran past the switch and the last was an empty box).
-              child: Align(
-                alignment: Alignment.topLeft,
-                child: Stack(
-                  children: <Widget>[
-                    ExcludeFocus(
-                      child: CupertinoSlidingSegmentedControl<SaleFormat>(
-                        key: const Key('post-sale-kind'),
-                        groupValue: d.format,
-                        backgroundColor: AppColors.surfaceSunken,
-                        thumbColor: AppColors.surface,
-                        onValueChanged: (SaleFormat? format) {
-                          if (format != null) _choose(d.copyWith(format: format));
-                        },
-                        children: <SaleFormat, Widget>{
-                          for (final SaleFormat format in offeredSaleFormats)
-                            format: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
-                              child: Text(format.formLabel, style: AppType.subheadStrong),
-                            ),
-                        },
+          fixed(
+            'format',
+            KeyedSubtree(
+              key: _fieldKeys[DraftField.format],
+              child: _SwitchWidth(
+                desk: desk,
+                // Each of the three parts is a stop for the Tab key, chosen by Enter or Space, with the ring round it
+                // (2026-12-17). The switch's own keyboard place is left out: it was one stop for the chosen part only,
+                // changed with the arrow keys, and showed no ring. The stops lie over the parts and take no taps.
+                // The switch is as wide as its parts need (on a laptop less than its 360-point column, more so with two
+                // parts in the server build): the stops lie over the switch only, one over each part (2026-12-17: they
+                // were laid over the whole column, so the first ran past the switch and the last was an empty box).
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: Stack(
+                    children: <Widget>[
+                      ExcludeFocus(
+                        child: CupertinoSlidingSegmentedControl<SaleFormat>(
+                          key: const Key('post-sale-kind'),
+                          groupValue: d.format,
+                          backgroundColor: AppColors.surfaceSunken,
+                          thumbColor: AppColors.surface,
+                          onValueChanged: (SaleFormat? format) {
+                            if (format != null) _choose(d.copyWith(format: format));
+                          },
+                          children: <SaleFormat, Widget>{
+                            for (final SaleFormat format in formats)
+                              format: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: AppSpace.s8),
+                                child: Text(format.formLabel, style: AppType.subheadStrong),
+                              ),
+                          },
+                        ),
                       ),
-                    ),
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: ExcludeSemantics(
-                          child: Row(
-                            children: <Widget>[
-                              for (final SaleFormat format in offeredSaleFormats)
-                                Expanded(
-                                  child: KeyboardReach(
-                                    key: Key('post-sale-kind-${format.name}'),
-                                    onPressed: () => _choose(_draft.copyWith(format: format)),
-                                    ringRadius: AppRadius.thumb,
-                                    child: const SizedBox.expand(),
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: ExcludeSemantics(
+                            child: Row(
+                              children: <Widget>[
+                                for (final SaleFormat format in formats)
+                                  Expanded(
+                                    child: KeyboardReach(
+                                      key: Key('post-sale-kind-${format.name}'),
+                                      onPressed: () => _choose(_draft.copyWith(format: format)),
+                                      ringRadius: AppRadius.thumb,
+                                      child: const SizedBox.expand(),
+                                    ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -739,33 +922,40 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
             ],
             const SizedBox(height: AppSpace.s16),
             FormFieldLabel('Bidding ends', required: true, key: _fieldKeys[DraftField.endTime]),
-            InsetChipWrap(
-              children: <Widget>[
-                for (final AuctionLength length in AuctionLength.values)
+            fixed(
+              'endTime',
+              InsetChipWrap(
+                children: <Widget>[
+                  for (final AuctionLength length in AuctionLength.values)
+                    InsetChip(
+                      key: Key('post-length-${length.name}'),
+                      label: length.label,
+                      selected: d.endsAt == null && d.auctionLength == length,
+                      onTap: () {
+                        _wheelsOpenedAt = null;
+                        _wheelsRefused = false;
+                        _choose(d.endingAfter(length));
+                      },
+                    ),
                   InsetChip(
-                    key: Key('post-length-${length.name}'),
-                    label: length.label,
-                    selected: d.endsAt == null && d.auctionLength == length,
-                    onTap: () {
-                      _wheelsOpenedAt = null;
-                      _choose(d.endingAfter(length));
-                    },
+                    key: const Key('post-end-pick'),
+                    label: d.endsAt == null ? 'Pick a date and time' : 'Exact time',
+                    selected: d.endsAt != null,
+                    onTap: _toggleWheels,
                   ),
-                InsetChip(
-                  key: const Key('post-end-pick'),
-                  label: d.endsAt == null ? 'Pick a date and time' : 'Exact time',
-                  selected: d.endsAt != null,
-                  onTap: _toggleWheels,
-                ),
-              ],
+                ],
+              ),
             ),
             if (_wheelsOpenedAt != null)
               _EndTimeWheels(
                 range: _EndTimeRange(_wheelsOpenedAt!),
                 initial: d.endTime(_wheelsOpenedAt!),
                 onChanged: (DateTime at) => _change(d.endingAt(at)),
+                onRefused: _onWheelsRefused,
+                onAllowed: _onWheelsAllowed,
               ),
             Padding(
+              key: _endWordsKey,
               padding: const EdgeInsets.only(top: AppSpace.s8),
               child: Row(
                 children: <Widget>[
@@ -782,6 +972,19 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
               ),
             ),
             ...errorFor(DraftField.endTime),
+            // The wheels turned back from a time outside their limits: the field's own sentence says why, in the
+            // field's own place, until the next allowed choice. (When the field already shows it, once is enough.)
+            if (_wheelsRefused && _wheelsOpenedAt != null && problems[DraftField.endTime] == null) ...<Widget>[
+              const SizedBox(height: AppSpace.s8),
+              KeyedSubtree(
+                key: _endRefusedKey,
+                child: const ErrorLine(endTimeLimitsWords, key: Key('post-end-refused')),
+              ),
+            ],
+            if (locked) ...<Widget>[
+              const SizedBox(height: AppSpace.s8),
+              const Text(lockedRulesNote, key: Key('post-auction-locked'), style: AppType.footnote),
+            ],
           ],
         ],
       ),
@@ -870,6 +1073,7 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
     ];
 
     final FormSubmitBar submitBar = FormSubmitBar(
+      key: _barKey,
       height: barHeight,
       line: barLine,
       failure: _failure,
@@ -992,6 +1196,19 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
   /// "Fix the 2 fields marked in red. Everything else you typed is kept."
   static String _fixSentence(int count) =>
       'Fix the ${count == 1 ? 'field' : '$count fields'} marked in red. Everything else you typed is kept.';
+}
+
+/// A part of the form that shows its answer and cannot be changed: greyed, out of reach of a finger and of the
+/// mouse, and no stop for the Tab key. An auction's price rules once it has bids.
+class _Locked extends StatelessWidget {
+  const _Locked({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: ExcludeFocus(child: Opacity(opacity: AppMetrics.lockedOpacity, child: child)),
+      );
 }
 
 /// The laptop's two columns: the form's [fields], which scroll with the page, and the [preview] beside them, which
@@ -1144,6 +1361,9 @@ class _PreviewLine extends ConsumerWidget {
     final TextStyle placeholder = AppType.subheadStrong.copyWith(color: AppColors.inkTertiary);
     // An auction, when the preview shows the format.
     final Auction? auction = formatLook ? listing.auction : null;
+    // An auction that has bids (one being edited): the line says where it stands, in its card's words, on the phone
+    // and the laptop alike. It read "Starts at $5" under a top bid of $8 (2026-12-27).
+    final Auction? standing = (listing.auction?.bidCount ?? 0) > 0 ? listing.auction : null;
     // The picture and the words are for looking at only (a screen reader reads them from the form below).
     final Widget look = ExcludeSemantics(
       child: Row(
@@ -1188,7 +1408,18 @@ class _PreviewLine extends ConsumerWidget {
                 else
                   Text('Your title', style: placeholder),
                 const SizedBox(height: AppSpace.s2),
-                if (hasPrice && auction != null)
+                if (standing != null) ...<Widget>[
+                  Text(
+                    'Top bid ${PriceTag.format(listing.currentPrice.toDouble())}',
+                    key: const Key('post-preview-top-bid'),
+                    style: AppType.priceSmall,
+                  ),
+                  Text(
+                    bidCountWords(standing.bidCount),
+                    key: const Key('post-preview-bid-count'),
+                    style: AppType.footnote,
+                  ),
+                ] else if (hasPrice && auction != null)
                   Text(
                     'Starts at ${PriceTag.format(listing.currentPrice.toDouble())}',
                     key: const Key('post-preview-starting-bid'),
@@ -1522,29 +1753,140 @@ class _EndTimeRange {
 /// The exact date and time bidding ends: the iPhone's own wheels (day, hour, minute), inside the form, limited to
 /// between 1 hour and 1 week away in steps of 5 minutes. Every turn changes the draft at once; the line under the
 /// chips says the result in words.
-class _EndTimeWheels extends StatelessWidget {
-  const _EndTimeWheels({required this.range, required this.initial, required this.onChanged});
+///
+/// THE WHEELS REFUSE A TIME OUTSIDE THOSE LIMITS: let go on one, they turn back by themselves to the nearest allowed
+/// time. (It is the hour and minute wheels that turn back. The day wheel offers only days that hold an allowed time,
+/// and stops at the first and the last of them.) The form is told ([onRefused]) so it can say why under them, and
+/// told again when the student next leaves them on an allowed time ([onAllowed]).
+///
+/// The picker does not say when it refuses: it reports allowed times and keeps the rest to itself. So this reads the
+/// wheels' own scroll notices and keeps the rows they stood on when a time was last reported ([_toldRows]). Wheels
+/// that come to rest on other rows than those stand on a time the picker would not report: a refused one. (Rows, and
+/// not simply "the last move reported nothing": carrying the hour wheel across noon reports nothing until the AM/PM
+/// wheel has followed.)
+class _EndTimeWheels extends StatefulWidget {
+  const _EndTimeWheels({
+    required this.range,
+    required this.initial,
+    required this.onChanged,
+    required this.onRefused,
+    required this.onAllowed,
+  });
 
   final _EndTimeRange range;
   final DateTime initial;
+
+  /// Every allowed time the wheels pass or stop on, the ones on their own way back from a refusal too.
   final ValueChanged<DateTime> onChanged;
+
+  /// The wheels were let go on a time outside the limits, and are turning back.
+  final VoidCallback onRefused;
+
+  /// The student left the wheels on an allowed time.
+  final VoidCallback onAllowed;
 
   /// Tall enough for five rows of the wheels.
   static const double height = 180;
+
+  @override
+  State<_EndTimeWheels> createState() => _EndTimeWheelsState();
+}
+
+class _EndTimeWheelsState extends State<_EndTimeWheels> {
+  /// The wheels that are turning now.
+  final Set<BuildContext?> _turning = <BuildContext?>{};
+
+  /// The row each wheel stood on at its last scroll notice, and at the last notice a time was reported with. A wheel
+  /// is in both from the first time it starts: until then it has not moved.
+  final Map<BuildContext?, int> _rows = <BuildContext?, int>{};
+  Map<BuildContext?, int> _toldRows = <BuildContext?, int>{};
+
+  /// True when the picker reported a time while the scroll notice now being read was on its way up to here.
+  bool _told = false;
+
+  /// True when it has reported one since the wheels last came to rest: this turn of the wheels changed the time.
+  bool _toldThisTurn = false;
+
+  /// True once a wheel has started turning with no finger on it since the wheels last came to rest.
+  bool _startedAlone = false;
+
+  /// True while the wheels turn back after a refusal: the allowed time they stop on is the picker's choice, not the
+  /// student's, so what the form says stays.
+  bool _turningBack = false;
+
+  /// True when the wheels stand on a time the picker did not report: one outside the limits.
+  bool get _outside => _rows.entries.any((MapEntry<BuildContext?, int> wheel) => _toldRows[wheel.key] != wheel.value);
+
+  void _changed(DateTime at) {
+    _told = true;
+    _toldThisTurn = true;
+    widget.onChanged(at);
+  }
+
+  /// A wheel started, moved or stopped. The picker has read the same notice first (it is nearer the wheel), so a
+  /// time it reports for this move has already arrived.
+  bool _onScroll(ScrollNotification notice) {
+    final ScrollMetrics metrics = notice.metrics;
+    if (metrics is! FixedExtentMetrics) return false;
+    final BuildContext? wheel = notice.context;
+    _toldRows.putIfAbsent(wheel, () => _rows[wheel] ?? metrics.itemIndex);
+    _rows[wheel] = metrics.itemIndex;
+    if (_told) _toldRows = Map<BuildContext?, int>.of(_rows);
+    _told = false;
+    if (notice is ScrollStartNotification) {
+      _turning.add(wheel);
+      if (notice.dragDetails == null) {
+        _startedAlone = true;
+      } else {
+        // A finger on a wheel: what follows is the student's own choice again.
+        _turningBack = false;
+      }
+    } else if (notice is ScrollEndNotification) {
+      _turning.remove(wheel);
+      if (_turning.isEmpty) _cameToRest();
+    }
+    return false;
+  }
+
+  /// No wheel is turning any more.
+  void _cameToRest() {
+    final bool chose = _toldThisTurn;
+    _toldThisTurn = false;
+    if (!_outside) {
+      // On an allowed time: where the picker's own turn back ends (what the form says stays), or where the student
+      // left them. A day wheel pulled past its last day and let go has chosen nothing, and answers nothing.
+      if (_turningBack) {
+        _turningBack = false;
+      } else if (chose) {
+        widget.onAllowed();
+      }
+      return;
+    }
+    widget.onRefused();
+    // The picker starts its turn back after this frame, and asked for that before this is asked for: so by the time
+    // this runs, a wheel that is to turn back has started with no finger on it.
+    _startedAlone = false;
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+      if (mounted) _turningBack = _startedAlone;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: AppSpace.s8),
       child: SizedBox(
-        height: height,
-        child: CupertinoDatePicker(
-          key: const Key('post-end-wheels'),
-          initialDateTime: range.clamp(_EndTimeRange.upToStep(initial)),
-          minimumDate: range.soonest,
-          maximumDate: range.latest,
-          minuteInterval: _EndTimeRange.step,
-          onDateTimeChanged: onChanged,
+        height: _EndTimeWheels.height,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: CupertinoDatePicker(
+            key: const Key('post-end-wheels'),
+            initialDateTime: widget.range.clamp(_EndTimeRange.upToStep(widget.initial)),
+            minimumDate: widget.range.soonest,
+            maximumDate: widget.range.latest,
+            minuteInterval: _EndTimeRange.step,
+            onDateTimeChanged: _changed,
+          ),
         ),
       ),
     );

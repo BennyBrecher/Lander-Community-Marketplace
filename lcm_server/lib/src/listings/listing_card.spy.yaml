@@ -13,6 +13,9 @@ fields:
   startingPriceCents: int?
   currentBidCents: int?
   auctionEndsAt: DateTime?
+  # Auction listings only: the number of accepted bids, and the status as AuctionView.status gives it.
+  bidCount: int?
+  auctionStatus: AuctionStatus?
   # A 15-minute link to the cover thumbnail; null until the Photos module is built or when there is no photo.
   coverThumbUrl: String?
   sellerId: int

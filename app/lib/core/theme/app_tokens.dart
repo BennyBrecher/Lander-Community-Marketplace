@@ -765,6 +765,11 @@ abstract final class AppMetrics {
   /// The turning logo alone in the middle of an empty page (web/index.html draws it at this size too, while the
   /// app downloads).
   static const double spinnerPage = 96;
+
+  /// How much of a control shows while it cannot be changed: greyed, its answer still easy to read (an auction's
+  /// price rules on the edit form once it has bids). The look-and-feel picker has shown its locked state at this
+  /// strength since it was made (core/glass/glass_style_picker.dart).
+  static const double lockedOpacity = 0.55;
 }
 
 /// Spec 4.3, 4.5 and 4.6: the sizes of the listing cards and of the pages they open.

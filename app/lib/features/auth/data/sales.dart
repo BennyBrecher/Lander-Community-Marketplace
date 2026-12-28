@@ -42,6 +42,7 @@ class SaleRecord {
     required this.markedAt,
     this.buyerId,
     this.viaChatId,
+    this.byAuction = false,
   });
 
   final String listingId;
@@ -65,6 +66,9 @@ class SaleRecord {
   /// Null when the two chatted about the listing itself.
   final String? viaChatId;
 
+  /// True when the listing was an auction, so its buyer is the student who won it.
+  final bool byAuction;
+
   @override
   bool operator ==(Object other) =>
       other is SaleRecord &&
@@ -75,10 +79,12 @@ class SaleRecord {
       other.outcome == outcome &&
       other.buyerId == buyerId &&
       other.markedAt == markedAt &&
-      other.viaChatId == viaChatId;
+      other.viaChatId == viaChatId &&
+      other.byAuction == byAuction;
 
   @override
-  int get hashCode => Object.hash(listingId, title, sellerId, sellerName, outcome, buyerId, markedAt, viaChatId);
+  int get hashCode =>
+      Object.hash(listingId, title, sellerId, sellerName, outcome, buyerId, markedAt, viaChatId, byAuction);
 }
 
 /// The listing sold to [buyerId] through the Looking For chat [chatId] (its seller named them there), or null: the

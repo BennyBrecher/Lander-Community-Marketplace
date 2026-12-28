@@ -14,6 +14,7 @@ import 'package:serverpod/serverpod.dart';
 import '../accounts/accounts_service.dart';
 import '../businesses/service_rows.dart';
 import '../generated/protocol.dart';
+import '../listings/auction_rules.dart';
 import '../listings/listing_rows.dart';
 import '../notifications/notifications_service.dart';
 import '../recommendations/recommendations_service.dart';
@@ -283,8 +284,9 @@ class BookmarksService {
       '$listingCardSelect WHERE l.id = ANY(@ids)',
       parameters: QueryParameters.named({'ids': ids}),
     );
+    final now = AuctionClock.now();
     return {
-      for (final card in rows.map(listingCardFromRow)) card.id: card,
+      for (final row in rows) row[0] as int: listingCardFromRow(row, now),
     };
   }
 }

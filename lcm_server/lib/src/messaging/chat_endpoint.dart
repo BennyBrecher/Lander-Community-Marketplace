@@ -143,7 +143,7 @@ class ChatEndpoint extends Endpoint {
     Session session,
     int conversationId,
   ) async* {
-    await _orFail(session, 'watchConversation', () async {
+    await orFail(session, 'watchConversation', () async {
       final student = await _accounts.currentStudent(session);
       await _messaging.participant(session, student.id!, conversationId);
     });
@@ -155,7 +155,7 @@ class ChatEndpoint extends Endpoint {
   /// The live stream behind the Chats list: an event for each saved message in any of the caller's
   /// conversations, including a brand-new conversation someone else just started with them.
   Stream<ConversationEvent> watchMyConversations(Session session) async* {
-    final studentId = await _orFail(session, 'watchMyConversations', () async {
+    final studentId = await orFail(session, 'watchMyConversations', () async {
       final student = await _accounts.currentStudent(session);
       return student.id!;
     });
@@ -203,31 +203,4 @@ class ChatEndpoint extends Endpoint {
       return ActionResult(outcome: successOutcome());
     },
   );
-
-  /// The checks a stream runs before it starts. A stream cannot return an outcome, so a refusal ends it with
-  /// an LcmFailure the app can read; anything unexpected becomes temporary_failure, as everywhere else.
-  Future<T> _orFail<T>(
-    Session session,
-    String operation,
-    Future<T> Function() checks,
-  ) async {
-    try {
-      return await checks();
-    } on RuleFailure catch (failure) {
-      throw LcmFailure(
-        code: failure.outcome.code,
-        reason: failure.outcome.reason ?? Reasons.notAllowedHere,
-      );
-    } catch (error, stackTrace) {
-      session.log(
-        '$operation failed: ${error.runtimeType}',
-        level: LogLevel.error,
-        stackTrace: stackTrace,
-      );
-      throw LcmFailure(
-        code: OutcomeCode.temporary_failure,
-        reason: Reasons.didNotGoThrough,
-      );
-    }
-  }
 }

@@ -25,6 +25,13 @@ abstract class AuctionView
     required this.minimumNextBidCents,
     required this.bidCount,
     required this.iAmLeading,
+    this.listingId,
+    this.isMine,
+    this.iBid,
+    this.iWon,
+    this.closedAt,
+    this.winnerUsername,
+    this.conversationId,
   });
 
   factory AuctionView({
@@ -37,6 +44,13 @@ abstract class AuctionView
     required int minimumNextBidCents,
     required int bidCount,
     required bool iAmLeading,
+    int? listingId,
+    bool? isMine,
+    bool? iBid,
+    bool? iWon,
+    DateTime? closedAt,
+    String? winnerUsername,
+    int? conversationId,
   }) = _AuctionViewImpl;
 
   factory AuctionView.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -54,6 +68,21 @@ abstract class AuctionView
       iAmLeading: _is.BoolJsonExtension.fromJson(
         jsonSerialization['iAmLeading'],
       ),
+      listingId: jsonSerialization['listingId'] as int?,
+      isMine: jsonSerialization['isMine'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(jsonSerialization['isMine']),
+      iBid: jsonSerialization['iBid'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(jsonSerialization['iBid']),
+      iWon: jsonSerialization['iWon'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(jsonSerialization['iWon']),
+      closedAt: jsonSerialization['closedAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(jsonSerialization['closedAt']),
+      winnerUsername: jsonSerialization['winnerUsername'] as String?,
+      conversationId: jsonSerialization['conversationId'] as int?,
     );
   }
 
@@ -75,6 +104,20 @@ abstract class AuctionView
 
   bool iAmLeading;
 
+  int? listingId;
+
+  bool? isMine;
+
+  bool? iBid;
+
+  bool? iWon;
+
+  DateTime? closedAt;
+
+  String? winnerUsername;
+
+  int? conversationId;
+
   /// Returns a shallow copy of this [AuctionView]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
@@ -88,6 +131,13 @@ abstract class AuctionView
     int? minimumNextBidCents,
     int? bidCount,
     bool? iAmLeading,
+    int? listingId,
+    bool? isMine,
+    bool? iBid,
+    bool? iWon,
+    DateTime? closedAt = const _is.$UndefinedDateTime(),
+    String? winnerUsername,
+    int? conversationId,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -102,6 +152,13 @@ abstract class AuctionView
       'minimumNextBidCents': minimumNextBidCents,
       'bidCount': bidCount,
       'iAmLeading': iAmLeading,
+      if (listingId != null) 'listingId': listingId,
+      if (isMine != null) 'isMine': isMine,
+      if (iBid != null) 'iBid': iBid,
+      if (iWon != null) 'iWon': iWon,
+      if (closedAt != null) 'closedAt': closedAt?.toJson(),
+      if (winnerUsername != null) 'winnerUsername': winnerUsername,
+      if (conversationId != null) 'conversationId': conversationId,
     };
   }
 
@@ -118,6 +175,13 @@ abstract class AuctionView
       'minimumNextBidCents': minimumNextBidCents,
       'bidCount': bidCount,
       'iAmLeading': iAmLeading,
+      if (listingId != null) 'listingId': listingId,
+      if (isMine != null) 'isMine': isMine,
+      if (iBid != null) 'iBid': iBid,
+      if (iWon != null) 'iWon': iWon,
+      if (closedAt != null) 'closedAt': closedAt?.toJson(),
+      if (winnerUsername != null) 'winnerUsername': winnerUsername,
+      if (conversationId != null) 'conversationId': conversationId,
     };
   }
 
@@ -140,6 +204,13 @@ class _AuctionViewImpl extends AuctionView {
     required int minimumNextBidCents,
     required int bidCount,
     required bool iAmLeading,
+    int? listingId,
+    bool? isMine,
+    bool? iBid,
+    bool? iWon,
+    DateTime? closedAt,
+    String? winnerUsername,
+    int? conversationId,
   }) : super._(
          id: id,
          startingPriceCents: startingPriceCents,
@@ -150,6 +221,13 @@ class _AuctionViewImpl extends AuctionView {
          minimumNextBidCents: minimumNextBidCents,
          bidCount: bidCount,
          iAmLeading: iAmLeading,
+         listingId: listingId,
+         isMine: isMine,
+         iBid: iBid,
+         iWon: iWon,
+         closedAt: closedAt,
+         winnerUsername: winnerUsername,
+         conversationId: conversationId,
        );
 
   /// Returns a shallow copy of this [AuctionView]
@@ -166,6 +244,13 @@ class _AuctionViewImpl extends AuctionView {
     int? minimumNextBidCents,
     int? bidCount,
     bool? iAmLeading,
+    Object? listingId = _Undefined,
+    Object? isMine = _Undefined,
+    Object? iBid = _Undefined,
+    Object? iWon = _Undefined,
+    DateTime? closedAt = const _is.$UndefinedDateTime(),
+    Object? winnerUsername = _Undefined,
+    Object? conversationId = _Undefined,
   }) {
     return AuctionView(
       id: id ?? this.id,
@@ -179,6 +264,17 @@ class _AuctionViewImpl extends AuctionView {
       minimumNextBidCents: minimumNextBidCents ?? this.minimumNextBidCents,
       bidCount: bidCount ?? this.bidCount,
       iAmLeading: iAmLeading ?? this.iAmLeading,
+      listingId: listingId is int? ? listingId : this.listingId,
+      isMine: isMine is bool? ? isMine : this.isMine,
+      iBid: iBid is bool? ? iBid : this.iBid,
+      iWon: iWon is bool? ? iWon : this.iWon,
+      closedAt: closedAt is _is.UndefinedSentinel ? this.closedAt : closedAt,
+      winnerUsername: winnerUsername is String?
+          ? winnerUsername
+          : this.winnerUsername,
+      conversationId: conversationId is int?
+          ? conversationId
+          : this.conversationId,
     );
   }
 }

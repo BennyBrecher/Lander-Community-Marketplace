@@ -385,27 +385,15 @@ void main() {
       test('when an auction has an accepted bid then its rules cannot '
           'change and it cannot be unlisted, but its words can', () async {
         final id = await post(seller, auctionDraft(title: 'Bid on me'));
-        // placeBid is not built yet, so the accepted bid is written the way the bid transaction will write it.
         final auction = (await Auction.db.findFirstRow(
           session,
           where: (t) => t.listingId.equals(id),
         ))!;
-        await Bid.db.insertRow(
-          session,
-          Bid(
-            auctionId: auction.id!,
-            bidderId: buyer.id,
-            amountCents: 1000,
-            seq: 1,
-          ),
-        );
-        await Auction.db.updateRow(
-          session,
-          auction.copyWith(
-            currentBidCents: 1000,
-            leaderId: buyer.id,
-            lastBidSeq: 1,
-          ),
+        await endpoints.auction.placeBid(
+          buyer.calls,
+          auction.id!,
+          1000,
+          requestId(),
         );
         final same = ListingDraft(
           title: 'Bid on me',

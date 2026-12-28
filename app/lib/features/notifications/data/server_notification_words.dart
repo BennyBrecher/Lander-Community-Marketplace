@@ -21,8 +21,10 @@
 // say which, so the app tells them apart by whose post it is: [ClaimRole], from the student's own Looking For posts
 // (server_notifications.dart asks for them). Until that is known, [ClaimRole.unknown] gets a sentence true in both.
 //
-// Bidding is not on LCM yet, so its four kinds get a plain true sentence and open nothing. Settings has no switch for
-// them yet; they are filed under "Bookmarks on my posts" (an auction is something the student follows) until it does.
+// The four kinds about an auction are worded in auction_notifications.dart from the auction the row carries: the
+// reader's own view of it, as it stands when the bell is read. They are filed under Auctions (its switch in
+// Settings). A row that carries no auction (it is gone, or the server is one release older) gets a plain true
+// sentence and opens nothing.
 //
 // The three about hefker meals read as the practice copy's do (meal_notifications.dart). "Claimed" and "released" go
 // to the student who gave the meal and are about the two students' chat, where LCM's status line says the same:
@@ -35,6 +37,7 @@ import 'package:lcm_client/lcm_client.dart' as api;
 import '../../../core/router/route_paths.dart';
 import '../../settings/data/notification_settings.dart';
 import 'app_notification.dart';
+import 'auction_notifications.dart';
 import 'meal_notifications.dart';
 import 'rating_notifications.dart';
 
@@ -104,7 +107,8 @@ String saleAskServerTitle(String? item) => item == null ? 'An item was sold to y
 /// The ask to rate a service, when its name is gone.
 const String ratingAskNoNameTitle = 'How was the service you used?';
 
-/// The four bidding kinds' first lines. Bidding is not on LCM yet; these say what happened and open nothing.
+/// The four auction kinds' first lines for a row that carries no auction: they say what happened and open nothing.
+/// (With its auction a row is worded by auctionNoticeWords, auction_notifications.dart.)
 const String outbidTitle = 'Someone bid more than you';
 const String auctionWonTitle = 'You won an auction';
 const String auctionClosedTitle = 'An auction you follow has ended';
@@ -131,6 +135,13 @@ AppNotification notificationFromServer(api.NotificationView view, {required Stri
         conversationId: conversationId,
         read: view.readAt != null,
       );
+
+  // One of the four auction kinds, worded from the auction the row carries (none: the plain line, and no page).
+  AppNotification auctionNote(AuctionNotice which) {
+    final ({String first, String second, String route}) words =
+        auctionNoticeWords(which, _auctionFacts(view.auction), title);
+    return note(auctionsKind, words.first, words.second, words.route);
+  }
 
   return switch (view.kind) {
     api.NotificationKind.message => note(
@@ -181,6 +192,9 @@ AppNotification notificationFromServer(api.NotificationView view, {required Stri
         switch (about) {
           // Its ratings open, as in the practice copy.
           api.NotificationSubjectKind.service => RoutePaths.serviceRatings(id),
+          // A rating for an auction the student won: the listing's page, when the row carries the auction.
+          api.NotificationSubjectKind.auction when view.auction?.listingId != null =>
+            RoutePaths.listing('${view.auction!.listingId}'),
           _ => subjectRoute(about, id),
         },
       ),
@@ -199,12 +213,10 @@ AppNotification notificationFromServer(api.NotificationView view, {required Stri
                 ? subjectRoute(about, id)
                 : RoutePaths.chatRateSeller('${view.conversationId}', id),
           ),
-    api.NotificationKind.outbid => note(NotificationKind.bookmarks, outbidTitle, title ?? goneWords, ''),
-    api.NotificationKind.auction_won => note(NotificationKind.bookmarks, auctionWonTitle, title ?? goneWords, ''),
-    api.NotificationKind.auction_closed =>
-      note(NotificationKind.bookmarks, auctionClosedTitle, title ?? goneWords, ''),
-    api.NotificationKind.auction_canceled =>
-      note(NotificationKind.bookmarks, auctionCanceledTitle, title ?? goneWords, ''),
+    api.NotificationKind.outbid => auctionNote(AuctionNotice.outbid),
+    api.NotificationKind.auction_won => auctionNote(AuctionNotice.won),
+    api.NotificationKind.auction_closed => auctionNote(AuctionNotice.closed),
+    api.NotificationKind.auction_canceled => auctionNote(AuctionNotice.canceled),
     // A listing or a service that may answer one of the recipient's own open Looking For requests. The subject is
     // the new post, so a tap opens it; the request's title says which request it is about.
     api.NotificationKind.request_match => note(
@@ -269,6 +281,22 @@ AppNotification notificationFromServer(api.NotificationView view, {required Stri
   };
 }
 
+/// What the row's reader may know about its auction now, in the plain values auction_notifications.dart takes; null
+/// when the row carries no auction.
+AuctionNoticeFacts? _auctionFacts(api.AuctionView? auction) => auction == null
+    ? null
+    : (
+        open: auction.status == api.AuctionStatus.open,
+        mine: auction.isMine ?? false,
+        bidByMe: auction.iBid ?? false,
+        wonByMe: auction.iWon ?? false,
+        bidCount: auction.bidCount,
+        topBidDollars: auction.currentBidCents == null ? null : auction.currentBidCents! ~/ 100,
+        winnerName: auction.winnerUsername,
+        listingId: auction.listingId == null ? null : '${auction.listingId}',
+        chatId: auction.conversationId == null ? null : '${auction.conversationId}',
+      );
+
 /// True when the meal of a "trade is set" notice is no longer the reader's to pick up: the trade was canceled (both
 /// meals taken back) or the server no longer shows it.
 bool _tradeCanceled(api.NotificationView view) =>
@@ -288,7 +316,8 @@ MealNow _mealNow(api.NotificationView view, String recipientId) {
 }
 
 /// The page of what a row is about: a listing's, a service's, a Looking For post's or a chat. An auction has no page
-/// yet (bidding is not on LCM), so it opens nothing: the empty address. A hefker meal has no page of its own either
+/// of its own, so by its number alone it opens nothing: the empty address (the page of an auction notice comes from
+/// auctionNoticeWords, which knows the auction's listing and chat). A hefker meal has no page of its own either
 /// (only a claimed one has a pass, and only for its two students): it is on Home's "Meals today" row.
 String subjectRoute(api.NotificationSubjectKind about, String id) => switch (about) {
       api.NotificationSubjectKind.listing => RoutePaths.listing(id),

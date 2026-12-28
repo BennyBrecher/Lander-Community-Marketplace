@@ -30,6 +30,7 @@ import 'package:serverpod/serverpod.dart';
 
 import '../accounts/accounts_service.dart';
 import '../generated/protocol.dart';
+import '../listings/auction_rules.dart';
 import '../listings/listing_rows.dart';
 import '../matching/embedder.dart';
 import '../matching/embedding_texts.dart';
@@ -294,29 +295,32 @@ class LookingForAnswers {
     MatchRules rules,
     _RequestSide side,
   ) async {
+    final now = AuctionClock.now();
     final rows = await session.db.unsafeQuery(
       '${listingCardSelect.replaceFirst('\nFROM listing l', ', v.closeness, m.score\nFROM listing l')}'
       "JOIN embedding e ON e.kind = 'listing' AND e.target_id = l.id AND e.model = @model "
       '$_scoreSql'
       "WHERE l.college_id = @college AND l.status = 'available' "
       'AND l.seller_id <> @me AND m.score >= @bar::double precision '
+      'AND $listingAuctionLiveSql '
       'ORDER BY m.score DESC, l.id ASC '
       'LIMIT $_shortlist',
-      parameters: QueryParameters.named(
-        _scoreParameters(college, me, query, floor, rules, side),
-      ),
+      parameters: QueryParameters.named({
+        ..._scoreParameters(college, me, query, floor, rules, side),
+        'now': auctionSqlTime(now),
+      }),
     );
     return [
       for (final row in rows)
         (
           entry: _meaningEntry(
             AnswerTargetKind.listing,
-            closeness: (row[12] as num).toDouble(),
-            score: (row[13] as num).toDouble(),
-            listing: listingCardFromRow(row),
+            closeness: (row[listingCardColumnCount] as num).toDouble(),
+            score: (row[listingCardColumnCount + 1] as num).toDouble(),
+            listing: listingCardFromRow(row, now),
           ),
           wordsTitle: row[1] as String,
-          score: (row[13] as num).toDouble(),
+          score: (row[listingCardColumnCount + 1] as num).toDouble(),
         ),
     ];
   }
@@ -386,12 +390,17 @@ class LookingForAnswers {
     double share,
     _RequestSide side,
   ) async {
+    final now = AuctionClock.now();
     final titles = await session.db.unsafeQuery(
       "SELECT l.id, l.title, COALESCE(c.parent_id, c.id), c.kind = 'item' "
       'FROM listing l JOIN category c ON c.id = l.category_id '
       "WHERE l.college_id = @college AND l.status = 'available' "
-      'AND l.seller_id <> @me',
-      parameters: QueryParameters.named({'college': college, 'me': me}),
+      'AND l.seller_id <> @me AND $listingAuctionLiveNoJoinSql',
+      parameters: QueryParameters.named({
+        'college': college,
+        'me': me,
+        'now': auctionSqlTime(now),
+      }),
     );
     final best = _bestByShare(
       [
@@ -411,7 +420,7 @@ class LookingForAnswers {
       }),
     );
     final cards = {
-      for (final row in rows) row[0] as int: listingCardFromRow(row),
+      for (final row in rows) row[0] as int: listingCardFromRow(row, now),
     };
     return [
       for (final b in best)

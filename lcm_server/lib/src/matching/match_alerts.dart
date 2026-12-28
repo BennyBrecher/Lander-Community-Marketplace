@@ -15,6 +15,8 @@
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
+import '../listings/auction_rules.dart';
+import '../listings/listing_rows.dart';
 import '../notifications/notifications_service.dart';
 import 'embedder.dart';
 import 'match_rules.dart';
@@ -91,6 +93,8 @@ class MatchAlerts {
       "JOIN listing l ON e.kind = 'listing' AND l.id = e.target_id "
       'WHERE e.alert_checked_at IS NULL AND e.model = @model '
       "AND l.status = 'available' AND l.created_at > @since::timestamp "
+      // An auction that ended is not picked again at every run for a day.
+      'AND $listingAuctionLiveNoJoinSql '
       'UNION ALL '
       'SELECT e.kind, e.target_id, COALESCE(s.reviewed_at, s.created_at) '
       'FROM embedding e '
@@ -103,6 +107,7 @@ class MatchAlerts {
       parameters: QueryParameters.named({
         'model': embeddingModel,
         'since': since,
+        'now': auctionSqlTime(AuctionClock.now()),
       }),
     );
     var sent = 0;

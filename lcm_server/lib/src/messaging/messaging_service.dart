@@ -486,24 +486,15 @@ class MessagingService {
     int contextId,
     int studentId,
   ) async {
-    final rows = await session.db.unsafeQuery(
-      'SELECT c.id FROM conversation c '
-      'JOIN conversation_participant p ON p.conversation_id = c.id '
-      'WHERE c.context_kind = @kind AND c.context_id = @context '
-      'AND p.student_id = @student ORDER BY c.id LIMIT 1',
-      parameters: QueryParameters.named({
-        'kind': kind.name,
-        'context': contextId,
-        'student': studentId,
-      }),
-      transaction: tx,
-    );
-    if (rows.isEmpty) return null;
-    return Conversation.db.findById(
+    final id = await chatAbout(
       session,
-      rows.first[0] as int,
-      transaction: tx,
+      kind: kind,
+      contextId: contextId,
+      studentId: studentId,
+      tx: tx,
     );
+    if (id == null) return null;
+    return Conversation.db.findById(session, id, transaction: tx);
   }
 
   // ---------------------------------------------------------------------------------------------------------
@@ -843,6 +834,29 @@ LIMIT ${size + 1}
       where: (t) => t.id.inSet(conversationIds) & t.contextKind.equals(kind),
     );
     return {for (final row in rows) row.id!: row.contextId};
+  }
+
+  /// The id of the chat [studentId] takes part in about this listing, service or post, or null.
+  Future<int?> chatAbout(
+    Session session, {
+    required ConversationContextKind kind,
+    required int contextId,
+    required int studentId,
+    Transaction? tx,
+  }) async {
+    final rows = await session.db.unsafeQuery(
+      'SELECT c.id FROM conversation c '
+      'JOIN conversation_participant p ON p.conversation_id = c.id '
+      'WHERE c.context_kind = @kind AND c.context_id = @context '
+      'AND p.student_id = @student ORDER BY c.id LIMIT 1',
+      parameters: QueryParameters.named({
+        'kind': kind.name,
+        'context': contextId,
+        'student': studentId,
+      }),
+      transaction: tx,
+    );
+    return rows.isEmpty ? null : rows.first[0] as int;
   }
 
   MessageView _view(Message message) => MessageView(

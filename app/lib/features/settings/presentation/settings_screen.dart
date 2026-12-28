@@ -293,7 +293,7 @@ class SettingsScreen extends ConsumerWidget {
             icon: AppIcons.server,
             title: "Running on LCM's server",
             detail: "Sign-in, your profile, listings, services, bookmarks and chats are real and kept on "
-                "LCM's server. Photos, bidding and alerts while LCM is closed are not "
+                "LCM's server. Photos and alerts while LCM is closed are not "
                 'connected yet, so this build leaves them out.',
           ),
       ],
@@ -499,8 +499,9 @@ class _DemoControls extends ConsumerWidget {
           icon: AppIcons.demoPerson,
           title: 'Simulated students',
           detail: 'The demo sellers and service owners answer your messages ${simulatedReplyDelay.inSeconds} '
-              'seconds later, one bookmarks what you post ${simulatedInterestDelay.inSeconds} seconds later, and one '
-              'claims your Looking For request ${simulatedClaimDelay.inSeconds} seconds later.',
+              'seconds later, one bookmarks what you post ${simulatedInterestDelay.inSeconds} seconds later, one '
+              'bids on an auction you post ${simulatedBidDelay.inSeconds} seconds later, and one claims your '
+              'Looking For request ${simulatedClaimDelay.inSeconds} seconds later.',
           value: simulated,
           onChanged: (bool on) {
             playHaptic(ref, Haptic.selection);

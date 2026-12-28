@@ -263,6 +263,8 @@ ListingRow listingFromApi(api.AdminListingRow l) => ListingRow(
   conversations: l.conversations,
   unlistedAt: l.unlistedAt?.toLocal(),
   createdAt: l.createdAt.toLocal(),
+  auctionOpen: l.auctionStatus == api.AuctionStatus.open,
+  bidCount: l.bidCount,
 );
 
 ReviewService reviewFromApi(api.ReviewServiceRow r) => ReviewService(
@@ -718,6 +720,13 @@ class ServerpodAdminApi implements AdminApi {
     final int? id = _number(listingId);
     if (id == null) return noSuchRecord;
     return _change(() => _client.admin.setListingListed(id, listed));
+  }
+
+  @override
+  Future<AdminProblem?> cancelAuction(String listingId, String reason) async {
+    final int? id = _number(listingId);
+    if (id == null) return noSuchRecord;
+    return _change(() => _client.admin.cancelAuction(id, reason));
   }
 
   @override

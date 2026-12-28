@@ -3,7 +3,7 @@
 // Code that needs a rule asks here for a typed value: a whole number, a decimal, or a number of days. The values
 // are read from the setting table and kept in memory for a short while, because some rules are read on every
 // listing view. A change made here clears that memory at once, so the next request already uses the new value.
-// Another server process would see it within [_cacheLife]; production runs one.
+// Another server process would see it within [SettingsService.cacheLife]; production runs one.
 import 'package:serverpod/serverpod.dart';
 
 import '../admin/admin_audit_log.dart';
@@ -16,8 +16,9 @@ class SettingsService {
 
   static const _audit = AdminAuditLog();
 
-  /// How long values read from the table are trusted before they are read again.
-  static const _cacheLife = Duration(seconds: 30);
+  /// How long values read from the table are trusted before they are read again. Only a test changes it:
+  /// Duration.zero switches the memory off.
+  static Duration cacheLife = const Duration(seconds: 30);
 
   static Map<String, String>? _cached;
   static DateTime? _cachedAt;
@@ -64,7 +65,7 @@ class SettingsService {
     final at = _cachedAt;
     if (held != null &&
         at != null &&
-        DateTime.now().difference(at) < _cacheLife) {
+        DateTime.now().difference(at) < cacheLife) {
       return held;
     }
     final generation = _generation;

@@ -26,6 +26,30 @@ void main() {
     expect(countdownWords(const Duration(minutes: -5)), 'Ended');
   });
 
+  test('the rules line of an auction: the step and the end while it runs, only the end once it is over', () {
+    final DateTime now = DateTime(2026, 12, 25, 12);
+    final DateTime end = DateTime(2026, 12, 27, 19, 41);
+    // The words after the dot are tied with no-break spaces, so they go to the next line together.
+    expect(
+      auctionRulesWords(step: '\$5', over: false, end: end, now: now),
+      'Bids go up by at least \$5 · ends\u00A0Sun\u00A027\u00A0Dec\u00A0at\u00A07:41\u00A0PM',
+    );
+    // Before the dot the spaces are ordinary: that is where a narrow phone may break the line.
+    expect(
+      auctionRulesWords(step: '\$5', over: false, end: end, now: now),
+      startsWith('Bids go up by at least \$5 · ends'),
+    );
+    // Over: the step is left out. Only "PM" is tied, to the time it belongs to.
+    expect(auctionRulesWords(step: '\$5', over: true, end: end, now: now), 'Ended Sun 27 Dec at 7:41\u00A0PM');
+    expect(auctionRulesWords(step: null, over: true, end: end, now: now), 'Ended Sun 27 Dec at 7:41\u00A0PM');
+    // The step is not known yet (the server build's short row): only when it ends.
+    expect(auctionRulesWords(step: null, over: false, end: end, now: now), 'Ends Sun 27 Dec at 7:41\u00A0PM');
+    expect(
+      auctionRulesWords(step: null, over: false, end: DateTime(2026, 12, 25, 18, 30), now: now),
+      'Ends today at 6:30\u00A0PM',
+    );
+  });
+
   test('a screen reader hears the countdown in full words', () {
     expect(countdownSpoken(const Duration(hours: 2, minutes: 14)), '2 hours 14 minutes left');
     expect(countdownSpoken(const Duration(hours: 1, minutes: 1)), '1 hour 1 minute left');

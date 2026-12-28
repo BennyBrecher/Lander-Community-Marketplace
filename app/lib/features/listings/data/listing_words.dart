@@ -56,16 +56,23 @@ const int bidStep = 5;
 int nextBidFloor(Listing listing) {
   final Auction? auction = listing.auction;
   if (auction == null) return listing.currentPrice + bidStep;
+  // The server build: the server's own lowest bid, when the app was told it.
+  if (auction.floor case final int floor) return floor;
   return auction.bidCount == 0 ? auction.currentBid : auction.currentBid + auction.minIncrease;
 }
 
-/// When an auction ends, in words a student reads at a glance: "today at 6:30 PM", "tomorrow at 9:00 AM", or
-/// "Fri 30 Oct at 6:00 PM" further out. Written by hand (no date package): the names below are the whole of it.
-String endTimeWords(DateTime end, DateTime now) {
+/// A day, in words: "Thu 31 Dec". Written by hand (no date package): the names below are the whole of it.
+String dayWords(DateTime day) {
   const List<String> days = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const List<String> months = <String>[
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', //
   ];
+  return '${days[day.weekday - 1]} ${day.day} ${months[day.month - 1]}';
+}
+
+/// When an auction ends, in words a student reads at a glance: "today at 6:30 PM", "tomorrow at 9:00 AM", or
+/// "Fri 30 Oct at 6:00 PM" further out.
+String endTimeWords(DateTime end, DateTime now) {
   final int hour12 = end.hour % 12 == 0 ? 12 : end.hour % 12;
   final String time = '$hour12:${end.minute.toString().padLeft(2, '0')} ${end.hour < 12 ? 'AM' : 'PM'}';
   final DateTime today = DateTime(now.year, now.month, now.day);
@@ -73,7 +80,25 @@ String endTimeWords(DateTime end, DateTime now) {
   final int dayGap = (DateTime(end.year, end.month, end.day).difference(today).inHours / 24).round();
   if (dayGap == 0) return 'today at $time';
   if (dayGap == 1) return 'tomorrow at $time';
-  return '${days[end.weekday - 1]} ${end.day} ${months[end.month - 1]} at $time';
+  return '${dayWords(end)} at $time';
+}
+
+/// The rules line of an auction's page: "Bids go up by at least $5 · ends today at 6:30 PM".
+///
+/// The words after the dot are tied with no-break spaces (they look exactly like ordinary ones), so on a narrow phone
+/// the line breaks after the dot and "ends today at 6:30 PM" goes down whole. With ordinary spaces a small iPhone
+/// left "PM" alone on a second line.
+///
+/// [step] is the least a bid adds, as the page writes money ("$5"). Null leaves it out and the line says only
+/// "Ends today at 6:30 PM": the server build while it holds only a card's short row, which does not carry the step.
+/// Once the auction is [over] the step matters to nobody, so the line is only "Ended Sun 27 Dec at 7:41 PM". In both
+/// short lines the time keeps its "AM" or "PM" beside it.
+String auctionRulesWords({required String? step, required bool over, required DateTime end, required DateTime now}) {
+  const String tie = '\u00A0';
+  final String when = endTimeWords(end, now);
+  if (!over && step != null) return 'Bids go up by at least $step · ${'ends $when'.replaceAll(' ', tie)}';
+  final int beforeHalf = when.lastIndexOf(' ');
+  return '${over ? 'Ended' : 'Ends'} ${when.replaceRange(beforeHalf, beforeHalf + 1, tie)}';
 }
 
 /// The tag on an auction card's picture: "Auction · 2h 14m", or "Auction · Ended" (SRS 4.1.2: a result shows its

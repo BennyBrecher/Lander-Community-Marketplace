@@ -24,6 +24,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/demo/outcome.dart';
 import '../../auth/data/session.dart';
+import 'auction_merge.dart';
 import 'category_catalog.dart';
 import 'category_providers.dart';
 import 'listing.dart';
@@ -399,10 +400,22 @@ class ServerSearch extends Notifier<ServerSearchState> {
   /// results too.
   void forget(String id) {
     if (state.row(id) == null) return;
-    _rows = List<Listing>.unmodifiable(<Listing>[
+    _changeRows(<Listing>[
       for (final Listing row in _rows)
         if (row.id != id) row,
     ]);
+  }
+
+  /// The store was given a newer full copy of the auction of the listing [id]: the row found before it learns the
+  /// same numbers, so the older row is not taken for news later (serverResults).
+  void learn(String id, Auction auction) {
+    if (state.row(id)?.auction == null) return;
+    _changeRows(<Listing>[for (final Listing row in _rows) row.id == id ? row.learning(auction) : row]);
+  }
+
+  /// Puts [rows] in place of the answer's rows, and leaves the rest of the search as it is.
+  void _changeRows(List<Listing> rows) {
+    _rows = List<Listing>.unmodifiable(rows);
     final ServerSearchState now = state;
     final ListingSearchRequest? request = now.request;
     if (request == null) return;
@@ -428,6 +441,7 @@ final NotifierProvider<ServerSearch, ServerSearchState> serverSearchProvider =
 ///   by a misspelling, a folded word ending or the description, none of which a short row would pass), but the
 ///   filters are: that is where condition, major and a second sale format are applied, and where a row the server's
 ///   wider category brought along is left out. "Ending soon" is put in order here, among the rows loaded.
+/// - In both of the next two an auction that is over at [now] is left out, as Home leaves it out.
 /// - The server has not answered yet, or did not answer: what the app can tell from the listings it holds, which
 ///   includes the rows of the answer before, so a longer word narrows what is on show instead of emptying it.
 ListingResults serverResults({
@@ -447,13 +461,15 @@ ListingResults serverResults({
     );
   }
   final Map<String, Listing> held = <String, Listing>{for (final Listing listing in all) listing.id: listing};
+  bool over(Listing listing) => !(listing.auction?.isLiveAt(now) ?? true);
   if (search.isAnswered) {
     final List<Listing> rows = <Listing>[];
     for (final Listing row in search.rows) {
       // The copy the app holds is the fuller and the fresher one: it has the description once the page was opened,
-      // and it knows when its owner has just edited or deleted the listing.
-      final Listing listing = held[row.id] ?? row;
-      if (listing.isAvailable && passesFilters(listing, filters, catalog: catalog)) rows.add(listing);
+      // and it knows when its owner has just edited or deleted the listing. Only an auction's numbers can be fresher
+      // in the row: other students bid.
+      final Listing listing = held[row.id]?.withFresherRow(row) ?? row;
+      if (listing.isAvailable && !over(listing) && passesFilters(listing, filters, catalog: catalog)) rows.add(listing);
     }
     return ListingResults(
       filters.sort == ListingSort.endingSoon ? sortListings(rows, ListingSort.endingSoon, now: now) : rows,
@@ -465,9 +481,10 @@ ListingResults serverResults({
     );
   }
   final List<Listing> known = <Listing>[
-    ...browsable,
+    for (final Listing listing in browsable)
+      if (!over(listing)) listing,
     for (final Listing row in search.rows)
-      if (!held.containsKey(row.id)) row,
+      if (!held.containsKey(row.id) && !over(row)) row,
   ];
   return ListingResults(
     applyFilters(known, filters, query, now: now, catalog: catalog),

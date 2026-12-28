@@ -1,5 +1,6 @@
 // The wrapper every endpoint method runs inside: a refused rule becomes its outcome, and anything unexpected
-// becomes temporary_failure with one log line (SDD 6.3).
+// becomes temporary_failure with one log line (SDD 6.3). And its twin for a stream, which has no outcome to
+// return: a refusal ends the stream with an LcmFailure. And the wrapper for work that follows a commit.
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
@@ -32,6 +33,51 @@ Future<T> guard<T>(
         code: OutcomeCode.temporary_failure,
         reason: Reasons.didNotGoThrough,
       ),
+    );
+  }
+}
+
+/// Runs one piece of work that follows a commit (an event, a push). A failure is logged by its type and
+/// never reaches the caller: what was saved stays saved, and the answer stays the answer.
+Future<void> afterCommit(
+  Session session,
+  String what,
+  Future<void> Function() work,
+) async {
+  try {
+    await work();
+  } catch (error, stackTrace) {
+    session.log(
+      '$what failed: ${error.runtimeType}',
+      level: LogLevel.error,
+      stackTrace: stackTrace,
+    );
+  }
+}
+
+/// The checks a stream runs before it starts. A stream cannot return an outcome, so a refusal ends it with
+/// an LcmFailure the app can read; anything unexpected becomes temporary_failure, as everywhere else.
+Future<T> orFail<T>(
+  Session session,
+  String operation,
+  Future<T> Function() checks,
+) async {
+  try {
+    return await checks();
+  } on RuleFailure catch (failure) {
+    throw LcmFailure(
+      code: failure.outcome.code,
+      reason: failure.outcome.reason ?? Reasons.notAllowedHere,
+    );
+  } catch (error, stackTrace) {
+    session.log(
+      '$operation failed: ${error.runtimeType}',
+      level: LogLevel.error,
+      stackTrace: stackTrace,
+    );
+    throw LcmFailure(
+      code: OutcomeCode.temporary_failure,
+      reason: Reasons.didNotGoThrough,
     );
   }
 }

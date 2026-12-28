@@ -87,8 +87,11 @@ import 'businesses/settle_request_result.dart' as _i7cydsmp;
 import 'businesses/submit_service_result.dart' as _i55y8d6i;
 import 'demo/demo_status.dart' as _irx6y4ay;
 import 'demo/demo_status_result.dart' as _iwy1aicm;
+import 'listings/auction_event.dart' as _irek659e;
+import 'listings/auction_result.dart' as _io2wcnww;
 import 'listings/auction_status.dart' as _i3arxpje;
 import 'listings/auction_view.dart' as _iup484e1;
+import 'listings/bid_outcome.dart' as _i02siv2c;
 import 'listings/categories_result.dart' as _iu4pwvel;
 import 'listings/category_kind.dart' as _iahsstuf;
 import 'listings/category_view.dart' as _itj1uida;
@@ -258,8 +261,11 @@ export 'businesses/settle_request_result.dart';
 export 'businesses/submit_service_result.dart';
 export 'demo/demo_status.dart';
 export 'demo/demo_status_result.dart';
+export 'listings/auction_event.dart';
+export 'listings/auction_result.dart';
 export 'listings/auction_status.dart';
 export 'listings/auction_view.dart';
+export 'listings/bid_outcome.dart';
 export 'listings/categories_result.dart';
 export 'listings/category_kind.dart';
 export 'listings/category_view.dart';
@@ -444,8 +450,11 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_i55y8d6i.SubmitServiceResult>,
           _isc.getType<_irx6y4ay.DemoStatus>,
           _isc.getType<_iwy1aicm.DemoStatusResult>,
+          _isc.getType<_irek659e.AuctionEvent>,
+          _isc.getType<_io2wcnww.AuctionResult>,
           _isc.getType<_i3arxpje.AuctionStatus>,
           _isc.getType<_iup484e1.AuctionView>,
+          _isc.getType<_i02siv2c.BidOutcome>,
           _isc.getType<_iu4pwvel.CategoriesResult>,
           _isc.getType<_iahsstuf.CategoryKind>,
           _isc.getType<_itj1uida.CategoryView>,
@@ -615,8 +624,11 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_i55y8d6i.SubmitServiceResult?>,
           _isc.getType<_irx6y4ay.DemoStatus?>,
           _isc.getType<_iwy1aicm.DemoStatusResult?>,
+          _isc.getType<_irek659e.AuctionEvent?>,
+          _isc.getType<_io2wcnww.AuctionResult?>,
           _isc.getType<_i3arxpje.AuctionStatus?>,
           _isc.getType<_iup484e1.AuctionView?>,
+          _isc.getType<_i02siv2c.BidOutcome?>,
           _isc.getType<_iu4pwvel.CategoriesResult?>,
           _isc.getType<_iahsstuf.CategoryKind?>,
           _isc.getType<_itj1uida.CategoryView?>,
@@ -843,8 +855,11 @@ class Protocol extends _isc.SerializationManager
           'SubmitServiceResult',
           'DemoStatus',
           'DemoStatusResult',
+          'AuctionEvent',
+          'AuctionResult',
           'AuctionStatus',
           'AuctionView',
+          'BidOutcome',
           'CategoriesResult',
           'CategoryKind',
           'CategoryView',
@@ -1191,11 +1206,20 @@ class Protocol extends _isc.SerializationManager
     if (t == _iwy1aicm.DemoStatusResult) {
       return _iwy1aicm.DemoStatusResult.fromJson(data) as T;
     }
+    if (t == _irek659e.AuctionEvent) {
+      return _irek659e.AuctionEvent.fromJson(data) as T;
+    }
+    if (t == _io2wcnww.AuctionResult) {
+      return _io2wcnww.AuctionResult.fromJson(data) as T;
+    }
     if (t == _i3arxpje.AuctionStatus) {
       return _i3arxpje.AuctionStatus.fromJson(data) as T;
     }
     if (t == _iup484e1.AuctionView) {
       return _iup484e1.AuctionView.fromJson(data) as T;
+    }
+    if (t == _i02siv2c.BidOutcome) {
+      return _i02siv2c.BidOutcome.fromJson(data) as T;
     }
     if (t == _iu4pwvel.CategoriesResult) {
       return _iu4pwvel.CategoriesResult.fromJson(data) as T;
@@ -1788,12 +1812,22 @@ class Protocol extends _isc.SerializationManager
       return (data != null ? _iwy1aicm.DemoStatusResult.fromJson(data) : null)
           as T;
     }
+    if (t == _isc.getType<_irek659e.AuctionEvent?>()) {
+      return (data != null ? _irek659e.AuctionEvent.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_io2wcnww.AuctionResult?>()) {
+      return (data != null ? _io2wcnww.AuctionResult.fromJson(data) : null)
+          as T;
+    }
     if (t == _isc.getType<_i3arxpje.AuctionStatus?>()) {
       return (data != null ? _i3arxpje.AuctionStatus.fromJson(data) : null)
           as T;
     }
     if (t == _isc.getType<_iup484e1.AuctionView?>()) {
       return (data != null ? _iup484e1.AuctionView.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i02siv2c.BidOutcome?>()) {
+      return (data != null ? _i02siv2c.BidOutcome.fromJson(data) : null) as T;
     }
     if (t == _isc.getType<_iu4pwvel.CategoriesResult?>()) {
       return (data != null ? _iu4pwvel.CategoriesResult.fromJson(data) : null)
@@ -2576,8 +2610,11 @@ class Protocol extends _isc.SerializationManager
       _i55y8d6i.SubmitServiceResult => 'SubmitServiceResult',
       _irx6y4ay.DemoStatus => 'DemoStatus',
       _iwy1aicm.DemoStatusResult => 'DemoStatusResult',
+      _irek659e.AuctionEvent => 'AuctionEvent',
+      _io2wcnww.AuctionResult => 'AuctionResult',
       _i3arxpje.AuctionStatus => 'AuctionStatus',
       _iup484e1.AuctionView => 'AuctionView',
+      _i02siv2c.BidOutcome => 'BidOutcome',
       _iu4pwvel.CategoriesResult => 'CategoriesResult',
       _iahsstuf.CategoryKind => 'CategoryKind',
       _itj1uida.CategoryView => 'CategoryView',
@@ -2836,10 +2873,16 @@ class Protocol extends _isc.SerializationManager
         return 'DemoStatus';
       case _iwy1aicm.DemoStatusResult():
         return 'DemoStatusResult';
+      case _irek659e.AuctionEvent():
+        return 'AuctionEvent';
+      case _io2wcnww.AuctionResult():
+        return 'AuctionResult';
       case _i3arxpje.AuctionStatus():
         return 'AuctionStatus';
       case _iup484e1.AuctionView():
         return 'AuctionView';
+      case _i02siv2c.BidOutcome():
+        return 'BidOutcome';
       case _iu4pwvel.CategoriesResult():
         return 'CategoriesResult';
       case _iahsstuf.CategoryKind():
@@ -3263,11 +3306,20 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName == 'DemoStatusResult') {
       return deserialize<_iwy1aicm.DemoStatusResult>(data['data']);
     }
+    if (dataClassName == 'AuctionEvent') {
+      return deserialize<_irek659e.AuctionEvent>(data['data']);
+    }
+    if (dataClassName == 'AuctionResult') {
+      return deserialize<_io2wcnww.AuctionResult>(data['data']);
+    }
     if (dataClassName == 'AuctionStatus') {
       return deserialize<_i3arxpje.AuctionStatus>(data['data']);
     }
     if (dataClassName == 'AuctionView') {
       return deserialize<_iup484e1.AuctionView>(data['data']);
+    }
+    if (dataClassName == 'BidOutcome') {
+      return deserialize<_i02siv2c.BidOutcome>(data['data']);
     }
     if (dataClassName == 'CategoriesResult') {
       return deserialize<_iu4pwvel.CategoriesResult>(data['data']);

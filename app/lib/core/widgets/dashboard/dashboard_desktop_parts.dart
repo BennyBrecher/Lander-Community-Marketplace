@@ -1558,9 +1558,13 @@ class DeskEndTwoLines extends StatelessWidget {
 /// The actions at the end of a table row: the soft ones, then a thin upright line, then the one that removes
 /// something, in red. The line keeps the red one apart, so it is never pressed for its neighbour.
 class DeskRowActions extends StatelessWidget {
-  const DeskRowActions({this.soft = const <Widget>[], this.danger, super.key});
+  const DeskRowActions({this.soft = const <Widget>[], this.softShares, this.danger, super.key});
 
   final List<Widget> soft;
+
+  /// How the soft ones share the room, one number for each: for a row where one has many more words than the other
+  /// ("Unlist" and "Cancel auction…"). Null shares it equally.
+  final List<int>? softShares;
   final Widget? danger;
 
   @override
@@ -1571,7 +1575,7 @@ class DeskRowActions extends StatelessWidget {
       // one out of the row.
       for (int i = 0; i < soft.length; i++) ...<Widget>[
         if (i > 0) const SizedBox(width: AppSpace.s8),
-        Flexible(child: soft[i]),
+        Flexible(flex: softShares?[i] ?? 1, child: soft[i]),
       ],
       if (danger != null) ...<Widget>[
         if (soft.isNotEmpty)

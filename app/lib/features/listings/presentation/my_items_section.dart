@@ -33,6 +33,12 @@
 // - DELETE in the row asks exactly what Delete on the edit form asks ("Delete this listing?", then "Did it sell?"),
 //   and says the same sentence after: the section's `_delete`, whose words are a copy of the edit form's own
 //   (post_listing_screen.dart, `_delete`; student_laptop_pages_review_test.dart compares the two, word for word).
+//
+// AN AUCTION (bidding, 2026-12-27). One that has ended reads "Ended". One that ended with bids can no longer be
+// changed, so where the other rows have Edit its row has "Did it sell?": it asks once, takes the listing down and
+// asks whether it was handed over (did_it_sell_sheet.dart, `takeDownAndAsk`). Delete on an auction with bids is not
+// hidden: LCM refuses it, and its sentence shows in the question. A taken-down auction that LCM staff canceled over
+// its bids reads "Canceled", not "Deleted", and is not asked whether it sold.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -55,6 +61,7 @@ import '../../../core/widgets/price_tag.dart';
 import '../../../core/widgets/student_desk.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../core/widgets/whole_word_text.dart';
+import '../data/auction_words.dart';
 import '../data/bookmarked_listings.dart';
 import '../data/category_providers.dart';
 import '../data/listing.dart';
@@ -138,6 +145,14 @@ class _MyItemsSectionState extends ConsumerState<MyItemsSection> {
     );
   }
 
+  /// "Did it sell?" on the row of an auction that ended with bids: it asks once, takes the listing down, and asks
+  /// whether it was handed over. Asked from the section's own place, which stays when the row moves down among the
+  /// deleted ones.
+  void _didItSell(Listing listing) {
+    playHaptic(ref, Haptic.selection);
+    unawaited(takeDownAndAsk(context, listing));
+  }
+
   @override
   Widget build(BuildContext context) {
     final List<Listing> mine = ref.watch(myListingsProvider);
@@ -196,6 +211,11 @@ class _MyItemsSectionState extends ConsumerState<MyItemsSection> {
             child: LayoutBuilder(
               builder: (BuildContext context, BoxConstraints room) {
                 final List<DeskGroupColumn> columns = _Table.columns(dated: room.maxWidth >= _Table.datedFrom);
+                // "Did it sell?" beside Delete needs more room than Edit does: the column widens for every row
+                // while a row has it, so the table's columns still line up.
+                final double actions = mine.any((Listing l) => endedWithBids(l.auction, now))
+                    ? _Table.actionsWithAsk
+                    : _Table.actions;
                 return ClipRSuperellipse(
                   key: const Key('account-listings-table'),
                   borderRadius: const BorderRadius.all(Radius.circular(AppRadius.panel)),
@@ -214,18 +234,20 @@ class _MyItemsSectionState extends ConsumerState<MyItemsSection> {
                             ),
                           )
                         else ...<Widget>[
-                          DeskGroupTableHead(columns: columns, actionsWidth: _Table.actions),
+                          DeskGroupTableHead(columns: columns, actionsWidth: actions),
                           for (final Listing listing in mine) ...<Widget>[
                             const PanelDivider(),
                             _MyListingRow(
                               listing: listing,
                               now: now,
                               columns: columns,
+                              actionsWidth: actions,
                               onOpen: () => context.push(RoutePaths.listing(listing.id, from: 'account')),
                               onEdit: () {
                                 playHaptic(ref, Haptic.selection);
                                 context.push(RoutePaths.editListing(listing.id));
                               },
+                              onDidItSell: () => _didItSell(listing),
                               onDelete: () => unawaited(_delete(listing)),
                             ),
                           ],
@@ -236,6 +258,7 @@ class _MyItemsSectionState extends ConsumerState<MyItemsSection> {
                               listing: listing,
                               sale: sales[listing.id],
                               columns: columns,
+                              actionsWidth: actions,
                               onOpen: () => context.push(RoutePaths.listing(listing.id, from: 'account')),
                             ),
                           ],
@@ -310,6 +333,7 @@ class _MyItemsSectionState extends ConsumerState<MyItemsSection> {
                     playHaptic(ref, Haptic.selection);
                     context.push(RoutePaths.editListing(listing.id));
                   },
+                  onDidItSell: () => _didItSell(listing),
                 ),
               for (final Listing listing in down)
                 _TakenDownRow(
@@ -417,21 +441,30 @@ class _StatPanel extends StatelessWidget {
 }
 
 /// One of the student's own listings: its small picture, title, price, a status word, and Edit (in the laptop's
-/// table Delete too, after an upright line, as a service's row has).
+/// table Delete too, after an upright line, as a service's row has). An auction that ended with bids has
+/// "Did it sell?" where Edit is.
 class _MyListingRow extends ConsumerWidget {
   const _MyListingRow({
     required this.listing,
     required this.now,
     required this.onOpen,
     required this.onEdit,
+    required this.onDidItSell,
     this.onDelete,
     this.columns,
+    this.actionsWidth = _Table.actions,
   });
 
   final Listing listing;
   final DateTime now;
   final VoidCallback onOpen;
   final VoidCallback onEdit;
+
+  /// "Did it sell?", which stands where Edit is on an auction that ended with bids.
+  final VoidCallback onDidItSell;
+
+  /// The laptop's table: the room kept at the row's end for its buttons.
+  final double actionsWidth;
 
   /// The laptop's table only: Delete in the row. (On the phone Delete is on the edit form.)
   final VoidCallback? onDelete;
@@ -446,6 +479,9 @@ class _MyListingRow extends ConsumerWidget {
     final (String status, BadgeTone tone) = auction != null && !auction.isLiveAt(now)
         ? ('Ended', BadgeTone.sold)
         : ('Active', BadgeTone.active);
+    // An auction that ended with bids can no longer be changed: its seller says what became of it.
+    final bool asks = endedWithBids(auction, now);
+    final String askSpoken = '$didItSellTitle ${displayTitle(listing)}';
 
     final List<DeskGroupColumn>? columns = this.columns;
     if (columns != null) {
@@ -453,7 +489,7 @@ class _MyListingRow extends ConsumerWidget {
       return DeskGroupTableRow(
         key: Key('account-listing-${listing.id}'),
         columns: columns,
-        actionsWidth: _Table.actions,
+        actionsWidth: actionsWidth,
         // A click anywhere on the row opens the listing, so the tint under the mouse marks one target.
         onOpen: onOpen,
         cells: <Widget>[
@@ -473,13 +509,22 @@ class _MyListingRow extends ConsumerWidget {
         // The same two buttons a service's row has, drawn the same way.
         actions: DeskRowActions(
           soft: <Widget>[
-            DeskButton(
-              key: Key('account-edit-${listing.id}'),
-              label: 'Edit',
-              semantics: 'Edit ${displayTitle(listing)}',
-              height: AppDesk.rowControl,
-              onTap: onEdit,
-            ),
+            if (asks)
+              DeskButton(
+                key: Key('account-did-it-sell-${listing.id}'),
+                label: didItSellTitle,
+                semantics: askSpoken,
+                height: AppDesk.rowControl,
+                onTap: onDidItSell,
+              )
+            else
+              DeskButton(
+                key: Key('account-edit-${listing.id}'),
+                label: 'Edit',
+                semantics: 'Edit ${displayTitle(listing)}',
+                height: AppDesk.rowControl,
+                onTap: onEdit,
+              ),
           ],
           danger: onDelete == null
               ? null
@@ -551,8 +596,15 @@ class _MyListingRow extends ConsumerWidget {
         ),
       ),
     );
-    final Widget edit =
-        _EditButton(key: Key('account-edit-${listing.id}'), title: displayTitle(listing), onTap: onEdit);
+    final Widget edit = asks
+        ? _EditButton(
+            key: Key('account-did-it-sell-${listing.id}'),
+            words: didItSellTitle,
+            icon: null,
+            label: askSpoken,
+            onTap: onDidItSell,
+          )
+        : _EditButton(key: Key('account-edit-${listing.id}'), title: displayTitle(listing), onTap: onEdit);
 
     // At large text sizes a big "Edit" beside the words would leave the title a sliver of the row, cut to a word
     // or two. So Edit drops under them, at the same right-hand end, and the title gets the width.
@@ -582,13 +634,23 @@ class _MyListingRow extends ConsumerWidget {
 /// with Change at the row's right end until locked; or, while nothing was said, "Did it sell?" at that place. While
 /// the line is being read, or could not be, it is left out: the row is still there.
 class _TakenDownRow extends ConsumerStatefulWidget {
-  const _TakenDownRow({required this.listing, required this.onOpen, this.sale, this.columns, super.key});
+  const _TakenDownRow({
+    required this.listing,
+    required this.onOpen,
+    this.sale,
+    this.columns,
+    this.actionsWidth = _Table.actions,
+    super.key,
+  });
 
   final Listing listing;
   final VoidCallback onOpen;
 
   /// The laptop's table: the row is drawn as one of its rows. Null: the phone's row.
   final List<DeskGroupColumn>? columns;
+
+  /// The laptop's table: the room kept at the row's end for its buttons.
+  final double actionsWidth;
 
   /// The sale as the fetch of the taken-down rows gave it (server build), so the row need not read it alone. Null:
   /// the row reads it itself.
@@ -658,6 +720,9 @@ class _TakenDownRowState extends ConsumerState<_TakenDownRow> {
     final Listing listing = widget.listing;
     final ListingSale? sale = _sale;
     final String id = listing.id;
+    // An auction LCM staff canceled over its bids: nobody won it, so there is nothing to ask its seller, and they
+    // did not delete it.
+    final bool canceled = staffCanceled(listing);
 
     final List<DeskGroupColumn>? columns = widget.columns;
     if (columns != null) {
@@ -666,12 +731,12 @@ class _TakenDownRowState extends ConsumerState<_TakenDownRow> {
       final bool asking = sale != null && sale.outcome == null;
       // The state says what became of it, so it never disagrees with the line under the title: "Sold", "Did not
       // sell", or "Deleted" while the seller has said nothing (or the sale is still being read).
-      final String state = takenDownStateWord(sale);
+      final String state = takenDownStateWord(sale, canceled: canceled);
       // That line is left out where the state has already said all of it ("Did not sell" under "Did not sell").
       final bool says = sale != null && sale.outcome != null && saleLineWords(sale) != state;
       return DeskGroupTableRow(
         columns: columns,
-        actionsWidth: _Table.actions,
+        actionsWidth: widget.actionsWidth,
         // A click anywhere on the row opens the listing's page, as its picture and title do.
         onOpen: widget.onOpen,
         cells: <Widget>[
@@ -699,7 +764,7 @@ class _TakenDownRowState extends ConsumerState<_TakenDownRow> {
               style: AppType.footnote.copyWith(color: AppColors.inkSecondary),
             ),
         ],
-        actions: sale == null || sale.locked
+        actions: sale == null || sale.locked || (canceled && asking)
             ? null
             : DeskButton(
                 key: Key(asking ? 'account-sale-ask-$id' : 'account-sale-change-$id'),
@@ -715,7 +780,7 @@ class _TakenDownRowState extends ConsumerState<_TakenDownRow> {
 
     // Change sits at the row's right end, where the rows above have Edit (under the words at large text sizes); so
     // does "Did it sell?" while nothing was said, in the same style.
-    final Widget? change = sale == null || sale.locked
+    final Widget? change = sale == null || sale.locked || (canceled && sale.outcome == null)
         ? null
         : sale.outcome == null
             ? _EditButton(
@@ -743,7 +808,8 @@ class _TakenDownRowState extends ConsumerState<_TakenDownRow> {
             Semantics(
               button: true,
               // Spoken as its chip says it ("Sold", "Did not sell", "Deleted"), C19 of round 3.
-              label: '${displayTitle(listing)}, ${takenDownStateWord(sale).toLowerCase()}. Opens it.',
+              label: '${displayTitle(listing)}, '
+                  '${takenDownStateWord(sale, canceled: canceled).toLowerCase()}. Opens it.',
               excludeSemantics: true,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -775,7 +841,11 @@ class _TakenDownRowState extends ConsumerState<_TakenDownRow> {
                   ),
                   const SizedBox(height: AppSpace.s4),
                   // The same word as the laptop's State column ("Sold", "Did not sell", "Deleted"): P18, 2026-12-20.
-                  LcmBadge(label: takenDownStateWord(sale), tone: BadgeTone.sold),
+                  LcmBadge(
+                    key: Key('account-down-state-$id'),
+                    label: takenDownStateWord(sale, canceled: canceled),
+                    tone: BadgeTone.sold,
+                  ),
                   if (sale != null && sale.outcome != null) ...<Widget>[
                     const SizedBox(height: AppSpace.s4),
                     Text(saleLineWords(sale), key: Key('account-sale-$id'), style: AppType.subhead),
@@ -882,11 +952,12 @@ class _QuietRow extends StatelessWidget {
 
 /// The word in the State column of the laptop's table for a taken-down listing whose [sale] says what became of it:
 /// "Sold" (to a student or to someone else), "Did not sell", or "Deleted" while the seller has said nothing (and
-/// while the sale is not read yet).
-String takenDownStateWord(ListingSale? sale) => switch (sale?.outcome) {
+/// while the sale is not read yet). [canceled]: its auction was canceled by LCM staff while it had bids
+/// (auction_words.dart, `staffCanceled`), so "Canceled" stands where "Deleted" would.
+String takenDownStateWord(ListingSale? sale, {bool canceled = false}) => switch (sale?.outcome) {
       SaleOutcome.soldToStudent || SaleOutcome.soldToSomeoneElse => 'Sold',
       SaleOutcome.didNotSell => 'Did not sell',
-      null => 'Deleted',
+      null => canceled ? canceledStateWord : 'Deleted',
     };
 
 /// The sizes and the columns of the laptop's MY LISTINGS table. The item takes the room the others leave.
@@ -909,6 +980,10 @@ abstract final class _Table {
 
   /// As wide as Edit, the upright line and Delete need (My services keeps the same room for the same two).
   static const double actions = 132;
+
+  /// As wide as "Did it sell?", the upright line and Delete need: the room every row keeps while one of them is an
+  /// auction that ended with bids.
+  static const double actionsWithAsk = 184;
 
   static List<DeskGroupColumn> columns({required bool dated}) => <DeskGroupColumn>[
         const DeskGroupColumn('Item'),

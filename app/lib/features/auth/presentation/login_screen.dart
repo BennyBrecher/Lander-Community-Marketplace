@@ -193,7 +193,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                                     duration: fade,
                                     child: ClipRect(
                                       child: CustomMultiChildLayout(
-                                        delegate: _WordsLayout(),
+                                        delegate: _WordsLayout(wordmarkLine: _Wordmark.lineOf(context)),
                                         children: <Widget>[
                                           // Decoration to a screen reader, except the wordmark, the app's name.
                                           LayoutId(
@@ -490,9 +490,29 @@ class _Wordmark extends StatelessWidget {
   /// letters are about 70.
   static const double _mark = 46;
 
+  /// How far under the letters' line the arrows reach: their foot is the tip of an arrow, and a tip that only touches
+  /// a line looks too high.
+  static const double _foot = AppSpace.s2;
+
   /// How far the picture is lowered so that the arrows stand on the letters' line: by its empty rows under them (22 of
-  /// 192), and 2 more, because their foot is the tip of an arrow and a tip that only touches a line looks too high.
-  static const double _under = _mark * 22 / 192 + AppSpace.s2;
+  /// 192), and [_foot] more.
+  static const double _under = _mark * 22 / 192 + _foot;
+
+  /// How far down its line "LCM" stands as it is drawn here. [Text] adds what the page hands down (its text style and
+  /// its leading) to [AppType.wordmark], and that moves the line the letters stand on: in a browser it is about 7
+  /// points lower than the bare style measures, which is how the card came to cut the mark's foot on an iPhone SE in
+  /// Safari (2026-12-27). So this measures the same way [Text] does.
+  static double lineOf(BuildContext context) {
+    final DefaultTextStyle handedDown = DefaultTextStyle.of(context);
+    final TextPainter painter = TextPainter(
+      text: TextSpan(text: 'LCM', style: handedDown.style.merge(AppType.wordmark)),
+      textDirection: TextDirection.ltr,
+      textHeightBehavior: handedDown.textHeightBehavior ?? DefaultTextHeightBehavior.maybeOf(context),
+    )..layout();
+    final double line = painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+    painter.dispose();
+    return line;
+  }
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -539,7 +559,24 @@ enum _Words { kicker, wordmark, lead }
 /// Places the words at the top where they have always been: the kicker 96 points down, the wordmark at 118 and the
 /// lead line at 222 (320 wide at most). It is handed the room above the card; a line that would reach below it (a
 /// short phone, or a card made taller by its red lines) is not drawn, rather than shown through the card's glass.
+///
+/// One thing moves first. Where the room is a little too short for "LCM" (an iPhone SE in Safari leaves about 196
+/// points above the card), the kicker and the wordmark go up together, by [_mostLift] at most, until [_air] is clear
+/// between the mark's foot and the card. So a small phone keeps the name, and nothing touches the card. A taller
+/// phone, which has that air already, is as it always was.
 class _WordsLayout extends MultiChildLayoutDelegate {
+  _WordsLayout({required this.wordmarkLine});
+
+  /// How far down the wordmark's line the letters stand, as they are drawn ([_Wordmark.lineOf]).
+  final double wordmarkLine;
+
+  /// The air kept between the foot of the cycle mark and the card wherever there is room for it.
+  static const double _air = AppSpace.s12;
+
+  /// The most the kicker and the wordmark move up together to keep that air. The kicker then stands 64 down, still
+  /// under the clock and left of "Is LCM up?".
+  static const double _mostLift = AppSpace.s32;
+
   @override
   void performLayout(Size size) {
     void place(_Words id, double left, double top, {double? width, double? inkHeight}) {
@@ -549,25 +586,21 @@ class _WordsLayout extends MultiChildLayoutDelegate {
       positionChild(id, Offset(left, fits ? top : size.height + 1));
     }
 
-    place(_Words.kicker, AppSpace.s24, 96);
-    // "LCM" has no letter that reaches below the line it stands on: it fits when that line does.
-    place(_Words.wordmark, AppSpace.s20, 118, inkHeight: _wordmarkBaseline);
+    // "LCM" has no letter that reaches below the line it stands on, but the foot of the cycle mark beside it does
+    // (_Wordmark._foot): it fits when that line and the mark's foot both do.
+    final double ink = wordmarkLine + _Wordmark._foot;
+    final double short = 118 + ink + _air - size.height;
+    final double lift = short <= 0 ? 0 : (short < _mostLift ? short : _mostLift);
+    // Where even the most does not bring "LCM" above the card, nothing moves and the line is left out, as before.
+    final double up = 118 - lift + ink <= size.height ? lift : 0;
+    place(_Words.kicker, AppSpace.s24, 96 - up);
+    place(_Words.wordmark, AppSpace.s20, 118 - up, inkHeight: ink);
+    // A room short enough to move them is too short for the lead line, which stays where it is and is left out.
     place(_Words.lead, AppSpace.s24, 222, width: 320);
   }
 
-  /// How far down the wordmark's line the letters stand.
-  static final double _wordmarkBaseline = () {
-    final TextPainter painter = TextPainter(
-      text: const TextSpan(text: 'LCM', style: AppType.wordmark),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final double baseline = painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
-    painter.dispose();
-    return baseline;
-  }();
-
   @override
-  bool shouldRelayout(_WordsLayout oldDelegate) => false;
+  bool shouldRelayout(_WordsLayout oldDelegate) => oldDelegate.wordmarkLine != wordmarkLine;
 }
 
 /// Places the card and the pictures. A "layout delegate" is a small class that is handed the screen's size and

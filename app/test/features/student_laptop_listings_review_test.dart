@@ -238,9 +238,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(typedIn(tester, 'amount-box'), '$bidStep');
         expect(tester.widget<DeskIconButton>(keyed('amount-minus')).onTap, isNull);
-        // Only digits go in.
+        // Letters do not go in. A dot does since 2026-12-27, so that it is seen and answered in red instead of being
+        // dropped ("415" here until then; bid_sheet_test.dart has the rest).
         await typeIn(tester, 'amount-box', '4x1.5');
-        expect(typedIn(tester, 'amount-box'), '415');
+        expect(typedIn(tester, 'amount-box'), '41.5');
+        expect(find.text('Whole dollars only, no cents.'), findsOneWidget);
+        expect(deskButton(tester, 'amount-confirm').onTap, isNull);
         // Enter sends what the button would.
         await typeIn(tester, 'amount-box', '38');
         await tester.testTextInput.receiveAction(TextInputAction.done);

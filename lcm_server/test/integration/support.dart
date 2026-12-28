@@ -1,7 +1,11 @@
 // Shared helpers for the integration tests: making students and signing test calls in as them.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:lcm_server/src/generated/protocol.dart';
+import 'package:lcm_server/src/listings/auction_rules.dart';
+import 'package:lcm_server/src/notifications/push_job_queue.dart';
+import 'package:lcm_server/src/ratings/ratings_service.dart';
 import 'package:lcm_server/src/shared/rate_limiter.dart';
 import 'package:lcm_server/src/shared/schema_extras.dart';
 import 'package:serverpod/serverpod.dart';
@@ -38,6 +42,35 @@ ServerpodConfig Function(ServerpodConfig)? get testDatabase {
       name: config.database?.name ?? 'lcm_test',
     ),
   );
+}
+
+/// [testDatabase] with the pool cut to [connections]. Never null: on a laptop testDatabase is null (config/test.yaml
+/// names the database) and on GitHub it is a function; this covers both. PostgresDatabaseConfig has no copyWith, so
+/// every field is handed over by name.
+///
+/// Hand it 2 or more. With 1 the test server never starts: Serverpod 4.1.2 holds one connection while it applies the
+/// migrations on another. For "one connection only", use 2 and keep one taken with [holdRow] on a spare row.
+ServerpodConfig Function(ServerpodConfig) testDatabaseWithPool(
+  int connections,
+) {
+  final usual = testDatabase;
+  return (config) {
+    final base = usual == null ? config : usual(config);
+    final db = base.database!;
+    return base.copyWith(
+      database: PostgresDatabaseConfig(
+        host: db.host,
+        port: db.port,
+        user: db.user,
+        password: db.password,
+        name: db.name,
+        requireSsl: db.requireSsl,
+        isUnixSocket: db.isUnixSocket,
+        searchPaths: db.searchPaths,
+        maxConnectionCount: connections,
+      ),
+    );
+  };
 }
 
 var _localPostgresAnswered = false;
@@ -193,16 +226,22 @@ ListingDraft fixedDraft({
   photoIds: [],
 );
 
-/// An auction draft ending tomorrow.
-ListingDraft auctionDraft({String title = 'Desk lamp'}) => ListingDraft(
+/// An auction draft. By default it starts at $10, rises by $1 and ends a day after AuctionClock.now(), so a draft
+/// made after [useMarketClock] moved the clock still ends between one hour and one week from "now".
+ListingDraft auctionDraft({
+  String title = 'Desk lamp',
+  int startingPriceCents = 1000,
+  int minIncrementCents = 100,
+  DateTime? endsAt,
+}) => ListingDraft(
   title: title,
   description: 'Works fine.',
   categorySlug: 'textbooks',
   condition: ListingCondition.good,
   saleFormat: SaleFormat.auction,
-  startingPriceCents: 1000,
-  minIncrementCents: 100,
-  auctionEndsAt: DateTime.now().toUtc().add(const Duration(days: 1)),
+  startingPriceCents: startingPriceCents,
+  minIncrementCents: minIncrementCents,
+  auctionEndsAt: endsAt ?? AuctionClock.now().add(const Duration(days: 1)),
   photoIds: [],
 );
 
@@ -211,3 +250,194 @@ String requestId() => const Uuid().v4();
 
 /// Starts every test with empty rate-limit counts.
 void resetRateLimits() => RateLimiter.instance = RateLimiter();
+
+// ---------------------------------------------------------------------------------------------------------
+// Bidding
+// ---------------------------------------------------------------------------------------------------------
+
+/// Posts an auction through createListing and returns both ids.
+Future<({int listingId, int auctionId})> postAuction(
+  TestEndpoints endpoints,
+  Session session,
+  TestStudent seller, {
+  String title = 'Desk lamp',
+  int startingPriceCents = 1000,
+  int minIncrementCents = 100,
+  DateTime? endsAt,
+}) async {
+  final created = await endpoints.listings.createListing(
+    seller.calls,
+    auctionDraft(
+      title: title,
+      startingPriceCents: startingPriceCents,
+      minIncrementCents: minIncrementCents,
+      endsAt: endsAt,
+    ),
+    requestId(),
+  );
+  final listingId = created.listingId;
+  if (listingId == null) {
+    throw StateError(
+      'The auction was not posted: ${created.outcome.code.name}, '
+      '${created.outcome.reason}',
+    );
+  }
+  final auction = (await Auction.db.findFirstRow(
+    session,
+    where: (t) => t.listingId.equals(listingId),
+  ))!;
+  return (listingId: listingId, auctionId: auction.id!);
+}
+
+/// One bid through the endpoint, with a fresh request ID unless one is given.
+Future<BidOutcome> bid(
+  TestEndpoints endpoints,
+  TestStudent bidder,
+  int auctionId,
+  int amountCents, {
+  String? request,
+}) => endpoints.auction.placeBid(
+  bidder.calls,
+  auctionId,
+  amountCents,
+  request ?? requestId(),
+);
+
+/// Stops the auctions' clock and the ratings' clock at [now]. [restoreMarketClock] puts both back.
+void useMarketClock(DateTime now) {
+  AuctionClock.clock = () => now;
+  RatingsService.clock = () => now;
+}
+
+void restoreMarketClock() {
+  AuctionClock.clock = DateTime.now;
+  RatingsService.clock = DateTime.now;
+}
+
+/// Makes a stored-open auction due without waiting: its deadline goes to [ago] before the real clock, and its
+/// creation to 8 days before that deadline, because the table refuses a deadline that is not after the creation.
+Future<void> makeDue(
+  Session session,
+  int auctionId, {
+  Duration ago = const Duration(seconds: 1),
+}) async {
+  final deadline = DateTime.now().toUtc().subtract(ago);
+  final moved = await Auction.db.updateWhere(
+    session,
+    columnValues: (t) => [
+      t.createdAt(deadline.subtract(const Duration(days: 8))),
+      t.endsAt(deadline),
+    ],
+    where: (t) => t.id.equals(auctionId) & t.status.equals(AuctionStatus.open),
+  );
+  if (moved.length != 1) {
+    throw StateError('Auction $auctionId is not stored open.');
+  }
+}
+
+/// Holds one row FOR UPDATE in a transaction of its own until release() is awaited. A second release() does
+/// nothing, so a test can also hand it to addTearDown.
+Future<HeldRow> holdRow(Session session, String table, int id) async {
+  final held = Completer<void>();
+  final letGo = Completer<void>();
+  final transaction = session.db.transaction<void>((tx) async {
+    final rows = await session.db.unsafeQuery(
+      'SELECT 1 FROM "$table" WHERE id = @id FOR UPDATE',
+      parameters: QueryParameters.named({'id': id}),
+      transaction: tx,
+    );
+    if (rows.isEmpty) throw StateError('No row $id in $table to hold.');
+    held.complete();
+    await letGo.future;
+  });
+  // A failure before the row is held is this function's own failure; a later one is release()'s.
+  unawaited(
+    transaction.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stackTrace) {
+        if (!held.isCompleted) held.completeError(error, stackTrace);
+      },
+    ),
+  );
+  await held.future;
+  return HeldRow._(letGo, transaction);
+}
+
+/// A row held by [holdRow].
+class HeldRow {
+  HeldRow._(this._letGo, this._transaction);
+
+  final Completer<void> _letGo;
+  final Future<void> _transaction;
+
+  /// Commits the holding transaction, which lets the next waiter in.
+  Future<void> release() {
+    if (!_letGo.isCompleted) _letGo.complete();
+    return _transaction;
+  }
+}
+
+/// Waits until at least [count] sessions of this test's own database are waiting for a lock, asking every 20 ms.
+/// Throws after [timeout].
+Future<void> waitForLockWaiters(
+  Session session,
+  int count, {
+  Duration timeout = const Duration(seconds: 10),
+}) => _poll(
+  () async {
+    final rows = await session.db.unsafeQuery(
+      'SELECT count(*) FROM pg_stat_activity '
+      "WHERE datname = current_database() AND wait_event_type = 'Lock'",
+    );
+    return (rows.first[0] as num) >= count;
+  },
+  every: const Duration(milliseconds: 20),
+  timeout: timeout,
+  what: '$count sessions waiting for a lock',
+);
+
+/// Waits until [done] answers true, asking every 10 ms. Throws after [timeout]. For stream tests: "wait until each
+/// listener holds its first event".
+Future<void> waitUntil(
+  bool Function() done, {
+  Duration timeout = const Duration(seconds: 5),
+}) => _poll(
+  () async => done(),
+  every: const Duration(milliseconds: 10),
+  timeout: timeout,
+  what: 'the condition of waitUntil',
+);
+
+/// As [waitUntil], for a question that needs the database: asks [done] every 20 ms. Throws after [timeout].
+Future<void> waitFor(
+  Future<bool> Function() done, {
+  Duration timeout = const Duration(seconds: 5),
+}) => _poll(
+  done,
+  every: const Duration(milliseconds: 20),
+  timeout: timeout,
+  what: 'the condition of waitFor',
+);
+
+Future<void> _poll(
+  Future<bool> Function() done, {
+  required Duration every,
+  required Duration timeout,
+  required String what,
+}) async {
+  final waited = Stopwatch()..start();
+  while (!await done()) {
+    if (waited.elapsed >= timeout) {
+      throw TimeoutException('Waited in vain for $what', timeout);
+    }
+    await Future<void>.delayed(every);
+  }
+}
+
+/// A push queue that keeps what was queued, for NotificationsService.pushQueue.
+class RecordingPushQueue implements PushJobQueue {
+  final List<PushJob> jobs = [];
+
+  @override
+  Future<void> enqueue(Session session, PushJob job) async => jobs.add(job);
+}

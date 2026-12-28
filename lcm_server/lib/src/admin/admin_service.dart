@@ -9,6 +9,9 @@ import 'package:serverpod/serverpod.dart' hide Message;
 import '../accounts/school_email.dart';
 import '../businesses/business_service.dart';
 import '../generated/protocol.dart';
+import '../listings/auction_rules.dart';
+import '../listings/auction_service.dart';
+import '../listings/auction_words.dart';
 import '../listings/listings_service.dart';
 import '../matching/embedding_store.dart';
 import '../notifications/notifications_service.dart';
@@ -39,6 +42,7 @@ class AdminService {
   static const _audit = AdminAuditLog();
   static const _purge = Purge();
   static const _listings = ListingsService();
+  static const _auctions = AuctionService();
   static const _notifications = NotificationsService();
   static const _settings = SettingsService();
   static const _business = BusinessService();
@@ -255,7 +259,9 @@ class AdminService {
               session,
               where: (t) =>
                   t.listingId.inSet(listingIds) &
-                  t.status.equals(AuctionStatus.open),
+                  t.status.equals(AuctionStatus.open) &
+                  // Past its deadline an auction is over, though nothing may have closed it yet.
+                  (t.endsAt > AuctionClock.now()),
             ),
       conversations: conversationIds.length,
       messages: conversationIds.isEmpty
@@ -432,8 +438,10 @@ class AdminService {
     }
   }
 
-  /// Closes an account: the student can no longer use LCM, and nothing of theirs is removed. This is the
-  /// first thing to reach for; deleting is for test accounts and for a student who asks to be removed.
+  /// Closes an account: the student can no longer use LCM, and their open auctions are canceled, which tells the
+  /// bidders. Nothing else of theirs changes, and the bids they made on other auctions stand. A canceled auction
+  /// does not come back when the account is reopened. This is the first thing to reach for; deleting is for test
+  /// accounts and for a student who asks to be removed.
   Future<void> setClosed(
     Session session, {
     required Student actor,
@@ -490,6 +498,52 @@ class AdminService {
         // Keycloak did not answer; the account is closed all the same.
       }
     }
+    if (closed) await _cancelOpenAuctionsOf(session, actor, studentId);
+  }
+
+  /// Cancels the open auctions of a seller whose account was just closed, each in a transaction of its own, so one
+  /// that fails never stops the next. Says how many could not be canceled.
+  Future<void> _cancelOpenAuctionsOf(
+    Session session,
+    Student actor,
+    int sellerId,
+  ) async {
+    final rows = await session.db.unsafeQuery(
+      'SELECT l.id FROM listing l JOIN auction a ON a.listing_id = l.id '
+      "WHERE l.seller_id = @seller AND a.status = 'open' ORDER BY l.id",
+      parameters: QueryParameters.named({'seller': sellerId}),
+    );
+    var failed = 0;
+    for (final row in rows) {
+      final listingId = row[0] as int;
+      try {
+        await cancelAuction(
+          session,
+          actor: actor,
+          listingId: listingId,
+          reason: sellerAccountClosedReason,
+          alert: false,
+        );
+      } catch (error) {
+        // Its deadline had come: the cancel closed it first and found it ended, which is what it should be.
+        if (error is RuleFailure &&
+            error.outcome.reason == auctionAlreadyEnded) {
+          continue;
+        }
+        failed++;
+        session.log(
+          'The auction of listing $listingId was not canceled: '
+          '${error.runtimeType}.',
+          level: LogLevel.warning,
+        );
+      }
+    }
+    if (failed > 0) {
+      throw RuleFailure.temporary(
+        'The account is closed, but $failed of its auctions could not be '
+        'canceled. Cancel them on the Listings page.',
+      );
+    }
   }
 
   /// What deleting this student would remove. Runs the real delete, counts, and rolls it back.
@@ -499,6 +553,7 @@ class AdminService {
     required int studentId,
   }) async {
     _notSelf(actor, studentId);
+    await _auctions.settleFor(session, studentId);
     return _preview(session, (tx) async {
       await _lockStudent(session, tx, studentId);
       final blocked = await _purge.studentsBlockedBy(session, tx, {studentId});
@@ -538,6 +593,8 @@ class AdminService {
     required String typedUsername,
   }) async {
     _notSelf(actor, studentId);
+    // An auction whose deadline has come is closed first: only one still open with bids is in the way.
+    await _auctions.settleFor(session, studentId);
     late Student removed;
     final counts = await session.db.transaction((tx) async {
       final student = await _lockStudent(session, tx, studentId);
@@ -667,6 +724,14 @@ class AdminService {
     )) {
       chats[c.contextId] = (chats[c.contextId] ?? 0) + 1;
     }
+    final auctions = {
+      for (final a in await Auction.db.find(
+        session,
+        where: (t) => t.listingId.inSet(<int>{for (final l in listings) l.id!}),
+      ))
+        a.listingId: a,
+    };
+    final now = AuctionClock.now();
     final names = await _collegeNames(session);
     final rows = [
       for (final l in listings)
@@ -683,6 +748,12 @@ class AdminService {
           conversations: chats[l.id] ?? 0,
           unlistedAt: l.unlistedAt,
           createdAt: l.createdAt,
+          auctionStatus: switch (auctions[l.id]) {
+            final auction? => auctionStatusAt(auction, now),
+            null => null,
+          },
+          bidCount: auctions[l.id]?.lastBidSeq,
+          auctionEndsAt: auctions[l.id]?.endsAt,
         ),
     ];
     return (rows: rows, total: total);
@@ -720,13 +791,73 @@ class AdminService {
     }
   }
 
+  /// Cancels an open auction, with or without bids. [reason] goes to the audit log and is never shown to a
+  /// student. [alert] false keeps the developers' email quiet (the account-close loop already sent one).
+  Future<void> cancelAuction(
+    Session session, {
+    required Student actor,
+    required int listingId,
+    required String reason,
+    bool alert = true,
+  }) async {
+    final note = _reviewReason(reason, rule: cancelReasonRule);
+    final listing = await _listings.cancelAuctionAsStaff(
+      session,
+      listingId,
+      // College staff cancel in their own college only.
+      onlyCollegeId: actor.role == StudentRole.developer
+          ? null
+          : actor.collegeId,
+      inSameTransaction: (tx, listing, auction) async {
+        final actorHasBid =
+            await Bid.db.findFirstRow(
+              session,
+              where: (t) =>
+                  t.auctionId.equals(auction.id!) &
+                  t.bidderId.equals(actor.id!),
+              transaction: tx,
+            ) !=
+            null;
+        final bids = auction.lastBidSeq;
+        // The one place the reason is written. No notice, event or view carries it.
+        await _audit.record(
+          session,
+          tx: tx,
+          actor: actor,
+          action: 'auction.cancel',
+          targetKind: 'listing',
+          targetId: listing.id,
+          collegeId: listing.collegeId,
+          detail:
+              'Canceled the auction "${listing.title}" with '
+              '$bids ${bids == 1 ? 'bid' : 'bids'}. Reason: $note'
+              '${listing.sellerId == actor.id ? ' The canceller is its seller.' : ''}'
+              '${actorHasBid ? ' The canceller had bid on it.' : ''}',
+        );
+      },
+    );
+    if (alert) {
+      await DeveloperAlerts.tell(
+        session,
+        actor: actor,
+        subject: 'canceled the auction ${listing.title}',
+        what: 'Canceled the auction "${listing.title}".',
+      );
+    }
+  }
+
   Future<PurgeReport> previewDeleteListing(
     Session session, {
     required int listingId,
-  }) => _preview(session, (tx) async {
-    await _lockListing(session, tx, listingId);
-    return _purge.listings(session, tx, {listingId});
-  });
+  }) async {
+    await _auctions.settledAuctionOf(session, listingId);
+    return _preview(session, (tx) async {
+      await _lockListing(session, tx, listingId);
+      final blocked = await _purge.listingsBlockedBy(session, tx, {listingId});
+      if (blocked != null) throw RuleFailure.forbidden(blocked);
+      return _purge.listings(session, tx, {listingId});
+    });
+  }
 
   /// Deletes a listing for good, with its auction, its chats and everything else that points at it.
   /// [typedTitle] must be the listing's title, typed by the developer.
@@ -736,8 +867,11 @@ class AdminService {
     required int listingId,
     required String typedTitle,
   }) async {
+    await _auctions.settledAuctionOf(session, listingId);
     final deleted = await session.db.transaction((tx) async {
       final listing = await _lockListing(session, tx, listingId);
+      final blocked = await _purge.listingsBlockedBy(session, tx, {listingId});
+      if (blocked != null) throw RuleFailure.forbidden(blocked);
       if (typedTitle.trim() != listing.title) {
         throw RuleFailure.invalid(
           'confirm',
@@ -903,15 +1037,17 @@ class AdminService {
     }
   }
 
-  /// The reason for turning a service down, trimmed, or a refusal naming the field.
-  String _reviewReason(String? reason) {
+  /// The reason for turning a service down, or for canceling an auction, trimmed; or a refusal naming the field
+  /// that says [rule].
+  String _reviewReason(
+    String? reason, {
+    String rule =
+        'Say in 3 to 300 characters why the service is turned down. Its '
+        'owner will read it.',
+  }) {
     final clean = (reason ?? '').trim().replaceAll(RegExp(r'\s+'), ' ');
     if (clean.length < 3 || clean.length > 300) {
-      throw RuleFailure.invalid(
-        'reason',
-        'Say in 3 to 300 characters why the service is turned down. Its '
-            'owner will read it.',
-      );
+      throw RuleFailure.invalid('reason', rule);
     }
     return clean;
   }

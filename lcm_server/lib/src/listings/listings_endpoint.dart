@@ -9,6 +9,7 @@ import '../generated/protocol.dart';
 import '../shared/guard.dart';
 import '../shared/rate_limiter.dart';
 import '../shared/rule_failure.dart';
+import 'auction_rules.dart';
 import 'listing_search.dart';
 import 'listings_service.dart';
 
@@ -113,6 +114,7 @@ class ListingsEndpoint extends Endpoint {
       return ListingResult(
         outcome: successOutcome(),
         listing: await _listings.update(session, student, listingId, draft),
+        now: AuctionClock.now(),
       );
     },
   );
@@ -155,9 +157,17 @@ class ListingsEndpoint extends Endpoint {
         SaleCandidatesResult(outcome: outcome, candidates: []),
     body: () async {
       final student = await _accounts.currentStudent(session);
+      final candidates = await _listings.saleCandidates(
+        session,
+        student,
+        listingId,
+      );
+      final unsold = await _listings.unsoldRule(session, student, listingId);
       return SaleCandidatesResult(
         outcome: successOutcome(),
-        candidates: await _listings.saleCandidates(session, student, listingId),
+        candidates: candidates,
+        unsoldAllowed: unsold?.allowed,
+        unsoldFrom: unsold?.from,
       );
     },
   );

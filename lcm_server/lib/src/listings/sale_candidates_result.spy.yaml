@@ -5,3 +5,8 @@ class: SaleCandidatesResult
 fields:
   outcome: Outcome
   candidates: List<SaleCandidate>
+  # A won auction only. True when "did not sell" would be accepted now (three days have passed
+  # and the winner has not written since the auction ended).
+  unsoldAllowed: bool?
+  # A won auction only: when the three days are over. Null once the winner has answered.
+  unsoldFrom: DateTime?

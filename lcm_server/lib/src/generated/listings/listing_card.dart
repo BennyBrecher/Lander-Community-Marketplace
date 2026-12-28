@@ -11,6 +11,7 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod/serverpod.dart' as _is;
+import '../listings/auction_status.dart' as _i99aqxbt;
 import '../listings/listing_condition.dart' as _iwr4nkao;
 import '../listings/listing_status.dart' as _im2ghcvf;
 import '../listings/sale_format.dart' as _ii4pdk42;
@@ -28,6 +29,8 @@ abstract class ListingCard
     this.startingPriceCents,
     this.currentBidCents,
     this.auctionEndsAt,
+    this.bidCount,
+    this.auctionStatus,
     this.coverThumbUrl,
     required this.sellerId,
     required this.createdAt,
@@ -44,6 +47,8 @@ abstract class ListingCard
     int? startingPriceCents,
     int? currentBidCents,
     DateTime? auctionEndsAt,
+    int? bidCount,
+    _i99aqxbt.AuctionStatus? auctionStatus,
     String? coverThumbUrl,
     required int sellerId,
     required DateTime createdAt,
@@ -70,6 +75,12 @@ abstract class ListingCard
           ? null
           : _is.DateTimeJsonExtension.fromJson(
               jsonSerialization['auctionEndsAt'],
+            ),
+      bidCount: jsonSerialization['bidCount'] as int?,
+      auctionStatus: jsonSerialization['auctionStatus'] == null
+          ? null
+          : _i99aqxbt.AuctionStatus.fromJson(
+              (jsonSerialization['auctionStatus'] as String),
             ),
       coverThumbUrl: jsonSerialization['coverThumbUrl'] as String?,
       sellerId: jsonSerialization['sellerId'] as int,
@@ -99,6 +110,10 @@ abstract class ListingCard
 
   DateTime? auctionEndsAt;
 
+  int? bidCount;
+
+  _i99aqxbt.AuctionStatus? auctionStatus;
+
   String? coverThumbUrl;
 
   int sellerId;
@@ -119,6 +134,8 @@ abstract class ListingCard
     int? startingPriceCents,
     int? currentBidCents,
     DateTime? auctionEndsAt = const _is.$UndefinedDateTime(),
+    int? bidCount,
+    _i99aqxbt.AuctionStatus? auctionStatus,
     String? coverThumbUrl,
     int? sellerId,
     DateTime? createdAt,
@@ -137,6 +154,8 @@ abstract class ListingCard
       if (startingPriceCents != null) 'startingPriceCents': startingPriceCents,
       if (currentBidCents != null) 'currentBidCents': currentBidCents,
       if (auctionEndsAt != null) 'auctionEndsAt': auctionEndsAt?.toJson(),
+      if (bidCount != null) 'bidCount': bidCount,
+      if (auctionStatus != null) 'auctionStatus': auctionStatus?.toJson(),
       if (coverThumbUrl != null) 'coverThumbUrl': coverThumbUrl,
       'sellerId': sellerId,
       'createdAt': createdAt.toJson(),
@@ -157,6 +176,8 @@ abstract class ListingCard
       if (startingPriceCents != null) 'startingPriceCents': startingPriceCents,
       if (currentBidCents != null) 'currentBidCents': currentBidCents,
       if (auctionEndsAt != null) 'auctionEndsAt': auctionEndsAt?.toJson(),
+      if (bidCount != null) 'bidCount': bidCount,
+      if (auctionStatus != null) 'auctionStatus': auctionStatus?.toJson(),
       if (coverThumbUrl != null) 'coverThumbUrl': coverThumbUrl,
       'sellerId': sellerId,
       'createdAt': createdAt.toJson(),
@@ -183,6 +204,8 @@ class _ListingCardImpl extends ListingCard {
     int? startingPriceCents,
     int? currentBidCents,
     DateTime? auctionEndsAt,
+    int? bidCount,
+    _i99aqxbt.AuctionStatus? auctionStatus,
     String? coverThumbUrl,
     required int sellerId,
     required DateTime createdAt,
@@ -197,6 +220,8 @@ class _ListingCardImpl extends ListingCard {
          startingPriceCents: startingPriceCents,
          currentBidCents: currentBidCents,
          auctionEndsAt: auctionEndsAt,
+         bidCount: bidCount,
+         auctionStatus: auctionStatus,
          coverThumbUrl: coverThumbUrl,
          sellerId: sellerId,
          createdAt: createdAt,
@@ -217,6 +242,8 @@ class _ListingCardImpl extends ListingCard {
     Object? startingPriceCents = _Undefined,
     Object? currentBidCents = _Undefined,
     DateTime? auctionEndsAt = const _is.$UndefinedDateTime(),
+    Object? bidCount = _Undefined,
+    Object? auctionStatus = _Undefined,
     Object? coverThumbUrl = _Undefined,
     int? sellerId,
     DateTime? createdAt,
@@ -238,6 +265,10 @@ class _ListingCardImpl extends ListingCard {
       auctionEndsAt: auctionEndsAt is _is.UndefinedSentinel
           ? this.auctionEndsAt
           : auctionEndsAt,
+      bidCount: bidCount is int? ? bidCount : this.bidCount,
+      auctionStatus: auctionStatus is _i99aqxbt.AuctionStatus?
+          ? auctionStatus
+          : this.auctionStatus,
       coverThumbUrl: coverThumbUrl is String?
           ? coverThumbUrl
           : this.coverThumbUrl,

@@ -96,6 +96,54 @@ void main() {
     expect(gateway.calls, <String>['sign-in', 'sign-up']);
   });
 
+  // An iPhone SE in Safari leaves the page about 548 points of height, and the card then stands just where the foot of
+  // "LCM" is: the card cut the cycle mark (seen 2026-12-27). The name and its kicker now move up together, 32 at most,
+  // to leave 12 clear under the mark. Every height a browser's bars can leave is walked, so the rule holds wherever
+  // the card happens to stand.
+  testOnPhone('signed out on a short screen: "LCM" moves up to stay, and the card never cuts its mark', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester, overrides: _fakes(gateway: FakeGateway(), profiles: FakeProfiles()));
+    // A page in a browser: the browser keeps the clock and the home bar out of it.
+    tester.view.padding = FakeViewPadding.zero;
+    tester.view.viewPadding = FakeViewPadding.zero;
+    final Finder name = find.byKey(const Key('sign-in-wordmark'));
+    final Finder mark = find.byKey(const Key('sign-in-mark'));
+    final Finder kicker = find.text('LANDER COMMUNITY MARKETPLACE');
+    int moved = 0;
+    int leftOut = 0;
+    int untouched = 0;
+    for (double height = 440; height <= 760; height += 4) {
+      tester.view.physicalSize = Size(375, height) * phonePixelRatio;
+      await tester.pumpAndSettle();
+      final String at = 'a screen $height tall';
+      final double card = tester.getRect(find.byKey(const Key('sign-in-card'))).top;
+      final double top = tester.getRect(name).top;
+      // Left out: placed under the room above the card, where the clip around the words hides it.
+      if (top >= card) {
+        leftOut += 1;
+        continue;
+      }
+      // The arrows end 22 of the picture's 192 rows above its foot.
+      final Rect picture = tester.getRect(mark);
+      final double foot = picture.bottom - picture.height * 22 / 192;
+      expect(foot, lessThanOrEqualTo(card + 0.6), reason: 'the mark is whole on $at');
+      expect(top, inInclusiveRange(118 - 32, 118), reason: at);
+      expect(tester.getRect(kicker).top, closeTo(top - 22, 0.01), reason: 'the kicker goes with it on $at');
+      if (top == 118) {
+        untouched += 1;
+        expect(card - foot, greaterThanOrEqualTo(12 - 0.6), reason: 'where nothing moves there is air on $at');
+      } else {
+        moved += 1;
+        // Short of the full 32 it has moved just far enough.
+        if (top > 118 - 32) expect(card - foot, closeTo(12, 0.6), reason: at);
+      }
+    }
+    expect(moved, greaterThan(0), reason: 'some short screen keeps "LCM" by moving it up');
+    expect(leftOut, greaterThan(0), reason: 'a screen too short for it leaves it out');
+    expect(untouched, greaterThan(0), reason: 'a tall screen is as it was');
+  });
+
   testWidgets(
     'signed out, at 1280 by 800, by keyboard alone: Tab reaches "Sign in", "Create an account" and "Is LCM up?", each '
     'with the focus ring; Enter and Space press them',
@@ -348,8 +396,7 @@ void main() {
     expect(listings.requestIds[1], listings.requestIds[0], reason: 'the retry carried the same request id');
     expect(c.read(listingByIdProvider('50'))!.title, 'Calculus textbook');
     expect(c.read(listingWritesProvider), isA<ServerListingWrites>());
-    expect(await c.read(listingWritesProvider).bid('50', 25, seenTopBid: 20), isA<NotAllowed>());
-    expect(offeredSaleFormats, isNot(contains(SaleFormat.auction)));
+    expect(offeredSaleFormats, contains(SaleFormat.auction));
   });
 
   testOnPhone('Message seller on a listing starts a real conversation about it', (WidgetTester tester) async {

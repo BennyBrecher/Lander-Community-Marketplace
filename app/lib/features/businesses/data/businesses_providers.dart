@@ -261,6 +261,9 @@ class BookmarkedBusinessIds extends Notifier<Set<String>> {
   /// The server build's half: the fetch and the sends (core/backend/server_bookmarks.dart).
   final BookmarkSync _sync = BookmarkSync(BookmarkKind.service);
 
+  /// The students whose stored list was cleared of an earlier run's leftovers since the app opened (see [build]).
+  final Set<String> _cleared = <String>{};
+
   @override
   Set<String> build() {
     if (usesServer) {
@@ -276,6 +279,9 @@ class BookmarkedBusinessIds extends Notifier<Set<String>> {
     // A service created on this phone lives in memory only, so after a restart its bookmark would point at
     // nothing, and the next service created would be handed the same id ("svc-1") already bookmarked. So a
     // bookmark whose service is not in the catalogue when the app opens is dropped (a gone service leaves no trace).
+    // Once for each student: when they sign in again in the same run, what the list has gained since are bookmarks on
+    // services that are still here, those another student created on this phone among them.
+    if (!_cleared.add(student)) return Set<String>.unmodifiable(stored);
     final BusinessesRepository catalogue = ref.read(businessesRepositoryProvider);
     final List<String> kept = <String>[for (final String id in stored) if (catalogue.byId(id) != null) id];
     if (kept.length != stored.length) unawaited(prefs.setStringList(key, kept));

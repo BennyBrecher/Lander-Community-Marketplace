@@ -8,3 +8,5 @@ fields:
   # getListing only, veiled or not: whether the caller may rate this listing's seller and why not. Null in the
   # answer of updateMyListing.
   sellerRating: SellerRatingStatus?
+  # The server's clock when it answered. The app counts down from it, not from the phone's clock.
+  now: DateTime?

@@ -177,6 +177,12 @@ class FakeListings implements ListingsApi {
     return takenDownFails ? null : List<TakenDownListing>.of(takenDown);
   }
 
+  /// Every listing the student ever posted on the "server", as listMyPosts answers. A test puts its rows in.
+  final List<Listing> posted = <Listing>[];
+
+  @override
+  Future<List<Listing>?> mine({required String tenantId}) async => List<Listing>.of(posted);
+
   @override
   Future<ListingSearchAnswer> search(
     ListingSearchRequest request, {

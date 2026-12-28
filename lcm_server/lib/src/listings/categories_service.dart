@@ -29,18 +29,23 @@ class CategoriesService {
   static const notOffered = 'This category is no longer offered.';
 
   /// Refuses [category] for a NEW post (or a post moved into it) when it, or its parent, is retired. [field]
-  /// is the form field the app marks.
+  /// is the form field the app marks. A caller inside a transaction hands it over as [tx].
   Future<void> checkOffered(
     Session session,
     Category category, {
     required String field,
+    Transaction? tx,
   }) async {
     if (category.retiredAt != null) {
       throw RuleFailure.invalid(field, notOffered);
     }
     final parentId = category.parentId;
     if (parentId == null) return;
-    final parent = await Category.db.findById(session, parentId);
+    final parent = await Category.db.findById(
+      session,
+      parentId,
+      transaction: tx,
+    );
     if (parent?.retiredAt != null) {
       throw RuleFailure.invalid(field, notOffered);
     }

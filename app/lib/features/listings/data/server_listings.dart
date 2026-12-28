@@ -8,10 +8,14 @@
 //   whose page was opened. A list row from Serverpod is short (no description, no seller name), so opening a
 //   listing fetches the rest. With them it holds the student's own taken-down listings that still exist, each with
 //   its sale (listMyTakenDownListings), so My listings shows them after the app starts again; they are fetched
-//   along with Home's, when My listings opens, and after a sale is saved.
+//   along with Home's, when My listings opens, and after a sale is saved. And it holds the student's own listings
+//   that are still up (listMyPosts): search leaves out an auction that has ended, and its seller still needs it.
+//   Which copy of an auction is right, when several are held, is auction_merge.dart's one rule.
 // - [FetchedListingsRepository] hands that list to the rest of the app through the same interface the demo
 //   catalogue uses (listings_repository.dart).
-// - [ServerListingWrites] sends post, edit and delete to Serverpod and answers with the same four outcomes.
+// - [ServerListingWrites] sends post, edit and delete to Serverpod and answers with the same four outcomes. A bid
+//   goes to the server's auction part (auction_api.dart), and its answer is merged into the copy held here; an open
+//   listing's page then follows its auction live (auction_watch.dart).
 // - [ListingsApi] is the short list of calls this file makes. serverpod_listings_api.dart fills it in with the
 //   generated client; a test fills it in with a fake.
 // - Search is in server_search.dart. Words in the search box, a category, a price range, one sale format or a price
@@ -22,7 +26,6 @@
 // What is NOT connected yet, and what the server build does about it (nothing here pretends):
 // - Photos: uploading needs the server's Photos part. The post form offers no photo, and LCM draws each listing's
 //   picture, as it does for any listing without one.
-// - Bids: the server's auction part is not connected, so the post form does not offer "Auction" and [bid] refuses.
 // - Pickup spot, course and "useful for these majors": the listing table of the design (SDD 5.3) has no column for
 //   them, so the post form does not ask and a listing's page does not show them.
 // - Filtering by condition: the server's search has no such filter, so the app applies it to the rows the server
@@ -36,11 +39,15 @@ import '../../../core/backend/backend.dart';
 import '../../../core/backend/request_id.dart';
 import '../../../core/demo/outcome.dart';
 import '../../auth/data/session.dart';
+import 'auction_api.dart';
+import 'auction_merge.dart';
+import 'auction_words.dart';
 import 'category_catalog.dart';
 import 'category_providers.dart';
 import 'listing.dart';
 import 'listing_draft.dart';
 import 'listing_sales.dart';
+import 'listing_words.dart';
 import 'listings_providers.dart';
 import 'listings_repository.dart';
 import 'server_search.dart';
@@ -52,22 +59,44 @@ const Duration listingsRefreshEvery = Duration(seconds: 30);
 /// never fetched, which is one reason the search box asks the server (server_search.dart).
 const int homeListingsLimit = 200;
 
-/// The sale formats the post form offers in this build. The server build leaves out Auction until bidding is
-/// connected: an auction nobody can bid on would be a listing that cannot be bought.
-const List<SaleFormat> offeredSaleFormats =
-    usesServer ? <SaleFormat>[SaleFormat.priced, SaleFormat.free] : SaleFormat.values;
+/// The sale formats the post form offers, the same three in both builds. In the server build a bid goes to
+/// Serverpod (auction_api.dart); the practice copy plays the server's part (practice_auctions.dart).
+const List<SaleFormat> offeredSaleFormats = SaleFormat.values;
 
-/// The answer to "give me this listing": it, or the word that it is gone, or that the request did not get through.
+/// The answer to "give me this listing": it, or the word that it was taken down, that it is not there at all, or that
+/// the request did not get through.
 @immutable
 class ListingAnswer {
-  const ListingAnswer.found(Listing this.listing) : failure = null;
+  const ListingAnswer.found(Listing this.listing)
+      : failure = null,
+        unavailable = false;
+  const ListingAnswer.unavailable()
+      : listing = null,
+        failure = null,
+        unavailable = true;
   const ListingAnswer.gone()
       : listing = null,
-        failure = null;
-  const ListingAnswer.failed(Failed this.failure) : listing = null;
+        failure = null,
+        unavailable = false;
+  const ListingAnswer.failed(Failed this.failure)
+      : listing = null,
+        unavailable = false;
 
   final Listing? listing;
   final Failed? failure;
+
+  /// True when the listing exists but was taken down, and the student is not its seller.
+  final bool unavailable;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ListingAnswer &&
+      other.listing == listing &&
+      other.failure?.reason == failure?.reason &&
+      other.unavailable == unavailable;
+
+  @override
+  int get hashCode => Object.hash(listing, failure?.reason, unavailable);
 }
 
 /// One of the student's own taken-down listings that still exists: the listing (status unbrowsable, [Listing.removedAt]
@@ -104,6 +133,10 @@ abstract interface class ListingsApi {
   /// first, each with its sale. Null: the request did not get through.
   Future<List<TakenDownListing>?> mineTakenDown({required String tenantId});
 
+  /// listMyPosts: every listing the signed-in student ever posted, as short rows: the taken-down ones too, with no
+  /// date. Null: the request did not get through.
+  Future<List<Listing>?> mine({required String tenantId});
+
   /// getListing: one listing in full.
   Future<ListingAnswer> detail(String id, {required String tenantId});
 
@@ -135,6 +168,7 @@ class ServerListingsState {
     this.failure,
     this.reachedLimit = false,
     this.takenDownSales = const <String, ListingSale>{},
+    this.answers = const <String, ListingAnswer>{},
   });
 
   /// Every listing the app holds, newest first.
@@ -153,6 +187,9 @@ class ServerListingsState {
   /// The sale of each of the student's own taken-down listings, by listing id, as the last fetch of them gave it.
   final Map<String, ListingSale> takenDownSales;
 
+  /// The last answer about each listing the app asked for in full, by listing id ([listingAnswerProvider]).
+  final Map<String, ListingAnswer> answers;
+
   @override
   bool operator ==(Object other) =>
       other is ServerListingsState &&
@@ -160,7 +197,8 @@ class ServerListingsState {
       other.loading == loading &&
       other.failure == failure &&
       other.reachedLimit == reachedLimit &&
-      mapEquals(other.takenDownSales, takenDownSales);
+      mapEquals(other.takenDownSales, takenDownSales) &&
+      mapEquals(other.answers, answers);
 
   @override
   int get hashCode => Object.hash(
@@ -169,6 +207,7 @@ class ServerListingsState {
         failure,
         reachedLimit,
         Object.hashAllUnordered(takenDownSales.values),
+        Object.hashAllUnordered(answers.values),
       );
 }
 
@@ -187,6 +226,19 @@ class ServerListings extends Notifier<ServerListingsState> {
 
   /// Counts the fetches of [_takenDown], so an answer that arrives after a newer fetch began is dropped.
   int _takenDownReads = 0;
+
+  /// The student's own listings that are still up, as short rows. Search no longer returns an auction that has ended,
+  /// so without these it would leave My listings and its seller could not hand it over. Only the ones still up:
+  /// listMyPosts also returns every listing ever taken down, and [_takenDown] alone says which of those still exist.
+  List<Listing> _mine = const <Listing>[];
+  int _mineReads = 0;
+
+  /// The last answer about each listing asked for in full. [_loads] counts the questions, and [_settledBy] holds the
+  /// number of the question a listing's last real answer was to: an answer to an earlier one, arriving late, is
+  /// dropped, so a listing taken down meanwhile does not come back.
+  final Map<String, ListingAnswer> _answers = <String, ListingAnswer>{};
+  int _loads = 0;
+  final Map<String, int> _settledBy = <String, int>{};
   Timer? _poll;
 
   /// Raised each time this is built afresh (another student signed in, or nobody): an answer to a request made
@@ -202,6 +254,10 @@ class ServerListings extends Notifier<ServerListingsState> {
     _rows = const <Listing>[];
     _takenDown = const <TakenDownListing>[];
     _takenDownReads += 1;
+    _mine = const <Listing>[];
+    _mineReads += 1;
+    _answers.clear();
+    _settledBy.clear();
     _poll?.cancel();
     // The listings belong to whoever is signed in (their college's): a different student starts from nothing.
     final String? student = ref.watch(signedInStudentIdProvider);
@@ -223,6 +279,7 @@ class ServerListings extends Notifier<ServerListingsState> {
     if (!ref.mounted) return;
     if (usesServer) unawaited(ref.read(serverCategoriesProvider.notifier).refresh());
     unawaited(refreshTakenDown());
+    unawaited(_refreshMine());
     final int round = _round;
     final List<Listing>? rows = await _api.newest(tenantId: _tenant);
     if (!ref.mounted || round != _round) return;
@@ -232,6 +289,7 @@ class ServerListings extends Notifier<ServerListingsState> {
         failure: const Failed(FailureReason.serviceDown),
         reachedLimit: state.reachedLimit,
         takenDownSales: state.takenDownSales,
+        answers: state.answers,
       );
       return;
     }
@@ -251,28 +309,86 @@ class ServerListings extends Notifier<ServerListingsState> {
     _publish(keepStatus: true);
   }
 
-  /// Fetches the listing [id] in full: its page was opened, or it was just posted or changed.
+  /// Fetches the student's own listings again and keeps the ones still up. When the request does not get through, the
+  /// ones held stay.
+  Future<void> _refreshMine() async {
+    final int read = ++_mineReads;
+    final List<Listing>? found = await _api.mine(tenantId: _tenant);
+    if (!ref.mounted || read != _mineReads || found == null) return;
+    _mine = List<Listing>.unmodifiable(found.where((Listing l) => l.isAvailable));
+    _publish(keepStatus: true);
+  }
+
+  /// Fetches the listing [id] in full: its page was opened, it was just posted or changed, or its auction's live link
+  /// brought word that it changed (auction_watch.dart). The answer is kept for [listingAnswerProvider].
   Future<ListingAnswer> load(String id) async {
     final int round = _round;
+    final int question = ++_loads;
     final ListingAnswer answer = await _api.detail(id, tenantId: _tenant);
-    if (!ref.mounted || round != _round) return answer;
+    if (!ref.mounted || round != _round || question < (_settledBy[id] ?? 0)) return answer;
+    _answers[id] = answer;
+    if (answer.failure != null) {
+      _publish(keepStatus: true);
+      return answer;
+    }
+    _settledBy[id] = question;
     final Listing? listing = answer.listing;
     if (listing != null) {
-      _full[id] = listing;
+      final Auction? held = _full[id]?.auction;
+      final Auction? read = listing.auction;
+      if (read == null) {
+        _full[id] = listing;
+      } else {
+        // An event can overtake this answer: it must not bring the older numbers back.
+        final Auction now = held == null ? read : fresher(held, read, from: AuctionSource.full);
+        _full[id] = listing.copyWith(auction: now);
+        _teachRows(id, now);
+      }
       _publish();
-    } else if (answer.failure == null) {
-      // Gone for good: it leaves the app's copy too, and the search results if it was found there.
-      _full.remove(id);
-      _held.remove(id);
-      _rows = <Listing>[
-        for (final Listing l in _rows)
-          if (l.id != id) l,
-      ];
-      _publish();
-      ref.read(serverSearchProvider.notifier).forget(id);
+      return answer;
     }
+    // Taken down, or gone for good: it leaves the app's copy, and the search results if it was found there. The row of
+    // a bookmark that already says "taken down" stays while the listing exists: its page shows it, with its banner.
+    _full.remove(id);
+    if (!answer.unavailable || (_held[id]?.isAvailable ?? false)) _held.remove(id);
+    _rows = _without(id, _rows);
+    _mine = _without(id, _mine);
+    _publish();
+    ref.read(serverSearchProvider.notifier).forget(id);
     return answer;
   }
+
+  static List<Listing> _without(String id, List<Listing> rows) => <Listing>[
+        for (final Listing l in rows)
+          if (l.id != id) l,
+      ];
+
+  /// Another copy of the auction of the listing [listingId] arrived: a bid's answer, a read of the auction, or an
+  /// event of its live link. It goes into the full copy by the one rule (auction_merge.dart). With no full copy held
+  /// nothing happens: the page's own [load] brings one.
+  void applyAuction(String listingId, Auction incoming, {required AuctionSource from}) {
+    if (!ref.mounted) return;
+    final Listing? full = _full[listingId];
+    final Auction? held = full?.auction;
+    if (full == null || held == null) return;
+    final Auction now = fresher(held, incoming, from: from);
+    _full[listingId] = full.copyWith(auction: now);
+    _teachRows(listingId, now);
+    _publish(keepStatus: true);
+  }
+
+  /// Tells the short rows fetched before the full copy's auction [now] about it (Listing.learning says why).
+  void _teachRows(String id, Auction now) {
+    List<Listing> taught(List<Listing> rows) =>
+        <Listing>[for (final Listing l in rows) l.id == id ? l.learning(now) : l];
+    _rows = taught(_rows);
+    _mine = taught(_mine);
+    ref.read(serverSearchProvider.notifier).learn(id, now);
+  }
+
+  /// What the app shows of the listing whose short row is [row]: the full copy when there is one, with the row's own
+  /// auction numbers where they are newer.
+  Listing _best(Listing row) => _full[row.id]?.withFresherRow(row) ?? row;
 
   /// Keeps [rows] (bookmarked listings as the server's bookmark list has them), so their pages open at once and the
   /// Items tab of Bookmarks can show them. A row already held replaces the one before; Home's own rows, full copies
@@ -296,10 +412,16 @@ class ServerListings extends Notifier<ServerListingsState> {
         },
     };
     final Set<String> listed = <String>{for (final Listing l in _rows) l.id, ...down.keys};
+    final List<Listing> mineOnly = <Listing>[
+      for (final Listing row in _mine)
+        if (listed.add(row.id)) row,
+    ];
     final List<Listing> all = <Listing>[
       for (final Listing row in _rows)
-        if (!down.containsKey(row.id)) _full[row.id] ?? row,
+        if (!down.containsKey(row.id)) _best(row),
       ...down.values,
+      // The student's own that no other list has: an auction that ended, or one older than Home's newest.
+      for (final Listing row in mineOnly) _best(row),
       // Opened or posted listings the list does not (or no longer) show: a deleted one still opens from its page.
       for (final Listing full in _full.values)
         if (!listed.contains(full.id)) full,
@@ -315,12 +437,21 @@ class ServerListings extends Notifier<ServerListingsState> {
       takenDownSales: Map<String, ListingSale>.unmodifiable(<String, ListingSale>{
         for (final TakenDownListing t in _takenDown) t.listing.id: t.sale,
       }),
+      answers: Map<String, ListingAnswer>.unmodifiable(_answers),
     );
   }
 }
 
 final NotifierProvider<ServerListings, ServerListingsState> serverListingsProvider =
     NotifierProvider<ServerListings, ServerListingsState>(ServerListings.new);
+
+/// The store's LAST answer about one listing, whoever asked: its page, or the live link of its auction. Null until a
+/// [ServerListings.load] of it has answered since this student signed in. Always null in the practice copy, which
+/// fetches nothing.
+final listingAnswerProvider = Provider.family<ListingAnswer?, String>((Ref ref, String listingId) {
+  if (!usesServer) return null;
+  return ref.watch(serverListingsProvider.select((ServerListingsState s) => s.answers[listingId]));
+});
 
 /// The fetched listings behind the interface every screen already reads listings through.
 class FetchedListingsRepository implements ListingsRepository {
@@ -351,6 +482,10 @@ class ServerListingWrites implements ListingWrites {
   ListingDraft? _lastDraft;
   String? _lastRequestId;
 
+  /// The request id of each bid that has had no answer yet, by auction and amount. "Try again" after a lost answer
+  /// sends the same id, so LCM answers with its first decision; every other bid is a new request.
+  final Map<(String, int), String> _bidIds = <(String, int), String>{};
+
   ListingsApi get _api => _ref.read(listingsApiProvider);
 
   ServerListings get _store => _ref.read(serverListingsProvider.notifier);
@@ -358,17 +493,23 @@ class ServerListingWrites implements ListingWrites {
   static Invalid _invalid(Map<DraftField, String> problems) =>
       Invalid(<String, String>{for (final MapEntry<DraftField, String> p in problems.entries) p.key.name: p.value});
 
+  /// [draft] with an auction's end time fixed as a date and time: "1 day" is counted from [now], by the listings
+  /// clock, and never by the class that sends it.
+  static ListingDraft _withEndFixed(ListingDraft draft, DateTime now) =>
+      draft.isAuction ? draft.endingAt(draft.endTime(now)) : draft;
+
   @override
   Future<Outcome> post(ListingDraft draft) async {
     // The form's own rules first, so a mistake is answered at once; Serverpod checks its rules again.
-    final Map<DraftField, String> problems = draft.problems(now: _ref.read(listingsClockProvider)());
+    final DateTime now = _ref.read(listingsClockProvider)();
+    final Map<DraftField, String> problems = draft.problems(now: now);
     if (problems.isNotEmpty) return _invalid(problems);
     final String requestId = draft == _lastDraft && _lastRequestId != null
         ? _lastRequestId!
         : newRequestId();
     _lastDraft = draft;
     _lastRequestId = requestId;
-    final Outcome outcome = await _api.create(draft, requestId: requestId);
+    final Outcome outcome = await _api.create(_withEndFixed(draft, now), requestId: requestId);
     if (outcome is! Failed) {
       _lastDraft = null;
       _lastRequestId = null;
@@ -384,10 +525,10 @@ class ServerListingWrites implements ListingWrites {
   @override
   Future<Outcome> saveEdit(String id, ListingDraft draft) async {
     final Listing? before = _ref.read(listingByIdProvider(id));
-    final Map<DraftField, String> problems =
-        draft.problems(now: _ref.read(listingsClockProvider)(), editing: before);
+    final DateTime now = _ref.read(listingsClockProvider)();
+    final Map<DraftField, String> problems = draft.problems(now: now, editing: before);
     if (problems.isNotEmpty) return _invalid(problems);
-    final Outcome outcome = await _api.update(id, draft);
+    final Outcome outcome = await _api.update(id, _withEndFixed(draft, now));
     if (outcome.succeeded) {
       await _store.load(id);
       unawaited(_store.refresh());
@@ -407,8 +548,29 @@ class ServerListingWrites implements ListingWrites {
   }
 
   @override
-  Future<Outcome> bid(String id, int amount, {required int seenTopBid}) async =>
-      const NotAllowed('Bidding is not connected to the server yet.');
+  Future<Outcome> bid(String id, int amount, {required int seenTopBid}) async {
+    // The page offers no bid before the full read has brought the auction's id, so this is a safety net.
+    final String? auctionId = _ref.read(listingByIdProvider(id))?.auction?.id;
+    if (auctionId == null) return const NotAllowed('Open the listing again to bid.');
+    final (String, int) bid = (auctionId, amount);
+    final String requestId = _bidIds.putIfAbsent(bid, newRequestId);
+    final BidAnswer answer = await _ref.read(auctionApiProvider).placeBid(auctionId, amount, requestId: requestId);
+    // An answer of any kind but "LCM did not answer" ends this bid: the next press is a new request.
+    if (answer.outcome is! Failed) _bidIds.remove(bid);
+    final Auction? seen = answer.auction;
+    // Before returning, so the sheet and the page behind it read the new numbers at once.
+    if (seen != null) _store.applyAuction(id, seen, from: AuctionSource.full);
+    if (answer.priceChanged) {
+      final Listing? now = _ref.read(listingByIdProvider(id));
+      if (now != null) {
+        final int top = now.currentPrice;
+        return Invalid(<String, String>{
+          'amount': bidTooLowWords(top: top, floor: nextBidFloor(now), topChanged: top > seenTopBid),
+        });
+      }
+    }
+    return answer.outcome;
+  }
 
   @override
   void rivalBid(String id) {}

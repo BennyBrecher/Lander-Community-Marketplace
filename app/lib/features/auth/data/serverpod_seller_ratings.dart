@@ -38,6 +38,8 @@ SellerRatingStatus sellerRatingStatusFromApi(api.SellerRatingStatus s) {
     refusal: s.mayRate ? null : (refusal ?? SellerRateRefusal.notBuyer),
     mine: mine == null ? null : MyRatingOfSeller(stars: mine.stars, body: mine.body),
     removedReason: s.mineRemovedReason,
+    // Not sent by a server one release older: then it reads as a sale.
+    byAuction: s.byAuction ?? false,
   );
 }
 

@@ -51,6 +51,7 @@ import '../admin/admin_endpoint.dart' as _ido5l6pj;
 import '../bookmarks/bookmarks_endpoint.dart' as _ip7k7pi1;
 import '../businesses/business_endpoint.dart' as _i3pxfdhi;
 import '../businesses/looking_for_endpoint.dart' as _i29a9cjc;
+import '../listings/auction_endpoint.dart' as _idrv6jur;
 import '../listings/listings_endpoint.dart' as _irrnqcdl;
 import '../meals/meals_endpoint.dart' as _in1xbgu4;
 import '../messaging/chat_endpoint.dart' as _i3s1ogsq;
@@ -95,6 +96,12 @@ class Endpoints extends _is.EndpointDispatch {
         ..initialize(
           server,
           'lookingFor',
+          null,
+        ),
+      'auction': _idrv6jur.AuctionEndpoint()
+        ..initialize(
+          server,
+          'auction',
           null,
         ),
       'listings': _irrnqcdl.ListingsEndpoint()
@@ -597,6 +604,31 @@ class Endpoints extends _is.EndpointDispatch {
                     session,
                     params['listingId'],
                     params['listed'],
+                  ),
+        ),
+        'cancelAuction': _is.MethodConnector(
+          name: 'cancelAuction',
+          params: {
+            'listingId': _is.ParameterDescription(
+              name: 'listingId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'reason': _is.ParameterDescription(
+              name: 'reason',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).cancelAuction(
+                    session,
+                    params['listingId'],
+                    params['reason'],
                   ),
         ),
         'previewDeleteListing': _is.MethodConnector(
@@ -2151,6 +2183,84 @@ class Endpoints extends _is.EndpointDispatch {
                         session,
                         params['postId'],
                       ),
+        ),
+      },
+    );
+    connectors['auction'] = _is.EndpointConnector(
+      name: 'auction',
+      endpoint: endpoints['auction']!,
+      methodConnectors: {
+        'placeBid': _is.MethodConnector(
+          name: 'placeBid',
+          params: {
+            'auctionId': _is.ParameterDescription(
+              name: 'auctionId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'amountCents': _is.ParameterDescription(
+              name: 'amountCents',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'requestId': _is.ParameterDescription(
+              name: 'requestId',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['auction'] as _idrv6jur.AuctionEndpoint).placeBid(
+                    session,
+                    params['auctionId'],
+                    params['amountCents'],
+                    params['requestId'],
+                  ),
+        ),
+        'getAuction': _is.MethodConnector(
+          name: 'getAuction',
+          params: {
+            'auctionId': _is.ParameterDescription(
+              name: 'auctionId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['auction'] as _idrv6jur.AuctionEndpoint)
+                  .getAuction(
+                    session,
+                    params['auctionId'],
+                  ),
+        ),
+        'watchAuction': _is.MethodStreamConnector(
+          name: 'watchAuction',
+          params: {
+            'auctionId': _is.ParameterDescription(
+              name: 'auctionId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          streamParams: {},
+          returnType: _is.MethodStreamReturnType.streamType,
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+                Map<String, Stream> streamParams,
+              ) => (endpoints['auction'] as _idrv6jur.AuctionEndpoint)
+                  .watchAuction(
+                    session,
+                    params['auctionId'],
+                  ),
         ),
       },
     );

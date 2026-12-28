@@ -25,6 +25,7 @@ abstract class SellerRatingStatus
     this.refusal,
     this.mine,
     this.mineRemovedReason,
+    this.byAuction,
   });
 
   factory SellerRatingStatus({
@@ -35,6 +36,7 @@ abstract class SellerRatingStatus
     _isiqvz7s.RatingRefusal? refusal,
     _it3kyx5p.RatingView? mine,
     String? mineRemovedReason,
+    bool? byAuction,
   }) = _SellerRatingStatusImpl;
 
   factory SellerRatingStatus.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -54,6 +56,9 @@ abstract class SellerRatingStatus
               jsonSerialization['mine'],
             ),
       mineRemovedReason: jsonSerialization['mineRemovedReason'] as String?,
+      byAuction: jsonSerialization['byAuction'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(jsonSerialization['byAuction']),
     );
   }
 
@@ -71,6 +76,8 @@ abstract class SellerRatingStatus
 
   String? mineRemovedReason;
 
+  bool? byAuction;
+
   /// Returns a shallow copy of this [SellerRatingStatus]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
@@ -82,6 +89,7 @@ abstract class SellerRatingStatus
     _isiqvz7s.RatingRefusal? refusal,
     _it3kyx5p.RatingView? mine = const _UndefinedSellerRatingStatus$mine(),
     String? mineRemovedReason,
+    bool? byAuction,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -94,6 +102,7 @@ abstract class SellerRatingStatus
       if (refusal != null) 'refusal': refusal?.toJson(),
       if (mine != null) 'mine': mine?.toJson(),
       if (mineRemovedReason != null) 'mineRemovedReason': mineRemovedReason,
+      if (byAuction != null) 'byAuction': byAuction,
     };
   }
 
@@ -108,6 +117,7 @@ abstract class SellerRatingStatus
       if (refusal != null) 'refusal': refusal?.toJson(),
       if (mine != null) 'mine': mine?.toJsonForProtocol(),
       if (mineRemovedReason != null) 'mineRemovedReason': mineRemovedReason,
+      if (byAuction != null) 'byAuction': byAuction,
     };
   }
 
@@ -133,6 +143,7 @@ class _SellerRatingStatusImpl extends SellerRatingStatus {
     _isiqvz7s.RatingRefusal? refusal,
     _it3kyx5p.RatingView? mine,
     String? mineRemovedReason,
+    bool? byAuction,
   }) : super._(
          listingId: listingId,
          sellerId: sellerId,
@@ -141,6 +152,7 @@ class _SellerRatingStatusImpl extends SellerRatingStatus {
          refusal: refusal,
          mine: mine,
          mineRemovedReason: mineRemovedReason,
+         byAuction: byAuction,
        );
 
   /// Returns a shallow copy of this [SellerRatingStatus]
@@ -155,6 +167,7 @@ class _SellerRatingStatusImpl extends SellerRatingStatus {
     Object? refusal = _Undefined,
     _it3kyx5p.RatingView? mine = const _UndefinedSellerRatingStatus$mine(),
     Object? mineRemovedReason = _Undefined,
+    Object? byAuction = _Undefined,
   }) {
     return SellerRatingStatus(
       listingId: listingId ?? this.listingId,
@@ -166,6 +179,7 @@ class _SellerRatingStatusImpl extends SellerRatingStatus {
       mineRemovedReason: mineRemovedReason is String?
           ? mineRemovedReason
           : this.mineRemovedReason,
+      byAuction: byAuction is bool? ? byAuction : this.byAuction,
     );
   }
 }

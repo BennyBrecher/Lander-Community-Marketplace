@@ -133,6 +133,14 @@ WHERE NOT EXISTS (SELECT 1 FROM listing_search s WHERE s.listing_id = l.id);
     ('auction', 'starting_price_positive', 'starting_price_cents > 0'),
     ('auction', 'min_increment_positive', 'min_increment_cents > 0'),
     ('auction', 'ends_after_creation', 'ends_at > created_at'),
+    ('bid', 'seq_positive', 'seq > 0'),
+    ('bid', 'amount_whole_dollars', 'amount_cents % 100 = 0'),
+    (
+      'notification',
+      'auction_kinds_no_actor',
+      "kind NOT IN ('outbid', 'auction_won', 'auction_closed', 'auction_canceled') "
+          'OR actor_id IS NULL',
+    ),
     ('bid', 'amount_positive', 'amount_cents > 0'),
     (
       'looking_for_post',

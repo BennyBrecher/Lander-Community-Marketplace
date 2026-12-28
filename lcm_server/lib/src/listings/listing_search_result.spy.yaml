@@ -4,3 +4,5 @@ fields:
   outcome: Outcome
   items: List<ListingCard>
   nextCursor: String?
+  # The server's clock when it answered. The app counts down from it, not from the phone's clock.
+  now: DateTime?

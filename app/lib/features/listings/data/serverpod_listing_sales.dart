@@ -50,10 +50,15 @@ class ServerpodListingSalesApi implements ListingSalesApi {
       final api.SaleCandidatesResult result = await _listings.getMySaleCandidates(id);
       final Outcome outcome = outcomeFrom(result.outcome);
       if (outcome is! Succeeded) return SaleCandidatesAnswer.refused(outcome);
-      return SaleCandidatesAnswer(<SaleCandidate>[
-        for (final api.SaleCandidate c in result.candidates)
-          SaleCandidate(studentId: '${c.studentId}', username: c.username),
-      ]);
+      return SaleCandidatesAnswer(
+        <SaleCandidate>[
+          for (final api.SaleCandidate c in result.candidates)
+            SaleCandidate(studentId: '${c.studentId}', username: c.username),
+        ],
+        // A won auction only (a server one release older sends neither: then "It did not sell" is not offered).
+        unsoldAllowed: result.unsoldAllowed ?? false,
+        unsoldFrom: result.unsoldFrom?.toLocal(),
+      );
     } on Object catch (error) {
       return SaleCandidatesAnswer.refused(outcomeFromError(error));
     }

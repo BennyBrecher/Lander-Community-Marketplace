@@ -16,6 +16,7 @@ import 'features/admin/data/admin_providers.dart';
 import 'features/admin/data/serverpod_admin_api.dart';
 import 'features/auth/data/server_session.dart';
 import 'features/auth/data/serverpod_profile_service.dart';
+import 'features/listings/data/server_clock.dart';
 import 'features/listings/data/server_listings.dart';
 import 'features/listings/data/serverpod_listings_api.dart';
 import 'features/messages/data/server_chat.dart';
@@ -30,7 +31,10 @@ List<Override> serverBuildOverrides() {
   return <Override>[
     signInGatewayProvider.overrideWithValue(gateway),
     profileServiceProvider.overrideWith((Ref ref) => ServerpodProfileService(ref.watch(apiClientProvider))),
-    listingsApiProvider.overrideWith((Ref ref) => ServerpodListingsApi(ref.watch(apiClientProvider))),
+    listingsApiProvider.overrideWith((Ref ref) => ServerpodListingsApi(
+          ref.watch(apiClientProvider),
+          ref.read(serverClockProvider.notifier).note,
+        )),
     chatApiProvider.overrideWith((Ref ref) => ServerpodChatApi(ref.watch(apiClientProvider))),
     // The staff and developer dashboards and the public status page.
     adminApiProvider.overrideWith((Ref ref) => ServerpodAdminApi(ref.watch(apiClientProvider))),

@@ -96,6 +96,9 @@ class Seller {
   int get hashCode => Object.hash(id, name, major, classYear, verified, rating);
 }
 
+/// What LCM last said about the auction.
+enum AuctionState { open, ended, canceled }
+
 /// Auction details, present only on a listing that takes bids.
 @immutable
 class Auction {
@@ -104,6 +107,15 @@ class Auction {
     required this.bidCount,
     required this.endsAt,
     this.minIncrease = defaultBidIncrease,
+    this.id,
+    this.state = AuctionState.open,
+    this.recorded = false,
+    this.leading = false,
+    this.bidByMe = false,
+    this.wonByMe = false,
+    this.winnerName,
+    this.chatId,
+    this.floor,
   });
 
   /// The highest bid so far, in whole dollars. Before anyone bids it is the starting bid.
@@ -115,12 +127,70 @@ class Auction {
   /// minimum-bid-increase").
   final int minIncrease;
 
+  /// The server's auction id. Null until the listing was read in full (a card's short row carries none), and in the
+  /// practice copy.
+  final String? id;
+  final AuctionState state;
+
+  /// LCM has stored the end: the result below is final.
+  final bool recorded;
+
+  /// The signed-in student has the top bid (only while it is live).
+  final bool leading;
+
+  /// The signed-in student has bid on it.
+  final bool bidByMe;
+
+  /// The signed-in student won it.
+  final bool wonByMe;
+
+  /// Who won. For the seller only, once it is [recorded].
+  final String? winnerName;
+
+  /// The chat about the listing between the seller and the winner. For those two only.
+  final String? chatId;
+
+  /// The server's lowest next bid, in whole dollars. Null: worked out from [minIncrease] (nextBidFloor in
+  /// listing_words.dart).
+  final int? floor;
+
   /// True while bids are still accepted at [now].
-  bool isLiveAt(DateTime now) => endsAt.isAfter(now);
+  bool isLiveAt(DateTime now) => state == AuctionState.open && endsAt.isAfter(now);
 
   /// The same auction with a new top bid: one more bid, at [amount].
-  Auction withBid(int amount) =>
-      Auction(currentBid: amount, bidCount: bidCount + 1, endsAt: endsAt, minIncrease: minIncrease);
+  Auction withBid(int amount) => copyWith(currentBid: amount, bidCount: bidCount + 1);
+
+  /// The same auction with the given parts changed.
+  Auction copyWith({
+    int? currentBid,
+    int? bidCount,
+    DateTime? endsAt,
+    int? minIncrease,
+    String? id,
+    AuctionState? state,
+    bool? recorded,
+    bool? leading,
+    bool? bidByMe,
+    bool? wonByMe,
+    String? winnerName,
+    String? chatId,
+    int? floor,
+  }) =>
+      Auction(
+        currentBid: currentBid ?? this.currentBid,
+        bidCount: bidCount ?? this.bidCount,
+        endsAt: endsAt ?? this.endsAt,
+        minIncrease: minIncrease ?? this.minIncrease,
+        id: id ?? this.id,
+        state: state ?? this.state,
+        recorded: recorded ?? this.recorded,
+        leading: leading ?? this.leading,
+        bidByMe: bidByMe ?? this.bidByMe,
+        wonByMe: wonByMe ?? this.wonByMe,
+        winnerName: winnerName ?? this.winnerName,
+        chatId: chatId ?? this.chatId,
+        floor: floor ?? this.floor,
+      );
 
   @override
   bool operator ==(Object other) =>
@@ -128,10 +198,33 @@ class Auction {
       other.currentBid == currentBid &&
       other.bidCount == bidCount &&
       other.endsAt == endsAt &&
-      other.minIncrease == minIncrease;
+      other.minIncrease == minIncrease &&
+      other.id == id &&
+      other.state == state &&
+      other.recorded == recorded &&
+      other.leading == leading &&
+      other.bidByMe == bidByMe &&
+      other.wonByMe == wonByMe &&
+      other.winnerName == winnerName &&
+      other.chatId == chatId &&
+      other.floor == floor;
 
   @override
-  int get hashCode => Object.hash(currentBid, bidCount, endsAt, minIncrease);
+  int get hashCode => Object.hash(
+        currentBid,
+        bidCount,
+        endsAt,
+        minIncrease,
+        id,
+        state,
+        recorded,
+        leading,
+        bidByMe,
+        wonByMe,
+        winnerName,
+        chatId,
+        floor,
+      );
 }
 
 /// One item for sale (or a room for rent, or something given away free).

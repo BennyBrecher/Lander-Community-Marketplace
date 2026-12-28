@@ -13,3 +13,7 @@ fields:
   conversations: int
   unlistedAt: DateTime?
   createdAt: DateTime
+  # Auction listings only. auctionStatus is the status as AuctionView.status gives it.
+  auctionStatus: AuctionStatus?
+  bidCount: int?
+  auctionEndsAt: DateTime?

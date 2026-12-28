@@ -15,3 +15,5 @@ fields:
   mine: RatingView?
   # Staff's reason, when staff removed the caller's rating of this seller; null otherwise.
   mineRemovedReason: String?
+  # True when the listing is an auction, so the right to rate comes from winning it.
+  byAuction: bool?

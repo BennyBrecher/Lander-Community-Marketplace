@@ -12,6 +12,7 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:lcm_server/src/generated/protocol.dart' as _iayh4srm;
 import 'package:serverpod/serverpod.dart' as _is;
+import '../listings/auction_view.dart' as _iiwmf1ea;
 import '../meals/meal_offer_view.dart' as _i5n2857y;
 import '../notifications/notification_kind.dart' as _i3vvuwh4;
 import '../notifications/notification_subject_kind.dart' as _ihhhn8yx;
@@ -31,6 +32,7 @@ abstract class NotificationView
     this.requestId,
     this.requestTitle,
     this.meal,
+    this.auction,
     this.conversationId,
   });
 
@@ -47,6 +49,7 @@ abstract class NotificationView
     int? requestId,
     String? requestTitle,
     _i5n2857y.MealOfferView? meal,
+    _iiwmf1ea.AuctionView? auction,
     int? conversationId,
   }) = _NotificationViewImpl;
 
@@ -76,6 +79,11 @@ abstract class NotificationView
           : _iayh4srm.Protocol().deserialize<_i5n2857y.MealOfferView>(
               jsonSerialization['meal'],
             ),
+      auction: jsonSerialization['auction'] == null
+          ? null
+          : _iayh4srm.Protocol().deserialize<_iiwmf1ea.AuctionView>(
+              jsonSerialization['auction'],
+            ),
       conversationId: jsonSerialization['conversationId'] as int?,
     );
   }
@@ -104,6 +112,8 @@ abstract class NotificationView
 
   _i5n2857y.MealOfferView? meal;
 
+  _iiwmf1ea.AuctionView? auction;
+
   int? conversationId;
 
   /// Returns a shallow copy of this [NotificationView]
@@ -122,6 +132,7 @@ abstract class NotificationView
     int? requestId,
     String? requestTitle,
     _i5n2857y.MealOfferView? meal = const _UndefinedNotificationView$meal(),
+    _iiwmf1ea.AuctionView? auction = const _UndefinedNotificationView$auction(),
     int? conversationId,
   });
   @override
@@ -140,6 +151,7 @@ abstract class NotificationView
       if (requestId != null) 'requestId': requestId,
       if (requestTitle != null) 'requestTitle': requestTitle,
       if (meal != null) 'meal': meal?.toJson(),
+      if (auction != null) 'auction': auction?.toJson(),
       if (conversationId != null) 'conversationId': conversationId,
     };
   }
@@ -160,6 +172,7 @@ abstract class NotificationView
       if (requestId != null) 'requestId': requestId,
       if (requestTitle != null) 'requestTitle': requestTitle,
       if (meal != null) 'meal': meal?.toJsonForProtocol(),
+      if (auction != null) 'auction': auction?.toJsonForProtocol(),
       if (conversationId != null) 'conversationId': conversationId,
     };
   }
@@ -177,6 +190,11 @@ class _UndefinedNotificationView$meal extends _is.UndefinedSentinel
   const _UndefinedNotificationView$meal();
 }
 
+class _UndefinedNotificationView$auction extends _is.UndefinedSentinel
+    implements _iiwmf1ea.AuctionView {
+  const _UndefinedNotificationView$auction();
+}
+
 class _NotificationViewImpl extends NotificationView {
   _NotificationViewImpl({
     required int id,
@@ -191,6 +209,7 @@ class _NotificationViewImpl extends NotificationView {
     int? requestId,
     String? requestTitle,
     _i5n2857y.MealOfferView? meal,
+    _iiwmf1ea.AuctionView? auction,
     int? conversationId,
   }) : super._(
          id: id,
@@ -205,6 +224,7 @@ class _NotificationViewImpl extends NotificationView {
          requestId: requestId,
          requestTitle: requestTitle,
          meal: meal,
+         auction: auction,
          conversationId: conversationId,
        );
 
@@ -225,6 +245,7 @@ class _NotificationViewImpl extends NotificationView {
     Object? requestId = _Undefined,
     Object? requestTitle = _Undefined,
     _i5n2857y.MealOfferView? meal = const _UndefinedNotificationView$meal(),
+    _iiwmf1ea.AuctionView? auction = const _UndefinedNotificationView$auction(),
     Object? conversationId = _Undefined,
   }) {
     return NotificationView(
@@ -242,6 +263,9 @@ class _NotificationViewImpl extends NotificationView {
       requestId: requestId is int? ? requestId : this.requestId,
       requestTitle: requestTitle is String? ? requestTitle : this.requestTitle,
       meal: meal is _is.UndefinedSentinel ? this.meal?.copyWith() : meal,
+      auction: auction is _is.UndefinedSentinel
+          ? this.auction?.copyWith()
+          : auction,
       conversationId: conversationId is int?
           ? conversationId
           : this.conversationId,

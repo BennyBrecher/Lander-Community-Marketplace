@@ -1,6 +1,7 @@
 // The Listings module's rules: posting, reading, editing and unlisting items, the seller's word on who bought one,
 // and what a chat needs to know about a listing (SDD table T-server, Listings and auctions). It owns listing, auction, bid and category.
-// Search lives beside it in listing_search.dart. Bidding (placeBid) is not built yet.
+// Search lives beside it in listing_search.dart. Bidding (placing a bid, closing, what a student sees of an
+// auction) lives in auction_service.dart.
 import 'package:serverpod/serverpod.dart';
 
 import '../accounts/accounts_service.dart';
@@ -12,10 +13,14 @@ import '../photos/photos_service.dart';
 import '../ratings/ratings_service.dart';
 import '../recommendations/recommendations_service.dart';
 import '../requests/requests_service.dart';
+import '../shared/guard.dart';
 import '../shared/rule_failure.dart';
 import '../settings/settings_registry.dart';
 import '../settings/settings_service.dart';
 import '../shared/schema_extras.dart';
+import 'auction_rules.dart';
+import 'auction_service.dart';
+import 'auction_words.dart';
 import 'categories_service.dart';
 import 'listing_rows.dart';
 
@@ -37,6 +42,7 @@ class ListingsService implements ConversationContextSource {
   static const _settings = SettingsService();
   static const _categories = CategoriesService();
   static const _ratings = RatingsService();
+  static const _auctions = AuctionService();
   static const _createOperation = 'createListing';
 
   /// The whole shared taxonomy, in home-page order. Retired categories are included and flagged: the app
@@ -93,6 +99,11 @@ class ListingsService implements ConversationContextSource {
           requestId: requestId,
         );
         if (stored != null) return CreateListingResult.fromJson(stored);
+        // Judged after the replay lookup: a retry of a post that already went through gets its first answer, not
+        // a refusal because its end time has come closer since.
+        if (draft.saleFormat == SaleFormat.auction) {
+          _checkAuctionRules(draft, AuctionClock.now(), checkWindow: true);
+        }
 
         final listing = await Listing.db.insertRow(
           session,
@@ -115,7 +126,7 @@ class ListingsService implements ConversationContextSource {
               listingId: listing.id!,
               startingPriceCents: draft.startingPriceCents!,
               minIncrementCents: draft.minIncrementCents!,
-              endsAt: draft.auctionEndsAt!.toUtc(),
+              endsAt: wholeSecond(draft.auctionEndsAt!),
             ),
             transaction: tx,
           );
@@ -230,12 +241,10 @@ class ListingsService implements ConversationContextSource {
             'Enter a minimum increase above zero.',
           );
         }
-        final endsAt = draft.auctionEndsAt;
-        if (endsAt == null || !endsAt.isAfter(DateTime.now())) {
-          throw RuleFailure.invalid(
-            'auctionEndsAt',
-            'Pick an end time in the future.',
-          );
+        // Whether the end time is a good one is judged in _checkAuctionRules, once the call knows whether it is
+        // new.
+        if (draft.auctionEndsAt == null) {
+          throw RuleFailure.invalid('auctionEndsAt', endTimeRule);
         }
     }
     return _CheckedDraft(
@@ -244,6 +253,30 @@ class ListingsService implements ConversationContextSource {
       category: category,
       priceCents: priceCents,
     );
+  }
+
+  /// The auction rules of a draft that passed [_check]: whole dollars within the form's limits and, with
+  /// [checkWindow], an end between one hour and one week from [now], give or take [auctionWindowSlack].
+  void _checkAuctionRules(
+    ListingDraft draft,
+    DateTime now, {
+    required bool checkWindow,
+  }) {
+    final starting = draft.startingPriceCents!;
+    if (starting % 100 != 0 || starting > maxStartingPriceCents) {
+      throw RuleFailure.invalid('startingPriceCents', startingPriceRule);
+    }
+    final increment = draft.minIncrementCents!;
+    if (increment % 100 != 0 || increment > maxMinIncrementCents) {
+      throw RuleFailure.invalid('minIncrementCents', incrementRule);
+    }
+    if (!checkWindow) return;
+    final ends = wholeSecond(draft.auctionEndsAt!);
+    final earliest = now.add(shortestAuction).subtract(auctionWindowSlack);
+    final latest = now.add(longestAuction).add(auctionWindowSlack);
+    if (ends.isBefore(earliest) || ends.isAfter(latest)) {
+      throw RuleFailure.invalid('auctionEndsAt', endTimeRule);
+    }
   }
 
   // ---------------------------------------------------------------------------------------------------------
@@ -261,6 +294,11 @@ class ListingsService implements ConversationContextSource {
     if (listing == null || listing.collegeId != viewer.marketCollegeId) {
       throw RuleFailure.forbidden();
     }
+    // An auction whose deadline has come is settled first, so a page opened the second it ends finds it closed
+    // and the winner may rate at once.
+    if (listing.saleFormat == SaleFormat.auction) {
+      await _auctions.settledAuctionOf(session, listing.id!);
+    }
     final isMine = listing.sellerId == viewer.id;
     // Veiled or not: a buyer rates the seller of a listing that was taken down.
     final sellerRating = await _ratings.sellerRatingStatus(
@@ -273,6 +311,7 @@ class ListingsService implements ConversationContextSource {
         outcome: successOutcome(),
         unavailable: true,
         sellerRating: sellerRating,
+        now: AuctionClock.now(),
       );
     }
     // A developer browsing another college leaves no trace in it: no view row, no interest points.
@@ -284,19 +323,24 @@ class ListingsService implements ConversationContextSource {
         categoryId: listing.categoryId,
       );
     }
+    // The page counts down from this clock, and the auction's view is judged by the same one.
+    final now = AuctionClock.now();
     return ListingResult(
       outcome: successOutcome(),
-      listing: await _detailOf(session, viewer, listing),
+      listing: await _detailOf(session, viewer, listing, now: now),
       unavailable: listing.status == ListingStatus.unbrowsable,
       sellerRating: sellerRating,
+      now: now,
     );
   }
 
+  /// [now] is the clock the answer carries, when the caller has read it; the auction's view is judged by it.
   Future<ListingDetail> _detailOf(
     Session session,
     Student viewer,
-    Listing listing,
-  ) async {
+    Listing listing, {
+    DateTime? now,
+  }) async {
     final category = await Category.db.findById(session, listing.categoryId);
     final auction = await Auction.db.findFirstRow(
       session,
@@ -314,7 +358,15 @@ class ListingsService implements ConversationContextSource {
       saleFormat: listing.saleFormat,
       status: listing.status,
       priceCents: listing.priceCents,
-      auction: auction == null ? null : _auctionView(auction, viewer.id!),
+      auction: auction == null
+          ? null
+          : await _auctions.viewOf(
+              session,
+              auction,
+              listing,
+              viewerId: viewer.id!,
+              now: now ?? AuctionClock.now(),
+            ),
       // Links to the photos need the Photos module's presigned URLs, which are not built yet.
       photoUrls: const [],
       sellerId: listing.sellerId,
@@ -328,20 +380,6 @@ class ListingsService implements ConversationContextSource {
     );
   }
 
-  AuctionView _auctionView(Auction auction, int viewerId) => AuctionView(
-    id: auction.id!,
-    startingPriceCents: auction.startingPriceCents,
-    minIncrementCents: auction.minIncrementCents,
-    endsAt: auction.endsAt,
-    status: auction.status,
-    currentBidCents: auction.currentBidCents,
-    minimumNextBidCents: auction.currentBidCents == null
-        ? auction.startingPriceCents
-        : auction.currentBidCents! + auction.minIncrementCents,
-    bidCount: auction.lastBidSeq,
-    iAmLeading: auction.leaderId == viewerId,
-  );
-
   /// The seller's own listings, available and unlisted alike, newest first.
   Future<List<ListingCard>> cardsOfSeller(
     Session session,
@@ -353,7 +391,8 @@ class ListingsService implements ConversationContextSource {
       'ORDER BY l.created_at DESC, l.id DESC',
       parameters: QueryParameters.named({'seller': seller.id}),
     );
-    return rows.map(listingCardFromRow).toList();
+    final now = AuctionClock.now();
+    return rows.map((row) => listingCardFromRow(row, now)).toList();
   }
 
   // ---------------------------------------------------------------------------------------------------------
@@ -362,7 +401,8 @@ class ListingsService implements ConversationContextSource {
 
   /// Changes the seller's own listing. Once an auction has an accepted bid, its starting price, minimum
   /// increase, deadline and sale format are fixed, so a seller cannot rewrite the rules under the bidders
-  /// (SDD 4.5, Editing and delisting).
+  /// (SDD 4.5, Editing and delisting). Once an auction has ended nothing about its listing changes: it is what
+  /// the winner bought.
   Future<ListingDetail> update(
     Session session,
     Student seller,
@@ -370,7 +410,9 @@ class ListingsService implements ConversationContextSource {
     ListingDraft draft,
   ) async {
     final checked = await _check(session, draft);
-    final updated = await session.db.transaction((tx) async {
+    // An auction whose deadline has come is settled before this call takes its own locks.
+    await _auctions.settledAuctionOf(session, listingId);
+    final (updated, event) = await session.db.transaction((tx) async {
       final listing = await _lockOwn(session, tx, seller, listingId);
       if (listing.status != ListingStatus.available) {
         throw RuleFailure.forbidden('This listing was unlisted.');
@@ -381,6 +423,7 @@ class ListingsService implements ConversationContextSource {
           session,
           checked.category,
           field: 'categorySlug',
+          tx: tx,
         );
       }
       final auction = await Auction.db.findFirstRow(
@@ -389,14 +432,23 @@ class ListingsService implements ConversationContextSource {
         transaction: tx,
         lockMode: LockMode.forUpdate,
       );
+      final now = AuctionClock.now();
+      if (auction != null) {
+        _refuseIfJustEnded(auction, now);
+        if (auction.status != AuctionStatus.open) {
+          throw RuleFailure.forbidden(auctionEndedNoEdit);
+        }
+      }
       final hasBids = auction != null && auction.lastBidSeq > 0;
+      // What the auction's watchers are told once this is saved.
+      AuctionEvent? event;
 
       if (hasBids) {
         final rulesChanged =
             draft.saleFormat != SaleFormat.auction ||
             draft.startingPriceCents != auction.startingPriceCents ||
             draft.minIncrementCents != auction.minIncrementCents ||
-            draft.auctionEndsAt?.toUtc() != auction.endsAt.toUtc();
+            wholeSecond(draft.auctionEndsAt!) != wholeSecond(auction.endsAt);
         if (rulesChanged) {
           throw RuleFailure.forbidden(
             "An auction's price rules and deadline can't change after "
@@ -404,16 +456,26 @@ class ListingsService implements ConversationContextSource {
           );
         }
       } else if (draft.saleFormat == SaleFormat.auction) {
+        if (auction == null && listing.saleOutcome != null) {
+          throw RuleFailure.forbidden(saleAlreadyRecorded);
+        }
+        final endsAt = wholeSecond(draft.auctionEndsAt!);
+        // A deadline that stays is not judged again, so a typo can still be fixed in the last half hour.
+        _checkAuctionRules(
+          draft,
+          now,
+          checkWindow: auction == null || endsAt != wholeSecond(auction.endsAt),
+        );
         final fresh = Auction(
           listingId: listingId,
           startingPriceCents: draft.startingPriceCents!,
           minIncrementCents: draft.minIncrementCents!,
-          endsAt: draft.auctionEndsAt!.toUtc(),
+          endsAt: endsAt,
         );
         if (auction == null) {
           await Auction.db.insertRow(session, fresh, transaction: tx);
         } else {
-          await Auction.db.updateRow(
+          final changed = await Auction.db.updateRow(
             session,
             auction.copyWith(
               startingPriceCents: fresh.startingPriceCents,
@@ -422,11 +484,20 @@ class ListingsService implements ConversationContextSource {
             ),
             transaction: tx,
           );
+          if (changed.startingPriceCents != auction.startingPriceCents ||
+              changed.minIncrementCents != auction.minIncrementCents ||
+              !changed.endsAt.isAtSameMomentAs(auction.endsAt)) {
+            event = _auctions.eventOf(changed, now);
+          }
         }
       } else if (auction != null) {
         // The seller changed an auction nobody bid on into a fixed-price or free listing.
         await _notifications.removeAuctionFollows(session, tx, auction.id!);
         await Auction.db.deleteRow(session, auction, transaction: tx);
+        event = _auctions.eventOf(
+          auction.copyWith(status: AuctionStatus.canceled),
+          now,
+        );
       }
 
       await _photos.setListingPhotos(
@@ -436,7 +507,7 @@ class ListingsService implements ConversationContextSource {
         listingId: listingId,
         photoIds: draft.photoIds,
       );
-      return Listing.db.updateRow(
+      final saved = await Listing.db.updateRow(
         session,
         listing.copyWith(
           categoryId: checked.category.id!,
@@ -449,10 +520,35 @@ class ListingsService implements ConversationContextSource {
         ),
         transaction: tx,
       );
+      return (saved, event);
     });
+    if (event != null) await _publish(session, event);
     EmbeddingKeeper.afterWrite(session, EmbeddingKind.listing, listingId);
     return _detailOf(session, seller, updated);
   }
+
+  /// Refuses a change to an [auction] still stored open whose deadline has come at [now]. Its close has not run yet
+  /// and needs a transaction of its own, so the caller tries again a moment later.
+  void _refuseIfJustEnded(Auction auction, DateTime now) {
+    if (auction.status == AuctionStatus.open && !auctionOpenAt(auction, now)) {
+      throw RuleFailure.temporary(auctionJustEnded);
+    }
+  }
+
+  /// Tells an auction's watchers what was just saved. After the commit only.
+  Future<void> _publish(Session session, AuctionEvent event) => afterCommit(
+    session,
+    'Publishing auction ${event.auctionId}',
+    () => _auctions.publish(session, event),
+  );
+
+  /// Queues the push of one saved notice. After the commit only.
+  Future<void> _queuePush(Session session, Notification notification) =>
+      afterCommit(
+        session,
+        'Queueing a push for notice ${notification.id}',
+        () => _notifications.queuePushIfWanted(session, notification),
+      );
 
   /// The Delete control: the listing becomes unbrowsable at once and is deleted 30 days later by default (SDD 4.4,
   /// TB3; the Rules page can change the number).
@@ -488,7 +584,7 @@ class ListingsService implements ConversationContextSource {
             },
     );
     for (final ask in asks) {
-      await _notifications.queuePushIfWanted(session, ask);
+      await _queuePush(session, ask);
     }
   }
 
@@ -513,8 +609,101 @@ class ListingsService implements ConversationContextSource {
     return found;
   }
 
+  /// The staff cancel of an auction. [onlyCollegeId] is the caller's college for college staff, null for a
+  /// developer. [inSameTransaction] runs after the cancel and before the commit: the audit line goes there.
+  Future<Listing> cancelAuctionAsStaff(
+    Session session,
+    int listingId, {
+    int? onlyCollegeId,
+    required Future<void> Function(
+      Transaction tx,
+      Listing listing,
+      Auction auction,
+    )
+    inSameTransaction,
+  }) async {
+    final retention = await _settings.days(
+      session,
+      SettingKeys.unlistedRetentionDays,
+    );
+    // An auction whose deadline has come is ended, never canceled.
+    await _auctions.settledAuctionOf(session, listingId);
+    final (unlisted, event, notices) = await session.db.transaction((tx) async {
+      // The listing first, then its auction: the one lock order.
+      final listing = await Listing.db.findById(
+        session,
+        listingId,
+        transaction: tx,
+        lockMode: LockMode.forUpdate,
+      );
+      if (listing == null ||
+          (onlyCollegeId != null && listing.collegeId != onlyCollegeId)) {
+        throw RuleFailure.forbidden();
+      }
+      final auction = await Auction.db.findFirstRow(
+        session,
+        where: (t) => t.listingId.equals(listingId),
+        transaction: tx,
+        lockMode: LockMode.forUpdate,
+      );
+      if (auction == null) throw RuleFailure.forbidden(notAnAuction);
+      final now = AuctionClock.now();
+      if (listing.status != ListingStatus.available ||
+          auction.status != AuctionStatus.open) {
+        throw RuleFailure.forbidden(auctionAlreadyEnded);
+      }
+      _refuseIfJustEnded(auction, now);
+
+      // The leader stays as history; nobody won.
+      final canceled = await Auction.db.updateRow(
+        session,
+        auction.copyWith(status: AuctionStatus.canceled, closedAt: now),
+        columns: (t) => [t.status, t.closedAt],
+        transaction: tx,
+      );
+      // Read after both locks, so no bid slips in between and goes untold.
+      final bidders = await _auctions.bidderIds(session, tx, auction.id!);
+      final notices = await _notifications.notifyAuctionCanceled(
+        session,
+        tx,
+        auctionId: auction.id!,
+        sellerId: listing.sellerId,
+        bidderIds: bidders,
+        tellSeller: true,
+      );
+      final unlisted = await _unlist(session, tx, listing, now, retention);
+      await inSameTransaction(tx, unlisted, canceled);
+      return (unlisted, _auctions.eventOf(canceled, now), notices);
+    });
+    await _publish(session, event);
+    await afterCommit(
+      session,
+      'Queueing the pushes of canceled auction ${event.auctionId}',
+      () => _notifications.queuePushesIfWanted(session, notices),
+    );
+    return unlisted;
+  }
+
+  /// Takes the locked [listing] off the board at [now]; it is deleted [retention] later.
+  Future<Listing> _unlist(
+    Session session,
+    Transaction tx,
+    Listing listing,
+    DateTime now,
+    Duration retention,
+  ) => Listing.db.updateRow(
+    session,
+    listing.copyWith(
+      status: ListingStatus.unbrowsable,
+      unlistedAt: now,
+      deleteAfter: now.add(retention),
+      updatedAt: now,
+    ),
+    transaction: tx,
+  );
+
   /// Puts an unlisted listing back on the board (dashboard only). An auction listing is not restored: its
-  /// auction was canceled when it was unlisted, and a canceled auction does not reopen.
+  /// auction is over, closed or canceled, and does not reopen.
   Future<Listing> restoreAsStaff(
     Session session,
     int listingId, {
@@ -530,10 +719,7 @@ class ListingsService implements ConversationContextSource {
     if (listing == null) throw RuleFailure.forbidden();
     if (listing.status == ListingStatus.available) return listing;
     if (listing.saleFormat == SaleFormat.auction) {
-      throw RuleFailure.forbidden(
-        'An unlisted auction cannot be restored: its auction was canceled. '
-        'The seller can post it again.',
-      );
+      throw RuleFailure.forbidden(unlistedAuctionStays);
     }
     final restored = await Listing.db.updateRow(
       session,
@@ -561,7 +747,9 @@ class ListingsService implements ConversationContextSource {
       session,
       SettingKeys.unlistedRetentionDays,
     );
-    final saved = await session.db.transaction((tx) async {
+    // An auction whose deadline has come is settled before this call takes its own locks.
+    await _auctions.settledAuctionOf(session, listingId);
+    final (saved, event) = await session.db.transaction((tx) async {
       final Listing listing;
       if (seller != null) {
         listing = await _lockOwn(session, tx, seller, listingId);
@@ -577,28 +765,32 @@ class ListingsService implements ConversationContextSource {
       }
       if (listing.status == ListingStatus.unbrowsable) {
         await inSameTransaction?.call(tx, listing);
-        return const <Notification>[];
+        return (const <Notification>[], null);
       }
 
       var notifications = const <Notification>[];
+      AuctionEvent? event;
       final auction = await Auction.db.findFirstRow(
         session,
         where: (t) => t.listingId.equals(listingId),
         transaction: tx,
         lockMode: LockMode.forUpdate,
       );
-      final now = DateTime.now().toUtc();
+      final now = AuctionClock.now();
       if (auction != null && auction.status == AuctionStatus.open) {
+        _refuseIfJustEnded(auction, now);
         if (auction.lastBidSeq > 0) {
           throw RuleFailure.forbidden(
-            "An auction with a bid can't be unlisted.",
+            seller != null ? auctionHasBidsSeller : auctionHasBidsDashboard,
           );
         }
-        await Auction.db.updateRow(
+        final canceled = await Auction.db.updateRow(
           session,
           auction.copyWith(status: AuctionStatus.canceled, closedAt: now),
+          columns: (t) => [t.status, t.closedAt],
           transaction: tx,
         );
+        event = _auctions.eventOf(canceled, now);
         notifications = await _notifications.notifyAuctionCanceled(
           session,
           tx,
@@ -606,21 +798,13 @@ class ListingsService implements ConversationContextSource {
           sellerId: listing.sellerId,
         );
       }
-      final unlisted = await Listing.db.updateRow(
-        session,
-        listing.copyWith(
-          status: ListingStatus.unbrowsable,
-          unlistedAt: now,
-          deleteAfter: now.add(retention),
-          updatedAt: now,
-        ),
-        transaction: tx,
-      );
+      final unlisted = await _unlist(session, tx, listing, now, retention);
       await inSameTransaction?.call(tx, unlisted);
-      return notifications;
+      return (notifications, event);
     });
+    if (event != null) await _publish(session, event);
     for (final notification in saved) {
-      await _notifications.queuePushIfWanted(session, notification);
+      await _queuePush(session, notification);
     }
   }
 
@@ -635,6 +819,8 @@ class ListingsService implements ConversationContextSource {
     Student seller,
     int listingId,
   ) async {
+    // A seller who opens "Did it sell?" the second their auction ends must find it closed.
+    await _auctions.settledAuctionOf(session, listingId);
     final listing = await _findOwn(session, seller, listingId);
     return _ratings.saleCandidates(
       session,
@@ -643,12 +829,43 @@ class ListingsService implements ConversationContextSource {
     );
   }
 
+  /// For a won auction: whether "did not sell" would be accepted now, and from when. Null for anything else.
+  Future<({bool allowed, DateTime? from})?> unsoldRule(
+    Session session,
+    Student seller,
+    int listingId,
+  ) async {
+    final listing = await _findOwn(session, seller, listingId);
+    final auction = await _auctionOf(session, listing.id!);
+    if (auction == null || !_wasWon(auction)) return null;
+    if (await _ratings.winnerWroteSinceClose(session, null, listing, auction)) {
+      return (allowed: false, from: null);
+    }
+    final from = _unsoldFrom(auction);
+    return (
+      allowed:
+          !RatingsService.clock().toUtc().isBefore(from) &&
+          !await _ratings.saleRated(session, null, listing, auction),
+      from: from,
+    );
+  }
+
+  /// True for an auction stored closed with a winner.
+  static bool _wasWon(Auction auction) =>
+      auction.status == AuctionStatus.closed && auction.winnerId != null;
+
+  /// When the seller of a won auction may first say it did not sell: the winner has had three days to answer.
+  static DateTime _unsoldFrom(Auction auction) =>
+      auction.closedAt!.add(RatingsService.saleAskAfter);
+
   /// The seller's own listing's sale as they see it.
   Future<ListingSale> sale(
     Session session,
     Student seller,
     int listingId,
   ) async {
+    // Settled first, as saleCandidates.
+    await _auctions.settledAuctionOf(session, listingId);
     final listing = await _findOwn(session, seller, listingId);
     return _saleView(session, null, listing);
   }
@@ -669,7 +886,8 @@ class ListingsService implements ConversationContextSource {
         'now': DateTime.now().toUtc(),
       }),
     );
-    final cards = rows.map(listingCardFromRow).toList();
+    final now = AuctionClock.now();
+    final cards = rows.map((row) => listingCardFromRow(row, now)).toList();
     if (cards.isEmpty) return const [];
     final listings = {
       for (final l in await Listing.db.find(
@@ -700,6 +918,8 @@ class ListingsService implements ConversationContextSource {
     ListingSaleOutcome outcome,
     int? buyerId,
   ) async {
+    // Settled first, as saleCandidates: the sale's rules go by the auction's stored status.
+    await _auctions.settledAuctionOf(session, listingId);
     final (saved, ask) = await session.db.transaction((tx) async {
       final listing = await _lockOwn(session, tx, seller, listingId);
       if (listing.status == ListingStatus.available) {
@@ -716,14 +936,16 @@ class ListingsService implements ConversationContextSource {
       );
       return (await _saleView(session, tx, updated), ask);
     });
-    if (ask != null) await _notifications.queuePushIfWanted(session, ask);
+    if (ask != null) await _queuePush(session, ask);
     return saved;
   }
 
   /// Records [outcome] (and [buyerId]) on [listing], which the caller has locked FOR UPDATE inside [tx] and
   /// checked is the seller's. Asks the newly named buyer to rate the seller, and takes the ask away from a
-  /// student who is no longer the buyer. Saying the same thing again changes nothing. Returns the listing as it
-  /// now is and the ask, if one was made, for pushing after the commit.
+  /// student who is no longer the buyer. A won auction may also be marked as not sold, once the winner has had
+  /// three days and has not answered; they are told, and lose the right to rate until it is changed back. Saying
+  /// the same thing again changes nothing. Returns the listing as it now is and the notice, if one was saved, for
+  /// pushing after the commit.
   Future<(Listing, Notification?)> _applySale(
     Session session,
     Transaction tx,
@@ -742,7 +964,11 @@ class ListingsService implements ConversationContextSource {
       );
     }
     final auction = await _auctionOf(session, listing.id!, tx: tx);
-    if (auction != null && !toStudent) {
+    final wonUnsold =
+        auction != null &&
+        outcome == ListingSaleOutcome.did_not_sell &&
+        _wasWon(auction);
+    if (auction != null && !toStudent && !wonUnsold) {
       throw RuleFailure.forbidden(
         'An auction is sold to its winner: the only thing to say is that you '
         'handed it over to them.',
@@ -775,11 +1001,24 @@ class ListingsService implements ConversationContextSource {
         listing.saleViaPostId == viaPostId) {
       return (listing, null);
     }
-    if (await _ratings.saleRated(session, tx, listing, auction)) {
+    // The winner of an auction may rate before the seller says anything, and "handed over to the winner" un-names
+    // nobody ([buyerId] is the winner here, checked above), so their rating never refuses it.
+    final toWinner = auction != null && toStudent;
+    if (!toWinner && await _ratings.saleRated(session, tx, listing, auction)) {
       throw RuleFailure.forbidden(
         'Your buyer has rated you for this sale, so it can no longer be '
         'changed.',
       );
+    }
+    if (wonUnsold) {
+      if (RatingsService.clock().toUtc().isBefore(_unsoldFrom(auction))) {
+        throw RuleFailure.forbidden(unsoldTooEarly);
+      }
+      // A message being sent now is counted, or it waits until this is saved: never both.
+      await _ratings.lockWinnerChats(session, tx, listing, auction);
+      if (await _ratings.winnerWroteSinceClose(session, tx, listing, auction)) {
+        throw RuleFailure.forbidden(unsoldWinnerAnswered);
+      }
     }
     final earlierBuyer = listing.soldToId;
     if (earlierBuyer != null && earlierBuyer != buyerId) {
@@ -801,6 +1040,21 @@ class ListingsService implements ConversationContextSource {
       ],
       transaction: tx,
     );
+    if (wonUnsold) {
+      final told = await _ratings.endWinnerRight(
+        session,
+        tx,
+        listing: updated,
+        auction: auction,
+      );
+      return (updated, told);
+    }
+    if (auction != null &&
+        _wasWon(auction) &&
+        listing.saleOutcome == ListingSaleOutcome.did_not_sell) {
+      // Changed back: a notice saying they can no longer rate would contradict the ask below.
+      await _ratings.withdrawUnsoldNotice(session, tx, auction: auction);
+    }
     final ask = buyerId == null || buyerId == earlierBuyer
         ? null
         : await _ratings.askSaleBuyer(
@@ -828,12 +1082,16 @@ class ListingsService implements ConversationContextSource {
       buyerId: buyerId,
       buyerUsername: buyer?.username,
       markedAt: listing.saleMarkedAt,
-      locked: await _ratings.saleRated(
-        session,
-        tx,
-        listing,
-        await _auctionOf(session, listing.id!, tx: tx),
-      ),
+      // Nothing said yet is never locked: an auction's winner may have rated first, and the seller can still say it
+      // was handed over to them.
+      locked:
+          listing.saleOutcome != null &&
+          await _ratings.saleRated(
+            session,
+            tx,
+            listing,
+            await _auctionOf(session, listing.id!, tx: tx),
+          ),
     );
   }
 

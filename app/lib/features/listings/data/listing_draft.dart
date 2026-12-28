@@ -10,6 +10,7 @@
 // with a plain sentence while everything else typed is kept.
 import 'package:flutter/foundation.dart';
 
+import 'auction_words.dart';
 import 'listing.dart';
 import 'listing_photo.dart';
 import 'listing_words.dart';
@@ -32,6 +33,10 @@ enum AuctionLength {
 /// the plan's default is the range the four quick choices already covered).
 const Duration shortestAuction = Duration(hours: 1);
 const Duration longestAuction = Duration(days: 7);
+
+/// What the form says about an end time outside those limits: under the field when the button is pressed, and under
+/// the end-time wheels at the moment they turn back from such a time.
+const String endTimeLimitsWords = 'Choose an end time between 1 hour and 1 week from now.';
 
 /// The longest a title may be (spec 4.7).
 const int titleMaxLength = 80;
@@ -120,14 +125,16 @@ class ListingDraft {
 
   bool get isFree => format == SaleFormat.free;
 
-  /// The typed price as whole dollars, or null when it is not a usable number. "$12", "12.00" and " 12 " all
-  /// give 12. A price of zero is not accepted here: that is what Free is for.
+  /// The typed price as whole dollars, or null when it is not a usable number. "$12" and " 12 " both give 12, and
+  /// "1,200" gives 1200. A price of zero is not accepted here: that is what Free is for. Nor is one with a dot in it
+  /// ("12.60"): LCM takes whole dollars, and reading past the dot would post a price nobody typed.
   int? get price => _wholeDollars(priceText, most: 100000);
 
   /// The typed minimum increase as whole dollars, or null when it is not a usable number.
   int? get increase => _wholeDollars(increaseText, most: largestBidIncrease);
 
   static int? _wholeDollars(String text, {required int most}) {
+    if (hasCents(text)) return null;
     final String digits = text.trim().replaceAll(RegExp(r'[$,\s]'), '');
     if (digits.isEmpty) return null;
     final double? value = double.tryParse(digits);
@@ -151,13 +158,19 @@ class ListingDraft {
     if (before != null && before.bidCount > 0 && !isAuction) {
       found[DraftField.format] = 'This auction already has ${bidCountWords(before.bidCount)}, so it stays an auction.';
     }
+    // A dot in a box for dollars gets its own sentence: the amount was typed, only not in whole dollars.
     if (format == SaleFormat.priced && price == null) {
-      found[DraftField.price] = 'Type a price in whole dollars, or choose Free.';
+      found[DraftField.price] =
+          hasCents(priceText) ? wholeDollarsWords : 'Type a price in whole dollars, or choose Free.';
     }
     if (isAuction) {
-      if (price == null) found[DraftField.price] = 'Type a starting bid in whole dollars.';
+      if (price == null) {
+        found[DraftField.price] = hasCents(priceText) ? wholeDollarsWords : 'Type a starting bid in whole dollars.';
+      }
       if (increase == null) {
-        found[DraftField.increase] = 'Type a minimum bid increase between \$1 and \$$largestBidIncrease.';
+        found[DraftField.increase] = hasCents(increaseText)
+            ? wholeDollarsWords
+            : 'Type a minimum bid increase between \$1 and \$$largestBidIncrease.';
       }
       final DateTime end = endTime(now);
       final bool unchanged = before != null && end == before.endsAt;
@@ -165,7 +178,7 @@ class ListingDraft {
       // A minute of slack, so "1 week" picked a moment ago still counts as within a week.
       final bool tooLate = end.isAfter(now.add(longestAuction + const Duration(minutes: 1)));
       if (!unchanged && (tooSoon || tooLate)) {
-        found[DraftField.endTime] = 'Choose an end time between 1 hour and 1 week from now.';
+        found[DraftField.endTime] = endTimeLimitsWords;
       }
     }
     return found;

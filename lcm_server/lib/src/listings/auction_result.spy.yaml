@@ -1,0 +1,6 @@
+# The answer of getAuction.
+class: AuctionResult
+fields:
+  outcome: Outcome
+  auction: AuctionView?
+  now: DateTime

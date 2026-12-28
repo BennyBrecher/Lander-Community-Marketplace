@@ -7,6 +7,8 @@
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
+import '../listings/auction_rules.dart';
+import '../listings/listing_rows.dart';
 import 'embedder.dart';
 import 'match_rules.dart';
 import 'match_words.dart';
@@ -44,7 +46,8 @@ EmbeddingKind embeddingKindOf(AnswerTargetKind kind) => switch (kind) {
 class RequestMatcher {
   const RequestMatcher();
 
-  /// The listing or service [id], or null when there is none.
+  /// The listing or service [id], or null when there is none. An auction that no longer takes bids is not
+  /// available.
   Future<MatchThing?> thing(
     Session session,
     AnswerTargetKind kind,
@@ -54,7 +57,8 @@ class RequestMatcher {
       switch (kind) {
         AnswerTargetKind.listing =>
           'SELECT l.college_id, l.seller_id, l.category_id, l.title, l.title, '
-              "l.status = 'available', l.created_at FROM listing l "
+              "(l.status = 'available' AND $listingAuctionLiveNoJoinSql), "
+              'l.created_at FROM listing l '
               'WHERE l.id = @id',
         AnswerTargetKind.service =>
           'SELECT s.college_id, s.owner_id, s.category_id, s.name, '
@@ -62,7 +66,12 @@ class RequestMatcher {
               'COALESCE(s.reviewed_at, s.created_at) FROM service s '
               'JOIN category c ON c.id = s.category_id WHERE s.id = @id',
       },
-      parameters: QueryParameters.named({'id': id}),
+      parameters: QueryParameters.named({
+        'id': id,
+        // Only the listing's SQL names @now, and the driver refuses a value the SQL does not name.
+        if (kind == AnswerTargetKind.listing)
+          'now': auctionSqlTime(AuctionClock.now()),
+      }),
     );
     if (rows.isEmpty) return null;
     final r = rows.first;

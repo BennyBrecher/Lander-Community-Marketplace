@@ -1,12 +1,16 @@
 // The Notifications endpoints of SDD table T-api that are built: listMyNotifications, markNotificationRead,
-// markAllMyNotificationsRead, registerPushSubscription, setNotificationSetting. followAuction waits for the Auctions endpoints. Reading the
-// list also creates the "rate this service" asks that are due (ratings/ratings_service.dart).
+// markAllMyNotificationsRead, registerPushSubscription, setNotificationSetting. followAuction arrives in export G,
+// with real push. Reading the list also settles the reader's auctions whose deadline has come
+// (listings/auction_service.dart) and creates the "rate this service" asks that are due
+// (ratings/ratings_service.dart).
 // Authority: own notifications, settings and subscriptions only.
 import 'package:serverpod/serverpod.dart';
 
 import '../accounts/accounts_service.dart';
 import '../businesses/businesses_contexts.dart';
 import '../generated/protocol.dart';
+import '../listings/auction_rules.dart';
+import '../listings/auction_service.dart';
 import '../listings/listings_service.dart';
 import '../matching/match_alerts.dart';
 import '../meals/meal_contexts.dart';
@@ -23,6 +27,7 @@ class NotificationsEndpoint extends Endpoint {
   static const _notifications = NotificationsService();
   static const _ratings = RatingsService();
   static const _listings = ListingsService();
+  static const _auctions = AuctionService();
   static const _services = ServiceContexts();
   static const _lookingFor = LookingForContexts();
   static const _messaging = MessagingService();
@@ -55,6 +60,9 @@ class NotificationsEndpoint extends Endpoint {
         NotificationListResult(outcome: outcome, items: [], unreadCount: 0),
     body: () async {
       final student = await _accounts.currentStudent(session);
+      // The reader's auctions whose deadline has come are settled first, so the notice of how one ended is in
+      // this same answer, and the winner's ask to rate can be made below.
+      if (cursor == null) await _auctions.settleFor(session, student.id!);
       // The "rate this service" asks have no scheduler: the ones now due are created as the list is read.
       if (cursor == null) await _ratings.createDueAsks(session, student);
       final (rows, nextCursor) = await _notifications.page(
@@ -107,6 +115,17 @@ class NotificationsEndpoint extends Endpoint {
               row.subjectId,
         },
       );
+      // A notice about an auction carries that auction as the reader may see it now: the app's words need it.
+      final auctions = await _auctions.viewsById(
+        session,
+        {
+          for (final row in rows)
+            if (row.subjectKind == NotificationSubjectKind.auction)
+              row.subjectId,
+        },
+        viewerId: student.id!,
+        now: AuctionClock.now(),
+      );
       return NotificationListResult(
         outcome: successOutcome(),
         items: [
@@ -124,6 +143,9 @@ class NotificationsEndpoint extends Endpoint {
               requestId: matchedPosts[row.id],
               requestTitle: matchedTitles[matchedPosts[row.id]],
               meal: meals[mealIdOf(row)],
+              auction: row.subjectKind == NotificationSubjectKind.auction
+                  ? auctions[row.subjectId]
+                  : null,
               conversationId:
                   row.kind == NotificationKind.rating_ask &&
                       row.subjectKind == NotificationSubjectKind.listing

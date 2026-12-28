@@ -6,6 +6,7 @@
 //   rated this seller          "You bought this. Your rating of <seller>: 4 stars, …"    Change → the rating sheet
 //   staff removed that rating  "Staff removed your rating of <seller>: <reason> …"        (nothing to press)
 //   not both written yet       "You bought this. You can rate <seller> once …"           (nothing to press)
+// For an auction's winner the three sentences that begin "You bought this." begin "You won this auction."
 //
 // It knows a listing only by its id (seller_ratings.dart), so the chat page, which may not import listings, can show
 // it. [openRating] opens the sheet by itself once the status says the student may rate: where the ask leads.
@@ -25,20 +26,22 @@ import 'rate_seller_sheet.dart';
 /// What the toast says once a rating of a seller is saved (the service sheet's words).
 const String sellerRatingSavedWords = 'Rating saved.';
 
+/// How the banner's sentences begin: what gives the student the right to rate.
+const String boughtThisWords = 'You bought this.';
+const String wonThisAuctionWords = 'You won this auction.';
+
 /// The banner's words for [status], or null when there is no banner (the student is not the buyer). The seller's name
 /// is kept on one line ("Your rating of Chaim" / "Weinberg: …" split it).
 String? sellerBannerWords(SellerRatingStatus status) {
   final String seller = unbroken(status.sellerName);
   final MyRatingOfSeller? mine = status.mine;
+  final String why = status.byAuction ? wonThisAuctionWords : boughtThisWords;
   if (status.mayRate) {
-    return mine == null
-        ? 'You bought this. Rate $seller.'
-        : 'You bought this. Your rating of $seller: ${starsInWords(mine.stars)}.';
+    return mine == null ? '$why Rate $seller.' : '$why Your rating of $seller: ${starsInWords(mine.stars)}.';
   }
   return switch (status.refusal) {
     SellerRateRefusal.removed => sellerRatingRemovedWords(seller, status.removedReason),
-    SellerRateRefusal.chatFirst =>
-      'You bought this. ${sellerRateRefusalWords(SellerRateRefusal.chatFirst, seller: seller)}',
+    SellerRateRefusal.chatFirst => '$why ${sellerRateRefusalWords(SellerRateRefusal.chatFirst, seller: seller)}',
     _ => null,
   };
 }

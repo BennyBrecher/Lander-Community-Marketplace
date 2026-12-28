@@ -293,7 +293,7 @@ class AdminEndpoint extends Endpoint {
     );
   });
 
-  /// Closes an account (the student can no longer use LCM; nothing is removed) or opens it again.
+  /// Closes an account (the student can no longer use LCM, and their open auctions are canceled) or opens it again.
   Future<ActionResult> setStudentClosed(
     Session session,
     int studentId,
@@ -377,6 +377,22 @@ class AdminEndpoint extends Endpoint {
       actor: actor,
       listingId: listingId,
       listed: listed,
+    );
+  });
+
+  /// Cancels a listing's open auction and tells its bidders. [reason] (3 to 300 characters) is kept in the audit
+  /// log and never shown to them. For a developer, or that college's own staff.
+  Future<ActionResult> cancelAuction(
+    Session session,
+    int listingId,
+    String reason,
+  ) => _write(session, 'cancelAuction', () async {
+    final actor = await _gate.staff(session);
+    await _admin.cancelAuction(
+      session,
+      actor: actor,
+      listingId: listingId,
+      reason: reason,
     );
   });
 

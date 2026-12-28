@@ -16,6 +16,9 @@
 //   half its messages gone would not make sense to the student who stays.
 // - A student who has bid on someone else's auction is not deleted (see [studentsBlockedBy]): removing their
 //   bids would rewrite another student's auction. Their account is closed instead.
+// - An auction still stored open that has bids is never deleted, with its listing or with its seller (see
+//   [listingsBlockedBy]): its bidders would never learn what became of it. Cancel it first. A closed or canceled
+//   auction blocks nothing.
 // - Photo rows are deleted here; the files in the photo bucket are removed by the Photos module's sweep,
 //   which is not built yet. No photo row can exist until it is, so nothing is left behind today. A service's
 //   poster photo goes with the service.
@@ -35,6 +38,7 @@
 import 'package:serverpod/serverpod.dart' hide Message;
 
 import '../generated/protocol.dart';
+import '../listings/auction_words.dart';
 
 class Purge {
   const Purge();
@@ -53,6 +57,9 @@ class Purge {
         transaction: tx,
       ),
     );
+    if (await listingsBlockedBy(session, tx, ownListings) != null) {
+      return studentHasOpenAuction;
+    }
     final ownAuctions = ownListings.isEmpty
         ? <int>{}
         : await _ids<Auction>(
@@ -89,6 +96,34 @@ class Purge {
           'auction, so close the account instead.';
     }
     return null;
+  }
+
+  /// Why these listings cannot be deleted, as one plain sentence, or null when they can. Locks the listings, then
+  /// their auctions, each in id order.
+  Future<String?> listingsBlockedBy(
+    Session session,
+    Transaction tx,
+    Set<int> listingIds,
+  ) async {
+    if (listingIds.isEmpty) return null;
+    await Listing.db.find(
+      session,
+      where: (t) => t.id.inSet(listingIds),
+      orderBy: (t) => t.id,
+      transaction: tx,
+      lockMode: LockMode.forUpdate,
+    );
+    final auctions = await Auction.db.find(
+      session,
+      where: (t) => t.listingId.inSet(listingIds),
+      orderBy: (t) => t.id,
+      transaction: tx,
+      lockMode: LockMode.forUpdate,
+    );
+    final open = auctions.any(
+      (a) => a.status == AuctionStatus.open && a.lastBidSeq > 0,
+    );
+    return open ? openAuctionHasBids : null;
   }
 
   /// Deletes [studentIds] and everything that belongs to them. Call [studentsBlockedBy] first.

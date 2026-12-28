@@ -74,6 +74,8 @@ class RequestsService {
   }
 
   /// Reads a stored outcome outside any transaction: used after a write lost the race described in [store].
+  /// A record older than 24 hours is ignored, as [find] ignores it, but not deleted here: a failed transaction
+  /// puts back a record [find] had just removed as too old, and that old answer must not be replayed.
   Future<Map<String, dynamic>?> findCommitted(
     Session session, {
     required int studentId,
@@ -87,8 +89,10 @@ class RequestsService {
           t.operation.equals(operation) &
           t.requestId.equals(requestId),
     );
-    return record == null
-        ? null
-        : jsonDecode(record.result) as Map<String, dynamic>;
+    if (record == null) return null;
+    final expired = record.createdAt.isBefore(
+      DateTime.now().toUtc().subtract(requestMemory),
+    );
+    return expired ? null : jsonDecode(record.result) as Map<String, dynamic>;
   }
 }

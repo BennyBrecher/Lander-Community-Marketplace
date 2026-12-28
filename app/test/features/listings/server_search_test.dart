@@ -96,6 +96,9 @@ class _FakeApi implements ListingsApi {
   Future<List<TakenDownListing>?> mineTakenDown({required String tenantId}) async => const <TakenDownListing>[];
 
   @override
+  Future<List<Listing>?> mine({required String tenantId}) async => const <Listing>[];
+
+  @override
   Future<ListingAnswer> detail(String id, {required String tenantId}) async => const ListingAnswer.gone();
 
   @override

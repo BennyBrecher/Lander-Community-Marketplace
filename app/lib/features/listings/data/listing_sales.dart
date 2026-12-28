@@ -24,9 +24,11 @@ import '../../messages/data/conversation.dart';
 import '../../messages/data/messages_repository.dart';
 import '../../notifications/data/notifications_repository.dart';
 import '../../notifications/data/rating_notifications.dart';
+import 'auction_words.dart';
 import 'listing.dart';
 import 'listing_words.dart';
 import 'listings_providers.dart';
+import 'practice_auctions.dart';
 import 'serverpod_listing_sales.dart';
 
 export '../../auth/data/sales.dart' show SaleOutcome;
@@ -92,11 +94,21 @@ class ListingSale {
 /// The answer to "who may I name": the students, or why not ([problem] is a NotAllowed or a Failed).
 @immutable
 class SaleCandidatesAnswer {
-  const SaleCandidatesAnswer(this.candidates) : problem = null;
-  const SaleCandidatesAnswer.refused(Outcome this.problem) : candidates = const <SaleCandidate>[];
+  const SaleCandidatesAnswer(this.candidates, {this.unsoldAllowed = false, this.unsoldFrom}) : problem = null;
+  const SaleCandidatesAnswer.refused(Outcome this.problem)
+      : candidates = const <SaleCandidate>[],
+        unsoldAllowed = false,
+        unsoldFrom = null;
 
   final List<SaleCandidate> candidates;
   final Outcome? problem;
+
+  /// A won auction only. True when "It did not sell" would be accepted now: three days have passed since the auction
+  /// closed and its winner has not written since.
+  final bool unsoldAllowed;
+
+  /// A won auction only: when those three days are over. Null once the winner has answered.
+  final DateTime? unsoldFrom;
 }
 
 /// The answer to "what did I say became of it": the sale, or why not.
@@ -150,6 +162,10 @@ String saleProblemWords(Outcome outcome, {String notDone = 'Not saved'}) => swit
       Succeeded() => '',
     };
 
+/// How long after a won auction's end its seller may say it did not sell, if the winner has not answered (the server's
+/// three days). The practice copy's; the server build is told the day.
+const Duration unsoldAfter = Duration(days: 3);
+
 /// The demo's sentences, the server's own words for the same rules.
 const String _notYours = "You can't do that here.";
 const String _stillUp = 'Take the listing down first; then say who bought it.';
@@ -168,6 +184,8 @@ class DemoListingSalesApi implements ListingSalesApi {
   final Ref _ref;
 
   String get _me => _ref.read(currentStudentProvider).id;
+
+  PracticeAuctions get _auctions => _ref.read(practiceAuctionsProvider.notifier);
 
   /// The listing [id] if it is the signed-in student's own, in their college.
   Listing? _own(String id) {
@@ -208,9 +226,14 @@ class DemoListingSalesApi implements ListingSalesApi {
   /// The students the seller may name as the buyer of [listing]: everyone who chatted with them about it, and
   /// everyone whose Looking For request it answers and who chatted with them through that request, both writing in
   /// either case; each student once, the most recent chat first (the server's rule, ratings_service.dart). An auction
-  /// names its winner only, and the demo's auctions keep no winner, so it names nobody.
+  /// names its winner only (practice_auctions.dart), and nobody before it has ended or when nobody bid.
   List<SaleCandidate> _candidatesOf(Listing listing) {
-    if (listing.auction != null) return const <SaleCandidate>[];
+    if (listing.auction != null) {
+      final String? winner = _winnerOf(listing);
+      return <SaleCandidate>[
+        if (winner != null) SaleCandidate(studentId: winner, username: _auctions.usernameOf(winner) ?? winner),
+      ];
+    }
     final List<Conversation> chats = <Conversation>[
       for (final Conversation c in _ref.read(messagesStoreProvider))
         if (_aboutListing(c, listing) || _throughRequest(c, listing)) c,
@@ -223,6 +246,15 @@ class DemoListingSalesApi implements ListingSalesApi {
   }
 
   static String _usernameOf(String id, String fallback) => demoPersonById(id)?.username ?? fallback;
+
+  /// Who won [listing]'s auction; null while it runs, when nobody bid, and for a listing that takes no bids.
+  String? _winnerOf(Listing listing) =>
+      listing.auction == null ? null : _auctions.winnerIdOf(listing.id);
+
+  /// When [auction]'s seller may say it did not sell: three days after its end.
+  static DateTime _unsoldFrom(Auction auction) => auction.endsAt.add(unsoldAfter);
+
+  bool _unsoldAllowed(Auction auction) => !_ref.read(listingsClockProvider)().isBefore(_unsoldFrom(auction));
 
   ListingSale _saleOf(Listing listing) {
     final SaleRecord? record = _ref.read(demoSalesProvider.notifier).of(listing.id);
@@ -246,7 +278,14 @@ class DemoListingSalesApi implements ListingSalesApi {
     if (down != null) return SaleCandidatesAnswer.refused(down);
     final Listing? listing = _own(listingId);
     if (listing == null) return const SaleCandidatesAnswer.refused(NotAllowed(_notYours));
-    return SaleCandidatesAnswer(_candidatesOf(listing));
+    final Auction? auction = listing.auction;
+    if (auction == null || _winnerOf(listing) == null) return SaleCandidatesAnswer(_candidatesOf(listing));
+    // A won auction. Its winner is made up and never writes back, so only the three days decide.
+    return SaleCandidatesAnswer(
+      _candidatesOf(listing),
+      unsoldAllowed: _unsoldAllowed(auction) && !_locked(listing),
+      unsoldFrom: _unsoldFrom(auction),
+    );
   }
 
   @override
@@ -268,7 +307,10 @@ class DemoListingSalesApi implements ListingSalesApi {
     final bool toStudent = outcome == SaleOutcome.soldToStudent;
     if (toStudent && buyerId == null) return const Invalid(<String, String>{saleBuyerField: _pickWhoBought});
     if (!toStudent && buyerId != null) return const Invalid(<String, String>{saleBuyerField: _onlyWithStudent});
-    if (listing.auction != null && !toStudent) return const NotAllowed(_auctionOnlyWinner);
+    final Auction? auction = listing.auction;
+    // A won auction may also be marked as not sold, once the three days have passed.
+    final bool unsold = outcome == SaleOutcome.didNotSell && _winnerOf(listing) != null;
+    if (auction != null && !toStudent && !unsold) return const NotAllowed(_auctionOnlyWinner);
     if (toStudent && !_candidatesOf(listing).any((SaleCandidate c) => c.studentId == buyerId)) {
       return const Invalid(<String, String>{saleBuyerField: _pickSomeoneWhoWrote});
     }
@@ -276,6 +318,7 @@ class DemoListingSalesApi implements ListingSalesApi {
     final SaleRecord? before = sales.of(listingId);
     if (before != null && before.outcome == outcome && before.buyerId == buyerId) return const Succeeded();
     if (_locked(listing)) return const NotAllowed(_lockedWords);
+    if (auction != null && unsold && !_unsoldAllowed(auction)) return const NotAllowed(unsoldTooEarlyWords);
     final NotificationsStore notes = _ref.read(notificationsStoreProvider.notifier);
     final String? earlier = before?.buyerId;
     // A student who is no longer the buyer loses their ask.
@@ -290,6 +333,7 @@ class DemoListingSalesApi implements ListingSalesApi {
         buyerId: buyerId,
         markedAt: _ref.read(listingsClockProvider)(),
         viaChatId: buyerId == null ? null : _chatsWith(listing, buyerId).viaRequest,
+        byAuction: auction != null,
       ),
     );
     if (buyerId != null && buyerId != earlier) _ask(listing, buyerId);

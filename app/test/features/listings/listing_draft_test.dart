@@ -67,13 +67,56 @@ void main() {
   test('a price is read as whole dollars; zero, words and huge numbers are refused', () {
     int? priceOf(String text) => ListingDraft(priceText: text).price;
     expect(priceOf('12'), 12);
+    expect(priceOf(' \$1200 '), 1200);
+    // A comma stands between thousands, and is read past as it always was.
     expect(priceOf(' \$1,200 '), 1200);
-    expect(priceOf('12.60'), 13);
+    // A dot is not read past (decided 2026-12-27): "12.60" was read as $13, and the form's box dropped the dot as it
+    // was typed, so "5.50" was posted as $550. Now it is no price.
+    expect(priceOf('12.60'), isNull);
+    expect(priceOf('5.50'), isNull);
+    expect(priceOf('12.'), isNull);
     expect(priceOf('0'), isNull);
     expect(priceOf(''), isNull);
     expect(priceOf('twelve'), isNull);
     expect(priceOf('-5'), isNull);
     expect(priceOf('99999999'), isNull);
+  });
+
+  test('a dot in a box for dollars gets its own sentence, and the draft is not ready', () {
+    const String sentence = 'Whole dollars only, no cents.';
+    const ListingDraft priced = ListingDraft(title: 'Lamp', categorySlug: 'other', priceText: '5.50');
+    expect(priced.problems(now: testNow), <DraftField, String>{DraftField.price: sentence});
+    expect(priced.copyWith(priceText: '1,200.50').problems(now: testNow)[DraftField.price], sentence);
+    // Digits alone, or with a comma between thousands: ready. An empty box keeps the sentence it always had.
+    expect(priced.copyWith(priceText: '1,200').problems(now: testNow), isEmpty);
+    expect(priced.copyWith(priceText: '550').problems(now: testNow), isEmpty);
+    expect(
+      priced.copyWith(priceText: '').problems(now: testNow)[DraftField.price],
+      'Type a price in whole dollars, or choose Free.',
+    );
+    // Free asks for no price, so what the price box still holds is not judged.
+    expect(priced.copyWith(format: SaleFormat.free).problems(now: testNow), isEmpty);
+
+    // An auction: the starting bid and the minimum increase, each on its own.
+    final ListingDraft auction = priced.copyWith(format: SaleFormat.auction, increaseText: '2.5');
+    expect(auction.price, isNull);
+    expect(auction.increase, isNull);
+    expect(auction.problems(now: testNow), <DraftField, String>{
+      DraftField.price: sentence,
+      DraftField.increase: sentence,
+    });
+    expect(
+      auction.copyWith(priceText: '5').problems(now: testNow),
+      <DraftField, String>{DraftField.increase: sentence},
+    );
+    expect(auction.copyWith(priceText: '5', increaseText: '2').problems(now: testNow), isEmpty);
+    expect(
+      auction.copyWith(priceText: '', increaseText: '').problems(now: testNow),
+      <DraftField, String>{
+        DraftField.price: 'Type a starting bid in whole dollars.',
+        DraftField.increase: 'Type a minimum bid increase between \$1 and \$1000.',
+      },
+    );
   });
 
   test('a finished draft becomes a listing by the signed-in student, posted now', () {

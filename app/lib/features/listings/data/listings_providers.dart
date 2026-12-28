@@ -7,6 +7,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/backend/backend.dart';
@@ -21,6 +22,7 @@ import '../../auth/data/session.dart';
 import '../../auth/data/tenants.dart';
 import '../../notifications/data/notifications_repository.dart';
 import '../../notifications/data/simulated_interest.dart';
+import 'auction_words.dart';
 import 'category_providers.dart';
 import 'demo_listings.dart';
 import 'home_feed.dart';
@@ -29,6 +31,8 @@ import 'listing_draft.dart';
 import 'listing_filters.dart';
 import 'listing_words.dart';
 import 'listings_repository.dart';
+import 'practice_auctions.dart';
+import 'server_clock.dart';
 import 'server_listings.dart';
 import 'server_saved_listings.dart';
 import 'server_search.dart';
@@ -41,22 +45,36 @@ final Provider<DateTime> listingsLaunchTimeProvider = Provider<DateTime>((Ref re
 
 /// "What time is it now?" as a function: the demo clock (the real time, plus Settings' "Jump ahead 31 days"). Tests
 /// freeze it by handing in a frozen wall clock. Used to tell live auctions from ended ones, and to count the 30 days
-/// a deleted listing stays in bookmarks.
-final Provider<DateTime Function()> listingsClockProvider =
-    Provider<DateTime Function()>((Ref ref) => ref.watch(demoClockProvider));
+/// a deleted listing stays in bookmarks. In the server build it runs by the server's clock (server_clock.dart), because
+/// the server decides when an auction ends.
+final Provider<DateTime Function()> listingsClockProvider = Provider<DateTime Function()>((Ref ref) {
+  final DateTime Function() phone = ref.watch(demoClockProvider);
+  final Duration ahead = usesServer ? ref.watch(serverClockProvider) : Duration.zero;
+  return () => phone().add(ahead);
+});
 
-/// "Now", kept fresh by ONE shared timer. Every countdown on every card watches this, so there is a single
-/// timer in the whole app and not one per card.
+/// "Now", kept fresh by ONE shared timer. Everything that goes by the time watches this (which auctions are still
+/// live, "Posted 5m ago", the 30 days in bookmarks), so there is a single timer for all of it and not one per card.
+/// A countdown's own words change between its ticks, so what shows one goes by [countdownNowProvider], below.
 ///
 /// It ticks once a minute, on the minute. Only while some auction is inside its last minute does it tick once
 /// a second, because that is the only time a countdown shows seconds.
 class ListingsNow extends Notifier<DateTime> {
   Timer? _timer;
 
+  /// The end the next tick was set by, or null when no auction was live.
+  DateTime? _end;
+
   @override
   DateTime build() {
     final DateTime Function() clock = ref.watch(listingsClockProvider);
     ref.onDispose(() => _timer?.cancel());
+    // A listing that arrives (or an auction whose end moved) can need an earlier tick than the one set. Listened to
+    // and not watched: the time itself did not change. (allListingsProvider must never watch this provider.)
+    ref.listen(allListingsProvider, (List<Listing>? _, List<Listing> _) {
+      final DateTime at = clock();
+      if (_soonestEnd(at) != _end) _scheduleNext(at, clock);
+    });
     final DateTime now = clock();
     _scheduleNext(now, clock);
     return now;
@@ -64,7 +82,8 @@ class ListingsNow extends Notifier<DateTime> {
 
   void _scheduleNext(DateTime now, DateTime Function() clock) {
     _timer?.cancel();
-    _timer = Timer(delayUntilNextTick(now, _soonestEnd(now)), () {
+    _end = _soonestEnd(now);
+    _timer = Timer(delayUntilNextTick(now, _end), () {
       if (!ref.mounted) return;
       final DateTime next = clock();
       state = next;
@@ -83,19 +102,83 @@ class ListingsNow extends Notifier<DateTime> {
     return soonest;
   }
 
-  /// How long to wait before the next tick: to the start of the next minute, or one second while an auction is
-  /// inside its last minute. A plain function so a test can check it without waiting.
+  /// How long to wait before the next tick: to the start of the next minute, or to the moment an auction enters its
+  /// last minute when that comes first; one second while an auction is inside its last minute. A plain function so a
+  /// test can check it without waiting.
   static Duration delayUntilNextTick(DateTime now, DateTime? soonestEnd) {
-    if (soonestEnd != null && soonestEnd.difference(now) <= const Duration(minutes: 1)) {
-      return const Duration(seconds: 1);
-    }
     final int intoMinute = now.second * 1000 + now.millisecond;
-    return Duration(milliseconds: 60000 - intoMinute);
+    final Duration nextMinute = Duration(milliseconds: 60000 - intoMinute);
+    if (soonestEnd == null) return nextMinute;
+    final Duration lastMinute = soonestEnd.difference(now) - const Duration(minutes: 1);
+    if (lastMinute <= Duration.zero) return const Duration(seconds: 1);
+    return lastMinute < nextMinute ? lastMinute : nextMinute;
   }
 }
 
 final NotifierProvider<ListingsNow, DateTime> listingsNowProvider =
     NotifierProvider<ListingsNow, DateTime>(ListingsNow.new);
+
+/// "Now" for the countdown of an auction that ends at [end]: fresh at the very moments the countdown's words change.
+///
+/// [listingsNowProvider] ticks on the minute of the CLOCK, but "2m" turns into "1m" on a whole minute of the time
+/// LEFT, which falls anywhere inside a clock minute. A card or a page that went by the shared tick alone kept the old
+/// words for up to a minute: it read "2m" with 87 seconds left (found 2026-12-27). So whatever shows a countdown
+/// watches this instead ([nowFor]). It changes whenever the shared tick does, and also when the words of this
+/// countdown change: at each whole hour left while days are left, at each whole minute left under a day, at each
+/// second in the last minute, and never again once the auction is over. Only the cards and the page showing this
+/// auction are redrawn by it, and it keeps time only while one of them is on screen.
+class CountdownNow extends Notifier<DateTime> {
+  CountdownNow(this.end);
+
+  /// When the countdown reaches nothing.
+  final DateTime end;
+  Timer? _timer;
+
+  @override
+  DateTime build() {
+    final DateTime Function() clock = ref.watch(listingsClockProvider);
+    // The shared tick as well: "Posted 5m ago" on the same page goes by the clock's minutes.
+    ref.watch(listingsNowProvider);
+    ref.onDispose(() => _timer?.cancel());
+    final DateTime now = clock();
+    _scheduleNext(now, clock);
+    return now;
+  }
+
+  void _scheduleNext(DateTime now, DateTime Function() clock, {Duration least = Duration.zero}) {
+    _timer?.cancel();
+    final Duration? wait = untilWordsChange(end.difference(now));
+    if (wait == null) return;
+    _timer = Timer(wait < least ? least : wait, () {
+      if (!ref.mounted) return;
+      final DateTime next = clock();
+      state = next;
+      // A clock that has not moved (a test holds it still) is looked at again in a second, not at once for ever.
+      _scheduleNext(next, clock, least: next.isAfter(now) ? Duration.zero : const Duration(seconds: 1));
+    });
+  }
+
+  /// How long until a countdown with [left] on it reads differently, or null when it never will again (it is over).
+  /// One millisecond is added so the tick lands just inside the next step and not on its edge, where the words are
+  /// still the old ones. A plain function so a test can check it without waiting.
+  static Duration? untilWordsChange(Duration left) {
+    if (left <= Duration.zero) return null;
+    // The smallest unit the words show at this distance (listing_words.dart, countdownWords).
+    final Duration unit = left.inMinutes < 1
+        ? const Duration(seconds: 1)
+        : (left.inDays < 1 ? const Duration(minutes: 1) : const Duration(hours: 1));
+    return Duration(microseconds: left.inMicroseconds % unit.inMicroseconds) + const Duration(milliseconds: 1);
+  }
+}
+
+final countdownNowProvider = NotifierProvider.autoDispose.family<CountdownNow, DateTime, DateTime>(CountdownNow.new);
+
+/// The "now" a card or a page showing [listing] goes by: its auction's own countdown beat, or the shared tick when it
+/// is not an auction. Use it as `ref.watch(nowFor(listing))`.
+ProviderListenable<DateTime> nowFor(Listing listing) {
+  final DateTime? end = listing.auction?.endsAt;
+  return end == null ? listingsNowProvider : countdownNowProvider(end);
+}
 
 // ─── The list ─────────────────────────────────────────────────────────────────
 
@@ -152,11 +235,15 @@ final Provider<String> currentTenantIdProvider =
     Provider<String>((Ref ref) => ref.watch(currentAccountProvider)?.tenantId ?? landerCollegeId);
 
 /// The listings a student can BROWSE (Home, search, the filter counts): available ones from their own college.
-/// A deleted (Unbrowsable) listing and every other college's listing are left out (SRS 3.2; SRS 1.2, tenants).
+/// A deleted (Unbrowsable) listing and every other college's listing are left out (SRS 3.2; SRS 1.2, tenants), and so
+/// is an auction that is over: nobody can bid on it any more.
 final Provider<List<Listing>> browsableListingsProvider = Provider<List<Listing>>((Ref ref) {
   final String tenant = ref.watch(currentTenantIdProvider);
+  final DateTime now = ref.watch(listingsNowProvider);
   return List<Listing>.unmodifiable(
-    ref.watch(allListingsProvider).where((Listing l) => l.tenantId == tenant && l.isAvailable),
+    ref.watch(allListingsProvider).where(
+          (Listing l) => l.tenantId == tenant && l.isAvailable && (l.auction?.isLiveAt(now) ?? true),
+        ),
   );
 });
 
@@ -343,6 +430,9 @@ class SavedListingIds extends Notifier<Set<String>> {
   /// The server build's half: the fetch and the sends (core/backend/server_bookmarks.dart).
   final BookmarkSync _sync = BookmarkSync(BookmarkKind.listing);
 
+  /// The students whose stored list was cleared of an earlier run's leftovers since the app opened (see [build]).
+  final Set<String> _cleared = <String>{};
+
   @override
   Set<String> build() {
     if (usesServer) {
@@ -358,6 +448,9 @@ class SavedListingIds extends Notifier<Set<String>> {
     // nothing, and the next listing posted would be handed the same id ("new-1") and show up already bookmarked.
     // So a bookmark whose listing is not in the catalogue when the app opens is dropped from the phone: a listing
     // that is gone leaves no trace in bookmarks (SRS 3.2).
+    // Once for each student: when they sign in again in the same run, what the list has gained since are bookmarks on
+    // listings that are still here, those another student posted from this phone among them.
+    if (!_cleared.add(student)) return Set<String>.unmodifiable(stored);
     final ListingsRepository catalogue = ref.read(listingsRepositoryProvider);
     final List<String> kept = <String>[for (final String id in stored) if (catalogue.byId(id) != null) id];
     if (kept.length != stored.length) unawaited(prefs.setStringList(key, kept));
@@ -563,6 +656,9 @@ class DemoListingWrites implements ListingWrites {
 
   PostedListings get _store => _ref.read(postedListingsProvider.notifier);
 
+  /// Who bid and who won (practice_auctions.dart).
+  PracticeAuctions get _auctions => _ref.read(practiceAuctionsProvider.notifier);
+
   /// The listing [id] as the store holds it now, in the student's college, or null.
   Listing? _find(String id) {
     final String tenant = _ref.read(currentTenantIdProvider);
@@ -602,6 +698,8 @@ class DemoListingWrites implements ListingWrites {
           title: displayTitle(posted),
           route: RoutePaths.listing(id),
         );
+    // And one bids on an auction, so its seller's side can be seen.
+    if (posted.auction != null) _auctions.bidSoon(id);
     return Succeeded(id: id);
   }
 
@@ -617,8 +715,19 @@ class DemoListingWrites implements ListingWrites {
       return const NotAllowed('Only the student who posted this listing can change it.');
     }
     final DateTime now = _now;
+    // An ended auction's listing is what its winner bought: nothing about it changes any more.
+    final Auction? auction = before.auction;
+    if (auction != null && !auction.isLiveAt(now)) return const NotAllowed(auctionEndedNoEditWords);
     final Map<DraftField, String> problems = draft.problems(now: now, editing: before);
     if (problems.isNotEmpty) return _invalid(problems);
+    // The form locks these three; a bid can still land while it is open.
+    if (auction != null &&
+        auction.bidCount > 0 &&
+        (draft.price != before.price ||
+            draft.increase != auction.minIncrease ||
+            draft.endTime(now) != auction.endsAt)) {
+      return const NotAllowed(lockedRulesNote);
+    }
     _store.add(
       draft.toListing(
         id: id,
@@ -642,7 +751,17 @@ class DemoListingWrites implements ListingWrites {
     if (listing.seller.id != _me.id) {
       return const NotAllowed('Only the student who posted this listing can delete it.');
     }
-    _store.add(listing.copyWith(status: ListingStatus.unbrowsable, removedAt: _now));
+    final Auction? auction = listing.auction;
+    if (auction != null) {
+      if (auction.isLiveAt(_now)) {
+        if (auction.bidCount > 0) return const NotAllowed(auctionHasBidsWords);
+      } else {
+        // Its end comes first: who won is written down, and they are told, before the listing leaves the board.
+        _auctions.closeDue();
+      }
+    }
+    // Read again: closing it changed it.
+    _store.add((_find(id) ?? listing).copyWith(status: ListingStatus.unbrowsable, removedAt: _now));
     return const Succeeded();
   }
 
@@ -659,29 +778,32 @@ class DemoListingWrites implements ListingWrites {
     }
     if (!auction.isLiveAt(_now)) return const NotAllowed('Bidding on this auction has closed.');
     if (listing.seller.id == _me.id) return const NotAllowed('You cannot bid on your own listing.');
+    if (auction.leading) return const NotAllowed(alreadyLeadingWords);
     final int floor = nextBidFloor(listing);
     if (amount < floor) {
-      final String lowest = '\$$floor';
       return Invalid(<String, String>{
-        'amount': auction.currentBid > seenTopBid
-            ? 'Another student bid \$${auction.currentBid} first. Your bid must be at least $lowest now.'
-            : 'Your bid must be at least $lowest.',
+        'amount': bidTooLowWords(
+          top: auction.currentBid,
+          floor: floor,
+          topChanged: auction.currentBid > seenTopBid,
+        ),
       });
     }
-    _store.add(listing.copyWith(auction: auction.withBid(amount)));
+    // The student now has the top bid, as the server's answer would say.
+    _auctions.takeBid(listing, bidderId: _me.id, amount: amount);
     return const Succeeded();
   }
 
   /// A made-up student's bid at the lowest amount the auction [id] takes (Settings → Demo controls → Rival bidder).
   /// It is "someone else's phone", so the demo connection does not stop it. Does nothing on an auction that is
-  /// closed, deleted or the student's own.
+  /// closed, deleted or the student's own. A student who led until then is told they were outbid.
   @override
   void rivalBid(String id) {
     final Listing? listing = _find(id);
     final Auction? auction = listing?.auction;
     if (listing == null || auction == null || !listing.isAvailable || !auction.isLiveAt(_now)) return;
     if (listing.seller.id == _me.id) return;
-    _store.add(listing.copyWith(auction: auction.withBid(nextBidFloor(listing))));
+    _auctions.takeBid(listing, bidderId: _auctions.madeUpBidderOf(listing)?.id, amount: nextBidFloor(listing));
   }
 }
 

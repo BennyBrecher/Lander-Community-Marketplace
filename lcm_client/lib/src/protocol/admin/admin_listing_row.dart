@@ -11,6 +11,7 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
+import '../listings/auction_status.dart' as _i99aqxbt;
 import '../listings/listing_status.dart' as _im2ghcvf;
 import '../listings/sale_format.dart' as _ii4pdk42;
 
@@ -29,6 +30,9 @@ abstract class AdminListingRow
     required this.conversations,
     this.unlistedAt,
     required this.createdAt,
+    this.auctionStatus,
+    this.bidCount,
+    this.auctionEndsAt,
   });
 
   factory AdminListingRow({
@@ -44,6 +48,9 @@ abstract class AdminListingRow
     required int conversations,
     DateTime? unlistedAt,
     required DateTime createdAt,
+    _i99aqxbt.AuctionStatus? auctionStatus,
+    int? bidCount,
+    DateTime? auctionEndsAt,
   }) = _AdminListingRowImpl;
 
   factory AdminListingRow.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -70,6 +77,17 @@ abstract class AdminListingRow
       createdAt: _isc.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
+      auctionStatus: jsonSerialization['auctionStatus'] == null
+          ? null
+          : _i99aqxbt.AuctionStatus.fromJson(
+              (jsonSerialization['auctionStatus'] as String),
+            ),
+      bidCount: jsonSerialization['bidCount'] as int?,
+      auctionEndsAt: jsonSerialization['auctionEndsAt'] == null
+          ? null
+          : _isc.DateTimeJsonExtension.fromJson(
+              jsonSerialization['auctionEndsAt'],
+            ),
     );
   }
 
@@ -97,6 +115,12 @@ abstract class AdminListingRow
 
   DateTime createdAt;
 
+  _i99aqxbt.AuctionStatus? auctionStatus;
+
+  int? bidCount;
+
+  DateTime? auctionEndsAt;
+
   /// Returns a shallow copy of this [AdminListingRow]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
@@ -113,6 +137,9 @@ abstract class AdminListingRow
     int? conversations,
     DateTime? unlistedAt = const _isc.$UndefinedDateTime(),
     DateTime? createdAt,
+    _i99aqxbt.AuctionStatus? auctionStatus,
+    int? bidCount,
+    DateTime? auctionEndsAt = const _isc.$UndefinedDateTime(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -130,6 +157,9 @@ abstract class AdminListingRow
       'conversations': conversations,
       if (unlistedAt != null) 'unlistedAt': unlistedAt?.toJson(),
       'createdAt': createdAt.toJson(),
+      if (auctionStatus != null) 'auctionStatus': auctionStatus?.toJson(),
+      if (bidCount != null) 'bidCount': bidCount,
+      if (auctionEndsAt != null) 'auctionEndsAt': auctionEndsAt?.toJson(),
     };
   }
 
@@ -149,6 +179,9 @@ abstract class AdminListingRow
       'conversations': conversations,
       if (unlistedAt != null) 'unlistedAt': unlistedAt?.toJson(),
       'createdAt': createdAt.toJson(),
+      if (auctionStatus != null) 'auctionStatus': auctionStatus?.toJson(),
+      if (bidCount != null) 'bidCount': bidCount,
+      if (auctionEndsAt != null) 'auctionEndsAt': auctionEndsAt?.toJson(),
     };
   }
 
@@ -174,6 +207,9 @@ class _AdminListingRowImpl extends AdminListingRow {
     required int conversations,
     DateTime? unlistedAt,
     required DateTime createdAt,
+    _i99aqxbt.AuctionStatus? auctionStatus,
+    int? bidCount,
+    DateTime? auctionEndsAt,
   }) : super._(
          id: id,
          title: title,
@@ -187,6 +223,9 @@ class _AdminListingRowImpl extends AdminListingRow {
          conversations: conversations,
          unlistedAt: unlistedAt,
          createdAt: createdAt,
+         auctionStatus: auctionStatus,
+         bidCount: bidCount,
+         auctionEndsAt: auctionEndsAt,
        );
 
   /// Returns a shallow copy of this [AdminListingRow]
@@ -206,6 +245,9 @@ class _AdminListingRowImpl extends AdminListingRow {
     int? conversations,
     DateTime? unlistedAt = const _isc.$UndefinedDateTime(),
     DateTime? createdAt,
+    Object? auctionStatus = _Undefined,
+    Object? bidCount = _Undefined,
+    DateTime? auctionEndsAt = const _isc.$UndefinedDateTime(),
   }) {
     return AdminListingRow(
       id: id ?? this.id,
@@ -222,6 +264,13 @@ class _AdminListingRowImpl extends AdminListingRow {
           ? this.unlistedAt
           : unlistedAt,
       createdAt: createdAt ?? this.createdAt,
+      auctionStatus: auctionStatus is _i99aqxbt.AuctionStatus?
+          ? auctionStatus
+          : this.auctionStatus,
+      bidCount: bidCount is int? ? bidCount : this.bidCount,
+      auctionEndsAt: auctionEndsAt is _isc.UndefinedSentinel
+          ? this.auctionEndsAt
+          : auctionEndsAt,
     );
   }
 }

@@ -21,12 +21,14 @@ abstract class ListingSearchResult
     required this.outcome,
     required this.items,
     this.nextCursor,
+    this.now,
   });
 
   factory ListingSearchResult({
     required _iwtswu9h.Outcome outcome,
     required List<_ixp6yiou.ListingCard> items,
     String? nextCursor,
+    DateTime? now,
   }) = _ListingSearchResultImpl;
 
   factory ListingSearchResult.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -38,6 +40,9 @@ abstract class ListingSearchResult
         jsonSerialization['items'],
       ),
       nextCursor: jsonSerialization['nextCursor'] as String?,
+      now: jsonSerialization['now'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(jsonSerialization['now']),
     );
   }
 
@@ -47,6 +52,8 @@ abstract class ListingSearchResult
 
   String? nextCursor;
 
+  DateTime? now;
+
   /// Returns a shallow copy of this [ListingSearchResult]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
@@ -54,6 +61,7 @@ abstract class ListingSearchResult
     _iwtswu9h.Outcome? outcome,
     List<_ixp6yiou.ListingCard>? items,
     String? nextCursor,
+    DateTime? now = const _is.$UndefinedDateTime(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -62,6 +70,7 @@ abstract class ListingSearchResult
       'outcome': outcome.toJson(),
       'items': items.toJson(valueToJson: (v) => v.toJson()),
       if (nextCursor != null) 'nextCursor': nextCursor,
+      if (now != null) 'now': now?.toJson(),
     };
   }
 
@@ -72,6 +81,7 @@ abstract class ListingSearchResult
       'outcome': outcome.toJsonForProtocol(),
       'items': items.toJson(valueToJson: (v) => v.toJsonForProtocol()),
       if (nextCursor != null) 'nextCursor': nextCursor,
+      if (now != null) 'now': now?.toJson(),
     };
   }
 
@@ -88,10 +98,12 @@ class _ListingSearchResultImpl extends ListingSearchResult {
     required _iwtswu9h.Outcome outcome,
     required List<_ixp6yiou.ListingCard> items,
     String? nextCursor,
+    DateTime? now,
   }) : super._(
          outcome: outcome,
          items: items,
          nextCursor: nextCursor,
+         now: now,
        );
 
   /// Returns a shallow copy of this [ListingSearchResult]
@@ -102,11 +114,13 @@ class _ListingSearchResultImpl extends ListingSearchResult {
     _iwtswu9h.Outcome? outcome,
     List<_ixp6yiou.ListingCard>? items,
     Object? nextCursor = _Undefined,
+    DateTime? now = const _is.$UndefinedDateTime(),
   }) {
     return ListingSearchResult(
       outcome: outcome ?? this.outcome.copyWith(),
       items: items ?? this.items.map((e0) => e0.copyWith()).toList(),
       nextCursor: nextCursor is String? ? nextCursor : this.nextCursor,
+      now: now is _is.UndefinedSentinel ? this.now : now,
     );
   }
 }

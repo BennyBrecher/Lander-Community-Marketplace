@@ -5,12 +5,20 @@
 //       its own part. The stops had been laid over the switch's whole column, so the first ran past the switch and
 //       the second was an empty box to its right that chose Free;
 //   L11 at the form's end its last line, "Meet somewhere public on campus…", scrolls clear of the foot.
+//
+// And two faults seen in Safari on 2026-12-27, on the phone and in a laptop window:
+//
+//   F2  a dot typed in the starting bid was dropped, so 5.50 was sent as $550: it is shown, said in red at once, and
+//       nothing is sent;
+//   F4  the preview card of an auction with bids read "Starts at $20" under a top bid of $45: it shows the auction
+//       as it stands.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/core/backend/backend.dart';
 import 'package:lcm/core/backend/sign_in_gateway.dart';
 import 'package:lcm/core/router/route_paths.dart';
 import 'package:lcm/core/theme/app_tokens.dart';
+import 'package:lcm/core/widgets/error_line.dart';
 import 'package:lcm/features/auth/data/server_session.dart';
 import 'package:lcm/features/listings/data/listing.dart';
 import 'package:lcm/features/listings/data/server_listings.dart';
@@ -23,6 +31,8 @@ import '../test/features/laptop_keyboard_review_test.dart' show expectSaleKindSt
 import '../test/support/dashboard_driver.dart';
 import '../test/support/pump_app.dart';
 import '../test/support/real_font.dart';
+import 'auction_app.dart';
+import 'auction_sides.dart';
 import 'connected_fakes.dart';
 import 'fakes.dart';
 
@@ -43,6 +53,64 @@ Future<void> _openForm(WidgetTester tester) async {
   await openAddress(tester, RoutePaths.postListing);
 }
 
+/// Listing 40, the oak desk, as sara (student 12) posted it: $20 to start, with [auction] as it stands now.
+Listing _saraDesk(Auction auction, {String description = 'Solid oak, two drawers.'}) => Listing(
+      id: '40',
+      title: 'Oak desk',
+      price: 20,
+      categorySlug: 'other',
+      condition: ListingCondition.good,
+      description: description,
+      seller: const Seller(id: '12', name: 'sara_k', major: '', verified: true),
+      pickupSpot: '',
+      postedAt: noon.subtract(const Duration(days: 2)),
+      photoCount: 0,
+      tenantId: collegeId,
+      auction: auction,
+    );
+
+/// A test on the phone and the same in a laptop window: every word and every control is the same on both.
+void _onBoth(String description, Future<void> Function(WidgetTester tester, bool laptop) body) {
+  for (final bool laptop in <bool>[false, true]) {
+    (laptop ? testOnDesktop : testOnPhone)(
+      '$description, ${laptop ? 'in a laptop window' : 'on the phone'}',
+      (WidgetTester tester) => body(tester, laptop),
+    );
+  }
+}
+
+/// Brings [target] to the middle of the form and presses it.
+Future<void> _press(WidgetTester tester, Finder target) async {
+  await Scrollable.ensureVisible(tester.element(target), alignment: 0.5);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
+/// The box to type in inside the field with [key], on the screen or not. (A panel of the phone's form that is
+/// scrolled out of sight is built, but counts as "offstage" to a finder.)
+Finder _box(String key) =>
+    find.descendant(of: keyed(key), matching: find.byType(EditableText, skipOffstage: false), skipOffstage: false);
+
+/// What is typed in the box with [key].
+String _typed(WidgetTester tester, String key) => tester.widget<EditableText>(_box(key)).controller.text;
+
+/// Types [words] in the box with [key].
+Future<void> _type(WidgetTester tester, String key, String words) async {
+  await Scrollable.ensureVisible(tester.element(keyed(key)), alignment: 0.5);
+  await tester.pumpAndSettle();
+  await tester.enterText(_box(key), words);
+  await tester.pumpAndSettle();
+}
+
+/// Leaves every page over the tabs and lets what they started end, so no timer is left running.
+Future<void> _closeAll(WidgetTester tester) async {
+  for (int i = 0; i < 4; i++) {
+    await goBack(tester);
+  }
+  await tester.pump();
+}
+
 void main() {
   setUpAll(loadRealFontOnPhone);
 
@@ -50,11 +118,11 @@ void main() {
     expect(usesServer, isTrue, reason: 'run with --dart-define=LCM_BACKEND=server');
   });
 
-  testOnDesktop('L1 the switch shows Price and Free, and has exactly those two stops, each over its own part',
+  testOnDesktop('L1 the switch shows Price, Free and Auction, and has exactly those three stops, each over its own part',
       (WidgetTester tester) async {
     await _openForm(tester);
-    expect(offeredSaleFormats, <SaleFormat>[SaleFormat.priced, SaleFormat.free]);
-    expect(find.descendant(of: keyed('post-sale-kind'), matching: find.text('Auction')), findsNothing);
+    expect(offeredSaleFormats, <SaleFormat>[SaleFormat.priced, SaleFormat.free, SaleFormat.auction]);
+    expect(find.descendant(of: keyed('post-sale-kind'), matching: find.text('Auction')), findsOneWidget);
     expectSaleKindStopsOverTheirParts(tester);
     expect(tester.takeException(), isNull);
   });
@@ -97,5 +165,68 @@ void main() {
     expectWholeAboveFoot(tester, keyed('post-description'));
     expectWholeAboveFoot(tester, find.textContaining('Meet somewhere public on campus'));
     expect(tester.takeException(), isNull);
+  });
+
+  _onBoth('F4: the edit form\'s preview shows an auction with bids as it stands: its top bid and its bids', (
+    WidgetTester tester,
+    bool laptop,
+  ) async {
+    // $20 to start; $45 now, after three bids.
+    final Auction full = deskAuction(bid: 45, count: 3);
+    final SellerListings listings = SellerListings(<Listing>[_saraDesk(cardOf(full), description: '')]);
+    listings.posted.add(_saraDesk(cardOf(full), description: ''));
+    listings.onDetail = (String _) => ListingAnswer.found(_saraDesk(full));
+    await startSidesApp(tester, listings: listings, laptop: laptop);
+    await openPage(tester, RoutePaths.editListing('40'));
+    String? words(String key) => tester.widget<Text>(find.byKey(Key(key), skipOffstage: false)).data;
+
+    // The form's box holds what it started at; the card shows where it stands.
+    expect(_typed(tester, 'post-price'), '20');
+    expect(words('post-preview-top-bid'), 'Top bid \$45');
+    expect(words('post-preview-bid-count'), '3 bids');
+    expect(find.byKey(const Key('post-preview-starting-bid'), skipOffstage: false), findsNothing);
+    expect(find.textContaining('Starts at', skipOffstage: false), findsNothing);
+    expect(tester.takeException(), isNull);
+    await _closeAll(tester);
+  });
+
+  _onBoth('F2: a dot typed in the starting bid is shown and said at once, and nothing is sent to the server', (
+    WidgetTester tester,
+    bool laptop,
+  ) async {
+    final SellerListings listings = SellerListings();
+    await startSidesApp(tester, listings: listings, laptop: laptop);
+    await openPage(tester, RoutePaths.postListing);
+    String? red(String key) => keyed(key).evaluate().isEmpty ? null : tester.widget<ErrorLine>(keyed(key)).message;
+
+    await _type(tester, 'post-title', 'Tehillim, pocket size');
+    await _press(tester, keyed('post-category-seforim-judaica'));
+    // The switch draws each word twice, one of them out of sight: the word is looked for once the switch shows.
+    await Scrollable.ensureVisible(tester.element(keyed('post-sale-kind')), alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byKey(const Key('post-sale-kind')), matching: find.text('Auction')));
+    await tester.pumpAndSettle();
+    await _type(tester, 'post-price', '5.50');
+    await _type(tester, 'post-increase', '2.5');
+    expect(_typed(tester, 'post-price'), '5.50');
+    expect(_typed(tester, 'post-increase'), '2.5');
+    expect(red('post-error-price'), 'Whole dollars only, no cents.');
+    expect(red('post-error-increase'), 'Whole dollars only, no cents.');
+
+    await tester.tap(keyed('post-submit'));
+    await tester.pumpAndSettle();
+    expect(listings.sentDrafts, isEmpty, reason: 'nothing was sent');
+    expect(find.byType(PostListingScreen), findsOneWidget);
+
+    // Digits alone: it is sent as $5 in steps of $2.
+    await _type(tester, 'post-price', '5');
+    await _type(tester, 'post-increase', '2');
+    expect(red('post-error-price'), isNull);
+    expect(red('post-error-increase'), isNull);
+    await tester.tap(keyed('post-submit'));
+    await tester.pumpAndSettle();
+    expect(listings.sentDrafts.single.price, 5);
+    expect(listings.sentDrafts.single.increase, 2);
+    await _closeAll(tester);
   });
 }

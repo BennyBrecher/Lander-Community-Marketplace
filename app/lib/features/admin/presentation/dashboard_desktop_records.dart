@@ -496,12 +496,18 @@ class DeskListingsPage extends ConsumerStatefulWidget {
   ConsumerState<DeskListingsPage> createState() => _DeskListingsPageState();
 }
 
+/// From this window width up, the three actions of an open auction's row stand side by side; below it "Cancel auction…"
+/// goes under the other two and the Actions column stays narrow, so the college is read whole. (At 1200 the rail widens
+/// and takes back most of the room, as on the Ratings page.)
+const double _actionsSideBySideFrom = AppDesk.gutterRoomyFrom;
+
 class _DeskListingsPageState extends ListingsCore<DeskListingsPage> {
   @override
   Widget build(BuildContext context) {
     final DateTime now = ref.read(demoClockProvider)();
     final AdminList<ListingRow>? found = answer?.valueOrNull;
     final List<ListingRow> listings = found?.rows ?? const <ListingRow>[];
+    final bool sideBySide = MediaQuery.sizeOf(context).width >= _actionsSideBySideFrom;
     return DeskPage(
       title: DashSection.listings.label,
       sentence: 'Find a listing, take it off the board, put it back, or delete it for good.',
@@ -548,7 +554,12 @@ class _DeskListingsPageState extends ListingsCore<DeskListingsPage> {
               flex: 5,
               cell: (_, ListingRow l) => DeskTwoLines(first: l.title, second: 'from ${l.sellerUsername}'),
             ),
-            DeskColumn<ListingRow>(label: 'College', flex: 3, cell: (_, ListingRow l) => _plain(l.collegeName)),
+            // A long college name takes a second line, which the row has room for beside the title and the seller.
+            DeskColumn<ListingRow>(
+              label: 'College',
+              flex: 3,
+              cell: (_, ListingRow l) => DeskClip(l.collegeName, style: DeskClip.plain, maxLines: 2),
+            ),
             DeskColumn<ListingRow>(label: 'Price', width: 64, cell: (_, ListingRow l) => _plain(priceWords(l))),
             DeskColumn<ListingRow>(
               label: 'Chats',
@@ -572,14 +583,33 @@ class _DeskListingsPageState extends ListingsCore<DeskListingsPage> {
             ),
             DeskColumn<ListingRow>(
               label: 'Actions',
-              width: 132,
+              // Room for the row of an open auction: Unlist, "Cancel auction…" and the delete icon, or the first and
+              // the last with "Cancel auction…" under them.
+              width: sideBySide ? 248 : 132,
               end: true,
-              cell: (_, ListingRow l) =>
-                  DeskRowActions(soft: <Widget>[unlistOrPutBack(l).asButton()], danger: deleteAction(l).asIconButton()),
+              cell: (_, ListingRow l) => _actions(l, sideBySide: sideBySide),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _actions(ListingRow l, {required bool sideBySide}) {
+    final Widget? soft = unlistOrPutBack(l)?.asButton();
+    final Widget? cancel = cancelAuctionAction(l)?.asButton();
+    final Widget delete = deleteAction(l).asIconButton();
+    if (sideBySide || cancel == null) {
+      return DeskRowActions(soft: <Widget>[?soft, ?cancel], softShares: const <int>[1, 2], danger: delete);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        DeskRowActions(soft: <Widget>[?soft], danger: delete),
+        const SizedBox(height: AppSpace.s4),
+        cancel,
+      ],
     );
   }
 }

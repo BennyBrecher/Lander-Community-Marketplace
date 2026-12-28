@@ -23,6 +23,7 @@ abstract class ListingResult
     this.listing,
     bool? unavailable,
     this.sellerRating,
+    this.now,
   }) : unavailable = unavailable ?? false;
 
   factory ListingResult({
@@ -30,6 +31,7 @@ abstract class ListingResult
     _idi8na97.ListingDetail? listing,
     bool? unavailable,
     _i0w3zruo.SellerRatingStatus? sellerRating,
+    DateTime? now,
   }) = _ListingResultImpl;
 
   factory ListingResult.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -50,6 +52,9 @@ abstract class ListingResult
           : _iuvmid2z.Protocol().deserialize<_i0w3zruo.SellerRatingStatus>(
               jsonSerialization['sellerRating'],
             ),
+      now: jsonSerialization['now'] == null
+          ? null
+          : _isc.DateTimeJsonExtension.fromJson(jsonSerialization['now']),
     );
   }
 
@@ -61,6 +66,8 @@ abstract class ListingResult
 
   _i0w3zruo.SellerRatingStatus? sellerRating;
 
+  DateTime? now;
+
   /// Returns a shallow copy of this [ListingResult]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
@@ -70,6 +77,7 @@ abstract class ListingResult
     bool? unavailable,
     _i0w3zruo.SellerRatingStatus? sellerRating =
         const _UndefinedListingResult$sellerRating(),
+    DateTime? now = const _isc.$UndefinedDateTime(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -79,6 +87,7 @@ abstract class ListingResult
       if (listing != null) 'listing': listing?.toJson(),
       'unavailable': unavailable,
       if (sellerRating != null) 'sellerRating': sellerRating?.toJson(),
+      if (now != null) 'now': now?.toJson(),
     };
   }
 
@@ -91,6 +100,7 @@ abstract class ListingResult
       'unavailable': unavailable,
       if (sellerRating != null)
         'sellerRating': sellerRating?.toJsonForProtocol(),
+      if (now != null) 'now': now?.toJson(),
     };
   }
 
@@ -116,11 +126,13 @@ class _ListingResultImpl extends ListingResult {
     _idi8na97.ListingDetail? listing,
     bool? unavailable,
     _i0w3zruo.SellerRatingStatus? sellerRating,
+    DateTime? now,
   }) : super._(
          outcome: outcome,
          listing: listing,
          unavailable: unavailable,
          sellerRating: sellerRating,
+         now: now,
        );
 
   /// Returns a shallow copy of this [ListingResult]
@@ -133,6 +145,7 @@ class _ListingResultImpl extends ListingResult {
     bool? unavailable,
     _i0w3zruo.SellerRatingStatus? sellerRating =
         const _UndefinedListingResult$sellerRating(),
+    DateTime? now = const _isc.$UndefinedDateTime(),
   }) {
     return ListingResult(
       outcome: outcome ?? this.outcome.copyWith(),
@@ -143,6 +156,7 @@ class _ListingResultImpl extends ListingResult {
       sellerRating: sellerRating is _isc.UndefinedSentinel
           ? this.sellerRating?.copyWith()
           : sellerRating,
+      now: now is _isc.UndefinedSentinel ? this.now : now,
     );
   }
 }

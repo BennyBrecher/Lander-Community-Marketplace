@@ -669,7 +669,8 @@ class StudentRow {
   final AccountRole role;
   final bool onboarded;
 
-  /// True once the account was closed: it can no longer use LCM, and nothing of it was removed.
+  /// True once the account was closed: it can no longer use LCM, and its open auctions were canceled. Nothing else of
+  /// it was removed.
   final bool closed;
 
   /// True for a made-up seller of the demo college: no person and no sign-in behind it.
@@ -696,6 +697,8 @@ class ListingRow {
     required this.createdAt,
     this.priceCents,
     this.unlistedAt,
+    this.auctionOpen = false,
+    this.bidCount,
   });
 
   final String id;
@@ -715,6 +718,12 @@ class ListingRow {
   /// How many chats were started about it.
   final int conversations;
   final DateTime? unlistedAt;
+
+  /// True for an auction that still takes bids: the only kind of listing "Cancel auction" is offered on.
+  final bool auctionOpen;
+
+  /// How many bids an auction has; null for any other listing.
+  final int? bidCount;
   final DateTime createdAt;
 }
 

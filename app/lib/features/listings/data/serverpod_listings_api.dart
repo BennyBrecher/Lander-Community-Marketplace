@@ -17,8 +17,10 @@ import '../../auth/data/ratings.dart';
 import 'category_catalog.dart';
 import 'listing.dart';
 import 'listing_draft.dart';
+import 'server_clock.dart';
 import 'server_listings.dart';
 import 'server_search.dart';
+import 'serverpod_auction_api.dart';
 import 'serverpod_listing_sales.dart';
 
 /// How many list rows one request asks for (the most Serverpod gives), and how many requests Home's fetch makes at
@@ -31,9 +33,11 @@ const int _mostPages = homeListingsLimit ~/ _pageSize;
 Listing listingFromCard(api.ListingCard card, String tenantId) => ServerpodListingsApi._fromCard(card, tenantId);
 
 class ServerpodListingsApi implements ListingsApi {
-  const ServerpodListingsApi(this._client);
+  /// [_noteClock] is told the server's time with every answer that carries it.
+  const ServerpodListingsApi(this._client, this._noteClock);
 
   final api.Client _client;
+  final NoteServerClock _noteClock;
 
   @override
   Future<List<Listing>?> newest({required String tenantId}) async {
@@ -41,11 +45,13 @@ class ServerpodListingsApi implements ListingsApi {
     String? cursor;
     try {
       for (int page = 0; page < _mostPages; page += 1) {
+        final Stopwatch took = Stopwatch()..start();
         final api.ListingSearchResult result = await _client.listings.searchListings(
           sort: api.ListingSort.newest,
           cursor: cursor,
           pageSize: _pageSize,
         );
+        _noteClock(result.now, took: took.elapsed);
         if (result.outcome.code != api.OutcomeCode.success) {
           outcomeFrom(result.outcome); // a temporary failure is reported to the maintenance notice
           return page == 0 ? null : found;
@@ -150,14 +156,30 @@ class ServerpodListingsApi implements ListingsApi {
   }
 
   @override
+  Future<List<Listing>?> mine({required String tenantId}) async {
+    try {
+      final api.MyPostsResult result = await _client.account.listMyPosts();
+      if (outcomeFrom(result.outcome) is! Succeeded) return null; // a temporary failure is reported, as above
+      return <Listing>[for (final api.ListingCard card in result.listings) _fromCard(card, tenantId)];
+    } on Object catch (error) {
+      failureFromError(error); // reported to the maintenance notice
+      return null;
+    }
+  }
+
+  @override
   Future<ListingAnswer> detail(String id, {required String tenantId}) async {
     final int? number = int.tryParse(id);
     if (number == null) return const ListingAnswer.gone();
     try {
+      final Stopwatch took = Stopwatch()..start();
       final api.ListingResult result = await _client.listings.getListing(number);
+      _noteClock(result.now, took: took.elapsed);
       final api.ListingDetail? listing = result.listing;
       return switch (outcomeFrom(result.outcome)) {
-        Succeeded() => listing == null ? const ListingAnswer.gone() : ListingAnswer.found(_fromDetail(listing, tenantId)),
+        Succeeded() when listing != null => ListingAnswer.found(_fromDetail(listing, tenantId)),
+        // Taken down: the server says so, and shows its details to nobody but its seller.
+        Succeeded() => result.unavailable ? const ListingAnswer.unavailable() : const ListingAnswer.gone(),
         final Failed failed => ListingAnswer.failed(failed),
         // Another college's, or an id that never existed: to this student it is simply not there.
         Invalid() || NotAllowed() => const ListingAnswer.gone(),
@@ -221,6 +243,8 @@ class ServerpodListingsApi implements ListingsApi {
     });
   }
 
+  /// An auction's end time was fixed before the call, by the listings clock (ServerListingWrites): this reads no
+  /// clock of its own.
   static api.ListingDraft _toServer(ListingDraft draft) {
     final bool auction = draft.format == SaleFormat.auction;
     final int? dollars = draft.price;
@@ -239,7 +263,7 @@ class ServerpodListingsApi implements ListingsApi {
       priceCents: draft.format == SaleFormat.priced && dollars != null ? dollars * 100 : null,
       startingPriceCents: auction && dollars != null ? dollars * 100 : null,
       minIncrementCents: auction && increase != null ? increase * 100 : null,
-      auctionEndsAt: auction ? draft.endTime(DateTime.now()).toUtc() : null,
+      auctionEndsAt: auction ? draft.endsAt!.toUtc() : null,
       // Photos are not connected yet (the contract asks for an empty list until they are).
       photoIds: const <int>[],
     );
@@ -268,6 +292,7 @@ class ServerpodListingsApi implements ListingsApi {
       };
 
   /// A short list row. It names its seller by id only, and carries no description: the listing's page fetches both.
+  /// Of an auction it carries no id, no minimum increase and no lowest next bid either.
   static Listing _fromCard(api.ListingCard card, String tenantId) {
     final DateTime? ends = card.auctionEndsAt;
     final bool auction = card.saleFormat == api.SaleFormat.auction && ends != null;
@@ -285,8 +310,10 @@ class ServerpodListingsApi implements ListingsApi {
       auction: auction
           ? Auction(
               currentBid: _dollars(card.currentBidCents ?? card.startingPriceCents),
-              bidCount: card.currentBidCents == null ? 0 : 1,
+              // An older server sends no count and no status.
+              bidCount: card.bidCount ?? (card.currentBidCents == null ? 0 : 1),
               endsAt: ends.toLocal(),
+              state: auctionStateFromApi(card.auctionStatus ?? api.AuctionStatus.open),
             )
           : null,
       tenantId: tenantId,
@@ -315,14 +342,7 @@ class ServerpodListingsApi implements ListingsApi {
       pickupSpot: '',
       postedAt: detail.createdAt.toLocal(),
       photoCount: 0,
-      auction: auction == null
-          ? null
-          : Auction(
-              currentBid: _dollars(auction.currentBidCents ?? auction.startingPriceCents),
-              bidCount: auction.bidCount,
-              endsAt: auction.endsAt.toLocal(),
-              minIncrease: _dollars(auction.minIncrementCents),
-            ),
+      auction: auction == null ? null : auctionFromView(auction),
       tenantId: tenantId,
       status: _status(detail.status),
       removedAt: detail.unlistedAt?.toLocal(),

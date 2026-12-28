@@ -129,6 +129,7 @@ class _Listing {
     this.priceCents,
     this.conversations = 0,
     this.unlistedAt,
+    this.bidCount,
   });
 
   final String id;
@@ -140,6 +141,12 @@ class _Listing {
   final int conversations;
   final DateTime createdAt;
   DateTime? unlistedAt;
+
+  /// An auction's bids; null for any other listing.
+  final int? bidCount;
+
+  /// True while it still takes bids. A made-up auction never reaches an end: it is open until it leaves the board.
+  bool get auctionOpen => sale == AdminSaleKind.auction && unlistedAt == null;
 }
 
 class _Service {
@@ -494,6 +501,7 @@ class DemoAdminApi implements AdminApi {
       int chats,
       int days, {
       int? unlistedDays,
+      int? bids,
     }) {
       _listings.add(
         _Listing(
@@ -506,6 +514,7 @@ class DemoAdminApi implements AdminApi {
           conversations: chats,
           createdAt: daysAgo(days, _listings.length * 2),
           unlistedAt: unlistedDays == null ? null : daysAgo(unlistedDays),
+          bidCount: bids,
         ),
       );
     }
@@ -516,7 +525,7 @@ class DemoAdminApi implements AdminApi {
     listing('Graphing calculator, TI-84 Plus', 's4', AdminSaleKind.priced, 4000, 2, 4);
     listing('Organic chemistry model kit', 's3', AdminSaleKind.free, null, 0, 5);
     listing('Twin XL bedding set', 's5', AdminSaleKind.priced, 2500, 1, 6);
-    listing('Noise-cancelling headphones', 's6', AdminSaleKind.auction, null, 4, 7);
+    listing('Noise-cancelling headphones', 's6', AdminSaleKind.auction, null, 4, 7, bids: 3);
     listing('Intro to Accounting textbook', 's1', AdminSaleKind.priced, 3000, 0, 9);
     listing('Electric kettle', 's7', AdminSaleKind.priced, 1000, 0, 11, unlistedDays: 3);
     listing('Bike lock', 's8', AdminSaleKind.free, null, 1, 12);
@@ -1419,6 +1428,12 @@ class DemoAdminApi implements AdminApi {
       targetId: student.id,
       college: student.collegeId,
     );
+    // Closing it cancels their open auctions; reopening it brings none of them back.
+    if (closed) {
+      for (final _Listing l in _listings) {
+        if (l.sellerId == student.id && l.auctionOpen) _cancelAuction(l, _sellerAccountClosed);
+      }
+    }
     return null;
   }
 
@@ -1511,6 +1526,8 @@ class DemoAdminApi implements AdminApi {
     conversations: l.conversations,
     unlistedAt: l.unlistedAt,
     createdAt: l.createdAt,
+    auctionOpen: l.auctionOpen,
+    bidCount: l.bidCount,
   );
 
   _Listing? _listing(String id) {
@@ -1546,6 +1563,7 @@ class DemoAdminApi implements AdminApi {
     final _Listing? listing = _listing(listingId);
     if (listing == null) return _no('No such listing.');
     if ((listing.unlistedAt == null) == listed) return null;
+    if (listed && listing.sale == AdminSaleKind.auction) return _no(_unlistedAuctionStays);
     listing.unlistedAt = listed ? null : _clock();
     _record(
       listed ? 'listing.restore' : 'listing.unlist',
@@ -1554,6 +1572,44 @@ class DemoAdminApi implements AdminApi {
       targetId: listing.id,
       college: listing.collegeId,
     );
+    return null;
+  }
+
+  /// The server's sentences, word for word.
+  static const String _sellerAccountClosed = "The seller's account was closed.";
+  static const String _unlistedAuctionStays = unlistedAuctionStaysWords;
+
+  /// Takes [listing] off the board for good and writes the activity log's line, as the server does.
+  void _cancelAuction(_Listing listing, String reason) {
+    listing.unlistedAt = _clock();
+    final int bids = listing.bidCount ?? 0;
+    _record(
+      'auction.cancel',
+      'Canceled the auction "${listing.title}" with $bids ${bids == 1 ? 'bid' : 'bids'}. Reason: $reason',
+      targetKind: 'listing',
+      targetId: listing.id,
+      college: listing.collegeId,
+    );
+  }
+
+  @override
+  Future<AdminProblem?> cancelAuction(String listingId, String reason) async {
+    final AdminProblem? no = _refusal();
+    if (no != null) return no;
+    // The reason is tidied the server's way before it is measured: its ends cut, each run of spaces made one.
+    final String note = reason.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (note.length < reviewReasonMin || note.length > reviewReasonMax) {
+      return _invalid(
+        reasonField,
+        'Say in $reviewReasonMin to $reviewReasonMax characters why the auction is canceled. Students are not shown '
+        'it.',
+      );
+    }
+    final _Listing? listing = _listing(listingId);
+    if (listing == null) return _no(_notAllowedHere);
+    if (listing.sale != AdminSaleKind.auction) return _no('This listing is not an auction.');
+    if (!listing.auctionOpen) return _no('This auction has already ended.');
+    _cancelAuction(listing, note);
     return null;
   }
 

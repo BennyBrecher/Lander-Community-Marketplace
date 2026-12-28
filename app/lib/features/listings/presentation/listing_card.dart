@@ -153,7 +153,9 @@ class ListingCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final TextScaler scaler = MediaQuery.textScalerOf(context);
-    final DateTime now = ref.watch(listingsNowProvider);
+    // An auction's card goes by its countdown's own beat, so "2m" turns into "1m" the moment that is true, not at
+    // the clock's next minute (listings_providers.dart, CountdownNow). Every other card goes by the shared tick.
+    final DateTime now = ref.watch(nowFor(listing));
     final CategoryCatalog catalog = ref.watch(categoryCatalogProvider);
     final Auction? auction = listing.auction;
     final bool live = auction?.isLiveAt(now) ?? false;
@@ -238,7 +240,9 @@ class ListingCard extends ConsumerWidget {
       if (!listing.isAvailable)
         'Item no longer available. ${bookmarkDaysLeftWords(listing.daysLeftInBookmarks(now))}'
       else if (auction != null)
-        'Auction, top bid $price, ${countdownSpoken(auction.endsAt.difference(now))}'
+        // Before anyone bids the price is the starting bid, not a bid: said as the ticket writes it ("Starts at $15").
+        'Auction, ${auction.bidCount == 0 ? 'starts at' : 'top bid'} $price, '
+            '${countdownSpoken(auction.endsAt.difference(now))}'
       else
         price,
       '${catalog.shownNameOf(listing.categorySlug)}, ${listing.condition.label}',

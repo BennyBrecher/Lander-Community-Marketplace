@@ -18,8 +18,8 @@
 // for again each time this page opens, it says "Loading your notifications…" until the first answer, and "did not
 // load" with "Try again" when that answer did not come (a refresh that fails later keeps the list as it is). Older
 // notifications come as the student scrolls to the end. Opening one, and "Mark all as read", show at once; when the
-// server refuses, the change is put back and a toast says so. A notification about something not on LCM yet (an
-// auction) opens nothing.
+// server refuses, the change is put back and a toast says so. A notification with no page (an auction that is no
+// longer on LCM) opens nothing.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -281,7 +281,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 }
 
 /// Opens what [note] is about and marks it read (on the server, in the server build: shown at once, and put back with
-/// a toast if the server refuses). A notification about something not on LCM yet opens nothing.
+/// a toast if the server refuses). A notification with no page (its auction is no longer on LCM) opens nothing.
 void openNotification(BuildContext context, WidgetRef ref, AppNotification note) {
   playHaptic(ref, Haptic.selection);
   if (usesServer) {

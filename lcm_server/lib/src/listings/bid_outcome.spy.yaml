@@ -1,0 +1,10 @@
+# The answer of placeBid (SDD 6.1 names the class).
+class: BidOutcome
+fields:
+  outcome: Outcome
+  # The auction as the caller sees it now. Null when the call was refused before the auction was read.
+  auction: AuctionView?
+  # The server's clock when it answered. Fresh on every answer, a replay included.
+  now: DateTime
+  # The accepted bid's id. Null for a refusal.
+  bidId: int?

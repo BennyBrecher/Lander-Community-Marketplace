@@ -11,6 +11,10 @@
 // rater's student row, which FOR UPDATE would block. With FOR UPDATE, two students rating each other at the same
 // moment would each hold the lock the other needs.
 //
+// A won auction the seller marks as not sold gives no right to rate: the winner's ask goes, they are told once,
+// and changing it back gives the right again. The seller may mark it only once the winner has had three days
+// ([RatingsService.saleAskAfter]) and has not written since the auction ended (listings_service.dart).
+//
 // Who wrote a rating is never shown to the rated owner or student, and their notifications carry no actor: only
 // staff see the rater.
 import 'package:serverpod/serverpod.dart' hide Message;
@@ -272,7 +276,7 @@ class RatingsService {
 
   /// What gives [raterId] the right to rate [listing]'s seller, or the refusal that says why not. The checks run
   /// in this order: their own listing, the auction's state (canceled, not closed), the buyer (the named student
-  /// of a plain listing, the winner of an auction), a rating of the seller staff removed, and the chat.
+  /// of a plain listing, the winner of an auction not marked as not sold), a rating of the seller staff removed, and the chat.
   Future<({RatingBasisKind kind, int id})> _sellerRight(
     Session session,
     int raterId,
@@ -302,6 +306,10 @@ class RatingsService {
         );
       }
       if (auction.winnerId != raterId) {
+        throw RatingRefused(RatingRefusal.not_found, noSuchPurchase);
+      }
+      // The seller marked it as not sold: the winner bought nothing.
+      if (listing.saleOutcome == ListingSaleOutcome.did_not_sell) {
         throw RatingRefused(RatingRefusal.not_found, noSuchPurchase);
       }
       basis = (kind: RatingBasisKind.auction, id: auction.id!);
@@ -875,6 +883,7 @@ class RatingsService {
           ? null
           : _view(mine, showReport: false),
       mineRemovedReason: mine?.removedAt != null ? mine!.removedReason : null,
+      byAuction: listing.saleFormat == SaleFormat.auction,
     );
   }
 
@@ -1599,7 +1608,8 @@ class RatingsService {
 
   /// True once the buyer has rated the seller for this sale: a rating based on [listing] (a plain sale) or on
   /// [auction] exists, removed or not. The seller can then no longer change who bought it or what became of it,
-  /// so a rating cannot be erased by un-naming its writer.
+  /// so a rating cannot be erased by un-naming its writer. An auction's winner may rate before the seller has said
+  /// anything; the seller can then still say it was handed over to them.
   Future<bool> saleRated(
     Session session,
     Transaction? tx,
@@ -1688,6 +1698,114 @@ class RatingsService {
           t.kind.equals(NotificationKind.rating_ask) &
           t.subjectKind.equals(NotificationSubjectKind.listing) &
           t.subjectId.equals(listingId),
+      transaction: tx,
+    );
+  }
+
+  /// Locks the winner's chats about [listing] for the rest of [tx], so that a message of theirs and the seller's
+  /// "did not sell" take turns: every message updates its chat's row (messaging_service.dart, _save). The caller
+  /// holds the listing's row, as everyone does who starts a chat about it. FOR NO KEY UPDATE, the lock that update
+  /// takes itself. Read [winnerWroteSinceClose] after this, never before.
+  Future<void> lockWinnerChats(
+    Session session,
+    Transaction tx,
+    Listing listing,
+    Auction auction,
+  ) async {
+    await session.db.unsafeQuery(
+      'SELECT c.id FROM conversation c '
+      "WHERE c.context_kind = 'listing' AND c.context_id = @listing "
+      'AND EXISTS (SELECT 1 FROM conversation_participant p '
+      '  WHERE p.conversation_id = c.id AND p.student_id = @winner) '
+      'ORDER BY c.id FOR NO KEY UPDATE OF c',
+      parameters: QueryParameters.named({
+        'listing': listing.id,
+        'winner': auction.winnerId,
+      }),
+      transaction: tx,
+    );
+  }
+
+  /// True when the auction's winner has sent a message of their own in a chat about the listing since the auction
+  /// ended (at or after auction.closedAt).
+  Future<bool> winnerWroteSinceClose(
+    Session session,
+    Transaction? tx,
+    Listing listing,
+    Auction auction,
+  ) async {
+    final winnerId = auction.winnerId;
+    final closedAt = auction.closedAt;
+    if (winnerId == null || closedAt == null) return false;
+    // Text only: the "won" line LCM wrote is of kind status and is nobody's answer.
+    final rows = await session.db.unsafeQuery(
+      'SELECT 1 FROM conversation c JOIN message m ON m.conversation_id = c.id '
+      "WHERE c.context_kind = 'listing' AND c.context_id = @listing "
+      "AND m.sender_id = @winner AND m.kind = 'text' "
+      'AND m.created_at >= @closed::timestamp LIMIT 1',
+      parameters: QueryParameters.named({
+        'listing': listing.id,
+        'winner': winnerId,
+        'closed': _sqlTime(closedAt),
+      }),
+      transaction: tx,
+    );
+    return rows.isNotEmpty;
+  }
+
+  /// Ends the winner's right to rate for an auction marked unsold: removes their unanswered ask and tells them
+  /// once. Returns the notice when one was saved.
+  Future<Notification?> endWinnerRight(
+    Session session,
+    Transaction tx, {
+    required Listing listing,
+    required Auction auction,
+  }) async {
+    final winnerId = auction.winnerId!;
+    // The lock createDueAsks takes, so the winner reading their bell now cannot add an ask back.
+    await _lockAsksOf(session, tx, winnerId);
+    await withdrawSaleAsk(session, tx, winnerId, listing.id!);
+    final told = await Notification.db.findFirstRow(
+      session,
+      where: (t) => _unsoldNoticeOf(t, winnerId, auction.id!),
+      transaction: tx,
+    );
+    if (told != null) return null;
+    return _notifications.addInTransaction(
+      session,
+      tx,
+      recipientId: winnerId,
+      actorId: null,
+      kind: NotificationKind.auction_closed,
+      subjectKind: NotificationSubjectKind.auction,
+      subjectId: auction.id!,
+    );
+  }
+
+  /// The winner's "marked as not sold" notice. A winner is told of the end itself with auction_won, so the only
+  /// auction_closed notice they can have about an auction they won is this one.
+  static Expression _unsoldNoticeOf(
+    NotificationTable t,
+    int winnerId,
+    int auctionId,
+  ) =>
+      t.recipientId.equals(winnerId) &
+      t.kind.equals(NotificationKind.auction_closed) &
+      t.subjectKind.equals(NotificationSubjectKind.auction) &
+      t.subjectId.equals(auctionId);
+
+  /// The other way round, for an auction the seller changes back from "not sold": removes the winner's "marked as
+  /// not sold" notice, as [withdrawSaleAsk] removes an ask.
+  Future<void> withdrawUnsoldNotice(
+    Session session,
+    Transaction tx, {
+    required Auction auction,
+  }) async {
+    final winnerId = auction.winnerId;
+    if (winnerId == null) return;
+    await Notification.db.deleteWhere(
+      session,
+      where: (t) => _unsoldNoticeOf(t, winnerId, auction.id!),
       transaction: tx,
     );
   }
@@ -1821,7 +1939,8 @@ class RatingsService {
       "  AND n.subject_kind = 'service' AND n.subject_id = s.id) "
       'ORDER BY s.id';
 
-  /// The listings of the auctions @me won that are due an ask: closed at or before @closedBy, not @me's own, with
+  /// The listings of the auctions @me won that are due an ask: closed at or before @closedBy, not @me's own, not
+  /// marked by the seller as not sold, with
   /// a chat about the listing where @me and the seller both wrote, not rated by @me for this auction, no rating
   /// of the seller by @me that staff removed, and never asked about before.
   static final _dueSaleAsksSql =
@@ -1830,6 +1949,7 @@ class RatingsService {
       "WHERE a.status = 'closed' AND a.winner_id = @me "
       'AND a.closed_at <= @closedBy::timestamp '
       'AND l.seller_id <> @me '
+      "AND l.sale_outcome IS DISTINCT FROM 'did_not_sell' "
       'AND EXISTS (SELECT 1 FROM conversation c '
       "  WHERE c.context_kind = 'listing' AND c.context_id = l.id "
       '  ${_bothWroteBy('@me', 'l.seller_id')}) '

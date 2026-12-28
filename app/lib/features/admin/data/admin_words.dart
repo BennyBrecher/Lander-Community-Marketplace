@@ -58,6 +58,12 @@ String dollarsFromCents(int cents) {
   return rest == 0 ? '\$${countWords(dollars)}' : '\$${countWords(dollars)}.${rest.toString().padLeft(2, '0')}';
 }
 
+/// What becomes of an auction taken off the board: the sentence LCM refuses its "Put back" with, word for word. The
+/// dashboard says it before the fact too, wherever it offers to unlist one, in place of the 30 days other listings
+/// have.
+const String unlistedAuctionStaysWords =
+    'An unlisted auction cannot be put back: its auction is over. The seller can post it again.';
+
 /// What a listing costs, in words.
 String priceWords(ListingRow listing) => switch (listing.sale) {
   AdminSaleKind.free => 'Free',
@@ -327,6 +333,7 @@ String auditActionWords(String action) => switch (action) {
   'listing.unlist' => 'Unlisted a listing',
   'listing.restore' => 'Put a listing back',
   'listing.delete' => 'Deleted a listing',
+  'auction.cancel' => 'Canceled an auction',
   'service.approve' => 'Approved a service',
   'service.reject' => 'Turned down a service',
   'service.unlist' => 'Took a service down',

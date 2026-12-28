@@ -80,7 +80,7 @@ enum RatingBasis {
   /// A Looking For post its rater settled with them.
   lookingFor,
 
-  /// An auction they sold and the rater won (the server keeps these; the app has no bidding yet).
+  /// An auction they sold and the rater won (the server keeps these; the practice copy counts a win as a sale).
   auction,
 
   /// A chat about a service (the server names it for a service's ratings; never for a person's).

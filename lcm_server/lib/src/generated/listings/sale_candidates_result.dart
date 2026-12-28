@@ -20,11 +20,15 @@ abstract class SaleCandidatesResult
   SaleCandidatesResult._({
     required this.outcome,
     required this.candidates,
+    this.unsoldAllowed,
+    this.unsoldFrom,
   });
 
   factory SaleCandidatesResult({
     required _iwtswu9h.Outcome outcome,
     required List<_i4m8zuod.SaleCandidate> candidates,
+    bool? unsoldAllowed,
+    DateTime? unsoldFrom,
   }) = _SaleCandidatesResultImpl;
 
   factory SaleCandidatesResult.fromJson(
@@ -38,6 +42,12 @@ abstract class SaleCandidatesResult
           .deserialize<List<_i4m8zuod.SaleCandidate>>(
             jsonSerialization['candidates'],
           ),
+      unsoldAllowed: jsonSerialization['unsoldAllowed'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(jsonSerialization['unsoldAllowed']),
+      unsoldFrom: jsonSerialization['unsoldFrom'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(jsonSerialization['unsoldFrom']),
     );
   }
 
@@ -45,12 +55,18 @@ abstract class SaleCandidatesResult
 
   List<_i4m8zuod.SaleCandidate> candidates;
 
+  bool? unsoldAllowed;
+
+  DateTime? unsoldFrom;
+
   /// Returns a shallow copy of this [SaleCandidatesResult]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
   SaleCandidatesResult copyWith({
     _iwtswu9h.Outcome? outcome,
     List<_i4m8zuod.SaleCandidate>? candidates,
+    bool? unsoldAllowed,
+    DateTime? unsoldFrom = const _is.$UndefinedDateTime(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -58,6 +74,8 @@ abstract class SaleCandidatesResult
       '__className__': 'SaleCandidatesResult',
       'outcome': outcome.toJson(),
       'candidates': candidates.toJson(valueToJson: (v) => v.toJson()),
+      if (unsoldAllowed != null) 'unsoldAllowed': unsoldAllowed,
+      if (unsoldFrom != null) 'unsoldFrom': unsoldFrom?.toJson(),
     };
   }
 
@@ -69,6 +87,8 @@ abstract class SaleCandidatesResult
       'candidates': candidates.toJson(
         valueToJson: (v) => v.toJsonForProtocol(),
       ),
+      if (unsoldAllowed != null) 'unsoldAllowed': unsoldAllowed,
+      if (unsoldFrom != null) 'unsoldFrom': unsoldFrom?.toJson(),
     };
   }
 
@@ -78,13 +98,19 @@ abstract class SaleCandidatesResult
   }
 }
 
+class _Undefined {}
+
 class _SaleCandidatesResultImpl extends SaleCandidatesResult {
   _SaleCandidatesResultImpl({
     required _iwtswu9h.Outcome outcome,
     required List<_i4m8zuod.SaleCandidate> candidates,
+    bool? unsoldAllowed,
+    DateTime? unsoldFrom,
   }) : super._(
          outcome: outcome,
          candidates: candidates,
+         unsoldAllowed: unsoldAllowed,
+         unsoldFrom: unsoldFrom,
        );
 
   /// Returns a shallow copy of this [SaleCandidatesResult]
@@ -94,11 +120,19 @@ class _SaleCandidatesResultImpl extends SaleCandidatesResult {
   SaleCandidatesResult copyWith({
     _iwtswu9h.Outcome? outcome,
     List<_i4m8zuod.SaleCandidate>? candidates,
+    Object? unsoldAllowed = _Undefined,
+    DateTime? unsoldFrom = const _is.$UndefinedDateTime(),
   }) {
     return SaleCandidatesResult(
       outcome: outcome ?? this.outcome.copyWith(),
       candidates:
           candidates ?? this.candidates.map((e0) => e0.copyWith()).toList(),
+      unsoldAllowed: unsoldAllowed is bool?
+          ? unsoldAllowed
+          : this.unsoldAllowed,
+      unsoldFrom: unsoldFrom is _is.UndefinedSentinel
+          ? this.unsoldFrom
+          : unsoldFrom,
     );
   }
 }

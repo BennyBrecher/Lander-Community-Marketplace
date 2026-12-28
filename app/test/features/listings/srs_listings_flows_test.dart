@@ -124,7 +124,11 @@ void main() {
       expect(find.text('3d 0h'), findsOneWidget);
       // Nobody has bid yet, so the lowest next bid is the starting bid.
       expect(find.text('No bids yet · next bid at least \$20'), findsOneWidget);
-      expect(find.text('Bids go up by at least \$10 · ends Fri 2 Oct at 12:00 PM'), findsOneWidget);
+      // The words after the dot are tied with no-break spaces: on a narrow phone they go to the next line together.
+      expect(
+        find.text('Bids go up by at least \$10 · ends\u00A0Fri\u00A02\u00A0Oct\u00A0at\u00A012:00\u00A0PM'),
+        findsOneWidget,
+      );
     });
 
     testOnPhone('an exact end date and time can be picked on the iPhone\'s own wheels, in the form', (
@@ -183,7 +187,7 @@ void main() {
       await tester.tap(find.byKey(const Key('amount-confirm')));
       await tester.pumpAndSettle();
       expect(find.text('Another student bid \$100 first. Your bid must be at least \$105 now.'), findsOneWidget);
-      expect(find.text('Bid \$105'), findsOneWidget);
+      expect(find.text('Bid again \$105'), findsOneWidget);
       expect(containerOf(tester).read(listingByIdProvider('e1'))!.currentPrice, 100);
       await tester.tap(find.byKey(const Key('amount-confirm')));
       await tester.pumpAndSettle();

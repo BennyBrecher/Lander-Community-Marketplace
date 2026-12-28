@@ -23,6 +23,7 @@ admin:
   - deleteStudent:
   - findListings:
   - setListingListed:
+  - cancelAuction:
   - previewDeleteListing:
   - deleteListing:
   - findServices:
@@ -91,6 +92,10 @@ lookingFor:
   - settleMyRequest:
   - closeMyRequest:
   - renewMyRequest:
+auction:
+  - placeBid:
+  - getAuction:
+  - watchAuction:
 listings:
   - listCategories:
   - searchListings:

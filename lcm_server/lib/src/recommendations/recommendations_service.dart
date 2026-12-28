@@ -12,7 +12,7 @@
 //   Start a chat about a service               4       the same (ServiceContexts)             live
 //   Answer a Looking For post (the claim chat) 4       the same (LookingForContexts)          live (claimRequest)
 //   Bookmark a listing or a service            3       recordBookmark, from setBookmark       live
-//   Place an accepted bid                      5       recordBid                              ready, no bidding yet
+//   Place an accepted bid                      5       placeBid, through addPointsWith        live
 //   Post a Looking For request                 5       recordRequestPost, from createRequest  live
 //   Open a service                             1       recordServiceView, from getService     live
 //   Open a Looking For post                    1       recordRequestView, from getRequest     live
@@ -81,8 +81,24 @@ class RecommendationsService {
     required int studentId,
     required int categoryId,
     required double points,
+  }) async => addPointsWith(
+    session,
+    tx,
+    studentId: studentId,
+    categoryId: categoryId,
+    points: points,
+    halfLifeSeconds: await _halfLifeSeconds(session),
+  );
+
+  /// [addPoints] with the half-life handed in, so it reads no setting inside a transaction.
+  Future<void> addPointsWith(
+    Session session,
+    Transaction tx, {
+    required int studentId,
+    required int categoryId,
+    required double points,
+    required int halfLifeSeconds,
   }) async {
-    final halfLifeSeconds = await _halfLifeSeconds(session);
     await session.db.unsafeExecute(
       '''
 INSERT INTO user_category_interest
@@ -104,6 +120,14 @@ ON CONFLICT (student_id, category_id) DO UPDATE SET
     );
   }
 
+  /// The two Rules-page values a bid needs, read BEFORE the bid's transaction opens.
+  Future<({double points, int halfLifeSeconds})> bidRulesNow(
+    Session session,
+  ) async => (
+    points: await _settings.decimal(session, SettingKeys.bidPoints),
+    halfLifeSeconds: await _halfLifeSeconds(session),
+  );
+
   /// The points a chat earns now: the Rules page's value for starting a chat.
   Future<double> conversationPointsNow(Session session) =>
       _settings.decimal(session, SettingKeys.conversationPoints);
@@ -119,6 +143,8 @@ ON CONFLICT (student_id, category_id) DO UPDATE SET
     final now = DateTime.now().toUtc();
     final today = DateTime.utc(now.year, now.month, now.day);
     final points = await _settings.decimal(session, SettingKeys.viewPoints);
+    // Read before the transaction: no setting is read while one is open.
+    final halfLifeSeconds = await _halfLifeSeconds(session);
     await session.db.transaction((tx) async {
       final inserted = await ListingView.db.insert(
         session,
@@ -133,12 +159,13 @@ ON CONFLICT (student_id, category_id) DO UPDATE SET
         ignoreConflicts: true,
       );
       if (inserted.isEmpty) return;
-      await addPoints(
+      await addPointsWith(
         session,
         tx,
         studentId: studentId,
         categoryId: categoryId,
         points: points,
+        halfLifeSeconds: halfLifeSeconds,
       );
     });
   }
@@ -156,6 +183,8 @@ ON CONFLICT (student_id, category_id) DO UPDATE SET
     final now = DateTime.now().toUtc();
     final today = DateTime.utc(now.year, now.month, now.day);
     final points = await _settings.decimal(session, SettingKeys.viewPoints);
+    // Read before the transaction: no setting is read while one is open.
+    final halfLifeSeconds = await _halfLifeSeconds(session);
     return session.db.transaction((tx) async {
       final inserted = await ServiceView.db.insert(
         session,
@@ -170,12 +199,13 @@ ON CONFLICT (student_id, category_id) DO UPDATE SET
         ignoreConflicts: true,
       );
       if (inserted.isEmpty) return false;
-      await addPoints(
+      await addPointsWith(
         session,
         tx,
         studentId: studentId,
         categoryId: categoryId,
         points: points,
+        halfLifeSeconds: halfLifeSeconds,
       );
       return true;
     });
@@ -193,6 +223,8 @@ ON CONFLICT (student_id, category_id) DO UPDATE SET
     final now = DateTime.now().toUtc();
     final today = DateTime.utc(now.year, now.month, now.day);
     final points = await _settings.decimal(session, SettingKeys.viewPoints);
+    // Read before the transaction: no setting is read while one is open.
+    final halfLifeSeconds = await _halfLifeSeconds(session);
     return session.db.transaction((tx) async {
       final inserted = await LookingForView.db.insert(
         session,
@@ -201,12 +233,13 @@ ON CONFLICT (student_id, category_id) DO UPDATE SET
         ignoreConflicts: true,
       );
       if (inserted.isEmpty) return false;
-      await addPoints(
+      await addPointsWith(
         session,
         tx,
         studentId: studentId,
         categoryId: categoryId,
         points: points,
+        halfLifeSeconds: halfLifeSeconds,
       );
       return true;
     });
@@ -226,21 +259,6 @@ ON CONFLICT (student_id, category_id) DO UPDATE SET
     studentId: studentId,
     categoryId: categoryId,
     points: await _settings.decimal(session, SettingKeys.bookmarkPoints),
-  );
-
-  /// A bid was accepted (SDD T-scoring: +5, each accepted bid). Call it inside the transaction that saves the
-  /// bid, after every auction rule has passed; a refused bid scores nothing. [categoryId] is the listing's.
-  Future<void> recordBid(
-    Session session,
-    Transaction tx, {
-    required int studentId,
-    required int categoryId,
-  }) async => addPoints(
-    session,
-    tx,
-    studentId: studentId,
-    categoryId: categoryId,
-    points: await _settings.decimal(session, SettingKeys.bidPoints),
   );
 
   /// A Looking For request was posted: the student said in words what they want, which is as strong a sign

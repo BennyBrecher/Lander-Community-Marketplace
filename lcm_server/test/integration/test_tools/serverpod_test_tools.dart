@@ -93,6 +93,12 @@ import 'package:lcm_server/src/generated/businesses/submit_service_result.dart'
     as _i7427q5b;
 import 'package:lcm_server/src/generated/demo/demo_status_result.dart'
     as _iabu5b4e;
+import 'package:lcm_server/src/generated/listings/auction_event.dart'
+    as _i5zmkchg;
+import 'package:lcm_server/src/generated/listings/auction_result.dart'
+    as _ib6xxu45;
+import 'package:lcm_server/src/generated/listings/bid_outcome.dart'
+    as _i2c6jn8g;
 import 'package:lcm_server/src/generated/listings/categories_result.dart'
     as _iawp5anw;
 import 'package:lcm_server/src/generated/listings/category_kind.dart'
@@ -324,6 +330,8 @@ class TestEndpoints {
 
   late final _LookingForEndpoint lookingFor;
 
+  late final _AuctionEndpoint auction;
+
   late final _ListingsEndpoint listings;
 
   late final _MealsEndpoint meals;
@@ -361,6 +369,10 @@ class _InternalTestEndpoints extends TestEndpoints
       serializationManager,
     );
     lookingFor = _LookingForEndpoint(
+      endpoints,
+      serializationManager,
+    );
+    auction = _AuctionEndpoint(
       endpoints,
       serializationManager,
     );
@@ -1145,6 +1157,41 @@ class _AdminEndpoint {
           parameters: _ist.testObjectToJson({
             'listingId': listingId,
             'listed': listed,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_ihi9dx0t.ActionResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_ihi9dx0t.ActionResult> cancelAuction(
+    _ist.TestSessionBuilder sessionBuilder,
+    int listingId,
+    String reason,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'admin',
+            method: 'cancelAuction',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'admin',
+          methodName: 'cancelAuction',
+          parameters: _ist.testObjectToJson({
+            'listingId': listingId,
+            'reason': reason,
           }),
           serializationManager: _serializationManager,
         );
@@ -3383,6 +3430,118 @@ class _LookingForEndpoint {
         await _localUniqueSession.close();
       }
     });
+  }
+}
+
+class _AuctionEndpoint {
+  _AuctionEndpoint(
+    this._endpointDispatch,
+    this._serializationManager,
+  );
+
+  final _is.EndpointDispatch _endpointDispatch;
+
+  final _is.SerializationManager _serializationManager;
+
+  _ida.Future<_i2c6jn8g.BidOutcome> placeBid(
+    _ist.TestSessionBuilder sessionBuilder,
+    int auctionId,
+    int amountCents,
+    String requestId,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'auction',
+            method: 'placeBid',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'auction',
+          methodName: 'placeBid',
+          parameters: _ist.testObjectToJson({
+            'auctionId': auctionId,
+            'amountCents': amountCents,
+            'requestId': requestId,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i2c6jn8g.BidOutcome>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_ib6xxu45.AuctionResult> getAuction(
+    _ist.TestSessionBuilder sessionBuilder,
+    int auctionId,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'auction',
+            method: 'getAuction',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'auction',
+          methodName: 'getAuction',
+          parameters: _ist.testObjectToJson({'auctionId': auctionId}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_ib6xxu45.AuctionResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Stream<_i5zmkchg.AuctionEvent> watchAuction(
+    _ist.TestSessionBuilder sessionBuilder,
+    int auctionId,
+  ) {
+    var _localTestStreamManager =
+        _ist.TestStreamManager<_i5zmkchg.AuctionEvent>();
+    _ist.callStreamFunctionAndHandleExceptions(
+      () async {
+        var _localUniqueSession =
+            (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+              endpoint: 'auction',
+              method: 'watchAuction',
+            );
+        var _localCallContext = await _endpointDispatch
+            .getMethodStreamCallContext(
+              createSessionCallback: (_) => _localUniqueSession,
+              endpointPath: 'auction',
+              methodName: 'watchAuction',
+              arguments: {'auctionId': auctionId},
+              requestedInputStreams: [],
+              serializationManager: _serializationManager,
+            );
+        await _localTestStreamManager.callStreamMethod(
+          _localCallContext,
+          _localUniqueSession,
+          {},
+        );
+      },
+      _localTestStreamManager.outputStreamController,
+    );
+    return _localTestStreamManager.outputStreamController.stream;
   }
 }
 

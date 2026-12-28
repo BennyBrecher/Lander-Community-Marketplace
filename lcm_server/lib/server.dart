@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'src/admin/activity_service.dart';
 import 'src/generated/serverpod.dart';
+import 'src/listings/auction_closer.dart';
 import 'src/matching/embedding_store.dart';
 import 'src/shared/auth/keycloak_auth.dart';
 import 'src/shared/auth/keycloak_token_verifier.dart';
@@ -39,6 +40,8 @@ Future<void> run(List<String> args) async {
   // The meaning vectors' filler: first run shortly after the start, then every ten minutes, in the background.
   // It returns at once and never holds up the start or /readyz.
   EmbeddingKeeper.startSweeps(pod);
+  // The auctions' closer: every minute it closes the auctions whose deadline has come. It needs no embedder.
+  AuctionCloser.start(pod);
 
   // The search table, the check constraints and the starting rows (see schema_extras.dart). A request that
   // needs them and arrives before this finishes waits for this same run.

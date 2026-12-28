@@ -98,6 +98,7 @@ class SellerRatingStatus {
     this.refusal,
     this.mine,
     this.removedReason,
+    this.byAuction = false,
   });
 
   final String listingId;
@@ -118,6 +119,10 @@ class SellerRatingStatus {
   /// Staff's reason, when staff removed the student's rating of this seller.
   final String? removedReason;
 
+  /// True when the listing is an auction, so the right to rate comes from winning it: the banner then says "You won
+  /// this auction." where it says "You bought this."
+  final bool byAuction;
+
   /// True when the student is this listing's buyer: they may rate its seller, or could but for a rule that concerns
   /// only a buyer (staff removed their rating; they have not both written yet). Only then is a banner shown.
   bool get isBuyer =>
@@ -132,10 +137,11 @@ class SellerRatingStatus {
       other.mayRate == mayRate &&
       other.refusal == refusal &&
       other.mine == mine &&
-      other.removedReason == removedReason;
+      other.removedReason == removedReason &&
+      other.byAuction == byAuction;
 
   @override
-  int get hashCode => Object.hash(listingId, sellerId, sellerName, mayRate, refusal, mine, removedReason);
+  int get hashCode => Object.hash(listingId, sellerId, sellerName, mayRate, refusal, mine, removedReason, byAuction);
 }
 
 /// The answer to "may I rate this listing's seller": the status, or why it could not be read.
@@ -183,8 +189,8 @@ class DemoSellerRatingsApi implements SellerRatingsApi {
   }
 
   /// The status the demo works out: the sale this phone keeps for [listingId] decides who its buyer is. (The chat
-  /// rule needs no check of its own here: a seller can name only a student who wrote with them about the listing,
-  /// and the demo has no auctions with a winner.)
+  /// rule is not checked here. A plain listing's seller can name only a student who wrote with them about it. The
+  /// winner of an auction may rate as soon as it has ended, where the server first asks that both have written.)
   SellerRatingStatus _statusFor(String me, String listingId) {
     final SaleRecord? sale = _ref.read(demoSalesProvider.notifier).of(listingId);
     if (sale == null) {
@@ -213,6 +219,7 @@ class DemoSellerRatingsApi implements SellerRatingsApi {
       refusal: refusal,
       mine: mine == null || mine.removed ? null : MyRatingOfSeller(stars: mine.stars, body: mine.body),
       removedReason: mine != null && mine.removed ? mine.removedReason : null,
+      byAuction: sale.byAuction,
     );
   }
 

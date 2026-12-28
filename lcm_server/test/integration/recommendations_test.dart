@@ -81,6 +81,7 @@ void main() {
       test('when a bookmark, an accepted bid and a posted request are recorded '
           'then each adds its own points', () async {
         final student = await makeStudent(sessionBuilder);
+        final bidRules = await recommendations.bidRulesNow(session);
         await session.db.transaction((tx) async {
           await recommendations.recordBookmark(
             session,
@@ -88,11 +89,13 @@ void main() {
             studentId: student.id,
             categoryId: categoryId,
           );
-          await recommendations.recordBid(
+          await recommendations.addPointsWith(
             session,
             tx,
             studentId: student.id,
             categoryId: categoryId,
+            points: bidRules.points,
+            halfLifeSeconds: bidRules.halfLifeSeconds,
           );
           await recommendations.recordRequestPost(
             session,

@@ -13,6 +13,7 @@ class EmptyState extends StatelessWidget {
     this.picture,
     this.actionLabel,
     this.onAction,
+    this.actionKey,
     this.onBoard = false,
     super.key,
   });
@@ -30,6 +31,9 @@ class EmptyState extends StatelessWidget {
 
   final String? actionLabel;
   final VoidCallback? onAction;
+
+  /// The button's own key, for a page that must find the button and not the whole message.
+  final Key? actionKey;
 
   /// True when it sits on the dark board and its words must be white.
   final bool onBoard;
@@ -66,7 +70,7 @@ class EmptyState extends StatelessWidget {
           Text(message, textAlign: TextAlign.center, style: AppType.subhead.copyWith(color: messageColor)),
           if (actionLabel != null) ...<Widget>[
             const SizedBox(height: AppSpace.s24),
-            MainButton(label: actionLabel!, onPressed: onAction, height: 52, expand: false),
+            MainButton(key: actionKey, label: actionLabel!, onPressed: onAction, height: 52, expand: false),
           ],
         ],
       ),

@@ -1074,7 +1074,7 @@ void main() {
       // Escape.
       await tapKey(tester, 'dash-student-close-s1');
       expect(find.text('Close the account of moshe.kaplowitz?'), findsOneWidget);
-      expect(find.textContaining('Nothing of theirs is removed'), findsOneWidget);
+      expect(find.textContaining('Nothing else of theirs is removed'), findsOneWidget);
       await press(tester, LogicalKeyboardKey.escape);
       expect(find.text('Close the account of moshe.kaplowitz?'), findsNothing);
       expect(find.byKey(const Key('dash-student-close-s1')), findsOneWidget, reason: 'still open');
@@ -1102,7 +1102,7 @@ void main() {
       // Enter with the keyboard on no button: the main button.
       await tapKey(tester, 'dash-student-close-s1');
       await press(tester, LogicalKeyboardKey.enter);
-      expect(find.text('Closed the account of moshe.kaplowitz. Nothing was removed.'), findsOneWidget);
+      expect(find.text('Closed the account of moshe.kaplowitz.'), findsOneWidget);
       expect(find.byKey(const Key('dash-student-closed-s1')), findsOneWidget);
       expect(find.byKey(const Key('dash-student-reopen-s1')), findsOneWidget);
     });

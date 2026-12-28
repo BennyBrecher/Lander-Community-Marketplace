@@ -5,9 +5,10 @@
 // A long list shows its first rows and "Show more".
 //
 // THE ORDER OF ACTIONS ON A ROW IS DELIBERATE. The soft action comes first (Close account, Unlist): it stops the
-// harm and removes nothing, so it can be put right. "Delete for good" comes last, set apart on its own line, at the
-// right and in red (dashboard_parts.dart, DashDangerLine), and its sheet shows what would be removed before it asks
-// for the typed confirmation. No line is drawn between a row's soft actions and its delete: the only lines in a list
+// harm and can be put right (all but an auction canceled: "Cancel auction…", or closing its seller's account, ends it
+// for good and tells its bidders). "Delete for good" comes last, set apart on its own line, at the right and in red
+// (dashboard_parts.dart, DashDangerLine), and its sheet shows what would be removed before it asks for the typed
+// confirmation. No line is drawn between a row's soft actions and its delete: the only lines in a list
 // are the ones BETWEEN rows, so it is never in doubt which student or listing a "Delete for good" belongs to.
 //
 // ONE CORE, TWO LAYOUTS. Each list here is in two parts. Its CORE (StudentsCore, ListingsCore ...) holds everything
@@ -29,6 +30,7 @@ import '../data/admin_models.dart';
 import '../data/admin_providers.dart';
 import '../data/admin_words.dart';
 import 'dashboard_activity.dart';
+import 'dashboard_cancel_auction.dart';
 import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/dashboard/dashboard_parts.dart';
 import 'dashboard_parts.dart';
@@ -644,8 +646,10 @@ abstract class StudentsCore<W extends ConsumerStatefulWidget> extends DashLoadSt
       title: 'Close the account of ${s.username}?',
       lines: const <String>[
         'They can no longer use LCM, and they are signed out everywhere.',
-        'Nothing of theirs is removed: their listings and chats are kept, and the account can be reopened from here '
-            'at any time.',
+        'Their open auctions are canceled and the bidders are told. A canceled auction does not come back when the '
+            'account is reopened.',
+        'Nothing else of theirs is removed: their other listings and their chats are kept, and the account can be '
+            'reopened from here at any time.',
       ],
       confirmLabel: 'Close account',
       danger: true,
@@ -653,7 +657,7 @@ abstract class StudentsCore<W extends ConsumerStatefulWidget> extends DashLoadSt
       onConfirm: (String _) async => answerOf(await ref.read(adminApiProvider).setStudentClosed(s.id, closed: true)),
     );
     if (done != true || !mounted) return;
-    dashToast(context, ref, problem: null, done: 'Closed the account of ${s.username}. Nothing was removed.');
+    dashToast(context, ref, problem: null, done: 'Closed the account of ${s.username}.');
     _changed();
   }
 
@@ -682,7 +686,8 @@ abstract class StudentsCore<W extends ConsumerStatefulWidget> extends DashLoadSt
         else ...<String>[
           'This removes the student, everything of theirs, and their sign-in.',
           'Every conversation they took part in is deleted for the other student too.',
-          'To only stop them using LCM, close the account instead: that removes nothing.',
+          'To only stop them using LCM, close the account instead: that removes nothing, but it cancels their open '
+              'auctions.',
         ],
       ],
       preview: () => ref.read(adminApiProvider).previewDeleteStudent(s.id),
@@ -830,20 +835,35 @@ abstract class ListingsCore<W extends ConsumerStatefulWidget> extends DashLoadSt
     tone: l.listed ? DashTone.good : DashTone.quiet,
   );
 
-  /// The soft action: "Unlist", or "Put back" for one already unlisted.
-  DashDo unlistOrPutBack(ListingRow l) => l.listed
+  /// The soft action: "Unlist", or "Put back" for one already unlisted. Null for an unlisted auction: its auction is
+  /// over for good, and LCM refuses to put it back.
+  DashDo? unlistOrPutBack(ListingRow l) {
+    if (l.listed) {
+      return DashDo(
+        key: Key('dash-listing-unlist-${l.id}'),
+        label: 'Unlist',
+        semantics: 'Unlist ${l.title}',
+        onTap: () => unawaited(_unlist(l)),
+      );
+    }
+    if (l.sale == AdminSaleKind.auction) return null;
+    return DashDo(
+      key: Key('dash-listing-restore-${l.id}'),
+      label: 'Put back',
+      semantics: 'Put ${l.title} back on the board',
+      onTap: () => unawaited(_putBack(l)),
+    );
+  }
+
+  /// "Cancel auction…", for an auction that still takes bids; null for every other listing.
+  DashDo? cancelAuctionAction(ListingRow l) => l.auctionOpen
       ? DashDo(
-          key: Key('dash-listing-unlist-${l.id}'),
-          label: 'Unlist',
-          semantics: 'Unlist ${l.title}',
-          onTap: () => unawaited(_unlist(l)),
+          key: Key('dash-listing-cancel-auction-${l.id}'),
+          label: 'Cancel auction…',
+          semantics: 'Cancel the auction ${l.title}',
+          onTap: () => unawaited(_cancelAuction(l)),
         )
-      : DashDo(
-          key: Key('dash-listing-restore-${l.id}'),
-          label: 'Put back',
-          semantics: 'Put ${l.title} back on the board',
-          onTap: () => unawaited(_putBack(l)),
-        );
+      : null;
 
   /// The permanent one.
   DashDo deleteAction(ListingRow l) => DashDo(
@@ -862,21 +882,42 @@ abstract class ListingsCore<W extends ConsumerStatefulWidget> extends DashLoadSt
 
   Future<void> _unlist(ListingRow l) async {
     playHaptic(ref, Haptic.selection);
+    // An auction taken off the board is over for good, so its sheet and its toast do not promise the way back that
+    // every other listing has for 30 days.
+    final bool auction = l.sale == AdminSaleKind.auction;
     final bool? done = await showDashActionSheet<bool>(
       context,
       keyPrefix: 'dash-unlist',
       title: 'Unlist "${l.title}"?',
-      lines: const <String>[
+      lines: <String>[
         'It leaves Home and search at once.',
-        'It can be put back from here for 30 days. Students who bookmarked it still see it, marked as no longer '
-            'available.',
+        if (auction)
+          '$unlistedAuctionStaysWords Students who bookmarked it still see it, marked as no longer available.'
+        else
+          'It can be put back from here for 30 days. Students who bookmarked it still see it, marked as no longer '
+              'available.',
       ],
       confirmLabel: 'Unlist',
       danger: true,
       onConfirm: (String _) async => answerOf(await ref.read(adminApiProvider).setListingListed(l.id, listed: false)),
     );
     if (done != true || !mounted) return;
-    dashToast(context, ref, problem: null, done: 'Unlisted "${l.title}". It can be put back for 30 days.');
+    dashToast(
+      context,
+      ref,
+      problem: null,
+      done: auction
+          ? 'Unlisted "${l.title}". Its auction is over and cannot be put back.'
+          : 'Unlisted "${l.title}". It can be put back for 30 days.',
+    );
+    _changed();
+  }
+
+  Future<void> _cancelAuction(ListingRow l) async {
+    playHaptic(ref, Haptic.selection);
+    final bool? done = await showCancelAuction(context, l);
+    if (done != true || !mounted) return;
+    dashToast(context, ref, problem: null, done: 'Canceled the auction "${l.title}". Its bidders were told.');
     _changed();
   }
 
@@ -893,9 +934,13 @@ abstract class ListingsCore<W extends ConsumerStatefulWidget> extends DashLoadSt
       context,
       keyPrefix: 'dash-delete-listing',
       title: 'Delete "${l.title}" for good?',
-      lines: const <String>[
+      lines: <String>[
         'This removes the listing with its chats and everything else that points at it.',
-        'To only take it off the board, unlist it instead: that can be put back for 30 days.',
+        // Unlisting an auction ends it for good, so the gentler choice is not offered as one that can be undone.
+        if (l.sale == AdminSaleKind.auction)
+          'To only take it off the board, unlist it instead. $unlistedAuctionStaysWords'
+        else
+          'To only take it off the board, unlist it instead: that can be put back for 30 days.',
       ],
       preview: () => ref.read(adminApiProvider).previewDeleteListing(l.id),
       typeThis: l.title,
@@ -978,7 +1023,9 @@ class _ListingsCardState extends ListingsCore<ListingsCard> {
                           : 'Posted ${agoWords(l.createdAt, now)} · unlisted ${agoWords(l.unlistedAt!, now)}',
                       style: AppType.footnote,
                     ),
-                    DashActions(children: <Widget>[unlistOrPutBack(l).asAction()]),
+                    DashActions(
+                      children: <Widget>[?unlistOrPutBack(l)?.asAction(), ?cancelAuctionAction(l)?.asAction()],
+                    ),
                     deleteAction(l).asDangerLine(),
                   ],
                 ),

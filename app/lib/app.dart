@@ -17,6 +17,7 @@ import 'features/admin/data/admin_models.dart';
 import 'features/admin/data/admin_providers.dart';
 import 'features/auth/data/account.dart';
 import 'features/auth/data/session.dart';
+import 'features/listings/data/practice_auctions.dart';
 import 'features/notifications/presentation/notification_banner.dart';
 import 'core/router/open_route.dart';
 
@@ -42,6 +43,9 @@ class LcmApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final GoRouter router = ref.watch(appRouterProvider);
     final bool signedIn = ref.watch(currentAccountProvider.select((Account? a) => a != null));
+    // The practice copy plays the server's part at an auction's end. Listened to here so that it runs from the app's
+    // start to its end, whatever page shows.
+    if (!usesServer) ref.listen(practiceAuctionsProvider, (_, _) {});
     return MaterialApp.router(
       // The browser tab's words until the first page is up; from then on they name the page ([BrowserTabTitle]).
       title: 'LCM',

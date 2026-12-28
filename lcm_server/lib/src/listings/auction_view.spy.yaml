@@ -5,9 +5,30 @@ fields:
   startingPriceCents: int
   minIncrementCents: int
   endsAt: DateTime
+  # open, closed or canceled. Reads closed from the moment the server's clock reaches endsAt,
+  # whether or not the close is stored yet.
   status: AuctionStatus
   currentBidCents: int?
   # What the next bid must reach: the current bid plus the minimum increase, or the starting price.
+  # Always a whole dollar.
   minimumNextBidCents: int
   bidCount: int
+  # True only while status reads open.
   iAmLeading: bool
+  # ---- added by bidding; all nullable ----
+  listingId: int?
+  # The viewer is the seller.
+  isMine: bool?
+  # The viewer has at least one accepted bid on it.
+  iBid: bool?
+  # The viewer is the stored winner. True only once the close is stored.
+  iWon: bool?
+  # Set once LCM has stored the end: the deadline for an auction that ended by the clock, the
+  # moment of the cancel for a canceled one. Null while it is stored open, also in the moments
+  # between the deadline and the stored close.
+  closedAt: DateTime?
+  # For the seller only, and only once it is stored closed with a winner.
+  winnerUsername: String?
+  # For the seller and the winner only, once it is stored closed with a winner: their chat about
+  # the listing, where LCM wrote the "won" line.
+  conversationId: int?

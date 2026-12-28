@@ -417,10 +417,10 @@ void main() {
     await scrollAndTap(tester, 'dash-students-search-go');
     await scrollAndTap(tester, 'dash-student-close-s1');
     expect(find.text('Close the account of moshe.kaplowitz?'), findsOneWidget);
-    expect(find.textContaining('Nothing of theirs is removed'), findsOneWidget);
+    expect(find.textContaining('Nothing else of theirs is removed'), findsOneWidget);
     await tapKey(tester, 'dash-close-confirm');
     expect(find.byKey(const Key('dash-student-closed-s1')), findsOneWidget);
-    expect(find.text('Closed the account of moshe.kaplowitz. Nothing was removed.'), findsOneWidget);
+    expect(find.text('Closed the account of moshe.kaplowitz.'), findsOneWidget);
     expect(find.byKey(const Key('dash-student-reopen-s1')), findsOneWidget);
     await toastGone(tester);
     await scrollAndTap(tester, 'dash-student-reopen-s1');

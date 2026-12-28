@@ -92,6 +92,11 @@ import 'package:lcm_client/src/protocol/businesses/submit_service_result.dart'
     as _ib5b5bo1;
 import 'package:lcm_client/src/protocol/demo/demo_status_result.dart'
     as _i29w9bvj;
+import 'package:lcm_client/src/protocol/listings/auction_event.dart'
+    as _ixw45jzz;
+import 'package:lcm_client/src/protocol/listings/auction_result.dart'
+    as _iyyd8ihi;
+import 'package:lcm_client/src/protocol/listings/bid_outcome.dart' as _i1p7u88b;
 import 'package:lcm_client/src/protocol/listings/categories_result.dart'
     as _i26jkbnp;
 import 'package:lcm_client/src/protocol/listings/category_kind.dart'
@@ -373,7 +378,7 @@ class EndpointAdmin extends _isc.EndpointRef {
     },
   );
 
-  /// Closes an account (the student can no longer use LCM; nothing is removed) or opens it again.
+  /// Closes an account (the student can no longer use LCM, and their open auctions are canceled) or opens it again.
   _ida.Future<_ifehwmhh.ActionResult> setStudentClosed(
     int studentId,
     bool closed,
@@ -433,6 +438,20 @@ class EndpointAdmin extends _isc.EndpointRef {
     {
       'listingId': listingId,
       'listed': listed,
+    },
+  );
+
+  /// Cancels a listing's open auction and tells its bidders. [reason] (3 to 300 characters) is kept in the audit
+  /// log and never shown to them. For a developer, or that college's own staff.
+  _ida.Future<_ifehwmhh.ActionResult> cancelAuction(
+    int listingId,
+    String reason,
+  ) => caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+    'admin',
+    'cancelAuction',
+    {
+      'listingId': listingId,
+      'reason': reason,
     },
   );
 
@@ -1255,6 +1274,50 @@ class EndpointLookingFor extends _isc.EndpointRef {
 }
 
 /// {@category Endpoint}
+class EndpointAuction extends _isc.EndpointRef {
+  EndpointAuction(_isc.EndpointCaller caller) : super(caller);
+
+  @override
+  String get name => 'auction';
+
+  /// Places the caller's bid of [amountCents] on an auction. A retry with the same request ID returns the first
+  /// decision and saves nothing twice.
+  _ida.Future<_i1p7u88b.BidOutcome> placeBid(
+    int auctionId,
+    int amountCents,
+    String requestId,
+  ) => caller.callServerEndpoint<_i1p7u88b.BidOutcome>(
+    'auction',
+    'placeBid',
+    {
+      'auctionId': auctionId,
+      'amountCents': amountCents,
+      'requestId': requestId,
+    },
+  );
+
+  /// One auction as the caller may see it now.
+  _ida.Future<_iyyd8ihi.AuctionResult> getAuction(int auctionId) =>
+      caller.callServerEndpoint<_iyyd8ihi.AuctionResult>(
+        'auction',
+        'getAuction',
+        {'auctionId': auctionId},
+      );
+
+  /// The live stream of one auction: first the auction as it stands, then one event for each saved change.
+  _ida.Stream<_ixw45jzz.AuctionEvent> watchAuction(int auctionId) =>
+      caller.callStreamingServerEndpoint<
+        _ida.Stream<_ixw45jzz.AuctionEvent>,
+        _ixw45jzz.AuctionEvent
+      >(
+        'auction',
+        'watchAuction',
+        {'auctionId': auctionId},
+        {},
+      );
+}
+
+/// {@category Endpoint}
 class EndpointListings extends _isc.EndpointRef {
   EndpointListings(_isc.EndpointCaller caller) : super(caller);
 
@@ -1937,6 +2000,7 @@ class Client extends _isc.ServerpodClientShared {
     bookmarks = EndpointBookmarks(this);
     business = EndpointBusiness(this);
     lookingFor = EndpointLookingFor(this);
+    auction = EndpointAuction(this);
     listings = EndpointListings(this);
     meals = EndpointMeals(this);
     chat = EndpointChat(this);
@@ -1954,6 +2018,8 @@ class Client extends _isc.ServerpodClientShared {
   late final EndpointBusiness business;
 
   late final EndpointLookingFor lookingFor;
+
+  late final EndpointAuction auction;
 
   late final EndpointListings listings;
 
@@ -1974,6 +2040,7 @@ class Client extends _isc.ServerpodClientShared {
     'bookmarks': bookmarks,
     'business': business,
     'lookingFor': lookingFor,
+    'auction': auction,
     'listings': listings,
     'meals': meals,
     'chat': chat,

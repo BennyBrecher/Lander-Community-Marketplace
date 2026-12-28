@@ -620,6 +620,9 @@ void main() {
               currentBidCents: 1000,
               leaderId: b.id,
               lastBidSeq: 1,
+              status: AuctionStatus.closed,
+              closedAt: now,
+              winnerId: b.id,
             ),
           );
           await AuctionFollow.db.insertRow(

@@ -146,7 +146,7 @@ class _NotificationBannerHostState extends ConsumerState<NotificationBannerHost>
       ref.read(notificationsStoreProvider.notifier).markRead(note.id);
     }
     ref.read(notificationBannerProvider.notifier).hide();
-    // Something not on LCM yet (an auction) has no page to open.
+    // A notice whose auction is no longer on LCM has no page to open.
     if (note.route.isNotEmpty) widget.onOpen(note.route);
   }
 

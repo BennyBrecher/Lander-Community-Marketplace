@@ -23,7 +23,8 @@ const String clearDemoWord = 'clear test data';
 /// The words the server expects, typed, before it empties the all-time activity chart.
 const String resetActivityWord = 'reset activity';
 
-/// How short and how long the reason for turning a service down may be. The server checks the same two numbers.
+/// How short and how long the reason for turning a service down may be, and for removing a rating or canceling an
+/// auction. The server checks the same two numbers.
 const int reviewReasonMin = 3;
 const int reviewReasonMax = 300;
 
@@ -102,7 +103,8 @@ abstract interface class AdminApi {
   /// Needs a fresh sign-in. The server refuses changing your own role and demoting the last developer.
   Future<AdminProblem?> setStudentRole(String studentId, AccountRole role);
 
-  /// Closes an account (the student can no longer use LCM; nothing is removed) or opens it again.
+  /// Closes an account or opens it again. Closing it: the student can no longer use LCM, and their open auctions are
+  /// canceled and the bidders told; nothing else is removed. Reopening does not bring a canceled auction back.
   Future<AdminProblem?> setStudentClosed(String studentId, {required bool closed});
 
   /// What deleting this student would remove. Nothing is changed.
@@ -120,6 +122,11 @@ abstract interface class AdminApi {
 
   /// Takes a listing off the board (it can be put back for 30 days), or puts it back.
   Future<AdminProblem?> setListingListed(String listingId, {required bool listed});
+
+  /// Cancels the open auction of the listing [listingId], for good: its listing leaves the board, and its bidders and
+  /// its seller are told. [reason] is [reviewReasonMin] to [reviewReasonMax] characters, kept in the activity log and
+  /// never shown to students; a refused one names the entry [reasonField].
+  Future<AdminProblem?> cancelAuction(String listingId, String reason);
 
   Future<AdminAnswer<PurgeReport>> previewDeleteListing(String listingId);
 

@@ -273,33 +273,58 @@ class NotificationsService {
     );
   }
 
-  /// Tells an auction's followers that it was canceled, inside the canceling transaction.
+  /// Makes [studentId] follow the auction, unless they already do: a follow they have keeps its source and its
+  /// choice of alerts. Call it inside the transaction of the action that causes it.
+  Future<void> followAuctionInTransaction(
+    Session session,
+    Transaction tx, {
+    required int auctionId,
+    required int studentId,
+    required AuctionFollowSource source,
+  }) async {
+    await AuctionFollow.db.insert(
+      session,
+      [
+        AuctionFollow(
+          auctionId: auctionId,
+          studentId: studentId,
+          source: source,
+        ),
+      ],
+      transaction: tx,
+      ignoreConflicts: true,
+    );
+  }
+
+  /// Tells students that an auction was canceled, inside the canceling transaction: the followers who want its
+  /// alerts and the [bidderIds], one notice each, and the seller only when [tellSeller]. No notice names who
+  /// canceled it: an auction notice carries no actor.
   Future<List<Notification>> notifyAuctionCanceled(
     Session session,
     Transaction tx, {
     required int auctionId,
     required int sellerId,
+    Set<int> bidderIds = const {},
+    bool tellSeller = false,
   }) async {
     final follows = await AuctionFollow.db.find(
       session,
       where: (t) => t.auctionId.equals(auctionId) & t.notify.equals(true),
       transaction: tx,
     );
-    final saved = <Notification>[];
-    for (final follow in follows) {
-      if (follow.studentId == sellerId) continue;
-      saved.add(
-        await addInTransaction(
-          session,
-          tx,
-          recipientId: follow.studentId,
-          actorId: sellerId,
-          kind: NotificationKind.auction_canceled,
-          subjectKind: NotificationSubjectKind.auction,
-          subjectId: auctionId,
-        ),
-      );
-    }
-    return saved;
+    final recipients = {
+      for (final follow in follows) follow.studentId,
+      ...bidderIds,
+    }..remove(sellerId);
+    if (tellSeller) recipients.add(sellerId);
+    return addManyInTransaction(
+      session,
+      tx,
+      recipientIds: recipients.toList()..sort(),
+      actorId: null,
+      kind: NotificationKind.auction_canceled,
+      subjectKind: NotificationSubjectKind.auction,
+      subjectId: auctionId,
+    );
   }
 }

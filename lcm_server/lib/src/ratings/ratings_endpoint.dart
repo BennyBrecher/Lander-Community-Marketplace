@@ -6,6 +6,7 @@ import 'package:serverpod/serverpod.dart';
 
 import '../accounts/accounts_service.dart';
 import '../generated/protocol.dart';
+import '../listings/auction_service.dart';
 import '../shared/guard.dart';
 import '../shared/rule_failure.dart';
 import 'ratings_service.dart';
@@ -13,6 +14,7 @@ import 'ratings_service.dart';
 class RatingsEndpoint extends Endpoint {
   static const _accounts = AccountsService();
   static const _ratings = RatingsService();
+  static const _auctions = AuctionService();
 
   /// Every method needs a valid Keycloak token; Serverpod refuses the call before it starts otherwise.
   @override
@@ -77,17 +79,17 @@ class RatingsEndpoint extends Endpoint {
     int listingId,
     int stars, {
     String? body,
-  }) => _rate(
-    session,
-    'rateListingSeller',
-    (rater) => _ratings.rateListingSeller(
+  }) => _rate(session, 'rateListingSeller', (rater) async {
+    // An auction whose deadline has come is settled first, so its winner is not refused as not_closed.
+    await _auctions.settledAuctionOf(session, listingId);
+    return _ratings.rateListingSeller(
       session,
       rater: rater,
       listingId: listingId,
       stars: stars,
       body: body,
-    ),
-  );
+    );
+  });
 
   /// Whether the caller may rate the seller of [listingId] now and why not, with their own rating of that
   /// seller: the chat page's read, which works for an unlisted listing too. A listing that does not exist and
@@ -101,6 +103,8 @@ class RatingsEndpoint extends Endpoint {
     onFailure: (outcome) => SellerRatingStatusResult(outcome: outcome),
     body: () async {
       final viewer = await _accounts.currentStudent(session);
+      // Settled first, as rateListingSeller.
+      await _auctions.settledAuctionOf(session, listingId);
       return SellerRatingStatusResult(
         outcome: successOutcome(),
         status: await _ratings.sellerRatingOfListing(
