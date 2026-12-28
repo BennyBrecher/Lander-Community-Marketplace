@@ -14,6 +14,14 @@
 // Policy, stated once:
 // - A conversation is deleted for BOTH sides when either side is deleted, with its messages. A thread with
 //   half its messages gone would not make sense to the student who stays.
+// - The hourly clean-up (shared/housekeeper.dart) deletes a listing or a service 30 days after it was taken
+//   down and KEEPS the chats about it, with their messages and the notices about those chats (keepChats; SDD
+//   T-retention row 1, UC-4 step 9): each student still has what was said, under a title that reads as no longer
+//   available. A developer's own Delete takes the chats too, as it always has.
+// - A chat by itself goes only through [Purge.conversations]: the clean-up's door for a chat both students
+//   deleted, once nothing rests on it any more (messaging/messaging_service.dart, sweepDeletedByBoth).
+// - Old hefker meals go through [Purge.oldMeals], 30 days after their release time. The chats LCM opened for
+//   them stay.
 // - A student who has bid on someone else's auction is not deleted (see [studentsBlockedBy]): removing their
 //   bids would rewrite another student's auction. Their account is closed instead.
 // - An auction still stored open that has bids is never deleted, with its listing or with its seller (see
@@ -42,6 +50,9 @@ import '../listings/auction_words.dart';
 
 class Purge {
   const Purge();
+
+  /// The names [oldMeals] counts the rows of the three meal tables under: meals given, asks and trade posts.
+  static const mealRowKinds = {'meals', 'meal asks', 'meal trades'};
 
   /// Why these students cannot be deleted, as one plain sentence, or null when they can.
   Future<String?> studentsBlockedBy(
@@ -452,25 +463,107 @@ class Purge {
     return counts.list;
   }
 
-  /// Deletes [listingIds] and everything that belongs to them.
+  /// Deletes [listingIds] and everything that belongs to them. With [keepChats] the chats about them stay, with
+  /// their messages and the notices about those chats: the hourly clean-up's delete (see the policy above).
   Future<List<PurgeCount>> listings(
     Session session,
     Transaction tx,
-    Set<int> listingIds,
-  ) async {
+    Set<int> listingIds, {
+    bool keepChats = false,
+  }) async {
     final counts = _Counts();
-    await _listings(session, tx, listingIds, counts);
+    await _listings(session, tx, listingIds, counts, keepChats: keepChats);
     return counts.list;
   }
 
-  /// Deletes [serviceIds] and everything that belongs to them.
+  /// Deletes [serviceIds] and everything that belongs to them. [keepChats] as for [listings].
   Future<List<PurgeCount>> services(
     Session session,
     Transaction tx,
-    Set<int> serviceIds,
+    Set<int> serviceIds, {
+    bool keepChats = false,
+  }) async {
+    final counts = _Counts();
+    await _services(session, tx, serviceIds, counts, keepChats: keepChats);
+    return counts.list;
+  }
+
+  /// Deletes the chats [conversationIds] for both students: the claims their messages made, the notices about
+  /// them, their messages and memberships, then the chats. Nothing else goes: the listing, service, post or meal
+  /// a chat is about is not touched. The caller decides that these chats may go, and holds the row of the thing
+  /// each is about if it locks that at all; the chats' own rows are locked here ([lockConversations]).
+  Future<List<PurgeCount>> conversations(
+    Session session,
+    Transaction tx,
+    Set<int> conversationIds,
   ) async {
     final counts = _Counts();
-    await _services(session, tx, serviceIds, counts);
+    await _conversations(session, tx, conversationIds, counts);
+    return counts.list;
+  }
+
+  /// Deletes every hefker meal, ask for a meal and trade post whose release time is before [before], whatever
+  /// its status, and the notices about those meals. One moment for all three tables, because the two meals of a
+  /// trade and the posts they came from share one release time and must go together.
+  ///
+  /// A notice names a meal by number with no link, so the notices are matched here, and only against the ids of
+  /// the meal_offer rows that go. An ask and a trade post have number series of their own: matching their ids
+  /// would delete the notices about other students' newer meals. The chats LCM opened for these meals stay, with
+  /// their notices; the menu (meal_dish) is never touched.
+  ///
+  /// Of the kinds it counts, [mealRowKinds] are the rows of the three meal tables.
+  Future<List<PurgeCount>> oldMeals(
+    Session session,
+    Transaction tx, {
+    required DateTime before,
+  }) async {
+    final counts = _Counts();
+    // Locked in id order, so the rows deleted below are these rows and no others.
+    final meals = await _ids<MealOffer>(
+      await MealOffer.db.find(
+        session,
+        where: (t) => t.releaseAt < before,
+        orderBy: (t) => t.id,
+        transaction: tx,
+        lockMode: LockMode.forUpdate,
+      ),
+    );
+    if (meals.isNotEmpty) {
+      counts.add(
+        'notifications',
+        await Notification.db.deleteWhere(
+          session,
+          where: (t) =>
+              t.subjectKind.equals(NotificationSubjectKind.meal) &
+              t.subjectId.inSet(meals),
+          transaction: tx,
+        ),
+      );
+      counts.add(
+        'meals',
+        await MealOffer.db.deleteWhere(
+          session,
+          where: (t) => t.id.inSet(meals),
+          transaction: tx,
+        ),
+      );
+    }
+    counts.add(
+      'meal asks',
+      await MealAsk.db.deleteWhere(
+        session,
+        where: (t) => t.releaseAt < before,
+        transaction: tx,
+      ),
+    );
+    counts.add(
+      'meal trades',
+      await MealTrade.db.deleteWhere(
+        session,
+        where: (t) => t.releaseAt < before,
+        transaction: tx,
+      ),
+    );
     return counts.list;
   }
 
@@ -489,8 +582,9 @@ class Purge {
     Session session,
     Transaction tx,
     Set<int> listingIds,
-    _Counts counts,
-  ) async {
+    _Counts counts, {
+    bool keepChats = false,
+  }) async {
     if (listingIds.isEmpty) return;
 
     final auctions = await _ids<Auction>(
@@ -554,16 +648,19 @@ class Purge {
       );
     }
 
-    final conversations = await _ids<Conversation>(
-      await Conversation.db.find(
-        session,
-        where: (t) =>
-            t.contextKind.equals(ConversationContextKind.listing) &
-            t.contextId.inSet(listingIds),
-        transaction: tx,
-      ),
-    );
-    await _conversations(session, tx, conversations, counts);
+    // A chat names its listing by number with no link, so a kept chat holds nothing up.
+    if (!keepChats) {
+      final conversations = await _ids<Conversation>(
+        await Conversation.db.find(
+          session,
+          where: (t) =>
+              t.contextKind.equals(ConversationContextKind.listing) &
+              t.contextId.inSet(listingIds),
+          transaction: tx,
+        ),
+      );
+      await _conversations(session, tx, conversations, counts);
+    }
 
     counts.add(
       'listing views',
@@ -635,19 +732,23 @@ class Purge {
     Session session,
     Transaction tx,
     Set<int> serviceIds,
-    _Counts counts,
-  ) async {
+    _Counts counts, {
+    bool keepChats = false,
+  }) async {
     if (serviceIds.isEmpty) return;
-    final conversations = await _ids<Conversation>(
-      await Conversation.db.find(
-        session,
-        where: (t) =>
-            t.contextKind.equals(ConversationContextKind.service) &
-            t.contextId.inSet(serviceIds),
-        transaction: tx,
-      ),
-    );
-    await _conversations(session, tx, conversations, counts);
+    // As for a listing: a kept chat names its service by number only.
+    if (!keepChats) {
+      final conversations = await _ids<Conversation>(
+        await Conversation.db.find(
+          session,
+          where: (t) =>
+              t.contextKind.equals(ConversationContextKind.service) &
+              t.contextId.inSet(serviceIds),
+          transaction: tx,
+        ),
+      );
+      await _conversations(session, tx, conversations, counts);
+    }
     counts.add(
       'service views',
       await ServiceView.db.deleteWhere(
@@ -852,6 +953,33 @@ class Purge {
     );
   }
 
+  /// Locks these chats, then their participant rows, each in id order, for the rest of [tx]: the order every write
+  /// to a chat uses (LOCKS in messaging/messaging_service.dart). Whoever deletes a chat takes both before its first
+  /// delete. Without the chat's lock a message could land between the delete of the messages and the delete of the
+  /// chat. Without the participants' a student's read mark, which holds its participant row and then writes the
+  /// chat's notices, would meet this delete coming the other way, and PostgreSQL would have to end one of the two.
+  Future<void> lockConversations(
+    Session session,
+    Transaction tx,
+    Set<int> conversationIds,
+  ) async {
+    if (conversationIds.isEmpty) return;
+    await Conversation.db.find(
+      session,
+      where: (t) => t.id.inSet(conversationIds),
+      orderBy: (t) => t.id,
+      transaction: tx,
+      lockMode: LockMode.forUpdate,
+    );
+    await ConversationParticipant.db.find(
+      session,
+      where: (t) => t.conversationId.inSet(conversationIds),
+      orderBy: (t) => t.id,
+      transaction: tx,
+      lockMode: LockMode.forUpdate,
+    );
+  }
+
   Future<void> _conversations(
     Session session,
     Transaction tx,
@@ -867,6 +995,8 @@ class Purge {
       transaction: tx,
       noReturn: true,
     );
+    // Before anything of the chats is touched, and after the meals: a meal is a thing a chat is about.
+    await lockConversations(session, tx, conversationIds);
     // A bounty claim points at the message that made it. Claims are few, so they are read and matched here
     // instead of reading every message of these conversations.
     final claims = await BountyClaim.db.find(session, transaction: tx);

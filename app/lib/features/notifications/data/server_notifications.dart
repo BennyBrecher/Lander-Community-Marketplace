@@ -9,16 +9,20 @@
 //   (as the Service Hub and the Bounty Board do). Reading the first page is also what makes the server create the
 //   "rate this" asks that are due. Older pages are asked for as the student scrolls ([ServerNotifications.loadMore]).
 //   A fetch that fails keeps what is held.
-// - The bell's number is the server's own count of unread notifications ([ServerNotificationsState.unread]).
+// - The bell's number is the server's own count of unread notifications ([ServerNotificationsState.unread]). Since
+//   export F the server knows the Settings switches and leaves a switched-off kind out of that count, while the list
+//   still shows every row.
 // - Opening a notification marks it read, and "Mark all as read" marks them all: both show at once and are put back
-//   if the server refuses ([ServerNotifications.markRead], [ServerNotifications.markAllRead]).
+//   if the server refuses ([ServerNotifications.markRead], [ServerNotifications.markAllRead]). Reading a row whose
+//   switch is off leaves the number alone: the server never counted it.
 // - A notification that arrives with a refresh raises the banner, one card at a time (the newest), as a new message
 //   does in the practice copy: not on the first fetch, not for a kind switched off in Settings, and not for a message
 //   in the chat the student has open.
-// - "bounty_claim" means two things (server_notification_words.dart). Whose post it is decides which, so the student's
-//   own Looking For posts are fetched once a claim row arrives that the last fetch of them cannot answer for.
-// - [NotificationsApi] is the short list of calls this file makes. serverpod_notifications.dart fills it in with the
-//   generated client; a test fills it in with a fake.
+// - Every call says which kinds this version of LCM can word ([noticeLevel]), so the server sends no kind it would
+//   not know and says which event each row is: the app asks for nothing else to word a row.
+// - [NotificationsApi] is the short list of calls the notifications make (the two about the Settings switches are
+//   used by server_notification_switches.dart). serverpod_notifications.dart fills it in with the generated client;
+//   a test fills it in with a fake.
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -28,6 +32,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lcm_client/lcm_client.dart' as api;
 
 import '../../../core/backend/api_client.dart';
+import '../../../core/demo/demo_clock.dart';
 import '../../../core/demo/outcome.dart';
 import '../../auth/data/session.dart';
 import '../../messages/data/messages_repository.dart';
@@ -60,8 +65,7 @@ class NotificationsPage {
   final Failed? failure;
 }
 
-/// The calls the bell makes to Serverpod (SDD table T-api, Notifications row), and the student's own Looking For
-/// posts.
+/// The calls the bell and the Settings switches make to Serverpod (SDD table T-api, Notifications row).
 abstract interface class NotificationsApi {
   /// listMyNotifications: one page, newest first. No [cursor]: the first page.
   Future<NotificationsPage> page({String? cursor});
@@ -72,13 +76,15 @@ abstract interface class NotificationsApi {
   /// markAllMyNotificationsRead.
   Future<Outcome> markAllRead();
 
-  /// lookingFor.listMyRequests, as the numbers of the student's own posts (every state). Null: it did not come.
-  Future<Set<int>?> myRequestIds();
+  /// myNotificationKindsOff: the kinds the student has switched off, as the server keeps them. Null: it did not come.
+  Future<List<api.NotificationKind>?> kindsOff();
+
+  /// setNotificationSetting: saves [on] for every kind of the switch [kind] belongs to.
+  Future<Outcome> setSwitch(api.NotificationKind kind, {required bool on});
 }
 
 final Provider<NotificationsApi> notificationsApiProvider = Provider<NotificationsApi>(
-  (Ref ref) =>
-      ServerpodNotificationsApi(ref.watch(apiClientProvider).notifications, ref.watch(apiClientProvider).lookingFor),
+  (Ref ref) => ServerpodNotificationsApi(ref.watch(apiClientProvider).notifications),
 );
 
 /// What the bell holds: the rows fetched so far, newest first, and how the fetching stands.
@@ -92,8 +98,6 @@ class ServerNotificationsState {
     this.failure,
     this.loadingMore = false,
     this.moreFailed = false,
-    this.myRequests,
-    this.requestsKnownThrough = 0,
   });
 
   final List<api.NotificationView> views;
@@ -101,7 +105,8 @@ class ServerNotificationsState {
   /// Where the next older page starts; null when every page is held.
   final String? nextCursor;
 
-  /// The bell's number: the server's count of unread notifications (less those being marked read right now).
+  /// The bell's number: the server's count of unread notifications of the kinds switched on (less those being
+  /// marked read right now).
   final int unread;
 
   /// True once a first page has come for this student.
@@ -114,18 +119,6 @@ class ServerNotificationsState {
   final bool loadingMore;
   final bool moreFailed;
 
-  /// The numbers of the student's own Looking For posts, once fetched, and the newest row they answer for: a claim
-  /// row numbered up to [requestsKnownThrough] came after its post was made and before the posts were fetched.
-  final Set<int>? myRequests;
-  final int requestsKnownThrough;
-
-  /// Whose Looking For post the claim row [view] is about.
-  ClaimRole roleOf(api.NotificationView view) {
-    final Set<int>? mine = myRequests;
-    if (mine == null || view.id > requestsKnownThrough) return ClaimRole.unknown;
-    return mine.contains(view.subjectId) ? ClaimRole.requester : ClaimRole.claimer;
-  }
-
   ServerNotificationsState copyWith({
     List<api.NotificationView>? views,
     String? nextCursor,
@@ -136,8 +129,6 @@ class ServerNotificationsState {
     bool clearFailure = false,
     bool? loadingMore,
     bool? moreFailed,
-    Set<int>? myRequests,
-    int? requestsKnownThrough,
   }) =>
       ServerNotificationsState(
         views: views ?? this.views,
@@ -147,8 +138,6 @@ class ServerNotificationsState {
         failure: clearFailure ? null : failure ?? this.failure,
         loadingMore: loadingMore ?? this.loadingMore,
         moreFailed: moreFailed ?? this.moreFailed,
-        myRequests: myRequests ?? this.myRequests,
-        requestsKnownThrough: requestsKnownThrough ?? this.requestsKnownThrough,
       );
 }
 
@@ -167,9 +156,6 @@ class ServerNotifications extends Notifier<ServerNotificationsState> {
   final Set<int> _marking = <int>{};
   bool _markingAll = false;
 
-  /// The fetch of the student's own posts on its way, so two refreshes share it.
-  Future<void>? _learning;
-
   NotificationsApi get _api => ref.read(notificationsApiProvider);
 
   @override
@@ -181,7 +167,6 @@ class ServerNotifications extends Notifier<ServerNotificationsState> {
     _poll?.cancel();
     _marking.clear();
     _markingAll = false;
-    _learning = null;
     final String? student = ref.watch(signedInStudentIdProvider);
     if (student == null) return const ServerNotificationsState();
     final AppLifecycleListener lifecycle = AppLifecycleListener(onResume: () => unawaited(refresh()));
@@ -202,12 +187,6 @@ class ServerNotifications extends Notifier<ServerNotificationsState> {
       state = state.copyWith(failure: answer.failure ?? const Failed(FailureReason.serviceDown));
       return;
     }
-    // A claim row the last fetch of the student's own posts cannot answer for: fetch them first, so its sentence (and
-    // its banner) says the right thing.
-    if (fresh.any((api.NotificationView v) => _isClaim(v) && v.id > state.requestsKnownThrough)) {
-      await _learnRequests(fresh);
-      if (!ref.mounted || ask != _asked) return;
-    }
     final ServerNotificationsState before = state;
     // Older rows held stay, below the new first page, while there are older pages; with none left, the first page
     // is every row there is.
@@ -224,7 +203,8 @@ class ServerNotifications extends Notifier<ServerNotificationsState> {
       for (final api.NotificationView v in <api.NotificationView>[...fresh, ...older])
         marking(v) ? v.copyWith(readAt: now) : v,
     ];
-    final int stillMarking = fresh.where(marking).length;
+    // Only rows the server's number counted: it leaves a switched-off kind out.
+    final int stillMarking = fresh.where((api.NotificationView v) => marking(v) && _counted(v)).length;
     state = before.copyWith(
       views: views,
       nextCursor: older.isEmpty ? answer.nextCursor : before.nextCursor,
@@ -278,22 +258,27 @@ class ServerNotifications extends Notifier<ServerNotificationsState> {
     );
   }
 
-  /// Marks the notification [id] read on the server, showing it at once; put back if the server refuses.
+  /// Marks the notification [id] read on the server, showing it at once; put back if the server refuses. The bell's
+  /// number goes down by one, and up again on a refusal, only for a row whose Settings switch is on: the server's
+  /// number leaves a switched-off kind out while the list still shows it, so taking one off for such a row would
+  /// show one too few until the next fetch.
   Future<Outcome> markRead(String id) async {
     final int? number = int.tryParse(id);
     if (!ref.mounted || number == null) return const Succeeded();
     final api.NotificationView? held = _held(number);
     if (held == null || held.readAt != null) return const Succeeded();
     final int round = _round;
+    // Decided once, so the put-back undoes exactly what was done even if the switch is flipped meanwhile.
+    final bool counted = _counted(held);
     _marking.add(number);
     _put(number, read: true);
-    state = state.copyWith(unread: state.unread > 0 ? state.unread - 1 : 0);
+    if (counted) state = state.copyWith(unread: state.unread > 0 ? state.unread - 1 : 0);
     final Outcome outcome = await _api.markRead(number);
     if (round != _round) return outcome;
     _marking.remove(number);
     if (!ref.mounted || outcome is Succeeded) return outcome;
     _put(number, read: false);
-    state = state.copyWith(unread: state.unread + 1);
+    if (counted) state = state.copyWith(unread: state.unread + 1);
     return outcome;
   }
 
@@ -345,28 +330,18 @@ class ServerNotifications extends Notifier<ServerNotificationsState> {
     );
   }
 
-  static bool _isClaim(api.NotificationView v) => v.kind == api.NotificationKind.bounty_claim;
-
-  /// Fetches the student's own Looking For posts. They answer for every claim row in [rows] (or held): those came
-  /// after their posts were made, and before this fetch.
-  Future<void> _learnRequests(List<api.NotificationView> rows) => _learning ??= () async {
-        final int round = _round;
-        int through = state.requestsKnownThrough;
-        for (final api.NotificationView v in <api.NotificationView>[...rows, ...state.views]) {
-          if (v.id > through) through = v.id;
-        }
-        final Set<int>? mine = await _api.myRequestIds();
-        if (ref.mounted && round == _round && mine != null) {
-          state = state.copyWith(myRequests: mine, requestsKnownThrough: through);
-        }
-      }()
-          .whenComplete(() => _learning = null);
+  /// True when the bell's number counts [view] while it is unread: its Settings switch is on. (A kind that belongs
+  /// to no switch is always counted.)
+  bool _counted(api.NotificationView view) {
+    final NotificationKind? of = switchOfServerKind(view.kind);
+    return of == null || ref.read(notificationSwitchProvider(of));
+  }
 
   /// Shows [view] as the banner, as a new message does in the practice copy.
   void _announce(api.NotificationView view) {
     final String? me = ref.read(signedInStudentIdProvider);
     if (me == null) return;
-    final AppNotification note = notificationFromServer(view, recipientId: me, role: state.roleOf(view));
+    final AppNotification note = notificationFromServer(view, recipientId: me, now: ref.read(demoClockProvider)());
     if (!ref.read(notificationSwitchProvider(note.kind))) return;
     // A message in the chat on screen is read there; it needs no card.
     final String? chat = note.conversationId;

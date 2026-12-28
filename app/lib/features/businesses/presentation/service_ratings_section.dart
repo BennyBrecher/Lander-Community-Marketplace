@@ -344,8 +344,9 @@ class _ServiceRatingsSectionState extends ConsumerState<ServiceRatingsSection> w
     // A rating given, reported or decided by staff elsewhere on this phone reads the page again.
     ref.listen<Object?>(serviceRatingsChangedProvider, (_, _) => unawaited(_load()));
     final ServiceRatingsAnswer? answer = _answer;
-    // The service's own rating as students see it: its average only once it has enough ratings (the spotlight's
-    // rule), below that how many ("2 ratings"); each rating is still listed when the row is opened.
+    // The service's own rating as students see it: its average only once it has enough ratings (the Rules page's
+    // "Ratings before an average shows"), below that how many ("2 ratings"); each rating is still listed when the row
+    // is opened.
     final ShownServiceRating? shown = switch (answer) {
       ServiceRatingsLoaded(:final ServiceRatingsPage page) =>
         ShownServiceRating.of(page.summary, least: ref.watch(spotlightMinRatingsProvider)),

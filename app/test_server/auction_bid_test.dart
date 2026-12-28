@@ -163,7 +163,10 @@ void main() {
 
     // No answer comes back. (LCM did save the bid: the repeated request is answered with its first decision.)
     await app.press('amount-confirm');
-    expect(_problem(tester), 'Bid not placed: no connection. Your entries are kept. Try again.');
+    expect(
+      _problem(tester),
+      "Bid not placed: LCM can't reach its server from this network. Your entries are kept. Try again.",
+    );
     expect(app.button('amount-confirm'), (label: 'Try again', pressable: true));
 
     // Meanwhile another student bid $40, so the answer's view says sara no longer leads.

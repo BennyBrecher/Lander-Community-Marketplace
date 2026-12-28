@@ -1,5 +1,6 @@
 // Wizard step 4: the major the student is pursuing (SRS 3.1, step 3). Home's second row ("for your major") reads
-// it, so a new student's Home is tuned to them from the first minute.
+// it, so a new student's Home is tuned to them from the first minute. The list is the server's in the server build,
+// already here in the wizard (data/major_providers.dart).
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -9,7 +10,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/router/route_paths.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/haptics.dart';
-import '../../data/majors.dart';
+import '../../data/major_providers.dart';
 import '../gate_parts.dart';
 import 'onboarding_draft.dart';
 import 'onboarding_frame.dart';
@@ -28,6 +29,7 @@ class _MajorStepState extends ConsumerState<MajorStep> {
   void _choose(String major) {
     playHaptic(ref, Haptic.selection);
     ref.read(onboardingDraftProvider.notifier).update((OnboardingDraft d) => d.copyWith(major: major));
+    ref.read(majorRefusalProvider.notifier).say(null);
     setState(() => _missing = false);
   }
 
@@ -43,11 +45,13 @@ class _MajorStepState extends ConsumerState<MajorStep> {
 
   @override
   Widget build(BuildContext context) {
+    final List<String> majors = ref.watch(majorCatalogProvider).open;
+    final String? refused = ref.watch(majorRefusalProvider);
     final String? chosen = ref.watch(onboardingDraftProvider.select((OnboardingDraft d) => d.major));
     return OnboardingFrame(
       step: OnboardingStep.major,
       title: 'What is your major?',
-      lead: 'Home shows you what students in your major are selling first.',
+      lead: 'Home has a row of listings that sellers marked as useful for your major.',
       buttonLabel: 'Continue',
       onContinue: _continue,
       card: Column(
@@ -56,9 +60,9 @@ class _MajorStepState extends ConsumerState<MajorStep> {
         children: <Widget>[
           const GateLabel('Major', required: true),
           const SizedBox(height: AppSpace.s8),
-          // The error sits above the list, so it is seen without scrolling past eleven rows.
-          if (_missing) ...<Widget>[
-            const GateError('Choose your major to go on.', key: Key('major-error')),
+          // The error sits above the list, so it is seen without scrolling past every row.
+          if (refused != null || _missing) ...<Widget>[
+            GateError(refused ?? 'Choose your major to go on.', key: const Key('major-error')),
             const SizedBox(height: AppSpace.s8),
           ],
           for (final String major in majors) ...<Widget>[

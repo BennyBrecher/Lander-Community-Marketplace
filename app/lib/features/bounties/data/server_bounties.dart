@@ -59,7 +59,7 @@ const Duration bountiesRefreshEvery = Duration(minutes: 1);
 const int bountiesPageSize = 50;
 const int bountiesMostPages = 4;
 
-/// What the server build says when a renewal is asked of the practice copy, which has no expiry.
+/// What the practice copy answers when a renewal is asked of one of its made-up posts, which have no end.
 const String practiceHasNoExpiryWords = 'Practice requests never run out, so there is nothing to renew.';
 
 // ─── The shapes ───────────────────────────────────────────────────────────────

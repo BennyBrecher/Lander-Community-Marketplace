@@ -1,6 +1,7 @@
 // Counts each student's recent calls so nobody floods LCM: 60 searches, 30 messages and 10 bid attempts a minute
 // (SDD 6.1), and 20 meal writes (giving, taking back, claiming, releasing: each claim and release writes a line
-// into a chat and tells the giver). Over a limit, the outcome is temporary_failure.
+// into a chat and tells the giver), and 30 asks for the recommended row (Home asks each time it comes to the front, so
+// it has an allowance of its own and never spends the searches). Over a limit, the outcome is temporary_failure.
 import 'rule_failure.dart';
 
 /// The kinds of call that are limited, each with its allowance per minute.
@@ -8,7 +9,8 @@ enum RateLimitKind {
   search(60),
   message(30),
   bid(10),
-  meal(20);
+  meal(20),
+  recommended(30);
 
   const RateLimitKind(this.perMinute);
 

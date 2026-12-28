@@ -1,0 +1,10 @@
+# The answer of recommendedListings: the row "Recommended for you" on Home.
+class: RecommendedListings
+fields:
+  # Best first; empty when there is nothing to show.
+  cards: List<ListingCard>
+  # True when the row was chosen by the caller's own interests; false for a student LCM does not know yet, who gets
+  # what is new and popular.
+  personal: bool
+  # The server's clock when it answered: the time an auction's countdown on a card is read against.
+  now: DateTime

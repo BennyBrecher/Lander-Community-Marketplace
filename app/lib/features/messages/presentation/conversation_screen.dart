@@ -44,6 +44,7 @@ import 'package:flutter/services.dart' show HardwareKeyboard, KeyDownEvent, KeyE
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/backend/live_link.dart';
 import '../../../core/demo/demo_simulation.dart';
 import '../../../core/demo/outcome.dart';
 import '../../../core/glass/glass.dart';
@@ -198,11 +199,11 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
   @override
   Widget build(BuildContext context) {
     final Conversation? chat = ref.watch(conversationProvider(widget.conversationId));
-    // Server build: watching the first opens the conversation's live stream and fetches its history; the second is
-    // true while that stream is down (SDD table T-uirules, "Live updates"). The demo build opens nothing, and the
-    // second is always false.
+    // Server build: watching the first opens the conversation's live stream and fetches its history; the second says
+    // what to show while that stream is down (SDD tables T-uirules, "Live updates", and T-cc1). The demo build opens
+    // nothing, and the second is always null.
     ref.watch(conversationLiveProvider(widget.conversationId));
-    final bool reconnecting = ref.watch(conversationReconnectingProvider(widget.conversationId));
+    final LiveTrouble? linkTrouble = ref.watch(conversationLinkTroubleProvider(widget.conversationId));
     // The laptop's two panes: the list stays, and this page fills the pane beside it.
     final bool desk = StudentDesk.of(context);
     if (chat == null && desk) {
@@ -270,7 +271,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
           slivers: <Widget>[
             const SliverPadding(padding: EdgeInsets.only(bottom: AppSpace.s12)),
             // The list is upside down, so this is the line just above the message box.
-            if (reconnecting) const SliverToBoxAdapter(child: _ReconnectingLine()),
+            if (linkTrouble != null) SliverToBoxAdapter(child: _LiveTroubleLine(linkTrouble)),
             SliverList.builder(
               itemCount: newestFirst.length,
               itemBuilder: (BuildContext context, int i) {
@@ -538,9 +539,12 @@ class _SubjectChip extends StatelessWidget {
 }
 
 /// The line that says the live connection is down (server build): new messages show again once it is back, and
-/// none sent meanwhile is missed, because the app then asks for everything newer than the last message it holds.
-class _ReconnectingLine extends StatelessWidget {
-  const _ReconnectingLine();
+/// none sent meanwhile is missed, because the app then asks for everything newer than the last message it holds. On a
+/// network that blocks live connections for good it says that instead.
+class _LiveTroubleLine extends StatelessWidget {
+  const _LiveTroubleLine(this.trouble);
+
+  final LiveTrouble trouble;
 
   @override
   Widget build(BuildContext context) {
@@ -550,7 +554,11 @@ class _ReconnectingLine extends StatelessWidget {
       child: Semantics(
         liveRegion: true,
         child: Text(
-          'Reconnecting… New messages show as soon as the connection is back.',
+          switch (trouble) {
+            LiveTrouble.reconnecting => 'Reconnecting… New messages show as soon as the connection is back.',
+            LiveTrouble.unavailable =>
+              'Live updates are unavailable on this network. Reload to see new\u00A0messages.',
+          },
           style: AppType.footnote.copyWith(color: AppColors.inkSecondary),
           textAlign: TextAlign.center,
         ),

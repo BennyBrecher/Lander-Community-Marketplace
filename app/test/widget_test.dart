@@ -2,6 +2,7 @@
 // Home selected, each tab's own page, and pages over the tabs.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lcm/core/widgets/email_text.dart';
 import 'package:lcm/core/glass/lcm_glass.dart';
 import 'package:lcm/features/auth/data/session.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -75,8 +76,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(titlePill('Account'), findsOneWidget);
     // The email is in DETAILS, further down the page.
-    await tester.dragUntilVisible(find.text(testEmail), find.byType(Scrollable).last, const Offset(0, -200));
-    expect(find.text(testEmail), findsOneWidget);
+    // (Broken after its "@" when it does not fit on one line: core/widgets/email_text.dart.)
+    final Finder email = find.byWidgetPredicate((Widget w) => w is EmailText && w.email == testEmail);
+    await tester.dragUntilVisible(email, find.byType(Scrollable).last, const Offset(0, -200));
+    expect(email, findsOneWidget);
     // Pushed OVER the shell: the tab bar is still underneath, but it is covered and cannot be tapped.
     expect(find.byType(LcmGlassTabBar).hitTestable(), findsNothing);
 

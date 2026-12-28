@@ -211,6 +211,16 @@ class Endpoints extends _is.EndpointDispatch {
                     removeAvatar: params['removeAvatar'],
                   ),
         ),
+        'listMajors': _is.MethodConnector(
+          name: 'listMajors',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['account'] as _izzfgwyn.AccountEndpoint)
+                  .listMajors(session),
+        ),
         'listMyPosts': _is.MethodConnector(
           name: 'listMyPosts',
           params: {},
@@ -594,6 +604,11 @@ class Endpoints extends _is.EndpointDispatch {
               type: _is.getType<bool>(),
               nullable: false,
             ),
+            'reason': _is.ParameterDescription(
+              name: 'reason',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
           },
           call:
               (
@@ -604,6 +619,7 @@ class Endpoints extends _is.EndpointDispatch {
                     session,
                     params['listingId'],
                     params['listed'],
+                    reason: params['reason'],
                   ),
         ),
         'cancelAuction': _is.MethodConnector(
@@ -619,6 +635,11 @@ class Endpoints extends _is.EndpointDispatch {
               type: _is.getType<String>(),
               nullable: false,
             ),
+            'sellerReadsReason': _is.ParameterDescription(
+              name: 'sellerReadsReason',
+              type: _is.getType<bool?>(),
+              nullable: true,
+            ),
           },
           call:
               (
@@ -629,6 +650,7 @@ class Endpoints extends _is.EndpointDispatch {
                     session,
                     params['listingId'],
                     params['reason'],
+                    sellerReadsReason: params['sellerReadsReason'],
                   ),
         ),
         'previewDeleteListing': _is.MethodConnector(
@@ -663,6 +685,11 @@ class Endpoints extends _is.EndpointDispatch {
               type: _is.getType<String>(),
               nullable: false,
             ),
+            'reason': _is.ParameterDescription(
+              name: 'reason',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
           },
           call:
               (
@@ -673,6 +700,7 @@ class Endpoints extends _is.EndpointDispatch {
                     session,
                     params['listingId'],
                     params['confirm'],
+                    reason: params['reason'],
                   ),
         ),
         'findServices': _is.MethodConnector(
@@ -719,6 +747,11 @@ class Endpoints extends _is.EndpointDispatch {
               type: _is.getType<bool>(),
               nullable: false,
             ),
+            'reason': _is.ParameterDescription(
+              name: 'reason',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
           },
           call:
               (
@@ -729,6 +762,7 @@ class Endpoints extends _is.EndpointDispatch {
                     session,
                     params['serviceId'],
                     params['listed'],
+                    reason: params['reason'],
                   ),
         ),
         'previewDeleteService': _is.MethodConnector(
@@ -763,6 +797,11 @@ class Endpoints extends _is.EndpointDispatch {
               type: _is.getType<String>(),
               nullable: false,
             ),
+            'reason': _is.ParameterDescription(
+              name: 'reason',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
           },
           call:
               (
@@ -773,6 +812,7 @@ class Endpoints extends _is.EndpointDispatch {
                     session,
                     params['serviceId'],
                     params['confirm'],
+                    reason: params['reason'],
                   ),
         ),
         'findRequests': _is.MethodConnector(
@@ -814,6 +854,11 @@ class Endpoints extends _is.EndpointDispatch {
               type: _is.getType<int>(),
               nullable: false,
             ),
+            'reason': _is.ParameterDescription(
+              name: 'reason',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
           },
           call:
               (
@@ -823,6 +868,7 @@ class Endpoints extends _is.EndpointDispatch {
                   (endpoints['admin'] as _ido5l6pj.AdminEndpoint).closeRequest(
                     session,
                     params['requestId'],
+                    reason: params['reason'],
                   ),
         ),
         'previewDeleteRequest': _is.MethodConnector(
@@ -857,6 +903,11 @@ class Endpoints extends _is.EndpointDispatch {
               type: _is.getType<String>(),
               nullable: false,
             ),
+            'reason': _is.ParameterDescription(
+              name: 'reason',
+              type: _is.getType<String?>(),
+              nullable: true,
+            ),
           },
           call:
               (
@@ -867,6 +918,7 @@ class Endpoints extends _is.EndpointDispatch {
                     session,
                     params['requestId'],
                     params['confirm'],
+                    reason: params['reason'],
                   ),
         ),
         'listReviewQueue': _is.MethodConnector(
@@ -1357,6 +1409,129 @@ class Endpoints extends _is.EndpointDispatch {
                     session,
                     params['id'],
                     params['retired'],
+                  ),
+        ),
+        'listMajorsAdmin': _is.MethodConnector(
+          name: 'listMajorsAdmin',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .listMajorsAdmin(session),
+        ),
+        'addMajor': _is.MethodConnector(
+          name: 'addMajor',
+          params: {
+            'name': _is.ParameterDescription(
+              name: 'name',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).addMajor(
+                    session,
+                    params['name'],
+                  ),
+        ),
+        'updateMajor': _is.MethodConnector(
+          name: 'updateMajor',
+          params: {
+            'id': _is.ParameterDescription(
+              name: 'id',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'name': _is.ParameterDescription(
+              name: 'name',
+              type: _is.getType<String>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).updateMajor(
+                    session,
+                    params['id'],
+                    params['name'],
+                  ),
+        ),
+        'reorderMajors': _is.MethodConnector(
+          name: 'reorderMajors',
+          params: {
+            'ids': _is.ParameterDescription(
+              name: 'ids',
+              type: _is.getType<List<int>>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).reorderMajors(
+                    session,
+                    params['ids'],
+                  ),
+        ),
+        'setMajorRetired': _is.MethodConnector(
+          name: 'setMajorRetired',
+          params: {
+            'id': _is.ParameterDescription(
+              name: 'id',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'retired': _is.ParameterDescription(
+              name: 'retired',
+              type: _is.getType<bool>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['admin'] as _ido5l6pj.AdminEndpoint)
+                  .setMajorRetired(
+                    session,
+                    params['id'],
+                    params['retired'],
+                  ),
+        ),
+        'mergeMajor': _is.MethodConnector(
+          name: 'mergeMajor',
+          params: {
+            'fromId': _is.ParameterDescription(
+              name: 'fromId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+            'intoId': _is.ParameterDescription(
+              name: 'intoId',
+              type: _is.getType<int>(),
+              nullable: false,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['admin'] as _ido5l6pj.AdminEndpoint).mergeMajor(
+                    session,
+                    params['fromId'],
+                    params['intoId'],
                   ),
         ),
         'listMealDishes': _is.MethodConnector(
@@ -2339,6 +2514,25 @@ class Endpoints extends _is.EndpointDispatch {
                     pageSize: params['pageSize'],
                   ),
         ),
+        'recommendedListings': _is.MethodConnector(
+          name: 'recommendedListings',
+          params: {
+            'limit': _is.ParameterDescription(
+              name: 'limit',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+          },
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async => (endpoints['listings'] as _irrnqcdl.ListingsEndpoint)
+                  .recommendedListings(
+                    session,
+                    limit: params['limit'],
+                  ),
+        ),
         'getListing': _is.MethodConnector(
           name: 'getListing',
           params: {
@@ -3093,6 +3287,11 @@ class Endpoints extends _is.EndpointDispatch {
               type: _is.getType<int>(),
               nullable: false,
             ),
+            'level': _is.ParameterDescription(
+              name: 'level',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
           },
           call:
               (
@@ -3105,6 +3304,7 @@ class Endpoints extends _is.EndpointDispatch {
                         session,
                         cursor: params['cursor'],
                         pageSize: params['pageSize'],
+                        level: params['level'],
                       ),
         ),
         'markNotificationRead': _is.MethodConnector(
@@ -3130,7 +3330,13 @@ class Endpoints extends _is.EndpointDispatch {
         ),
         'markAllMyNotificationsRead': _is.MethodConnector(
           name: 'markAllMyNotificationsRead',
-          params: {},
+          params: {
+            'level': _is.ParameterDescription(
+              name: 'level',
+              type: _is.getType<int?>(),
+              nullable: true,
+            ),
+          },
           call:
               (
                 _is.Session session,
@@ -3138,7 +3344,10 @@ class Endpoints extends _is.EndpointDispatch {
               ) async =>
                   (endpoints['notifications']
                           as _iv7z3d3n.NotificationsEndpoint)
-                      .markAllMyNotificationsRead(session),
+                      .markAllMyNotificationsRead(
+                        session,
+                        level: params['level'],
+                      ),
         ),
         'registerPushSubscription': _is.MethodConnector(
           name: 'registerPushSubscription',
@@ -3199,6 +3408,18 @@ class Endpoints extends _is.EndpointDispatch {
                         params['kind'],
                         params['pushEnabled'],
                       ),
+        ),
+        'myNotificationKindsOff': _is.MethodConnector(
+          name: 'myNotificationKindsOff',
+          params: {},
+          call:
+              (
+                _is.Session session,
+                Map<String, dynamic> params,
+              ) async =>
+                  (endpoints['notifications']
+                          as _iv7z3d3n.NotificationsEndpoint)
+                      .myNotificationKindsOff(session),
         ),
       },
     );

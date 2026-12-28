@@ -8,6 +8,8 @@ import 'package:lcm/features/listings/data/category_catalog.dart';
 
 import '../../support/test_container.dart';
 
+Listing _byId(List<Listing> all, String id) => all.firstWhere((Listing l) => l.id == id);
+
 void main() {
   final List<Listing> all = buildDemoListings(testNow);
 
@@ -76,6 +78,42 @@ void main() {
     expect(second.listings.every((Listing l) => l.majors.contains('Computer Science')), isTrue);
     expect(second.listings.any((Listing l) => inFirst.contains(l.id)), isFalse);
     expect(second.listings.any((Listing l) => l.seller.id == currentStudentSellerId), isFalse);
+  });
+
+  test('FA 4.3: a row the server chose stands in row 1 as it is, with its own small line; its id stays', () {
+    // Newest last, and with the listing just viewed: neither rule of the app's own row is applied to it.
+    final List<Listing> chosen = <Listing>[for (final String id in <String>['t3', 'e1', 'p3']) _byId(all, id)];
+    HomeRow first({required bool personal}) => buildHomeRows(
+          all: all,
+          historyIds: const <String>['t3'],
+          major: 'Computer Science',
+          ownSellerId: currentStudentSellerId,
+          now: testNow,
+          catalog: CategoryCatalog.builtIn,
+          recommended: RecommendedRow(listings: chosen, personal: personal),
+        ).first;
+    expect(first(personal: true).id, 'history');
+    expect(first(personal: true).title, 'Recommended based on history');
+    expect(first(personal: true).listings, chosen);
+    expect(first(personal: true).kickerWords, 'From what you viewed');
+    expect(first(personal: false).kickerWords, 'New and popular, until you browse');
+    expect(numberedKicker(1, newAndPopularWords).length, SectionHeader.kickerMaxLength);
+  });
+
+  test('FA 4.3: row 2 leaves out what the server\'s row 1 shows', () {
+    final List<Listing> forMajor = rows()[1].listings;
+    final List<HomeRow> built = buildHomeRows(
+      all: all,
+      historyIds: const <String>[],
+      major: 'Computer Science',
+      ownSellerId: currentStudentSellerId,
+      now: testNow,
+      catalog: CategoryCatalog.builtIn,
+      recommended: RecommendedRow(listings: <Listing>[forMajor.first], personal: false),
+    );
+    expect(built[1].kind, HomeRowKind.major);
+    expect(built[1].listings, isNotEmpty);
+    expect(built[1].listings, isNot(contains(forMajor.first)));
   });
 
   test('row 3 counts the live auctions, soonest to close first', () {

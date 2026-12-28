@@ -8,21 +8,23 @@
 //   closed    to the seller: who won, or that nobody bid         → the chat with the winner; with no bid, the listing
 //             to the winner: the seller marked it as not sold    → the chat (else the listing)
 //             to a student who bid and lost: it has ended        → the listing
-//   canceled  to the seller: LCM staff canceled it               → the listing (its banner says so)
+//   canceled  to the seller: LCM staff canceled it, and why      → the listing (its banner says so)
 //             to a bidder or a follower: it was canceled         → the listing's page, which says it is unavailable
-// No notice names another bidder: only the seller reads a name, the winner's, and only at the end.
+// No notice names another bidder: only the seller reads a name, the winner's, and only at the end. The reason staff
+// typed for a cancel is the seller's alone (2026-12-28): a bidder's and a follower's notice never holds it.
 //
 // They are filed under Auctions (its switch in Settings).
 //
 // This file imports neither listings nor businesses (AGENTS.md rule 7), and not the server's own types: an auction is
 // named with plain values (whole dollars, a name, a listing's and a chat's id as text).
 import '../../../core/router/route_paths.dart';
+import '../../../core/util/words.dart' show asSentence;
 import '../../../core/widgets/price_tag.dart';
 import '../../settings/data/notification_settings.dart';
 import 'app_notification.dart';
 import 'notifications_repository.dart';
 import 'server_notification_words.dart'
-    show auctionCanceledTitle, auctionClosedTitle, auctionWonTitle, goneWords, outbidTitle;
+    show auctionCanceledTitle, auctionClosedTitle, auctionWonTitle, goneWords, outbidTitle, reasonWords;
 
 /// The kind every auction notice is filed under: its Settings switch.
 const NotificationKind auctionsKind = NotificationKind.auctions;
@@ -69,11 +71,13 @@ const String biddersToldNoticeWords = 'its bidders were told';
 
 /// The two lines and the page of section 4's table. With [facts] null (the auction is gone, or an
 /// older server sent none): today's first line, [itemTitle] or goneWords, and no page (route '').
+/// [sellerReason] is why LCM staff canceled it. Only the seller's row holds one, so it is read for no other line.
 ({String first, String second, String route}) auctionNoticeWords(
   AuctionNotice kind,
   AuctionNoticeFacts? facts,
-  String? itemTitle,
-) {
+  String? itemTitle, {
+  String? sellerReason,
+}) {
   // The first line of a row that came without its auction.
   final String plain = switch (kind) {
     AuctionNotice.outbid => outbidTitle,
@@ -81,7 +85,12 @@ const String biddersToldNoticeWords = 'its bidders were told';
     AuctionNotice.closed => auctionClosedTitle,
     AuctionNotice.canceled => auctionCanceledTitle,
   };
-  if (facts == null) return (first: plain, second: itemTitle ?? goneWords, route: '');
+  if (facts == null) {
+    // The seller's row, which a reason can only be on, still says who canceled it and why.
+    return kind == AuctionNotice.canceled && sellerReason != null
+        ? (first: staffCanceledNoticeTitle, second: reasonWords(itemTitle, sellerReason), route: '')
+        : (first: plain, second: itemTitle ?? goneWords, route: '');
+  }
 
   // "<item> · <more>", or the item alone. With no title (the server sends none once the listing is gone) the line
   // says that, as every other row does.
@@ -124,9 +133,14 @@ const String biddersToldNoticeWords = 'its bidders were told';
       );
     case AuctionNotice.canceled:
       if (facts.mine) {
+        final bool told = facts.bidCount > 0;
         return (
           first: staffCanceledNoticeTitle,
-          second: second(facts.bidCount > 0 ? biddersToldNoticeWords : null),
+          second: sellerReason == null
+              ? second(told ? biddersToldNoticeWords : null)
+              : told && itemTitle != null
+                  ? '$itemTitle · $biddersToldNoticeWords. ${asSentence(sellerReason)}'
+                  : reasonWords(itemTitle, sellerReason),
           route: listing,
         );
       }
@@ -137,18 +151,31 @@ const String biddersToldNoticeWords = 'its bidders were told';
   }
 }
 
+/// True for the notice that LCM staff canceled the auction of the listing whose page is [route]: its seller's.
+bool isStaffCanceled(AppNotification n, String route) =>
+    n.kind == auctionsKind && n.route == route && n.title == staffCanceledNoticeTitle;
+
 extension AuctionNotifications on NotificationsStore {
   /// Tells [recipientId] the auction notice [kind] about the listing titled [itemTitle], in the words the server
   /// build gives the server's row: [facts] is the auction as that student may see it at this moment. It names nobody
-  /// as its cause (no auction notice does).
+  /// as its cause (no auction notice does). [sellerReason]: why staff canceled it, given for its seller only.
   void auctionNotice({
     required String recipientId,
     required AuctionNotice kind,
     required AuctionNoticeFacts facts,
     required String itemTitle,
+    String? sellerReason,
   }) {
-    final ({String first, String second, String route}) words = auctionNoticeWords(kind, facts, itemTitle);
-    raise(recipientId: recipientId, kind: auctionsKind, title: words.first, body: words.second, route: words.route);
+    final ({String first, String second, String route}) words =
+        auctionNoticeWords(kind, facts, itemTitle, sellerReason: sellerReason);
+    raise(
+      recipientId: recipientId,
+      kind: auctionsKind,
+      title: words.first,
+      body: words.second,
+      route: words.route,
+      hasReason: sellerReason != null,
+    );
   }
 
   /// The auction on the listing [listingId], titled [itemTitle], has ended: every outbid notice about it now says so in

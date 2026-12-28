@@ -3,8 +3,8 @@
 //
 // Nothing here names a real person or a real business. The services and posts are invented for the practice
 // dashboard, enough of them that the Services list is cut at 50 and says how many more match. The rules are the
-// seven the real server offers (lcm_server/lib/src/settings/settings_registry.dart), with the same defaults and
-// ranges, so the practice Rules page behaves like the real one.
+// real server's (lcm_server/lib/src/settings/settings_registry.dart) without its Matching and Meals groups, with the
+// same words, defaults and ranges, so the practice Rules page behaves like the real one.
 import 'admin_models.dart';
 
 /// One made-up service: its name, and the name of its category on the Services board.
@@ -235,15 +235,46 @@ const List<SeedRule> seedRules = <SeedRule>[
     min: 1,
     max: 365,
   ),
-  // Rules approved 2026-12-14, rule 8. On the practice dashboard it moves the practice Service Hub's spotlight
-  // (data/ratings_port.dart).
+  // Export F (2026-12-27): the notice before a Looking For post ends, and the server's hourly clean-up. On the practice
+  // dashboard the first sets when a student who can sign in to the practice copy is warned
+  // (data/student_posts_port.dart); there is no clean-up to switch off.
+  SeedRule(
+    key: expiryWarningRuleKey,
+    group: _keeping,
+    label: 'Days before a Looking For post ends that its owner is warned',
+    help:
+        'An open Looking For post ends by itself 30 days after it was posted or renewed. Its owner is sent one notice '
+        'this many days before, in time to renew it.',
+    kind: RuleKind.days,
+    unit: 'days',
+    defaultValue: 3,
+    min: 1,
+    max: 14,
+  ),
+  SeedRule(
+    key: 'cleanup.deletes_on',
+    group: _keeping,
+    label: 'The hourly clean-up deletes what is past its date (1), or only counts it (0)',
+    help:
+        '1: every hour LCM deletes for good what is past its date, such as a listing or a service taken down longer '
+        'ago than the rule above allows. 0: it deletes nothing, warns nobody, and only writes its counts in the '
+        "server's log. The first run after the server starts only counts, whatever is set here.",
+    kind: RuleKind.wholeNumber,
+    unit: '(1 on, 0 off)',
+    defaultValue: 1,
+    min: 0,
+    max: 1,
+  ),
+  // Rules approved 2026-12-14, rule 8; renamed in export F, when the spotlight card it was named after was gone. On
+  // the practice dashboard it sets when the practice copy shows a service's average (data/ratings_port.dart). The key
+  // keeps its old name: a saved value is found by it.
   SeedRule(
     key: spotlightRuleKey,
     group: _ratings,
-    label: 'Ratings for the spotlight',
+    label: 'Ratings before an average shows',
     help:
-        "The fewest ratings a service needs before students see its average, and before it can be the Service Hub's "
-        'spotlight, the best-rated available service of its college.',
+        'The fewest ratings a service needs before students see its average. Below that they see only how many '
+        'ratings it has.',
     kind: RuleKind.wholeNumber,
     unit: 'ratings',
     defaultValue: 3,
@@ -270,5 +301,9 @@ const List<SeedRule> seedRules = <SeedRule>[
 /// The staff invitation rule's key, the same as the server's.
 const String staffInviteDaysKey = 'staff.invite_days';
 
-/// The spotlight rule's key, the same as the server's.
+/// The key of "Days before a Looking For post ends that its owner is warned", the same as the server's.
+const String expiryWarningRuleKey = 'looking_for.expiry_warning_days';
+
+/// The key of "Ratings before an average shows", the same as the server's (its name is from the spotlight card the
+/// Service Hub had until 2026-12-23).
 const String spotlightRuleKey = 'ratings.spotlight_min_ratings';

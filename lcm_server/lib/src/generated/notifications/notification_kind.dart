@@ -31,7 +31,14 @@ enum NotificationKind implements _is.SerializableModel {
   meal_offered,
   meal_given_to_you,
   meal_trade_paired,
-  meal_trade_canceled;
+  meal_trade_canceled,
+  bounty_settled,
+  staff_took_down,
+  staff_deleted,
+  request_expiring,
+  rating_report_kept,
+  rating_report_removed,
+  unknown;
 
   static NotificationKind fromJson(String name) {
     switch (name) {
@@ -73,10 +80,22 @@ enum NotificationKind implements _is.SerializableModel {
         return NotificationKind.meal_trade_paired;
       case 'meal_trade_canceled':
         return NotificationKind.meal_trade_canceled;
+      case 'bounty_settled':
+        return NotificationKind.bounty_settled;
+      case 'staff_took_down':
+        return NotificationKind.staff_took_down;
+      case 'staff_deleted':
+        return NotificationKind.staff_deleted;
+      case 'request_expiring':
+        return NotificationKind.request_expiring;
+      case 'rating_report_kept':
+        return NotificationKind.rating_report_kept;
+      case 'rating_report_removed':
+        return NotificationKind.rating_report_removed;
+      case 'unknown':
+        return NotificationKind.unknown;
       default:
-        throw ArgumentError(
-          'Value "$name" cannot be converted to "NotificationKind"',
-        );
+        return NotificationKind.unknown;
     }
   }
 

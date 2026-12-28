@@ -115,7 +115,7 @@ List<_Notice> _nine() => <_Notice>[
     ];
 
 /// The app's notification for the server's [row], sent to sara.
-AppNotification _say(api.NotificationView row) => notificationFromServer(row, recipientId: '12');
+AppNotification _say(api.NotificationView row) => notificationFromServer(row, recipientId: '12', now: noon);
 
 /// The desk's auction after its end with the result stored: $45 after three bids, and sara bid and lost.
 Auction _endedLost() => deskAuction(bid: 45, count: 3, endsAt: noon.subtract(const Duration(minutes: 5)))
@@ -373,7 +373,7 @@ void main() {
       find.descendant(
         of: _keyed('settings-notify-auctions'),
         matching: find.text(
-          'When you are outbid, when an auction you bid on or sell ends, and when one is canceled',
+          'When you are outbid, when an auction you bid on or sell ends, and when one is\u00A0canceled',
         ),
       ),
       findsOneWidget,

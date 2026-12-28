@@ -31,6 +31,8 @@ fields:
   # rate the seller rests on the chat through that request. A plain number, not a relation: a purged request
   # takes its chat with it, and the rating then waits for a chat as usual.
   saleViaPostId: int?, column=sale_via_post_id
+  # The majors the seller marked it as useful for, by name; null when none were marked.
+  majors: List<String>?
 indexes:
   listing_browse_idx:
     fields: collegeId, status, categoryId, createdAt

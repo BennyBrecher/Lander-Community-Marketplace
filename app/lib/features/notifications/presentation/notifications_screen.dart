@@ -42,6 +42,7 @@ import '../../auth/data/account.dart';
 import '../../auth/data/session.dart';
 import '../data/app_notification.dart';
 import '../data/notifications_repository.dart';
+import '../data/post_notifications.dart';
 import '../data/rating_notifications.dart';
 import '../data/server_notifications.dart';
 import '../../../core/router/open_route.dart';
@@ -441,7 +442,7 @@ class _NotificationRow extends ConsumerWidget {
                   color: AppColors.surfaceSunken,
                   borderRadius: BorderRadius.all(Radius.circular(AppCards.settingsIconTileRadius)),
                 ),
-                child: Icon(note.kind.icon, size: AppMetrics.discIcon, color: AppColors.inkSecondary),
+                child: Icon(noticeIcon(note), size: AppMetrics.discIcon, color: AppColors.inkSecondary),
               ),
               const SizedBox(width: AppSpace.s12),
               Expanded(
@@ -462,8 +463,7 @@ class _NotificationRow extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: AppSpace.s2),
-                    // Two lines at most, but for a kind whose words must be read whole (staff's reason for removing
-                    // a rating).
+                    // Two lines at most, but for one whose words must be read whole (the reason staff typed).
                     Text(
                       showsWholeBody(note) ? keepLastTwo(note.body) : note.body,
                       maxLines: showsWholeBody(note) ? null : 2,
@@ -524,7 +524,7 @@ class _DeskNotificationRow extends ConsumerWidget {
               borderRadius: const BorderRadius.all(Radius.circular(AppCards.settingsIconTileRadius)),
             ),
             child: Icon(
-              note.kind.icon,
+              noticeIcon(note),
               size: AppMetrics.discIcon,
               color: unread ? AppColors.brandBlue : AppColors.inkSecondary,
             ),
@@ -537,8 +537,7 @@ class _DeskNotificationRow extends ConsumerWidget {
               children: <Widget>[
                 Text(note.title, style: unread ? AppType.subheadStrong : AppType.subhead),
                 const SizedBox(height: AppSpace.s2),
-                // Two lines at most, but for a kind whose words must be read whole (staff's reason for removing a
-                // rating).
+                // Two lines at most, but for one whose words must be read whole (the reason staff typed).
                 Text(
                   showsWholeBody(note) ? keepLastTwo(note.body) : note.body,
                   maxLines: showsWholeBody(note) ? null : 2,

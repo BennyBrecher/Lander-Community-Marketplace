@@ -37,6 +37,7 @@ import 'chat_message.dart';
 import 'conversation.dart';
 import 'demo_conversations.dart';
 import 'demo_peers.dart';
+import 'practice_subjects.dart';
 import 'server_chat.dart';
 
 /// How long a message takes to reach LCM in the demo: long enough to see "Sending…", short enough not to wait.
@@ -190,6 +191,20 @@ class MessagesStore extends Notifier<List<Conversation>> {
         for (final Conversation c in state)
           if (!(c.ownerId == ownerId && c.id == id)) c,
       ]);
+
+  /// Practice copy only: takes everyone's copy of every conversation about [kind] [id] out of the store, as the server
+  /// does when a developer deletes the post for good. Returns the conversations' ids.
+  Set<String> removeAbout(ChatSubjectKind kind, String id) {
+    bool about(Conversation c) => c.subject.kind == kind && c.subject.id == id;
+    final Set<String> gone = <String>{
+      for (final Conversation c in state)
+        if (about(c)) c.id,
+    };
+    if (gone.isNotEmpty) {
+      state = List<Conversation>.unmodifiable(state.where((Conversation c) => !about(c)));
+    }
+    return gone;
+  }
 
   /// Changes the message [messageId] in [ownerId]'s copy of [id] with [change], and returns it changed.
   ChatMessage? changeMessage(String ownerId, String id, String messageId, ChatMessage Function(ChatMessage) change) {
@@ -452,7 +467,7 @@ class DemoMessagesWrites implements MessagesWrites {
           recipientId: to,
           // A claim on a Looking For post (slice 5) answers to its own switch and says what it is.
           kind: message.bounty ? NotificationKind.lookingFor : NotificationKind.messages,
-          title: message.bounty ? '$fromName claimed your Looking For post' : fromName,
+          title: message.bounty ? '$fromName claimed your Looking For\u00A0post' : fromName,
           body: message.text,
           route: RoutePaths.chat(conversationId),
           actorId: from,
@@ -625,7 +640,7 @@ final Provider<ChatArchive> chatArchiveProvider = Provider<ChatArchive>((Ref ref
   if (me == null) return ChatArchive.empty;
   return archiveOrder(<Conversation>[
     for (final Conversation c in ref.watch(messagesStoreProvider))
-      if (c.ownerId == me) c,
+      if (c.ownerId == me) usesServer ? c : asItStands(ref, c),
   ]);
 });
 
@@ -635,7 +650,7 @@ final conversationProvider = Provider.family<Conversation?, String>(
     final String? me = ref.watch(currentAccountProvider)?.id;
     if (me == null) return null;
     for (final Conversation c in ref.watch(messagesStoreProvider)) {
-      if (c.ownerId == me && c.id == id) return c;
+      if (c.ownerId == me && c.id == id) return usesServer ? c : asItStands(ref, c);
     }
     return null;
   },

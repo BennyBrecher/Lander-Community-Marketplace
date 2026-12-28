@@ -23,8 +23,8 @@ class SectionHeader extends StatelessWidget {
   /// The row's title, for example "Bids ending soon".
   final String title;
 
-  /// The small capitals above the title, for example "03 · 6 LIVE AUCTIONS". Written whole: 34 characters at
-  /// most, never cut with "…" (spec 4.4). It is turned into capitals here.
+  /// The small capitals above the title, for example "03 · 6 LIVE AUCTIONS". Written whole: never cut with "…"
+  /// (spec 4.4). It is turned into capitals here.
   final String? kicker;
 
   /// When given, "See all" shows on the kicker's line and this runs when it is tapped.
@@ -36,8 +36,9 @@ class SectionHeader extends StatelessWidget {
   /// True when the header sits on the dark board and must be white.
   final bool onBoard;
 
-  /// The longest kicker the design allows.
-  static const int kickerMaxLength = 34;
+  /// The longest kicker the design allows: "01 · New and popular, until you browse" (export F; it was 34). It keeps to
+  /// one line beside "See all" on a 375-wide phone; on a narrower one, or at a larger text size, it wraps, still whole.
+  static const int kickerMaxLength = 38;
 
   @override
   Widget build(BuildContext context) {

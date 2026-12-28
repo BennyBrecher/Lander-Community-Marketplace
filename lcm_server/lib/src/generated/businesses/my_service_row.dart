@@ -28,6 +28,7 @@ abstract class MyServiceRow
     this.reviewedAt,
     this.unlistedAt,
     this.deleteAfter,
+    this.takenDownByStaff,
     this.priceNote,
     this.hours,
     this.area,
@@ -57,6 +58,7 @@ abstract class MyServiceRow
     DateTime? reviewedAt,
     DateTime? unlistedAt,
     DateTime? deleteAfter,
+    bool? takenDownByStaff,
     String? priceNote,
     String? hours,
     String? area,
@@ -98,6 +100,11 @@ abstract class MyServiceRow
           : _is.DateTimeJsonExtension.fromJson(
               jsonSerialization['deleteAfter'],
             ),
+      takenDownByStaff: jsonSerialization['takenDownByStaff'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(
+              jsonSerialization['takenDownByStaff'],
+            ),
       priceNote: jsonSerialization['priceNote'] as String?,
       hours: jsonSerialization['hours'] as String?,
       area: jsonSerialization['area'] as String?,
@@ -137,6 +144,8 @@ abstract class MyServiceRow
   DateTime? unlistedAt;
 
   DateTime? deleteAfter;
+
+  bool? takenDownByStaff;
 
   String? priceNote;
 
@@ -182,6 +191,7 @@ abstract class MyServiceRow
     DateTime? reviewedAt = const _is.$UndefinedDateTime(),
     DateTime? unlistedAt = const _is.$UndefinedDateTime(),
     DateTime? deleteAfter = const _is.$UndefinedDateTime(),
+    bool? takenDownByStaff,
     String? priceNote,
     String? hours,
     String? area,
@@ -212,6 +222,7 @@ abstract class MyServiceRow
       if (reviewedAt != null) 'reviewedAt': reviewedAt?.toJson(),
       if (unlistedAt != null) 'unlistedAt': unlistedAt?.toJson(),
       if (deleteAfter != null) 'deleteAfter': deleteAfter?.toJson(),
+      if (takenDownByStaff != null) 'takenDownByStaff': takenDownByStaff,
       if (priceNote != null) 'priceNote': priceNote,
       if (hours != null) 'hours': hours,
       if (area != null) 'area': area,
@@ -244,6 +255,7 @@ abstract class MyServiceRow
       if (reviewedAt != null) 'reviewedAt': reviewedAt?.toJson(),
       if (unlistedAt != null) 'unlistedAt': unlistedAt?.toJson(),
       if (deleteAfter != null) 'deleteAfter': deleteAfter?.toJson(),
+      if (takenDownByStaff != null) 'takenDownByStaff': takenDownByStaff,
       if (priceNote != null) 'priceNote': priceNote,
       if (hours != null) 'hours': hours,
       if (area != null) 'area': area,
@@ -282,6 +294,7 @@ class _MyServiceRowImpl extends MyServiceRow {
     DateTime? reviewedAt,
     DateTime? unlistedAt,
     DateTime? deleteAfter,
+    bool? takenDownByStaff,
     String? priceNote,
     String? hours,
     String? area,
@@ -308,6 +321,7 @@ class _MyServiceRowImpl extends MyServiceRow {
          reviewedAt: reviewedAt,
          unlistedAt: unlistedAt,
          deleteAfter: deleteAfter,
+         takenDownByStaff: takenDownByStaff,
          priceNote: priceNote,
          hours: hours,
          area: area,
@@ -340,6 +354,7 @@ class _MyServiceRowImpl extends MyServiceRow {
     DateTime? reviewedAt = const _is.$UndefinedDateTime(),
     DateTime? unlistedAt = const _is.$UndefinedDateTime(),
     DateTime? deleteAfter = const _is.$UndefinedDateTime(),
+    Object? takenDownByStaff = _Undefined,
     Object? priceNote = _Undefined,
     Object? hours = _Undefined,
     Object? area = _Undefined,
@@ -373,6 +388,9 @@ class _MyServiceRowImpl extends MyServiceRow {
       deleteAfter: deleteAfter is _is.UndefinedSentinel
           ? this.deleteAfter
           : deleteAfter,
+      takenDownByStaff: takenDownByStaff is bool?
+          ? takenDownByStaff
+          : this.takenDownByStaff,
       priceNote: priceNote is String? ? priceNote : this.priceNote,
       hours: hours is String? ? hours : this.hours,
       area: area is String? ? area : this.area,

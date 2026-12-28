@@ -8,6 +8,10 @@
 // line: its sender is the student whose doing it reports, not an author, and the conversation shows it without a
 // bubble. A chat that began with one (a hefker meal one student gave the other) is filed under "something else",
 // with the word and the address this file gives it; nobody starts such a chat by writing.
+//
+// A chat outlives what it began from: when the server sends no title, the listing, service, post or meal is gone
+// for good (LCM deletes a taken-down listing or service after its days, and an old meal after 30). The subject is
+// then marked gone, and the chat's title says what is gone ("Item no longer available").
 import 'package:lcm_client/lcm_client.dart' as api;
 
 import '../../../core/backend/server_outcome.dart';
@@ -40,32 +44,47 @@ class ServerpodChatApi implements ChatApi {
         statusLine: m.kind == api.MessageKind.status,
       );
 
-  static ChatSubject _subject(api.ConversationView c) {
+  /// What the conversation [c] is about. (Not private only so that a test can read the translation.)
+  static ChatSubject subjectOf(api.ConversationView c) {
     final String id = '${c.contextId}';
-    // The thing the chat began from may have been unlisted or deleted since; the chat itself stays.
-    final String title = c.contextTitle ?? 'No longer available';
+    // The thing the chat began from may have been deleted since (the server then sends no title); the chat itself
+    // stays, and its title says what is gone.
+    final bool gone = c.contextTitle == null;
+    String title(ChatSubjectKind kind, {String? label}) => c.contextTitle ?? goneSubjectWords(kind, label: label);
     return switch (c.contextKind) {
-      api.ConversationContextKind.listing =>
-        ChatSubject(kind: ChatSubjectKind.item, id: id, title: title, route: RoutePaths.listing(id)),
-      api.ConversationContextKind.service =>
-        ChatSubject(kind: ChatSubjectKind.service, id: id, title: title, route: RoutePaths.service(id)),
+      api.ConversationContextKind.listing => ChatSubject(
+          kind: ChatSubjectKind.item,
+          id: id,
+          title: title(ChatSubjectKind.item),
+          route: RoutePaths.listing(id),
+          gone: gone,
+        ),
+      api.ConversationContextKind.service => ChatSubject(
+          kind: ChatSubjectKind.service,
+          id: id,
+          title: title(ChatSubjectKind.service),
+          route: RoutePaths.service(id),
+          gone: gone,
+        ),
       // A request chat in which the other student sold the reader a listing through the request names it, so the
       // chat offers "rate the seller".
       api.ConversationContextKind.looking_for => ChatSubject(
           kind: ChatSubjectKind.lookingFor,
           id: id,
-          title: title,
+          title: title(ChatSubjectKind.lookingFor),
           route: RoutePaths.bounty(id),
           saleListingId: c.saleListingId == null ? null : '${c.saleListingId}',
+          gone: gone,
         ),
       // A hefker meal: its id is the meal's, its title the server's ("Lunch, Tue 15 Dec"), and it opens the pass.
       api.ConversationContextKind.meal => ChatSubject(
           kind: ChatSubjectKind.other,
           id: id,
-          title: title,
+          title: title(ChatSubjectKind.other, label: mealLabel),
           route: RoutePaths.mealPass(id),
           label: mealLabel,
           icon: AppIcons.mealPass,
+          gone: gone,
         ),
     };
   }
@@ -97,7 +116,7 @@ class ServerpodChatApi implements ChatApi {
               id: '${c.id}',
               peerId: '${c.otherStudentId}',
               peerName: c.otherUsername,
-              subject: _subject(c),
+              subject: subjectOf(c),
               lastAt: c.lastMessageAt.toLocal(),
               lastText: c.lastMessagePreview,
               lastSenderId: lastSender == null ? null : '$lastSender',

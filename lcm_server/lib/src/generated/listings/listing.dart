@@ -11,6 +11,7 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _ida;
+import 'package:lcm_server/src/generated/protocol.dart' as _iayh4srm;
 import 'package:serverpod/serverpod.dart' as _is;
 import '../listings/listing_condition.dart' as _iwr4nkao;
 import '../listings/listing_sale_outcome.dart' as _i364aauf;
@@ -38,6 +39,7 @@ abstract class Listing
     this.saleOutcome,
     this.saleMarkedAt,
     this.saleViaPostId,
+    this.majors,
   }) : status = status ?? _im2ghcvf.ListingStatus.available,
        updatedAt = updatedAt ?? DateTime.now(),
        createdAt = createdAt ?? DateTime.now();
@@ -61,6 +63,7 @@ abstract class Listing
     _i364aauf.ListingSaleOutcome? saleOutcome,
     DateTime? saleMarkedAt,
     int? saleViaPostId,
+    List<String>? majors,
   }) = _ListingImpl;
 
   factory Listing.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -109,6 +112,11 @@ abstract class Listing
               jsonSerialization['saleMarkedAt'],
             ),
       saleViaPostId: jsonSerialization['saleViaPostId'] as int?,
+      majors: jsonSerialization['majors'] == null
+          ? null
+          : _iayh4srm.Protocol().deserialize<List<String>>(
+              jsonSerialization['majors'],
+            ),
     );
   }
 
@@ -153,6 +161,8 @@ abstract class Listing
 
   int? saleViaPostId;
 
+  List<String>? majors;
+
   @override
   _is.Table<int?> get table => t;
 
@@ -178,6 +188,7 @@ abstract class Listing
     _i364aauf.ListingSaleOutcome? saleOutcome,
     DateTime? saleMarkedAt = const _is.$UndefinedDateTime(),
     int? saleViaPostId,
+    List<String>? majors = const _is.$UndefinedList<String>(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -201,6 +212,7 @@ abstract class Listing
       if (saleOutcome != null) 'saleOutcome': saleOutcome?.toJson(),
       if (saleMarkedAt != null) 'saleMarkedAt': saleMarkedAt?.toJson(),
       if (saleViaPostId != null) 'saleViaPostId': saleViaPostId,
+      if (majors != null) 'majors': majors?.toJson(),
     };
   }
 
@@ -259,6 +271,7 @@ class _ListingImpl extends Listing {
     _i364aauf.ListingSaleOutcome? saleOutcome,
     DateTime? saleMarkedAt,
     int? saleViaPostId,
+    List<String>? majors,
   }) : super._(
          id: id,
          collegeId: collegeId,
@@ -278,6 +291,7 @@ class _ListingImpl extends Listing {
          saleOutcome: saleOutcome,
          saleMarkedAt: saleMarkedAt,
          saleViaPostId: saleViaPostId,
+         majors: majors,
        );
 
   /// Returns a shallow copy of this [Listing]
@@ -303,6 +317,7 @@ class _ListingImpl extends Listing {
     Object? saleOutcome = _Undefined,
     DateTime? saleMarkedAt = const _is.$UndefinedDateTime(),
     Object? saleViaPostId = _Undefined,
+    List<String>? majors = const _is.$UndefinedList<String>(),
   }) {
     return Listing(
       id: id is int? ? id : this.id,
@@ -331,6 +346,9 @@ class _ListingImpl extends Listing {
           ? this.saleMarkedAt
           : saleMarkedAt,
       saleViaPostId: saleViaPostId is int? ? saleViaPostId : this.saleViaPostId,
+      majors: majors is _is.UndefinedSentinel
+          ? this.majors?.map((e0) => e0).toList()
+          : majors,
     );
   }
 }
@@ -433,6 +451,12 @@ class ListingUpdateTable extends _is.UpdateTable<ListingTable> {
     table.saleViaPostId,
     value,
   );
+
+  _is.ColumnValue<List<String>, List<String>> majors(List<String>? value) =>
+      _is.ColumnValue(
+        table.majors,
+        value,
+      );
 }
 
 class ListingTable extends _is.Table<int?> {
@@ -526,6 +550,10 @@ class ListingTable extends _is.Table<int?> {
       this,
       fieldName: 'saleViaPostId',
     );
+    majors = _is.ColumnSerializable<List<String>>(
+      'majors',
+      this,
+    );
   }
 
   late final ListingUpdateTable updateTable;
@@ -564,6 +592,8 @@ class ListingTable extends _is.Table<int?> {
 
   late final _is.ColumnInt saleViaPostId;
 
+  late final _is.ColumnSerializable<List<String>> majors;
+
   @override
   List<_is.Column> get columns => [
     id,
@@ -584,6 +614,7 @@ class ListingTable extends _is.Table<int?> {
     saleOutcome,
     saleMarkedAt,
     saleViaPostId,
+    majors,
   ];
 }
 

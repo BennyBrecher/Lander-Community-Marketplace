@@ -114,6 +114,21 @@ class Account {
         role: role,
       );
 
+  /// A copy with another major; the very same account when it is the one it has.
+  Account withMajor(String major) => major == this.major
+      ? this
+      : Account(
+          id: id,
+          username: username,
+          tenantId: tenantId,
+          email: email,
+          major: major,
+          name: name,
+          classYear: classYear,
+          photo: photo,
+          role: role,
+        );
+
   /// The account as plain values for the phone's storage (the picture as base64 text).
   Map<String, Object?> toJson() => <String, Object?>{
         'id': id,

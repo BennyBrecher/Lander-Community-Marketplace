@@ -8,6 +8,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/backend/backend.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/pushed_page.dart';
@@ -17,16 +18,28 @@ import '../data/home_feed.dart';
 import '../data/listing.dart';
 import '../data/listing_filters.dart';
 import '../data/listings_providers.dart';
+import '../data/server_listings.dart';
+import '../data/server_recommendations.dart';
 import 'listing_card.dart';
 import 'listing_grid.dart';
 import 'tiles/tile_look.dart';
 
 /// The rows as "See all" shows them: the same rows as Home, but a recommendation row is not cut off at eight.
+///
+/// Server build: the first row is the server's longer one. Until it comes, and if it does not, the row holds what Home
+/// shows of the server's; and with nothing of the server's at all, everything Home's own rule finds, as before.
 final Provider<List<HomeRow>> fullRowsProvider = Provider<List<HomeRow>>((Ref ref) {
   final List<HomeRow> rows = ref.watch(homeRowsProvider);
   final List<Listing> all = ref.watch(browsableListingsProvider);
   final Seller student = ref.watch(currentStudentProvider);
   final List<String> history = ref.watch(viewingHistoryProvider);
+  RecommendedRow? chosen;
+  if (usesServer) {
+    final (RecommendedRow? inFull, RecommendedRow? onHome) = ref.watch(
+      serverListingsProvider.select((ServerListingsState s) => (s.recommendedInFull, s.recommended)),
+    );
+    chosen = shownRow(inFull, all) ?? shownRow(onHome, all);
+  }
   // "No limit" is written as the number of listings there are.
   final int noLimit = all.length;
   // The major row leaves out whatever Home's first row is showing, exactly as it does on Home.
@@ -43,6 +56,7 @@ final Provider<List<HomeRow>> fullRowsProvider = Provider<List<HomeRow>>((Ref re
         title: row.title,
         kickerWords: row.kickerWords,
         listings: switch (row.kind) {
+          HomeRowKind.history when chosen != null => chosen.listings,
           HomeRowKind.history => historyRowListings(
               all,
               history,
@@ -71,6 +85,8 @@ class ListingRowScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Server build: the first row in full is asked for while its page is open.
+    if (rowId == historyRowId) ref.watch(recommendedInFullProvider);
     final List<HomeRow> rows = ref.watch(fullRowsProvider);
     final HomeRow? row = rows.where((HomeRow r) => r.id == rowId).firstOrNull;
 

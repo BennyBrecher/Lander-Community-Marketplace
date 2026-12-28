@@ -191,7 +191,10 @@ void main() {
       await tester.tap(_keyed('delete-confirm'));
       await tester.pumpAndSettle();
       final String at = 'at ${phone.size.width.round()} wide';
-      expect(tester.widget<ErrorLine>(_keyed('confirm-problem')).message, startsWith('Not deleted: no connection.'));
+      expect(
+        tester.widget<ErrorLine>(_keyed('confirm-problem')).message,
+        "Not deleted: LCM can't reach its server from this network. Try again.",
+      );
       expect(find.text('Try again'), findsOneWidget, reason: at);
       // The grey sentence gave its place to the red one: it is still laid out, to keep the place's height, but it is
       // neither drawn nor read out.

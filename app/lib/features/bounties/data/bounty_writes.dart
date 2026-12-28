@@ -31,12 +31,14 @@ import '../../auth/data/ratings.dart';
 import '../../auth/data/session.dart';
 import '../../messages/data/messages_repository.dart';
 import '../../notifications/data/notifications_repository.dart';
+import '../../notifications/data/post_notifications.dart';
 import '../../notifications/data/rating_notifications.dart';
 import '../../settings/data/notification_settings.dart';
 import 'bounties_providers.dart';
 import 'bounty.dart';
 import 'bounty_chat.dart';
 import 'bounty_draft.dart';
+import 'practice_expiry.dart';
 import 'server_bounties.dart';
 import 'simulated_claims.dart';
 
@@ -92,6 +94,9 @@ class BountyWrites {
   static NotAllowed? _closed(Bounty b) => switch (b.status) {
     BountyStatus.open => null,
     BountyStatus.settled => NotAllowed('${b.ownerName} already settled this request, so it takes no more claims.'),
+    // One with an end may have run out, or LCM staff closed it: the server's sentence, which holds for all three.
+    BountyStatus.takenDown when b.expiresAt != null =>
+      const NotAllowed('This request is no longer open, so it takes no more claims.'),
     BountyStatus.takenDown => NotAllowed('${b.ownerName} took this request down, so it takes no more claims.'),
   };
 
@@ -116,6 +121,7 @@ class BountyWrites {
       budget: draft.budgetDollars!,
       postedAt: _now,
       categoryId: draft.categoryId,
+      expiresAt: _now.add(practiceRequestLife),
     );
     _store.put(posted);
     // Demo only: a simulated student claims it a few seconds later, so settling and rating can be shown on one phone.
@@ -247,7 +253,7 @@ class BountyWrites {
     notes.raise(
       recipientId: helper.claimantId,
       kind: NotificationKind.lookingFor,
-      title: '${me.displayName} settled their Looking For post with you',
+      title: '${me.displayName} settled their Looking For post with\u00A0you',
       body: b.title,
       route: RoutePaths.bounty(id),
       actorId: me.id,
@@ -265,8 +271,38 @@ class BountyWrites {
     if (b == null) return const NotAllowed('This request is no longer on LCM.');
     if (b.ownerId != _me?.id) return const NotAllowed('Only the student who posted this request can take it down.');
     if (!b.isOpen) return const NotAllowed('This request is already closed.');
-    _store.put(b.copyWith(status: BountyStatus.takenDown, closedAt: _now));
+    final DateTime now = _now;
+    // A post with an end ends now, as on the server: closed is closed, whoever or whatever closed it.
+    _store.put(b.copyWith(status: BountyStatus.takenDown, closedAt: now, expiresAt: b.expiresAt == null ? null : now));
     return const Succeeded();
+  }
+
+  /// Puts the post [id] on the board for 30 days from now (the server's renewMyRequest): an open one, one its owner
+  /// took down, one that ran out, or one LCM staff closed. What the bell said about staff closing it is no longer
+  /// true and goes; what it said about its end goes by itself (practice_expiry.dart). Only its owner may, and not once
+  /// settled.
+  Outcome renew(String id) {
+    final Failed? down = _networkFailure;
+    if (down != null) return down;
+    final Bounty? b = _find(id);
+    if (b == null) return const NotAllowed('This request is no longer on LCM.');
+    if (b.ownerId != _me?.id) return const NotAllowed('Only the student who posted this request can renew it.');
+    if (b.status == BountyStatus.settled) {
+      return const NotAllowed('This request was settled, so it cannot be renewed.');
+    }
+    if (!b.canRenew) return const NotAllowed(practiceHasNoExpiryWords);
+    _store.put(b.copyWith(status: BountyStatus.open, expiresAt: _now.add(practiceRequestLife)));
+    _ref.read(notificationsStoreProvider.notifier).dropStaffTookDown(RoutePaths.bounty(id));
+    return Succeeded(id: id);
+  }
+
+  /// LCM staff close the open post [id] on the practice dashboard. The dashboard has already asked who may.
+  void closeAsStaff(String id) {
+    for (final Bounty b in _ref.read(allBountiesProvider)) {
+      if (b.id != id || !b.isOpen) continue;
+      _store.put(b.copyWith(status: BountyStatus.takenDown, closedAt: _now, expiresAt: _now));
+      return;
+    }
   }
 }
 
@@ -311,7 +347,7 @@ abstract interface class LookingForWrites {
   /// Takes the owner's open post [id] off the board without settling it.
   Future<Outcome> takeDown(String id);
 
-  /// Puts the owner's post [id] back on the board for 30 days (server build; the practice copy has no expiry).
+  /// Puts the owner's post [id], open or closed without settling, on the board for 30 days from now.
   Future<Outcome> renew(String id);
 }
 
@@ -375,7 +411,7 @@ class PracticeLookingForWrites implements LookingForWrites {
   Future<Outcome> takeDown(String id) async => _writes.takeDown(id);
 
   @override
-  Future<Outcome> renew(String id) async => const NotAllowed(practiceHasNoExpiryWords);
+  Future<Outcome> renew(String id) async => _writes.renew(id);
 }
 
 /// The one [LookingForWrites]: the practice copy's, or in the server build Serverpod's. Screens call

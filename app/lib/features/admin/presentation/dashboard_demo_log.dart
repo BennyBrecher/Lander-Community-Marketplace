@@ -71,7 +71,7 @@ class _DemoCollegeCardState extends DashLoadState<DemoCollegeCard, DemoCollegeSt
             'changes.',
       ],
       confirmLabel: 'Load the listings',
-      onConfirm: (String _) => ref.read(adminApiProvider).populateDemo(),
+      onConfirm: (String _, String _) => ref.read(adminApiProvider).populateDemo(),
     );
     if (status == null || !mounted) return;
     _show(status);
@@ -95,7 +95,7 @@ class _DemoCollegeCardState extends DashLoadState<DemoCollegeCard, DemoCollegeSt
         'A banner on Home takes you back to your own college. So does this card.',
       ],
       confirmLabel: 'Browse the test-data college',
-      onConfirm: (String _) => ref.read(adminApiProvider).setViewingCollege(now.collegeId),
+      onConfirm: (String _, String _) => ref.read(adminApiProvider).setViewingCollege(now.collegeId),
     );
     if (status == null || !mounted) return;
     _show(status);
@@ -129,7 +129,7 @@ class _DemoCollegeCardState extends DashLoadState<DemoCollegeCard, DemoCollegeSt
       confirmLabel: 'Clear the test-data college',
       permanent: true,
       emailsDevelopers: true,
-      onConfirm: (String typed) => ref.read(adminApiProvider).clearDemo(typed),
+      onConfirm: (String typed, String _) => ref.read(adminApiProvider).clearDemo(typed),
     );
     if (status == null || !mounted) return;
     _show(status);

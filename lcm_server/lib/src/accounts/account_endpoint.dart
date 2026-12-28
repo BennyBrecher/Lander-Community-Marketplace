@@ -1,5 +1,5 @@
-// The Account endpoints of SDD table T-api: getMe, completeOnboarding, updateMyProfile, listMyPosts.
-// Authority: own account and posts only.
+// The Account endpoints of SDD table T-api: getMe, completeOnboarding, updateMyProfile, listMyPosts, plus listMajors.
+// Authority: own account and posts only; the list of majors is the same for everyone.
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
@@ -7,10 +7,12 @@ import '../listings/listings_service.dart';
 import '../shared/guard.dart';
 import '../shared/rule_failure.dart';
 import 'accounts_service.dart';
+import 'majors_service.dart';
 
 class AccountEndpoint extends Endpoint {
   static const _accounts = AccountsService();
   static const _listings = ListingsService();
+  static const _majors = MajorsService();
 
   /// Every method needs a valid Keycloak token; Serverpod refuses the call before it starts otherwise.
   @override
@@ -72,6 +74,21 @@ class AccountEndpoint extends Endpoint {
       return AccountResult(
         outcome: successOutcome(),
         account: await _accounts.viewOf(session, student),
+      );
+    },
+  );
+
+  /// The list of majors, in order, retired ones included and marked. For anyone with a profile: the wizard asks
+  /// for it before sign-up is finished.
+  Future<MajorsResult> listMajors(Session session) => guard(
+    session,
+    'listMajors',
+    onFailure: (outcome) => MajorsResult(outcome: outcome, majors: []),
+    body: () async {
+      await _accounts.currentStudent(session);
+      return MajorsResult(
+        outcome: successOutcome(),
+        majors: await _majors.views(session),
       );
     },
   );

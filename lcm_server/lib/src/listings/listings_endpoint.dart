@@ -1,11 +1,14 @@
 // The Listings endpoints of SDD table T-api: searchListings, getListing, createListing, updateMyListing,
-// delistMyListing, plus listCategories and the seller's word on who bought a listing (getMySaleCandidates,
+// delistMyListing, recommendedListings, plus listCategories and the seller's word on who bought a listing (getMySaleCandidates,
 // getMyListingSale, setMyListingSale, and listMyTakenDownListings for My listings). Authority: the seller edits;
 // visibility rules apply.
 import 'package:serverpod/serverpod.dart';
 
 import '../accounts/accounts_service.dart';
 import '../generated/protocol.dart';
+import '../recommendations/interest_strategy.dart';
+import '../recommendations/recommendation_numbers.dart';
+import '../recommendations/recommendation_strategy.dart';
 import '../shared/guard.dart';
 import '../shared/rate_limiter.dart';
 import '../shared/rule_failure.dart';
@@ -17,6 +20,9 @@ class ListingsEndpoint extends Endpoint {
   static const _accounts = AccountsService();
   static const _listings = ListingsService();
   static const _search = ListingSearch();
+
+  /// How the recommended row is ranked. Another way of ranking replaces this one name (SDD D13).
+  static const RecommendationStrategy _recommendations = InterestStrategy();
 
   @override
   bool get requireLogin => true;
@@ -67,6 +73,33 @@ class ListingsEndpoint extends Endpoint {
         sort: sort,
         cursor: cursor,
         pageSize: pageSize,
+      );
+    },
+  );
+
+  /// The row "Recommended for you" on Home: listings ranked for the caller, best first. [limit] null means 8; at
+  /// most 40, whatever is asked. At most 30 calls a minute per student, counted apart from the searches.
+  ///
+  /// The answer has no outcome. A refusal (too many calls, a closed account) and a failure both answer with no
+  /// cards, and Home then works out a row of its own.
+  Future<RecommendedListings> recommendedListings(
+    Session session, {
+    int? limit,
+  }) => guard(
+    session,
+    'recommendedListings',
+    onFailure: (_) => RecommendedListings(
+      cards: [],
+      personal: false,
+      now: AuctionClock.now(),
+    ),
+    body: () async {
+      final student = await _accounts.currentStudent(session);
+      RateLimiter.instance.check(student.id!, RateLimitKind.recommended);
+      return _recommendations.rank(
+        session,
+        caller: student,
+        limit: (limit ?? recommendedRowLength).clamp(1, longestRecommendedRow),
       );
     },
   );

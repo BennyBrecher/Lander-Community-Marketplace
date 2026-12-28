@@ -19,6 +19,7 @@ import 'package:lcm/features/admin/data/admin_providers.dart';
 import 'package:lcm/features/admin/data/demo_admin_api.dart';
 import 'package:lcm/features/admin/presentation/dashboard_screen.dart';
 import 'package:lcm/features/auth/data/account.dart';
+import 'package:lcm/features/auth/data/majors.dart';
 import 'package:lcm/features/auth/data/server_session.dart';
 import 'package:lcm/features/auth/data/tenants.dart';
 import 'package:lcm/features/listings/data/server_listings.dart';
@@ -70,6 +71,12 @@ class _StaffProfiles implements ProfileService {
 
   @override
   Future<Outcome> completeOnboarding({required String major}) async => throw StateError('staff never onboard');
+
+  @override
+  Future<Outcome> changeMajor(String major) async => throw StateError('staff have no major');
+
+  @override
+  Future<List<Major>?> majors() async => throw StateError('staff have no major');
 }
 
 const DemoCaller _asStaff = DemoCaller(role: AccountRole.collegeStaff, id: '77', username: 'avery');

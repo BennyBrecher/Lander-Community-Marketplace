@@ -41,6 +41,7 @@ import '../../auth/data/account.dart';
 import '../../auth/data/session.dart';
 import '../data/app_notification.dart';
 import '../data/notifications_repository.dart';
+import '../data/post_notifications.dart';
 import '../data/server_notifications.dart';
 
 /// How long the banner stays before it slides away by itself.
@@ -297,7 +298,7 @@ class _Banner extends StatelessWidget {
                 width: AppCards.settingsIconTile + AppSpace.s8,
                 height: AppCards.settingsIconTile + AppSpace.s8,
                 decoration: const ShapeDecoration(color: AppColors.emblemFill, shape: CircleBorder()),
-                child: Icon(note.kind.icon, size: AppMetrics.discIcon, color: AppColors.brandBlue),
+                child: Icon(noticeIcon(note), size: AppMetrics.discIcon, color: AppColors.brandBlue),
               ),
               const SizedBox(width: AppSpace.s12),
               Expanded(

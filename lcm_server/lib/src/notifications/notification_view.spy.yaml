@@ -27,3 +27,8 @@ fields:
   # seller both wrote, which the app opens with the rating sheet up; null when there is none. Null for every other
   # kind.
   conversationId: int?
+  # For request_expiring: when the recipient's Looking For post ends. Null once the post is gone, and for every
+  # other kind.
+  subjectEndsAt: DateTime?
+  # Why staff acted, as they typed it, when the recipient is the one it is written for. Null when there is none.
+  staffReason: String?

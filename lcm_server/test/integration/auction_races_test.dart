@@ -988,6 +988,7 @@ void main() {
             d.calls,
             posted.listingId,
             'Desk lamp',
+            reason: 'Not allowed here.',
           );
           final bidding = bid(endpoints, b1, posted.auctionId, 1000);
           await waitForLockWaiters(session, 2);

@@ -34,7 +34,10 @@ import 'package:lcm/features/account/presentation/account_screen.dart';
 import 'package:lcm/features/account/presentation/ratings_about_me_screen.dart';
 import 'package:lcm/features/auth/data/demo_sales.dart';
 import 'package:lcm/features/auth/data/people.dart';
+import 'package:lcm/features/listings/data/demo_listings.dart' show currentStudent;
+import 'package:lcm/features/listings/data/listing.dart';
 import 'package:lcm/features/listings/data/listing_sales.dart';
+import 'package:lcm/features/listings/data/listings_providers.dart';
 import 'package:lcm/features/listings/presentation/did_it_sell_sheet.dart';
 import 'package:lcm/features/listings/presentation/my_items_section.dart';
 import 'package:lcm/features/messages/data/chat_message.dart';
@@ -781,6 +784,103 @@ void main() {
     expect(tester.widget<DeskButton>(keyed('account-service-delete-$s')).colour, AppColors.danger);
     expect(tester.widget<DeskButton>(keyed('account-service-edit-$s')).icon, isNull);
   });
+
+  // ─── Export F's look, P5: the titles keep their room beside "Taken down by LCM staff" ───────────────────────────
+
+  /// Signs in and opens Account with "Brass desk reading lamp" among My listings: one its student deleted (its row
+  /// asks "Did it sell?" where Change goes), one LCM staff took down ([byStaff]), and one that is an auction that ended
+  /// with bids ([asks]: "Did it sell?" beside Delete).
+  Future<void> openLamps(WidgetTester tester, {required bool byStaff, required bool asks}) async {
+    await openStudent(tester, 1024);
+    Listing lamp(String id, {bool deleted = false, bool byStaff = false, Auction? auction}) => Listing(
+          id: id,
+          title: 'Brass desk reading lamp',
+          price: 20,
+          categorySlug: 'other',
+          condition: ListingCondition.good,
+          description: 'Solid brass.',
+          seller: currentStudent,
+          pickupSpot: '',
+          postedAt: appTestNow.subtract(const Duration(days: 3)),
+          photoCount: 1,
+          auction: auction,
+          status: deleted ? ListingStatus.unbrowsable : ListingStatus.available,
+          removedAt: deleted ? appTestNow.subtract(const Duration(days: 1)) : null,
+          takenDownByStaff: byStaff,
+        );
+    final PostedListings posted = containerOf(tester).read(postedListingsProvider.notifier)
+      ..add(lamp('new-3', deleted: true));
+    if (byStaff) posted.add(lamp('new-1', deleted: true, byStaff: true));
+    if (asks) {
+      final DateTime ended = appTestNow.subtract(const Duration(hours: 1));
+      posted.add(lamp('new-2', auction: Auction(currentBid: 30, bidCount: 2, endsAt: ended)));
+    }
+    await openAddress(tester, RoutePaths.account);
+  }
+
+  /// Every button of My listings is at its row's end, in the middle of its height; or, [under], under its title.
+  void expectButtons(WidgetTester tester, {required bool under, required String reason}) {
+    final Finder table = keyed('account-listings-table');
+    for (final Element e in find.descendant(of: table, matching: find.byType(DeskGroupTableRow)).evaluate()) {
+      final Finder row = find.byElementPredicate((Element other) => identical(other, e));
+      final Finder buttons = find.descendant(of: row, matching: find.byType(DeskButton));
+      if (buttons.evaluate().isEmpty) continue;
+      final Rect box = tester.getRect(row);
+      final Rect title = tester.getRect(find.descendant(of: row, matching: find.byType(WholeWordText)));
+      final Rect first = tester.getRect(buttons.first);
+      final Rect last = tester.getRect(buttons.last);
+      if (under) {
+        expect(first.left, closeTo(title.left, 0.5), reason: reason);
+        expect(first.top, greaterThanOrEqualTo(title.bottom), reason: reason);
+        expect(last.bottom, lessThan(box.bottom), reason: reason);
+      } else {
+        expect(last.right, closeTo(box.right - AppDesk.tableSide, 0.5), reason: reason);
+        expect(last.center.dy, closeTo(box.center.dy, 1), reason: reason);
+        expect(first.left, greaterThan(title.right), reason: reason);
+      }
+    }
+    // Rows of both kinds were among them.
+    expect(keyed('account-edit-$demoShelfListingId'), findsOneWidget, reason: reason);
+    expect(keyed('account-sale-ask-new-3'), findsOneWidget, reason: reason);
+  }
+
+  for (final bool asks in <bool>[false, true]) {
+    testOnDesktop('My listings\' titles keep 140 points or more beside "Taken down by LCM staff"'
+        '${asks ? ' and "Did it sell?"' : ''}: the buttons go under them where they must', (WidgetTester tester) async {
+      await openLamps(tester, byStaff: true, asks: asks);
+      final Finder table = keyed('account-listings-table');
+      final Finder titles = find.descendant(of: table, matching: find.byType(WholeWordText));
+      for (final double width in <double>[1024, 1200, 1280, 1360, 1440, 1920]) {
+        await useWindow(tester, Size(width, 900));
+        // Each title's column: the room its cell gives it.
+        for (final Element e in titles.evaluate()) {
+          final Finder title = find.byElementPredicate((Element other) => identical(other, e));
+          final double room = tester.getSize(find.ancestor(of: title, matching: find.byType(Align)).first).width;
+          expect(room, greaterThanOrEqualTo(width == 1024 ? 180 : 140), reason: 'at $width');
+        }
+        // With the buttons at the rows' end a window 1280 wide leaves the titles 148 points: enough, so they stay
+        // there, as the owner reviewed them, and a title of four words may take a second line.
+        expectButtons(tester, under: width <= (asks ? 1360 : 1200), reason: 'at $width');
+        final Finder lamp = find.descendant(of: keyed('account-down-new-1'), matching: find.byType(WholeWordText));
+        expect(linesOf(tester, lamp), lessThanOrEqualTo(2), reason: 'at $width');
+        // The state whole, under its heading.
+        expect(cutIn(table), isEmpty, reason: 'at $width');
+        final Rect state = tester.getRect(keyed('account-down-state-new-1'));
+        expect(state.left, closeTo(tester.getRect(find.descendant(of: table, matching: find.text('STATE'))).left, 0.5));
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testOnDesktop('with nothing taken down by staff My listings\' buttons are at the rows\' end at every width'
+        '${asks ? ', beside "Did it sell?" too' : ''}', (WidgetTester tester) async {
+      await openLamps(tester, byStaff: false, asks: asks);
+      for (final double width in <double>[1024, 1200, 1280, 1360, 1440, 1920]) {
+        await useWindow(tester, Size(width, 900));
+        expectButtons(tester, under: false, reason: 'at $width');
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   // ─── 16: nothing destructive arrives under a resting mouse ──────────────────────────────────────────────────────
 

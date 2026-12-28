@@ -95,7 +95,8 @@ Future<bool> resetLifetime(BuildContext context, WidgetRef ref) async {
     confirmLabel: 'Reset the chart',
     permanent: true,
     emailsDevelopers: true,
-    onConfirm: (String typed) async => answerOf(await ref.read(adminApiProvider).resetLifetimeActivity(typed)),
+    onConfirm: (String typed, String _) async =>
+        answerOf(await ref.read(adminApiProvider).resetLifetimeActivity(typed)),
   );
   if (done != true || !context.mounted) return false;
   dashToast(context, ref, problem: null, done: 'The all-time chart is empty. Counting starts again now.');

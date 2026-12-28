@@ -44,6 +44,7 @@ List<AppNotification> demoNotifications(DateTime launchedAt) {
         route: RoutePaths.service(serviceId),
         at: launchedAt.subtract(ago),
         actorId: demoStaffId,
+        hasReason: title == serviceNotApprovedTitle,
         read: true,
       );
   final List<AppNotification> notes = <AppNotification>[

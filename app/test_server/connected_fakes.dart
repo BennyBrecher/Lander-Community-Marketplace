@@ -146,7 +146,10 @@ class NoNotifications implements NotificationsApi {
   Future<Outcome> markAllRead() async => const Succeeded();
 
   @override
-  Future<Set<int>?> myRequestIds() async => <int>{};
+  Future<List<api.NotificationKind>?> kindsOff() async => const <api.NotificationKind>[];
+
+  @override
+  Future<Outcome> setSwitch(api.NotificationKind kind, {required bool on}) async => const Succeeded();
 }
 
 /// The server's meals, for a test that does not look at them: a day with no meals (as on a Saturday), so Home has no

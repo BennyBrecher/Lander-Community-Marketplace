@@ -510,6 +510,7 @@ void main() {
             developer.calls,
             item.id!,
             item.title,
+            reason: 'Not allowed here.',
           );
           expect(l.outcome.code, OutcomeCode.success);
           expect(
@@ -520,12 +521,14 @@ void main() {
             developer.calls,
             offer.id!,
             offer.name,
+            reason: 'Not allowed here.',
           );
           expect(s.outcome.code, OutcomeCode.success);
           final r = await endpoints.admin.deleteRequest(
             developer.calls,
             post.id!,
             post.title,
+            reason: 'Not allowed here.',
           );
           expect(r.outcome.code, OutcomeCode.success);
           final st = await endpoints.admin.deleteStudent(

@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lcm/core/backend/live_link.dart';
 import 'package:lcm/core/demo/demo_clock.dart';
 import 'package:lcm/core/demo/outcome.dart';
 import 'package:lcm/core/storage/preferences.dart';
@@ -354,18 +355,18 @@ void main() {
     testWidgets('a dropped stream says Reconnecting, reconnects, and fetches what was missed', (WidgetTester tester) async {
       final _FakeChat fake = _FakeChat()..saved['7'] = <ChatMessage>[_saved(1, _covy, 'one')];
       final ProviderContainer c = await tester.runAsync(() => _container(fake)) as ProviderContainer;
-      c.listen(reconnectingChatsProvider, (_, _) {});
+      c.listen(chatLinkTroublesProvider, (_, _) {});
       _hold(c, const <ChatMessage>[]);
       c.read(serverChatProvider).open('7');
       await tester.pump();
       expect(_messages(c).map((ChatMessage m) => m.id), <String>['1']);
-      expect(c.read(reconnectingChatsProvider), isEmpty);
+      expect(c.read(chatLinkTroublesProvider), isEmpty);
 
       // The connection drops; two messages are saved while it is down.
       fake.streamOf('7').addError(StateError('socket closed'));
       fake.saved['7']!.addAll(<ChatMessage>[_saved(2, _covy, 'two'), _saved(3, _covy, 'three')]);
       await tester.pump();
-      expect(c.read(reconnectingChatsProvider), <String>{'7'});
+      expect(c.read(chatLinkTroublesProvider), <String, LiveTrouble>{'7': LiveTrouble.reconnecting});
       expect(_messages(c), hasLength(1));
 
       // After the first wait it connects again and asks for everything newer than the last message it holds.
@@ -374,7 +375,7 @@ void main() {
       expect(fake.streams['7'], hasLength(2), reason: 'a new stream was opened');
       expect(fake.askedAfter.last, '1');
       expect(_messages(c).map((ChatMessage m) => m.id), <String>['1', '2', '3']);
-      expect(c.read(reconnectingChatsProvider), isEmpty);
+      expect(c.read(chatLinkTroublesProvider), isEmpty);
 
       c.read(serverChatProvider).close('7');
       await tester.pump();
@@ -383,11 +384,11 @@ void main() {
     testWidgets('a history fetch that fails counts as a drop, and the wait before the next try grows', (WidgetTester tester) async {
       final _FakeChat fake = _FakeChat()..messagesFail = true;
       final ProviderContainer c = await tester.runAsync(() => _container(fake)) as ProviderContainer;
-      c.listen(reconnectingChatsProvider, (_, _) {});
+      c.listen(chatLinkTroublesProvider, (_, _) {});
       _hold(c, const <ChatMessage>[]);
       c.read(serverChatProvider).open('7');
       await tester.pump();
-      expect(c.read(reconnectingChatsProvider), <String>{'7'});
+      expect(c.read(chatLinkTroublesProvider), <String, LiveTrouble>{'7': LiveTrouble.reconnecting});
 
       await tester.pump(reconnectWaits[0]);
       await tester.pump();
@@ -399,7 +400,7 @@ void main() {
       fake.messagesFail = false;
       await tester.pump(reconnectWaits[1]);
       await tester.pump();
-      expect(c.read(reconnectingChatsProvider), isEmpty);
+      expect(c.read(chatLinkTroublesProvider), isEmpty);
 
       c.read(serverChatProvider).close('7');
       await tester.pump();

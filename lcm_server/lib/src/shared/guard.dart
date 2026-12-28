@@ -55,8 +55,9 @@ Future<void> afterCommit(
   }
 }
 
-/// The checks a stream runs before it starts. A stream cannot return an outcome, so a refusal ends it with
-/// an LcmFailure the app can read; anything unexpected becomes temporary_failure, as everywhere else.
+/// The checks a stream runs before it starts, and the body of a call that answers with a bare list. Neither can
+/// return an outcome, so a refusal ends it with an LcmFailure the app can read; anything unexpected becomes
+/// temporary_failure, as everywhere else.
 Future<T> orFail<T>(
   Session session,
   String operation,

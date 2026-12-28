@@ -11,27 +11,39 @@
 //                   you → your chat with them about it, with the rating sheet (taken away once you rate the seller,
 //                   or when the seller names someone else)
 // A rating of a seller for a sale tells the seller "A student rated you" too, and opens the ratings about them.
+// Two more answer a student who reported a rating (export F, 2026-12-27), and lead where rating_removed's do for a
+// service, and to the ratings about them for a rating of the student:
+//   rating_report_kept      staff kept the rating you reported
+//   rating_report_removed   staff removed it
 // None of them says who wrote a rating: only staff see that.
 //
 // This file imports neither listings nor businesses (AGENTS.md rule 7): each one names what it is about with plain
 // values (a name and a page's address).
 import '../../../core/router/route_paths.dart';
+import '../../../core/util/words.dart' show asSentence;
 import '../../auth/data/ratings.dart';
 import '../../settings/data/notification_settings.dart';
 import 'app_notification.dart';
 import 'notifications_repository.dart';
+import 'server_notification_words.dart' show goneWords;
 
 /// The first lines of the four.
 const String serviceRatedTitle = 'A student rated your service';
 const String studentRatedTitle = 'A student rated you';
 const String ratingRemovedTitle = 'Staff removed your rating';
 String ratingAskTitle(String serviceName) => 'How was $serviceName?';
+const String ratingReportKeptTitle = 'Staff kept the rating you reported';
+const String ratingReportRemovedTitle = 'Staff removed the rating you reported';
 
 /// The second lines.
 String serviceRatedBody(String serviceName, int stars) => '$serviceName · ${starsInWords(stars)}';
 String studentRatedBody(int stars, String? postTitle) =>
     postTitle == null ? starsInWords(stars) : '${starsInWords(stars)} · for “$postTitle”';
-String ratingRemovedBody(String what, String reason) => 'Your rating of $what: $reason';
+String ratingRemovedBody(String what, String reason) => 'Your rating of $what: ${asSentence(reason)}';
+
+/// The second line of the two about a report, when the reported rating was of the student and not of their service
+/// (then it is the service's name).
+const String ratingReportAboutYouBody = 'A rating about you';
 const String ratingAskBody = 'You and its owner wrote to each other. Rate it to help other students choose.';
 
 /// The ask to rate a seller: "Chaim Weinberg marked “Mini fridge” as sold to you" and "How did it go?". The item's
@@ -44,12 +56,16 @@ const String saleAskBody = 'How did it go?';
 String saleRatedBody(int stars, String? title) =>
     title == null ? starsInWords(stars) : '${starsInWords(stars)} · for the sale of “$title”';
 
+/// Where a notice about a reported rating leads: the service's page with its ratings open, or the ratings about you.
+String reportedRatingRoute(String? serviceId) =>
+    serviceId == null ? RoutePaths.myRatings : RoutePaths.serviceRatings(serviceId);
+
 /// The kind every one of them is filed under: its Settings switch.
 const NotificationKind ratingsKind = NotificationKind.ratings;
 
-/// True for a notification whose second line is shown whole in the bell's list, however many lines it takes: staff's
-/// reason for removing a rating is the point of it, so it is never cut.
-bool showsWholeBody(AppNotification n) => n.kind == ratingsKind && n.title == ratingRemovedTitle;
+/// True for a notification whose second line is shown whole in the bell's list, however many lines it takes: the reason
+/// staff typed is the point of it, so it is never cut. (One about a removed rating was whole before it held a reason.)
+bool showsWholeBody(AppNotification n) => n.hasReason || (n.kind == ratingsKind && n.title == ratingRemovedTitle);
 
 /// True for the ask to rate the service whose rating page is [rateRoute].
 bool isRatingAsk(AppNotification n, String rateRoute) => n.kind == ratingsKind && n.route == rateRoute;
@@ -98,7 +114,48 @@ extension RatingNotifications on NotificationsStore {
         title: ratingRemovedTitle,
         body: ratingRemovedBody(what, reason),
         route: route,
+        hasReason: true,
       );
+
+  /// Takes back [raterId]'s notice that staff removed their rating, which opens [route]: staff put the rating back, so
+  /// the reason in it no longer holds. (On the server too.)
+  void takeBackRatingRemoved({required String raterId, required String route}) => drop(
+        (AppNotification n) =>
+            n.kind == ratingsKind && n.recipientId == raterId && n.title == ratingRemovedTitle && n.route == route,
+      );
+
+  /// Tells [reporterId] what staff decided about a rating they reported: kept, or removed. [serviceId] and
+  /// [serviceName] when it was of their service; without them it was a rating of the student.
+  void ratingReportDecided({
+    required String reporterId,
+    required bool kept,
+    String? serviceId,
+    String? serviceName,
+  }) =>
+      raise(
+        recipientId: reporterId,
+        kind: ratingsKind,
+        title: kept ? ratingReportKeptTitle : ratingReportRemovedTitle,
+        body: serviceId == null ? ratingReportAboutYouBody : (serviceName ?? goneWords),
+        route: reportedRatingRoute(serviceId),
+      );
+
+  /// Takes back [reporterId]'s notice that a rating they reported was removed: staff put it back. A notice does not
+  /// say which rating it is about, so exactly one goes, as on the server: the first one made since [removedAt] about
+  /// the same service (or about the student).
+  void takeBackReportRemoved({required String reporterId, required DateTime removedAt, String? serviceId}) {
+    String? first;
+    drop((AppNotification n) {
+      final bool one = n.recipientId == reporterId &&
+          n.kind == ratingsKind &&
+          n.title == ratingReportRemovedTitle &&
+          n.route == reportedRatingRoute(serviceId) &&
+          !n.at.isBefore(removedAt);
+      if (!one) return false;
+      first ??= n.id;
+      return n.id == first;
+    });
+  }
 
   /// Takes away [studentId]'s ask to rate the service whose rating page is [rateRoute]: they rated it.
   void dropRatingAsk({required String studentId, required String rateRoute}) =>

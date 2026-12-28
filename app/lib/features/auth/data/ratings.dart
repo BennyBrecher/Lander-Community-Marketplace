@@ -329,11 +329,13 @@ class RatingsStore extends Notifier<List<Rating>> {
     _put(r.copyWith(removedAt: () => at, removedReason: () => reason, removedBy: () => by));
   }
 
-  /// Staff put a removed rating back as it was.
+  /// Staff put a removed rating back as it was. Its report is decided with that, so it is cleared.
   void restore(String id) {
     final Rating? r = byId(id);
     if (r == null || !r.removed) return;
-    _put(r.copyWith(removedAt: () => null, removedReason: () => null, removedBy: () => null));
+    _put(
+      r.copyWith(removedAt: () => null, removedReason: () => null, removedBy: () => null, reportedAt: () => null),
+    );
   }
 
   /// Staff keep a reported rating as it is: the report is cleared.

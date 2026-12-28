@@ -747,11 +747,11 @@ void main() {
 
     test('a form\'s failure sentence has no dash; a bookmark\'s speaks of no entries', () {
       expect(const Failed(FailureReason.noConnection).sentence('Not posted'),
-          'Not posted: no connection. Your entries are kept. Try again.');
+          "Not posted: LCM can't reach its server from this network. Your entries are kept. Try again.");
       expect(const Failed(FailureReason.serviceDown).sentence('Not saved'),
           'Not saved: LCM did not answer. Your entries are kept. Try again.');
       expect(bookmarkTroubleWords(const Failed(FailureReason.noConnection), on: true),
-          'Not bookmarked: no connection. Try again.');
+          "Not bookmarked: LCM can't reach its server from this network. Try again.");
     });
   });
 

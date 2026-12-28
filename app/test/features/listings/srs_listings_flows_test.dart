@@ -107,8 +107,8 @@ void main() {
       await fillTitleAndCategory(tester, 'Mini fridge');
       await chooseFormat(tester, SaleFormat.auction);
       expect(find.text('Starting bid  Required', findRichText: true), findsOneWidget);
-      // The increase starts at $5.
-      expect(fieldText(tester, const Key('post-increase')), '5');
+      // The increase starts at $1.
+      expect(fieldText(tester, const Key('post-increase')), '1');
       await typeInto(tester, const Key('post-price'), '20');
       await typeInto(tester, const Key('post-increase'), '10');
       await scrollFormTo(tester, find.byKey(const Key('post-length-threeDays')));
@@ -205,7 +205,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('amount-confirm')));
       await tester.pumpAndSettle();
-      expect(find.text("LCM looks blocked by this network's filter. Try mobile data, then try again."), findsOneWidget);
+      expect(
+        find.text('Bid not placed: this network appears to block LCM. Try another network, such as mobile data.'),
+        findsOneWidget,
+      );
       expect(find.text('Try again'), findsOneWidget);
       expect(containerOf(tester).read(listingByIdProvider('e1'))!.currentPrice, 95);
       containerOf(tester).read(demoConnectionProvider.notifier).choose(DemoConnection.normal);
@@ -400,7 +403,10 @@ void main() {
       await fillTitleAndCategory(tester, 'Desk lamp');
       await typeInto(tester, const Key('post-price'), '12');
       await submit(tester);
-      expect(find.text('Not posted: no connection. Your entries are kept. Try again.'), findsOneWidget);
+      expect(
+        find.text("Not posted: LCM can't reach its server from this network. Your entries are kept. Try again."),
+        findsOneWidget,
+      );
       expect(find.text('Try again'), findsOneWidget);
       expect(containerOf(tester).read(postedListingsProvider), isEmpty);
       expect(fieldText(tester, const Key('post-title')), 'Desk lamp');

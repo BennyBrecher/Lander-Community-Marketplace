@@ -314,11 +314,11 @@ void main() {
         // A profile change while browsing must not move the developer into the demo college for good.
         await endpoints.account.updateMyProfile(
           developer.calls,
-          major: 'Physics',
+          major: 'Mathematics',
           removeAvatar: false,
         );
         final row = (await Student.db.findById(session, developer.id))!;
-        expect(row.major, 'Physics');
+        expect(row.major, 'Mathematics');
         expect(row.collegeId, isNot(loaded.collegeId));
         expect(row.viewingCollegeId, loaded.collegeId);
 

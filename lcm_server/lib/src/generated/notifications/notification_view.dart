@@ -34,6 +34,8 @@ abstract class NotificationView
     this.meal,
     this.auction,
     this.conversationId,
+    this.subjectEndsAt,
+    this.staffReason,
   });
 
   factory NotificationView({
@@ -51,6 +53,8 @@ abstract class NotificationView
     _i5n2857y.MealOfferView? meal,
     _iiwmf1ea.AuctionView? auction,
     int? conversationId,
+    DateTime? subjectEndsAt,
+    String? staffReason,
   }) = _NotificationViewImpl;
 
   factory NotificationView.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -85,6 +89,12 @@ abstract class NotificationView
               jsonSerialization['auction'],
             ),
       conversationId: jsonSerialization['conversationId'] as int?,
+      subjectEndsAt: jsonSerialization['subjectEndsAt'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(
+              jsonSerialization['subjectEndsAt'],
+            ),
+      staffReason: jsonSerialization['staffReason'] as String?,
     );
   }
 
@@ -116,6 +126,10 @@ abstract class NotificationView
 
   int? conversationId;
 
+  DateTime? subjectEndsAt;
+
+  String? staffReason;
+
   /// Returns a shallow copy of this [NotificationView]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
@@ -134,6 +148,8 @@ abstract class NotificationView
     _i5n2857y.MealOfferView? meal = const _UndefinedNotificationView$meal(),
     _iiwmf1ea.AuctionView? auction = const _UndefinedNotificationView$auction(),
     int? conversationId,
+    DateTime? subjectEndsAt = const _is.$UndefinedDateTime(),
+    String? staffReason,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -153,6 +169,8 @@ abstract class NotificationView
       if (meal != null) 'meal': meal?.toJson(),
       if (auction != null) 'auction': auction?.toJson(),
       if (conversationId != null) 'conversationId': conversationId,
+      if (subjectEndsAt != null) 'subjectEndsAt': subjectEndsAt?.toJson(),
+      if (staffReason != null) 'staffReason': staffReason,
     };
   }
 
@@ -174,6 +192,8 @@ abstract class NotificationView
       if (meal != null) 'meal': meal?.toJsonForProtocol(),
       if (auction != null) 'auction': auction?.toJsonForProtocol(),
       if (conversationId != null) 'conversationId': conversationId,
+      if (subjectEndsAt != null) 'subjectEndsAt': subjectEndsAt?.toJson(),
+      if (staffReason != null) 'staffReason': staffReason,
     };
   }
 
@@ -211,6 +231,8 @@ class _NotificationViewImpl extends NotificationView {
     _i5n2857y.MealOfferView? meal,
     _iiwmf1ea.AuctionView? auction,
     int? conversationId,
+    DateTime? subjectEndsAt,
+    String? staffReason,
   }) : super._(
          id: id,
          kind: kind,
@@ -226,6 +248,8 @@ class _NotificationViewImpl extends NotificationView {
          meal: meal,
          auction: auction,
          conversationId: conversationId,
+         subjectEndsAt: subjectEndsAt,
+         staffReason: staffReason,
        );
 
   /// Returns a shallow copy of this [NotificationView]
@@ -247,6 +271,8 @@ class _NotificationViewImpl extends NotificationView {
     _i5n2857y.MealOfferView? meal = const _UndefinedNotificationView$meal(),
     _iiwmf1ea.AuctionView? auction = const _UndefinedNotificationView$auction(),
     Object? conversationId = _Undefined,
+    DateTime? subjectEndsAt = const _is.$UndefinedDateTime(),
+    Object? staffReason = _Undefined,
   }) {
     return NotificationView(
       id: id ?? this.id,
@@ -269,6 +295,10 @@ class _NotificationViewImpl extends NotificationView {
       conversationId: conversationId is int?
           ? conversationId
           : this.conversationId,
+      subjectEndsAt: subjectEndsAt is _is.UndefinedSentinel
+          ? this.subjectEndsAt
+          : subjectEndsAt,
+      staffReason: staffReason is String? ? staffReason : this.staffReason,
     );
   }
 }

@@ -49,10 +49,14 @@ class AuctionDesk extends DemoAdminApi {
   AdminProblem? refusal;
   final List<(String, String)> canceled = <(String, String)>[];
 
+  /// Whether each cancel said that its seller reads the reason (addendum A5.2).
+  final List<bool> sellerReads = <bool>[];
+
   @override
-  Future<AdminProblem?> cancelAuction(String listingId, String reason) async {
+  Future<AdminProblem?> cancelAuction(String listingId, String reason, {required bool sellerReadsReason}) async {
     canceled.add((listingId, reason));
-    return refusal ?? await super.cancelAuction(listingId, reason);
+    sellerReads.add(sellerReadsReason);
+    return refusal ?? await super.cancelAuction(listingId, reason, sellerReadsReason: sellerReadsReason);
   }
 }
 
@@ -120,7 +124,7 @@ Future<void> cancelsAnAuction(WidgetTester tester, {required bool laptop}) async
     find.text('Every student who bid is told it was canceled, and so is the seller. It cannot be opened again.'),
     findsOneWidget,
   );
-  expect(find.text('Kept in the activity log. Students are not shown it.'), findsOneWidget);
+  expect(find.text('The seller reads this reason. Bidders are not shown it.'), findsOneWidget);
 
   // The button waits for a reason of 3 to 300 characters, measured with its spaces tidied.
   const String box = 'dash-cancel-auction-reason';
@@ -144,6 +148,7 @@ Future<void> cancelsAnAuction(WidgetTester tester, {required bool laptop}) async
   await typeIn(tester, box, 'The seller  asked for it');
   await tapInSheet(tester, 'dash-cancel-auction-confirm');
   expect(admin.canceled, <(String, String)>[(auctionRow, 'The seller asked for it')]);
+  expect(admin.sellerReads, <bool>[true], reason: 'the sheet said the seller reads it, so the server is told so');
   expect(find.text(didNotGoThrough), findsOneWidget);
   expect(
     tester.getTopLeft(find.text(didNotGoThrough)).dy,

@@ -19,6 +19,7 @@ class KeepInView extends StatefulWidget {
     this.margin = 0,
     this.keyboardCoversIt = false,
     this.onFocus = false,
+    this.grownShowsEnd = false,
     super.key,
   });
 
@@ -38,6 +39,10 @@ class KeepInView extends StatefulWidget {
   /// True: also when a box inside takes the keyboard while it is already up (moving from one box of a form to the
   /// next), not only when the keyboard comes up or changes height.
   final bool onFocus;
+
+  /// True: when the box grew with what is typed and this part no longer fits, its end shows and not its top. For a
+  /// part that is a box and the line under it, nothing more: the words are being typed in the box's last line.
+  final bool grownShowsEnd;
 
   /// Looks again, once this frame is laid out, at every part kept in view: for a sheet that has just finished going up
   /// for the keyboard (core/glass/glass_sheet.dart). The keyboard's own report came while the sheet was still on its
@@ -92,9 +97,13 @@ class _KeepInViewState extends State<KeepInView> with WidgetsBindingObserver {
   /// This part's height when it was last looked at.
   double? _height;
 
-  /// The keyboard came up, went down or changed height: once this frame is laid out, look again.
+  /// The keyboard came up, went down or changed height: once this frame is laid out, look again. Not at once, but
+  /// after everything else that waits for the same frame: the text box jumps to its caret there, and a jump stops a
+  /// scroll that has begun. (Seen on an iPhone SE on 2026-12-28: the sheet stopped at the caret, with the box's lower
+  /// edge and everything under it out of sight.)
   @override
-  void didChangeMetrics() => WidgetsBinding.instance.addPostFrameCallback((_) => _keepInView(always: true));
+  void didChangeMetrics() => WidgetsBinding.instance
+      .addPostFrameCallback((_) => scheduleMicrotask(() => _keepInView(always: true)));
 
   /// Something was typed (the page rebuilt this part): if the box grew or shrank a line, look again. (Only then: a
   /// star pressed higher up after scrolling there leaves the sheet where it is.)
@@ -135,14 +144,14 @@ class _KeepInViewState extends State<KeepInView> with WidgetsBindingObserver {
     // The least scroll that shows the part's bottom (and what covers it) above the keyboard, and the most that still
     // shows its top. With room for both, the scroll moves as little as it must; with room for the part but not its
     // margin, the margin goes; with room for neither, the part's top shows (the box being typed in), and the rest is
-    // a scroll away.
+    // a scroll away (or, once the box has grown, its end: [KeepInView.grownShowsEnd]).
     double bottomShows(double below) =>
         viewport.getOffsetToReveal(part, 1, rect: Offset.zero & Size(part.size.width, part.size.height + below)).offset;
     final double topShows = viewport.getOffsetToReveal(part, 0, rect: Offset.zero & part.size).offset;
     double least = bottomShows(under + widget.margin);
     if (least > topShows) least = bottomShows(under);
     final double target = least > topShows
-        ? topShows
+        ? (widget.grownShowsEnd && !always ? least : topShows)
         : afresh
             ? least
             : position.pixels.clamp(least, topShows).toDouble();

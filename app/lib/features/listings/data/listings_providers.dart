@@ -12,12 +12,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/backend/backend.dart';
 import '../../../core/backend/server_bookmarks.dart';
+import '../../../core/demo/deleted_posts.dart';
 import '../../../core/demo/demo_clock.dart';
 import '../../../core/demo/demo_network.dart';
 import '../../../core/demo/outcome.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/storage/preferences.dart';
 import '../../auth/data/account.dart';
+import '../../auth/data/demo_major_store.dart';
+import '../../auth/data/major_providers.dart';
+import '../../auth/data/majors.dart';
 import '../../auth/data/session.dart';
 import '../../auth/data/tenants.dart';
 import '../../notifications/data/notifications_repository.dart';
@@ -34,6 +38,7 @@ import 'listings_repository.dart';
 import 'practice_auctions.dart';
 import 'server_clock.dart';
 import 'server_listings.dart';
+import 'server_recommendations.dart';
 import 'server_saved_listings.dart';
 import 'server_search.dart';
 
@@ -209,25 +214,58 @@ class PostedListings extends Notifier<List<Listing>> {
     ]);
   }
 
+  /// Takes the listing [id] out for good (the practice dashboard's "Delete for good").
+  void remove(String id) {
+    state = List<Listing>.unmodifiable(state.where((Listing l) => l.id != id));
+    ref.read(deletedListingIdsProvider.notifier).add(id);
+  }
+
   /// An id no listing uses yet: "new-1", "new-2", ... (copies of edited demo listings keep their own ids, so they
-  /// are not counted).
-  String nextId() => 'new-${state.where((Listing l) => l.id.startsWith('new-')).length + 1}';
+  /// are not counted). A deleted one still counts, so its id is never given again.
+  String nextId() {
+    final Iterable<String> used = state.map((Listing l) => l.id).followedBy(ref.read(deletedListingIdsProvider));
+    return 'new-${used.where((String id) => id.startsWith('new-')).length + 1}';
+  }
 }
 
 final NotifierProvider<PostedListings, List<Listing>> postedListingsProvider =
     NotifierProvider<PostedListings, List<Listing>>(PostedListings.new);
 
+/// The listings LCM staff deleted for good on the practice dashboard (core/demo/deleted_posts.dart).
+final NotifierProvider<DeletedPosts, Set<String>> deletedListingIdsProvider =
+    NotifierProvider<DeletedPosts, Set<String>>(DeletedPosts.new);
+
 /// Every listing, unfiltered: the ones posted from this phone first, then the repository's.
 ///
 /// An EDITED listing is saved through [PostedListings] under its original id, so a posted copy wins over the
 /// repository's copy of the same id: the repository's is left out.
+///
+/// Every major on them is given by the name it has now (features/auth/data/majors.dart). In the practice copy that is
+/// all a rename on the dashboard does to a listing. In the server build the listings are rewritten on the server, and
+/// this covers the copies the app fetched before.
 final Provider<List<Listing>> allListingsProvider = Provider<List<Listing>>((Ref ref) {
+  final MajorCatalog majors = ref.watch(majorCatalogProvider);
+  // The practice copy's sellers show the major they picked on Account since.
+  final Map<String, String> picks =
+      usesServer ? const <String, String>{} : ref.watch(practiceMajorPicksProvider);
+  Listing asNow(Listing l) {
+    final List<String> tagged = majors.allNowCalled(l.majors);
+    final String studies = majors.nowCalled(picks[l.seller.id] ?? l.seller.major);
+    if (identical(tagged, l.majors) && studies == l.seller.major) return l;
+    return l.copyWith(majors: tagged, seller: l.seller.withMajor(studies));
+  }
+
   final List<Listing> posted = ref.watch(postedListingsProvider);
-  final Set<String> postedIds = <String>{for (final Listing l in posted) l.id};
-  return List<Listing>.unmodifiable(<Listing>[
-    ...posted,
-    ...ref.watch(listingsRepositoryProvider).all().where((Listing l) => !postedIds.contains(l.id)),
-  ]);
+  final Set<String> leftOut = <String>{
+    for (final Listing l in posted) l.id,
+    if (!usesServer) ...ref.watch(deletedListingIdsProvider),
+  };
+  return List<Listing>.unmodifiable(
+    <Listing>[
+      ...posted,
+      ...ref.watch(listingsRepositoryProvider).all().where((Listing l) => !leftOut.contains(l.id)),
+    ].map(asNow),
+  );
 });
 
 /// The signed-in student's college. Nobody signed in only happens on the login screen; Lander stands in then.
@@ -296,6 +334,11 @@ class ListingFiltersNotifier extends Notifier<ListingFilters> {
   @override
   ListingFilters build() {
     ref.watch(signedInStudentIdProvider);
+    // A major picked here that gets a new name on the dashboard is still picked, as the listings still carry it.
+    ref.listen(majorCatalogProvider, (MajorCatalog? _, MajorCatalog now) {
+      if (state.majors.isEmpty) return;
+      state = _copy(majors: <String>{for (final String m in state.majors) now.nowCalled(m)});
+    });
     return ListingFilters.none;
   }
 
@@ -592,16 +635,21 @@ final Provider<Seller> currentStudentProvider = Provider<Seller>((Ref ref) {
 });
 
 /// Home's rows, top to bottom, in the whiteboard's order. Rebuilt when a listing is posted, when the student
-/// views something (row 1 follows their history), and when the shared clock ticks (an ended auction drops out).
+/// views something (row 1 follows their history), and when the shared clock ticks (an ended auction drops out). In the
+/// server build row 1 is the server's whenever it has answered (server_recommendations.dart).
 final Provider<List<HomeRow>> homeRowsProvider = Provider<List<HomeRow>>((Ref ref) {
   final Seller student = ref.watch(currentStudentProvider);
+  final List<Listing> all = ref.watch(browsableListingsProvider);
   return buildHomeRows(
-    all: ref.watch(browsableListingsProvider),
+    all: all,
     historyIds: ref.watch(viewingHistoryProvider),
     major: student.major,
     ownSellerId: student.id,
     now: ref.watch(listingsNowProvider),
     catalog: ref.watch(categoryCatalogProvider),
+    recommended: usesServer
+        ? shownRow(ref.watch(serverListingsProvider.select((ServerListingsState s) => s.recommended)), all)
+        : null,
   );
 });
 
@@ -668,6 +716,21 @@ class DemoListingWrites implements ListingWrites {
     return null;
   }
 
+  /// [draft] with its majors as the server would save them, or null when one of them is not on the list and not one of
+  /// [saved] (MajorCatalog.settled).
+  ListingDraft? _withMajorsSettled(ListingDraft draft, {List<String> saved = const <String>[]}) {
+    final MajorCatalog catalog = _ref.read(majorCatalogProvider);
+    final Set<String> majors = <String>{};
+    for (final String name in draft.majors) {
+      final String? settled = catalog.settled(name, saved: saved);
+      if (settled == null) return null;
+      majors.add(settled);
+    }
+    return draft.copyWith(majors: majors);
+  }
+
+  static const Invalid _majorsRefused = Invalid(<String, String>{'majors': pickMajorsFromTheListWords});
+
   static Invalid _invalid(Map<DraftField, String> problems) =>
       Invalid(<String, String>{for (final MapEntry<DraftField, String> p in problems.entries) p.key.name: p.value});
 
@@ -678,8 +741,10 @@ class DemoListingWrites implements ListingWrites {
     final DateTime now = _now;
     final Map<DraftField, String> problems = draft.problems(now: now);
     if (problems.isNotEmpty) return _invalid(problems);
+    final ListingDraft? settled = _withMajorsSettled(draft);
+    if (settled == null) return _majorsRefused;
     final String id = _store.nextId();
-    final Listing posted = draft.toListing(
+    final Listing posted = settled.toListing(
       id: id,
       seller: _me,
       now: now,
@@ -728,8 +793,10 @@ class DemoListingWrites implements ListingWrites {
             draft.endTime(now) != auction.endsAt)) {
       return const NotAllowed(lockedRulesNote);
     }
+    final ListingDraft? settled = _withMajorsSettled(draft, saved: before.majors);
+    if (settled == null) return _majorsRefused;
     _store.add(
-      draft.toListing(
+      settled.toListing(
         id: id,
         seller: before.seller,
         now: now,

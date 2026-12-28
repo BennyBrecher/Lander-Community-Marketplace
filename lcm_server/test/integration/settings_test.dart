@@ -103,6 +103,12 @@ void main() {
         expect(retention.kind, SettingKind.days);
         expect(retention.min, 1);
         expect(retention.max, 365);
+        final warning = rowOf(result, SettingKeys.expiryWarningDays);
+        expect(warning.key, 'looking_for.expiry_warning_days');
+        expect((warning.value, warning.min, warning.max), ('3', 1, 14));
+        final cleanup = rowOf(result, SettingKeys.cleanupDeletesOn);
+        expect(cleanup.key, 'cleanup.deletes_on');
+        expect((cleanup.value, cleanup.min, cleanup.max), ('1', 0, 1));
       });
 
       test('when a value is out of range, of the wrong kind, or the rule '

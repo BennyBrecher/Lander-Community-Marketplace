@@ -47,10 +47,18 @@ String statusMeansWords(MyService service, DateTime now) => switch (service.stat
       BusinessStatus.unlisted => _unlistedWords(service, now),
     };
 
+/// What the owner is told of a service LCM staff unlisted: the sentence its own page says on a phone.
+const String staffTookServiceDownWords = 'LCM staff took this service down.';
+
 String _unlistedWords(MyService service, DateTime now) {
   final DateTime? since = service.unlistedAt;
   final int? left = service.daysLeft(now);
-  final String start = since == null ? 'Unlisted.' : 'Unlisted since ${dateWords(since)}.';
+  // One LCM staff unlisted says so where the owner's own unlisting is dated: the owner did not do this one.
+  final String start = service.takenDownByStaff
+      ? staffTookServiceDownWords
+      : since == null
+          ? 'Unlisted.'
+          : 'Unlisted since ${dateWords(since)}.';
   if (left == null) return start;
   return left <= 0
       ? '$start It is deleted for good today.'
@@ -161,10 +169,16 @@ List<MyNeed> needsOf(MyBusiness business, DateTime now) => <MyNeed>[
           MyNeed(
             kind: MyNeedKind.unlisted,
             service: s,
+            // One LCM staff took down says who did it, as the Services page does.
             words: keepLastTwo(
-              (s.daysLeft(now) ?? 0) <= 0
-                  ? '${s.name} is unlisted and is deleted for good today.'
-                  : '${s.name} is unlisted: ${daysLeftWords(s.daysLeft(now)!)}, then it is deleted for good.',
+              switch ((s.daysLeft(now) ?? 0, s.takenDownByStaff)) {
+                (<= 0, true) => 'LCM staff took ${s.name} down. It is deleted for good today.',
+                (<= 0, false) => '${s.name} is unlisted and is deleted for good today.',
+                (final int days, true) =>
+                  'LCM staff took ${s.name} down: ${daysLeftWords(days)}, then it is deleted for good.',
+                (final int days, false) =>
+                  '${s.name} is unlisted: ${daysLeftWords(days)}, then it is deleted for good.',
+              },
             ),
           ),
       for (final MyService s in business.services)

@@ -1,0 +1,14 @@
+# One major as the developer dashboard's Majors page lists it.
+class: AdminMajorRow
+fields:
+  id: int
+  name: String
+  sortOrder: int
+  retired: bool
+  retiredAt: DateTime?
+  # The names it had before, and those of the majors merged into it.
+  formerNames: List<String>
+  # How many students who are not deleted have it.
+  students: int
+  # How many listings are marked as useful for it.
+  listings: int

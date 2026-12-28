@@ -6,15 +6,29 @@
 // one query per service per figure. Days are UTC days, the same days service_view stores.
 import 'package:serverpod/serverpod.dart' hide Message;
 
+import '../admin/purge.dart';
 import '../generated/protocol.dart';
+import '../notifications/notifications_service.dart';
 import '../settings/settings_registry.dart';
 import '../settings/settings_service.dart';
+import '../shared/housekeeping.dart';
 import '../shared/rule_failure.dart';
 
 class BusinessService {
   const BusinessService();
 
   static const _settings = SettingsService();
+  static const _notifications = NotificationsService();
+  static const _purge = Purge();
+
+  /// The notices the dashboard shows as events. A list, and not "every notice about a service": the page's answer
+  /// has no notice level (notifications/notice_levels.dart), and an app from before a kind existed fails the whole
+  /// page on it. So a new kind is told in the bell and never here.
+  static const eventKinds = {
+    NotificationKind.bookmark,
+    NotificationKind.service_reviewed,
+    NotificationKind.service_rated,
+  };
 
   /// The most services the dashboard lists, and the most chats and events.
   static const servicesShown = 50;
@@ -86,6 +100,68 @@ class BusinessService {
   }
 
   // ---------------------------------------------------------------------------------------------------------
+  // The hourly clean-up (shared/housekeeper.dart)
+  // ---------------------------------------------------------------------------------------------------------
+
+  /// Deletes for good the services that were taken off the hub and whose delete_after has come, the longest
+  /// overdue first, [limit] a call at most, and returns how many went (SDD T-retention, row 1; UC-4, "a service
+  /// works the same"). Everything of a service goes with it (admin/purge.dart), its ratings too, except the chats
+  /// about it: those stay with their messages, under a title that reads as no longer available.
+  ///
+  /// Each service goes in a transaction of its own, so one that fails never stops the next. The list is read
+  /// without a lock, so each service is locked and asked about again before anything of it is deleted: a developer
+  /// may have pressed Put back in between. With [countOnly] every lock, check and delete still happens and is then
+  /// rolled back: nothing changes, and the answer is how many would go.
+  Future<int> sweepUnlisted(
+    Session session, {
+    bool countOnly = false,
+    int limit = 50,
+  }) async {
+    final now = DateTime.now().toUtc();
+    final due = await session.db.unsafeQuery(
+      "SELECT id FROM service WHERE status = 'unlisted' "
+      'AND delete_after IS NOT NULL AND delete_after <= @now::timestamp '
+      'ORDER BY delete_after, id LIMIT @limit',
+      parameters: QueryParameters.named({
+        'now': Housekeeping.sqlTime(now),
+        'limit': limit,
+      }),
+    );
+    var deleted = 0;
+    for (final row in due) {
+      final id = row[0] as int;
+      try {
+        final went = await Housekeeping.inTransaction(
+          session,
+          countOnly: countOnly,
+          work: (tx) async {
+            final service = await Service.db.findById(
+              session,
+              id,
+              transaction: tx,
+              lockMode: LockMode.forUpdate,
+            );
+            // Asked again now that nobody else can change it: still off the hub, and still past its date.
+            final deleteAfter = service?.deleteAfter;
+            if (service == null ||
+                service.status != ServiceStatus.unlisted ||
+                deleteAfter == null ||
+                deleteAfter.isAfter(now)) {
+              return false;
+            }
+            await _purge.services(session, tx, {id}, keepChats: true);
+            return true;
+          },
+        );
+        if (went) deleted++;
+      } catch (error) {
+        Housekeeping.rowFailed('service', id, error);
+      }
+    }
+    return deleted;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------
   // The dashboard
   // ---------------------------------------------------------------------------------------------------------
 
@@ -153,7 +229,7 @@ class BusinessService {
     }
 
     final inboxChats = latest.take(inboxSize).toList();
-    final (others, notifications) = await (
+    final (others, notifications, byStaff) = await (
       _otherUsernames(session, {
         for (final chat in inboxChats) chat.conversationId,
       }, ownerId),
@@ -161,10 +237,20 @@ class BusinessService {
         session,
         where: (t) =>
             t.recipientId.equals(ownerId) &
+            t.kind.inSet(eventKinds) &
             t.subjectKind.equals(NotificationSubjectKind.service) &
             t.subjectId.inSet(allIds.toSet()),
         orderByList: (t) => [t.createdAt.desc(), t.id.desc()],
         limit: eventsShown,
+      ),
+      _notifications.takenDownByStaff(
+        session,
+        ownerId: ownerId,
+        subjectKind: NotificationSubjectKind.service,
+        subjectIds: {
+          for (final s in shown)
+            if (s.status == ServiceStatus.unlisted) s.id!,
+        },
       ),
     ).wait;
 
@@ -182,6 +268,7 @@ class BusinessService {
             reviewedAt: s.reviewedAt,
             unlistedAt: s.unlistedAt,
             deleteAfter: s.deleteAfter,
+            takenDownByStaff: byStaff.contains(s.id),
             priceNote: s.priceNote,
             hours: s.hours,
             area: s.area,

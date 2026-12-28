@@ -7,6 +7,7 @@ import '../generated/protocol.dart';
 import '../shared/auth/keycloak_auth.dart';
 import '../shared/rule_failure.dart';
 import '../shared/schema_extras.dart';
+import 'majors_service.dart';
 import 'school_email.dart';
 
 /// The longest major the profile keeps.
@@ -33,6 +34,8 @@ extension StudentMarket on Student {
 
 class AccountsService {
   const AccountsService();
+
+  static const _majors = MajorsService();
 
   /// The profile of the student making this request.
   ///
@@ -184,21 +187,34 @@ class AccountsService {
     if (student.onboardingCompletedAt != null) return student;
     final cleanMajor = _validMajor(major);
     await _checkAvatar(session, student, avatarPhotoId);
-    // Only these three columns are written. updateRow without a column list writes every column from the
-    // copy read above, which would undo any change another request saved in between.
-    return Student.db.updateRow(
-      session,
-      student.copyWith(
-        major: cleanMajor,
-        avatarPhotoId: avatarPhotoId,
-        onboardingCompletedAt: DateTime.now().toUtc(),
-      ),
-      columns: (t) => [t.major, t.avatarPhotoId, t.onboardingCompletedAt],
-    );
+    await SchemaExtras.ensure(session);
+    return session.db.transaction((tx) async {
+      await _majors.holdList(session, tx);
+      final current = await _lockProfile(session, tx, student);
+      if (current.onboardingCompletedAt != null) return current;
+      // Only these three columns are written. updateRow without a column list writes every column from the
+      // copy read above, which would undo any change another request saved in between.
+      return Student.db.updateRow(
+        session,
+        current.copyWith(
+          major: await _majors.settleForStudent(
+            session,
+            tx,
+            cleanMajor,
+            saved: current.major,
+          ),
+          avatarPhotoId: avatarPhotoId,
+          onboardingCompletedAt: DateTime.now().toUtc(),
+        ),
+        columns: (t) => [t.major, t.avatarPhotoId, t.onboardingCompletedAt],
+        transaction: tx,
+      );
+    });
   }
 
   /// Changes the major or the profile picture. A null [major] or [avatarPhotoId] leaves that part as it is;
-  /// [removeAvatar] goes back to initials.
+  /// [removeAvatar] goes back to initials. Only what was sent is written: a major read here and written back would
+  /// undo a rename the dashboard saved in between.
   Future<Student> updateProfile(
     Session session, {
     String? major,
@@ -206,19 +222,50 @@ class AccountsService {
     bool removeAvatar = false,
   }) async {
     final student = await currentStudent(session);
-    final cleanMajor = major == null ? student.major : _validMajor(major);
+    final cleanMajor = major == null ? null : _validMajor(major);
     await _checkAvatar(session, student, avatarPhotoId);
-    return Student.db.updateRow(
+    final avatarSent = removeAvatar || avatarPhotoId != null;
+    if (cleanMajor == null && !avatarSent) return student;
+    await SchemaExtras.ensure(session);
+    return session.db.transaction((tx) async {
+      await _majors.holdList(session, tx);
+      final current = await _lockProfile(session, tx, student);
+      return Student.db.updateRow(
+        session,
+        current.copyWith(
+          major: cleanMajor == null
+              ? current.major
+              : await _majors.settleForStudent(
+                  session,
+                  tx,
+                  cleanMajor,
+                  saved: current.major,
+                ),
+          avatarPhotoId: removeAvatar ? null : avatarPhotoId,
+        ),
+        columns: (t) => [
+          if (cleanMajor != null) t.major,
+          if (avatarSent) t.avatarPhotoId,
+        ],
+        transaction: tx,
+      );
+    });
+  }
+
+  /// The student's row as it is now, locked for the rest of [tx].
+  Future<Student> _lockProfile(
+    Session session,
+    Transaction tx,
+    Student student,
+  ) async {
+    final current = await Student.db.findById(
       session,
-      student.copyWith(
-        major: cleanMajor,
-        avatarPhotoId: removeAvatar
-            ? null
-            : (avatarPhotoId ?? student.avatarPhotoId),
-      ),
-      // Only the two columns this call may change, for the reason given in completeOnboarding.
-      columns: (t) => [t.major, t.avatarPhotoId],
+      student.id!,
+      transaction: tx,
+      lockMode: LockMode.forNoKeyUpdate,
     );
+    if (current == null) throw RuleFailure.forbidden();
+    return current;
   }
 
   String _validMajor(String major) {

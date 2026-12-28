@@ -275,7 +275,8 @@ void main() {
       ];
       for (final Outcome o in outcomes) {
         expect(o, isA<Failed>());
-        expect((o as Failed).sentence('Not sent'), 'Not sent: no connection. Your entries are kept. Try again.');
+        expect((o as Failed).sentence('Not sent'),
+            "Not sent: LCM can't reach its server from this network. Your entries are kept. Try again.");
       }
       _signInAs(c, demoStaffId);
       expect(_writes(c).approve('b25'), isA<Failed>());
@@ -283,7 +284,7 @@ void main() {
       expect(c.read(serviceStoreProvider), isEmpty);
       c.read(demoConnectionProvider.notifier).choose(DemoConnection.filtered);
       expect((_writes(c).approve('b25') as Failed).sentence('Not approved yet'),
-          "LCM looks blocked by this network's filter. Try mobile data, then try again.");
+          'Not approved yet: this network appears to block LCM. Try another network, such as mobile data.');
       c.read(demoConnectionProvider.notifier).choose(DemoConnection.normal);
       expect(_writes(c).approve('b25'), isA<Succeeded>());
     });

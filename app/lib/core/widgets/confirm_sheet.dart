@@ -36,7 +36,7 @@ import 'sheet_measure.dart';
 /// Opens the sheet. Completes with true once [onConfirm] answered Succeeded (the sheet has closed by then), and with
 /// false when the student kept the thing or closed the sheet.
 ///
-/// [notDone] starts the failure sentence ("Not deleted: no connection. ..."). [confirmKey] and [cancelKey] are for
+/// [notDone] starts the failure sentence ("Not deleted: LCM did not answer. ..."). [confirmKey] and [cancelKey] are for
 /// tests. [asDialog] true opens it as a dashboard's desktop dialog, false as the sheet; left out, it is a dialog
 /// exactly when it is opened from inside a dashboard's desktop layout. [quoteLine] and [quoteText] say which thing
 /// the question is about, between the question and [message] (a rating's "4 stars, Very good" line and its text), in a

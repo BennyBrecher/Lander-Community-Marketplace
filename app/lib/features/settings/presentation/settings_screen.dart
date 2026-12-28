@@ -1,10 +1,11 @@
 // The Settings page (slides in over the tabs). Spec 4.12.
 //
 // Six groups of white panels on the pale page: APPEARANCE (the Glass style: Liquid, Frosted, Solid),
-// NOTIFICATIONS (one switch per kind LCM sends in the app: messages, bookmarks on my posts, service approvals; saved
-// on the phone), MARKETPLACE (the usual pickup spot), FEEL (haptics), DEMO CONTROLS (demo build only: the pretend
-// connection, the clock jump, the rival bidder, the simulated students) and ABOUT LCM (the version, the course and
-// team, and that the content is demo data).
+// NOTIFICATIONS (one switch per kind LCM sends in the app: messages, bookmarks on my posts, staff decisions and the
+// rest; saved on the phone in the practice copy, and on LCM's server in the server build, where opening the page asks
+// the server for them again, and a switch that could not be saved goes back and a toast says so), MARKETPLACE (the
+// usual pickup spot), FEEL (haptics), DEMO CONTROLS (demo build only: the pretend connection, the clock jump, the rival
+// bidder, the simulated students) and ABOUT LCM (the version, the course and team, and that the content is demo data).
 //
 // DEMO CONTROLS exist because there is no backend yet: they let a class demo show what the SRS asks for when a
 // connection fails or a network filter blocks LCM (SRS 4.4, 6.2), when 30 days pass for a deleted listing (SRS 3.2),
@@ -26,8 +27,8 @@
 // What a student sets is on the left, what the build is and how it is shown in class on the right. The two columns
 // start at the page's left margin, as the bar over them does, so the first card starts under the title, and in a
 // laptop's window they run to the right margin. A card is some 440 to 540 points wide there and never wider than
-// [SettingsScreen._cardMost] (in a very wide window the two keep to the left and the rest of the room stays empty),
-// so each switch or value stands beside its label. Each row is made for a mouse and a keyboard: it tints under
+// [_SettingsScreenState._cardMost] (in a very wide window the two keep to the left and the rest of the room stays
+// empty), so each switch or value stands beside its label. Each row is made for a mouse and a keyboard: it tints under
 // the mouse, Tab reaches it and Enter or Space works it; the Glass style control and "Jump ahead" sit on their row's
 // own line instead of under it; the words are set a size smaller, as on the frame's other pages, and no sentence
 // leaves its last word alone on a line; and the two lists of choices (the pickup spot, the demo connection) open as
@@ -43,10 +44,12 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/app_info.dart';
+import '../../../core/backend/backend.dart';
 import '../../../core/backend/browser_window.dart';
 import '../../../core/demo/demo_clock.dart';
 import '../../../core/demo/demo_network.dart';
 import '../../../core/demo/demo_simulation.dart';
+import '../../../core/demo/outcome.dart';
 import '../../../core/glass/lcm_glass.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/util/words.dart';
@@ -58,6 +61,7 @@ import '../../../core/widgets/pushed_page.dart';
 import '../../../core/widgets/sheet_measure.dart';
 import '../../../core/widgets/fade_mask.dart';
 import '../../../core/widgets/student_desk.dart';
+import '../../../core/widgets/toast.dart';
 import '../../auth/data/session.dart';
 import '../../listings/data/listings_providers.dart';
 import '../../listings/data/pickup_spots.dart';
@@ -68,10 +72,24 @@ import '../../../core/widgets/inset_chip.dart';
 import '../../../core/widgets/main_button.dart';
 import '../../notifications/data/meal_notifications.dart' show isPracticeMealNotice;
 import '../../notifications/data/notifications_repository.dart';
+import '../../notifications/data/server_notification_switches.dart';
 import '../data/notification_settings.dart';
 
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
+
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // The server build asks each time the page opens which switches are off: one may have been flipped on another
+    // device since.
+    if (usesServer) unawaited(Future<void>.microtask(() => ref.read(serverSwitchesProvider.notifier).askAgain()));
+  }
 
   Future<void> _choosePickupSpot(BuildContext context, WidgetRef ref) async {
     Widget sheet(BuildContext sheetContext) => _PickupSpotSheet(
@@ -129,8 +147,22 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
+  /// A tap on a notification switch. The practice copy keeps the choice on the phone. The server build shows it at
+  /// once and saves it on LCM's server; if that did not get through, the switch has gone back and a toast says why.
+  Future<void> _setNotificationSwitch(BuildContext context, WidgetRef ref, NotificationKind kind, bool on) async {
+    playHaptic(ref, Haptic.selection);
+    if (!usesServer) {
+      ref.read(notificationSwitchProvider(kind).notifier).set(on: on);
+      return;
+    }
+    final Outcome? outcome = await ref.read(serverSwitchesProvider.notifier).set(kind, on: on);
+    if (outcome == null || outcome is Succeeded || !context.mounted) return;
+    playHaptic(ref, Haptic.error);
+    showLcmToast(context, message: switchNotSavedWords(outcome), bottomGap: toastGapWithoutTabBar);
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final bool locked = ref.watch(glassLockedToSolidProvider);
     final String? pickup = ref.watch(usualPickupSpotProvider);
     final bool haptics = ref.watch(hapticsEnabledProvider);
@@ -195,10 +227,7 @@ class SettingsScreen extends ConsumerWidget {
             title: kind.label,
             detail: kind.detail,
             value: ref.watch(notificationSwitchProvider(kind)),
-            onChanged: (bool on) {
-              playHaptic(ref, Haptic.selection);
-              ref.read(notificationSwitchProvider(kind).notifier).set(on: on);
-            },
+            onChanged: (bool on) => unawaited(_setNotificationSwitch(context, ref, kind, on)),
           ),
       ],
     );
@@ -454,7 +483,8 @@ class _DemoControls extends ConsumerWidget {
           title: 'Clock',
           // Of the jump only: a time of day is shown in its own row below (round 4, 2026-12-21).
           detail: jumped == Duration.zero
-              ? 'Today. Jump ahead to see a deleted listing leave bookmarks after\u00A030\u00A0days.'
+              ? 'Today. Jump ahead to see what happens after 30\u00A0days: deleted listings leave bookmarks and '
+                  'Looking For posts\u00A0end.'
               : '${jumped.inDays} days ahead. Close LCM to come back to today.',
           // In the laptop's frame: a button at the end of the row's line, as wide as its words.
           trailing: desk ? DeskButton(key: const Key('settings-demo-jump'), label: jumpWords, onTap: jump) : null,

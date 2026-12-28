@@ -20,3 +20,9 @@ fields:
   unlistedAt: DateTime?
   createdAt: DateTime
   updatedAt: DateTime
+  # The majors the seller marked it as useful for, by name; null when none were marked.
+  majors: List<String>?
+  # When a taken-down listing will be deleted for good; null while it is up.
+  deleteAfter: DateTime?
+  # True when LCM staff took it down, not its seller. Only its seller is told; null for everyone else.
+  takenDownByStaff: bool?

@@ -16,6 +16,7 @@ import 'package:lcm/core/demo/outcome.dart';
 import 'package:lcm/core/router/app_router.dart';
 import 'package:lcm/core/router/route_paths.dart';
 import 'package:lcm/core/storage/preferences.dart';
+import 'package:lcm/core/util/words.dart' show keepLastTwo;
 import 'package:lcm/features/account/presentation/account_screen.dart';
 import 'package:lcm/features/admin/data/admin_models.dart';
 import 'package:lcm/features/admin/data/admin_providers.dart';
@@ -23,6 +24,7 @@ import 'package:lcm/features/admin/data/demo_admin_api.dart';
 import 'package:lcm/features/admin/presentation/dashboard_screen.dart';
 import 'package:lcm/features/admin/presentation/status_screen.dart';
 import 'package:lcm/features/auth/data/account.dart';
+import 'package:lcm/features/auth/data/majors.dart';
 import 'package:lcm/features/auth/data/server_session.dart';
 import 'package:lcm/features/auth/data/tenants.dart';
 import 'package:lcm/features/listings/data/listing.dart';
@@ -78,6 +80,12 @@ class _Profiles implements ProfileService {
 
   @override
   Future<Outcome> completeOnboarding({required String major}) async => const Succeeded();
+
+  @override
+  Future<Outcome> changeMajor(String major) async => const Succeeded();
+
+  @override
+  Future<List<Major>?> majors() async => null;
 }
 
 /// The listings, counting how often Home's were fetched.
@@ -438,7 +446,7 @@ void main() {
       await tester.pumpAndSettle();
       await _tapKey(tester, 'dash-stop-confirm');
 
-      expect(find.text(freshSignInSentence), findsOneWidget);
+      expect(find.text(keepLastTwo(freshSignInSentence)), findsOneWidget);
       expect(admin.databaseStatus, 'available', reason: 'nothing was stopped');
       await _tapKey(tester, 'dash-stop-sign-in-again');
 

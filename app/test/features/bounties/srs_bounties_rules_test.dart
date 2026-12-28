@@ -250,7 +250,7 @@ void main() {
       expect(_writes(c).post(fridge), isA<Failed>());
       c.read(demoConnectionProvider.notifier).choose(DemoConnection.filtered);
       final Outcome filtered = _writes(c).post(fridge);
-      expect((filtered as Failed).sentence('Not posted'), contains("network's filter"));
+      expect((filtered as Failed).sentence('Not posted'), startsWith('Not posted: this network appears to block LCM.'));
       expect(c.read(openBountiesProvider), hasLength(before));
     });
 
@@ -282,7 +282,7 @@ void main() {
       // Sara is told, under the Looking For switch.
       final AppNotification told = _notesFor(c, sara.account.id).single;
       expect(told.kind, NotificationKind.lookingFor);
-      expect(told.title, 'Yoni Adler claimed your Looking For post');
+      expect(told.title, 'Yoni Adler claimed your Looking For\u00A0post');
       expect(told.route, '/chats/${mine.id}');
     });
 
@@ -340,7 +340,7 @@ void main() {
       // Yoni is told.
       final AppNotification told =
           _notesFor(c, demoStudentId).singleWhere((AppNotification n) => n.kind == NotificationKind.lookingFor);
-      expect(told.title, 'sara_k settled their Looking For post with you');
+      expect(told.title, 'sara_k settled their Looking For post with\u00A0you');
       // The rating itself is told without who wrote it (rule 6, approved 2026-12-14).
       expect(told.body, isNot(contains('3')));
       final AppNotification rated = _notesFor(c, demoStudentId).singleWhere(
@@ -371,7 +371,7 @@ void main() {
       expect(c.read(openBountiesProvider).any((Bounty b) => b.id == id), isFalse);
       _signIn(c, demoStudentId);
       final Outcome late = _writes(c).claim(id);
-      expect((late as NotAllowed).reason, 'sara_k took this request down, so it takes no more claims.');
+      expect((late as NotAllowed).reason, 'This request is no longer open, so it takes no more claims.');
     });
   });
 

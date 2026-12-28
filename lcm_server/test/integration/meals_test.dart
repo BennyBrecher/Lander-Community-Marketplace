@@ -2262,16 +2262,28 @@ void main() {
           expect(view.meal!.state, MealOfferState.open);
           expect(view.meal!.claimerId, isNull);
           expect(view.meal!.releaseAt, tuesdayDinnerRelease);
-          // Push goes to those who turned it on for the kind: the giver did for neither, so nothing was queued.
-          expect(queue.jobs, isEmpty);
+          // Export F turned the default round: a switch nobody touched counts as on, as Settings has always shown
+          // it. So the giver, who touched none, gets a push for the claim and one for the release.
+          expect(queue.jobs.map((j) => j.notificationId), [
+            (await notices(giver, NotificationKind.meal_claimed)).single.id,
+            (await notices(giver, NotificationKind.meal_released)).single.id,
+          ]);
         });
 
-        test('then a giver who turned push on for claims gets one push job '
-            'for the claim', () async {
+        test('then a giver gets one push job for the claim, and none once '
+            'they switched messages off', () async {
+          // Export F: push is on until it is switched off, and one switch covers every kind of its group.
+          final quiet = await studentOf(college);
           await endpoints.notifications.setNotificationSetting(
-            giver.calls,
-            NotificationKind.meal_claimed,
-            true,
+            quiet.calls,
+            NotificationKind.message,
+            false,
+          );
+          await claimed(claimer, await given(quiet, MealType.dinner));
+          expect(queue.jobs, isEmpty);
+          expect(
+            await notices(quiet, NotificationKind.meal_claimed),
+            hasLength(1),
           );
           final offerId = await given(giver, MealType.lunch);
           await claimed(claimer, offerId);
@@ -2461,15 +2473,16 @@ void main() {
           }
         });
 
-        test('then those who turned push on for it get a push job, and the '
-            'others only the notice', () async {
+        test('then those who switched it off get only the notice, and the '
+            'others a push job too', () async {
           final quiet = await studentOf(college);
           await request(waiting);
           await request(quiet);
+          // Export F: push is on until it is switched off, so it is the quiet student who has to say so.
           await endpoints.notifications.setNotificationSetting(
-            waiting.calls,
+            quiet.calls,
             NotificationKind.meal_offered,
-            true,
+            false,
           );
           await given(giver, MealType.lunch);
           expect(queue.jobs.map((j) => j.recipientId), [waiting.id]);

@@ -64,8 +64,9 @@ class OpsService {
 
   static const _audit = AdminAuditLog();
 
-  /// When this server process started, for the health card.
-  static final DateTime startedAt = DateTime.now().toUtc();
+  /// When this server process started, for the health card. Dart fills a static field at its first read, so
+  /// server.dart sets this as its first step; left alone it would hold the time of the first Health call.
+  static DateTime startedAt = DateTime.now().toUtc();
 
   static const _overviewLife = Duration(seconds: 30);
   static const _costLife = Duration(hours: 24);

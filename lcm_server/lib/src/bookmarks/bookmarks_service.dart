@@ -65,6 +65,8 @@ class BookmarksService {
     if (!student.usesMarketAsStudent) {
       throw RuleFailure.forbidden(studentsOnly);
     }
+    // Read before the transaction: no setting is read while one is open.
+    final rules = await _recommendations.bookmarkRulesNow(session);
     final told = await session.db.transaction((tx) async {
       final existing = await Bookmark.db.findFirstRow(
         session,
@@ -120,6 +122,7 @@ class BookmarksService {
         tx,
         studentId: student.id!,
         categoryId: target.categoryId,
+        rules: rules,
       );
       return _notifications.addInTransaction(
         session,

@@ -80,9 +80,9 @@ final serviceRatingSummaryProvider = Provider.family<RatingSummary?, String>((Re
   ]);
 });
 
-/// The Rules page's "Ratings for the spotlight" (the server's rule ratings.spotlight_min_ratings): the fewest ratings
-/// a service needs before students see its average. 3 unless changed; 1 to 20. (Its name is from the spotlight card the
-/// Service Hub had until 2026-12-23, which asked for the same number.)
+/// The Rules page's "Ratings before an average shows" (the server's rule ratings.spotlight_min_ratings): the fewest
+/// ratings a service needs before students see its average. 3 unless changed; 1 to 20. (The name in the code and in
+/// the server's key is from the spotlight card the Service Hub had until 2026-12-23, which asked for the same number.)
 const int spotlightMinRatingsDefault = 3;
 const int spotlightMinRatingsLowest = 1;
 const int spotlightMinRatingsHighest = 20;

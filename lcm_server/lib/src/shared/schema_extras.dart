@@ -7,9 +7,11 @@
 // on every start, reaches fresh and existing databases alike.
 import 'package:serverpod/serverpod.dart';
 
+import '../accounts/majors_service.dart';
 import '../generated/protocol.dart';
 import '../listings/category_seed.dart';
 import '../meals/dish_seed.dart';
+import 'housekeeping.dart';
 
 /// The college LCM starts with (SDD 5.3, college; constraint C5).
 const landerShortName = 'lander';
@@ -41,18 +43,26 @@ abstract final class SchemaExtras {
 
   /// Runs every statement now. Safe to run any number of times; [ensure] is the door the server itself uses.
   static Future<void> apply(Session session) async {
-    await session.db.transaction((tx) async {
+    const majors = MajorsService();
+    final moved = await session.db.transaction((tx) async {
       // Two server processes starting together take turns: the second waits here until the first commits.
       await session.db.unsafeExecute(
         'SELECT pg_advisory_xact_lock(4117202611)',
         transaction: tx,
       );
+      // Before any statement below locks a table: a save or a rename of another server process that holds the list
+      // of majors may still need that table, and would wait for this run while this run waited for it.
+      await majors.holdListAlone(session, tx);
       await session.db.unsafeSimpleExecute(_searchSql, transaction: tx);
       await _syncCheckConstraints(session, tx);
       await _seedCollege(session, tx);
       await _seedCategories(session, tx);
       await _seedDishes(session, tx);
+      await majors.seed(session, tx);
+      return majors.repairFormerNames(session, tx);
     });
+    final line = MajorsService.movedLine(moved);
+    if (line != null) Housekeeping.say(line);
   }
 
   // ---------------------------------------------------------------------------------------------------------

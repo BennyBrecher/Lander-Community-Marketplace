@@ -106,6 +106,79 @@ void main() {
     expect(auditActionWords('something.new'), 'something.new');
   });
 
+  test('every action the server writes to its log has words of its own', () {
+    // Every action name the server writes: each `action:` given to the log in lcm_server/lib/src
+    // (AdminAuditLog.record), majors_service.dart's six, which go through its own helper, and 'database.start', which
+    // ops_service.dart keeps while the database is off. A new action there needs its line here and in
+    // auditActionWords.
+    const List<String> serverActions = <String>[
+      'activity.reset',
+      'auction.cancel',
+      'category.add',
+      'category.reopen',
+      'category.reorder',
+      'category.retire',
+      'category.update',
+      'college.add',
+      'college.view',
+      'database.snapshot',
+      'database.start',
+      'database.stop',
+      'demo.clear',
+      'demo.populate',
+      'email.add_tester',
+      'email.failed',
+      'listing.delete',
+      'listing.restore',
+      'listing.unlist',
+      'login.delete',
+      'login.resend_verification',
+      'major.add',
+      'major.merge',
+      'major.reopen',
+      'major.reorder',
+      'major.retire',
+      'major.update',
+      'matching.fill',
+      'meal_dish.add',
+      'meal_dish.off',
+      'meal_dish.on',
+      'meal_dish.reorder',
+      'meal_dish.update',
+      'rating.keep',
+      'rating.remove',
+      'rating.restore',
+      'request.close',
+      'request.delete',
+      'service.approve',
+      'service.delete',
+      'service.reject',
+      'service.restore',
+      'service.unlist',
+      'setting.change',
+      'setting.reset',
+      'staff.invite',
+      'staff.invite_accept',
+      'staff.invite_resend',
+      'staff.invite_withdraw',
+      'student.close',
+      'student.delete',
+      'student.reopen',
+      'student.role',
+    ];
+    expect(
+      <String>[
+        for (final String action in serverActions)
+          if (auditActionWords(action) == action) action,
+      ],
+      isEmpty,
+      reason: "these would be headed by the code's own name",
+    );
+    expect(auditActionWords('rating.remove'), 'Removed a rating');
+    expect(auditActionWords('rating.restore'), 'Restored a rating');
+    expect(auditActionWords('rating.keep'), 'Kept a reported rating');
+  });
+
   test('the build is up to date, behind, or unknown', () {
     SystemHealth health({String? deployed, String? latest}) => SystemHealth(
       serverStartedAt: now,

@@ -109,9 +109,15 @@ void main() {
 
       Future<ActionResult> cancel(
         TestStudent who,
-        int listingId, [
+        int listingId, {
         String reason = 'The seller asked for it.',
-      ]) => endpoints.admin.cancelAuction(who.calls, listingId, reason);
+        bool? sellerReadsReason,
+      }) => endpoints.admin.cancelAuction(
+        who.calls,
+        listingId,
+        reason,
+        sellerReadsReason: sellerReadsReason,
+      );
 
       /// A bid that must be accepted.
       Future<void> accepted(
@@ -218,8 +224,8 @@ void main() {
       }
 
       test('ST1: when a developer cancels an auction with bids '
-          'then its bidders and its seller are told, and the reason is kept in '
-          'the audit log only', () async {
+          'then its bidders, its followers and its seller are told, and only '
+          'the seller reads the reason', () async {
         const reason = 'The seller asked: it broke.';
         final s = await student();
         final b1 = await student();
@@ -229,6 +235,15 @@ void main() {
         await accepted(b1, posted.auctionId, 1000);
         await accepted(b2, posted.auctionId, 1100);
         await accepted(b1, posted.auctionId, 1200);
+        final follower = await student();
+        await AuctionFollow.db.insertRow(
+          session,
+          AuctionFollow(
+            auctionId: posted.auctionId,
+            studentId: follower.id,
+            source: AuctionFollowSource.chosen,
+          ),
+        );
 
         final events = <AuctionEvent>[];
         final stream = endpoints.auction
@@ -237,7 +252,12 @@ void main() {
         addTearDown(stream.cancel);
         await waitUntil(() => events.isNotEmpty);
 
-        final answer = await cancel(d, posted.listingId, reason);
+        final answer = await cancel(
+          d,
+          posted.listingId,
+          reason: '  The seller asked: \n it broke. ',
+          sellerReadsReason: true,
+        );
         expect(answer.outcome.code, OutcomeCode.success);
         await waitUntil(() => events.length == 2);
         expect(events.last.status, AuctionStatus.canceled);
@@ -256,7 +276,11 @@ void main() {
         );
         expect(
           [for (final notice in told) notice.recipientId],
-          unorderedEquals([b1.id, b2.id, s.id]),
+          unorderedEquals([b1.id, b2.id, follower.id, s.id]),
+        );
+        expect(
+          {for (final notice in told) notice.recipientId: notice.staffReason},
+          {b1.id: null, b2.id: null, follower.id: null, s.id: reason},
         );
         expect({for (final notice in told) notice.actorId}, {null});
 
@@ -271,15 +295,55 @@ void main() {
         expect(line.detail, contains('3 bids'));
         expect(line.detail, contains(reason));
 
-        // The reason reaches no student.
-        for (final who in [b1, b2, s]) {
+        expect((await bellOf(s)).items.single.staffReason, reason);
+        // The reason reaches no other student, and no page or event of the auction holds it.
+        for (final who in [b1, b2, follower]) {
           final bell = await bellOf(who);
           expect(bell.outcome.code, OutcomeCode.success);
           expect(bell.items, isNotEmpty);
           expect(jsonEncode(bell.toJson()), isNot(contains('it broke')));
         }
+        for (final who in [b1, s]) {
+          final page = await endpoints.listings.getListing(
+            who.calls,
+            posted.listingId,
+          );
+          expect(page.outcome.code, OutcomeCode.success);
+          expect(jsonEncode(page.toJson()), isNot(contains('it broke')));
+        }
         for (final event in events) {
           expect(jsonEncode(event.toJson()), isNot(contains('it broke')));
+        }
+      });
+
+      test('ST1b: when the cancel comes from a dashboard that promised no '
+          'student is shown the reason then the promise holds: it is in the '
+          'audit log only', () async {
+        for (final sign in [null, false]) {
+          final s = await student();
+          final b1 = await student();
+          final posted = await postAuction(endpoints, session, s);
+          await accepted(b1, posted.auctionId, 1000);
+          final answer = await cancel(
+            d,
+            posted.listingId,
+            reason: 'Dov reported it.',
+            sellerReadsReason: sign,
+          );
+          expect(answer.outcome.code, OutcomeCode.success);
+          final told = await noticesAbout(
+            posted.auctionId,
+            NotificationKind.auction_canceled,
+          );
+          expect(
+            {for (final notice in told) notice.recipientId: notice.staffReason},
+            {b1.id: null, s.id: null},
+          );
+          expect((await bellOf(s)).items.single.staffReason, isNull);
+          expect(
+            (await auditOf('auction.cancel', posted.listingId)).single.detail,
+            contains('Reason: Dov reported it.'),
+          );
         }
       });
 
@@ -328,11 +392,29 @@ void main() {
           'then nothing is canceled', () async {
         final s = await student();
         final posted = await postAuction(endpoints, session, s);
-        for (final reason in ['no', 'x' * 301]) {
-          final answer = await cancel(d, posted.listingId, reason);
-          expect(answer.outcome.code, OutcomeCode.invalid_input);
-          expect(answer.outcome.field, 'reason');
-          expect(answer.outcome.reason, cancelReasonRule);
+        for (final (sign, words) in [
+          (
+            true,
+            'Say in 3 to 300 characters why the auction is canceled. Its '
+                'seller will read it; bidders are not shown it.',
+          ),
+          (
+            null,
+            'Say in 3 to 300 characters why the auction is canceled. Students '
+                'are not shown it.',
+          ),
+        ]) {
+          for (final reason in ['no', 'x' * 301]) {
+            final answer = await cancel(
+              d,
+              posted.listingId,
+              reason: reason,
+              sellerReadsReason: sign,
+            );
+            expect(answer.outcome.code, OutcomeCode.invalid_input);
+            expect(answer.outcome.field, 'reason');
+            expect(answer.outcome.reason, words);
+          }
         }
         expect((await rowOf(posted.auctionId)).status, AuctionStatus.open);
         expect(
@@ -418,6 +500,7 @@ void main() {
             d.calls,
             posted.listingId,
             false,
+            reason: 'Not allowed here.',
           );
           expect(byStaff.outcome.code, OutcomeCode.forbidden);
           expect(byStaff.outcome.reason, auctionHasBidsDashboard);
@@ -434,6 +517,7 @@ void main() {
             d.calls,
             first.listingId,
             false,
+            reason: 'Not allowed here.',
           );
           expect(unlisted.outcome.code, OutcomeCode.success);
           expect((await rowOf(first.auctionId)).status, AuctionStatus.canceled);
@@ -480,6 +564,13 @@ void main() {
             posted.listingId,
           )).single;
           expect(line.detail, contains(sellerAccountClosedReason));
+          // The seller's notice says that it was canceled, and gives no reason.
+          final toSeller = await noticesTo(
+            s,
+            posted.auctionId,
+            NotificationKind.auction_canceled,
+          );
+          expect(toSeller.single.staffReason, isNull);
         }
         expect(
           await noticesTo(
@@ -569,6 +660,7 @@ void main() {
           d.calls,
           posted.listingId,
           'Desk lamp',
+          reason: 'Not allowed here.',
         );
         for (final answer in [
           await endpoints.admin.previewDeleteListing(d.calls, posted.listingId),

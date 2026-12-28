@@ -11,6 +11,7 @@ import '../admin/admin_gate.dart';
 import '../generated/protocol.dart';
 import '../matching/embedding_store.dart';
 import '../listings/categories_service.dart';
+import '../notifications/notifications_service.dart';
 import '../recommendations/recommendations_service.dart';
 import '../requests/requests_service.dart';
 import '../shared/rule_failure.dart';
@@ -32,6 +33,7 @@ class ServicesService {
   static const _requests = RequestsService();
   static const _recommendations = RecommendationsService();
   static const _categories = CategoriesService();
+  static const _notifications = NotificationsService();
   static const _gate = AdminGate();
   static const _submitOperation = 'submitService';
 
@@ -143,6 +145,17 @@ class ServicesService {
       service.ownerId,
       transaction: tx,
     );
+    // Only its owner is told who took it down.
+    final byStaff = isMine
+        ? service.status == ServiceStatus.unlisted &&
+              (await _notifications.takenDownByStaff(
+                session,
+                ownerId: service.ownerId,
+                subjectKind: NotificationSubjectKind.service,
+                subjectIds: {service.id!},
+                tx: tx,
+              )).isNotEmpty
+        : null;
     return ServiceDetail(
       id: service.id!,
       name: service.name,
@@ -164,6 +177,7 @@ class ServicesService {
       reviewNote: seesReview ? service.reviewNote : null,
       unlistedAt: service.unlistedAt,
       deleteAfter: service.deleteAfter,
+      takenDownByStaff: byStaff,
       createdAt: service.createdAt,
     );
   }

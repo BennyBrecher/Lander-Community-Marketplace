@@ -112,7 +112,7 @@ void main() {
       expect(await demoApi(tester).decideService('svc-1', approve: true), isNull);
       await tapInSheet(tester, 'dash-turn-down-common-0');
       await tapInSheet(tester, 'dash-turn-down-confirm');
-      expect(find.widgetWithText(ErrorLine, 'This service was already reviewed.'), findsOneWidget);
+      expect(find.widgetWithText(ErrorLine, 'This service was already\u00A0reviewed.'), findsOneWidget);
       expect(find.byKey(const Key('dash-turn-down-title')), findsOneWidget);
       expect(mainButtonIsOn(tester, 'dash-turn-down-confirm'), isFalse, reason: 'trying again would change nothing');
     });

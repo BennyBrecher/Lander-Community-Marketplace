@@ -146,7 +146,7 @@ class MatchAlerts {
       final notice = await _tell(session, thing, hit, rules.alertsPerDay);
       if (notice == null) continue;
       sent++;
-      // Push, if they turned it on for this kind, after the commit; a failure there is not the alert's.
+      // Push, unless they switched this kind off, after the commit; a failure there is not the alert's.
       try {
         await _notifications.queuePushIfWanted(session, notice);
       } catch (_) {}

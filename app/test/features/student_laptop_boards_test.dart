@@ -1256,7 +1256,12 @@ void main() {
         expect(settle.right, lessThan(edit.left));
         expect(settle.center.dy, closeTo(edit.center.dy, 0.5));
         expect(edit.right, lessThan(down.left));
-        if (tester.getSize(section).width >= 680) {
+        // Renew stands between Edit and Take down: a request ends after 30 days (export F).
+        final Rect renew = tester.getRect(keyed('account-request-renew-$claimed'));
+        expect(edit.right, lessThan(renew.left));
+        expect(renew.right, lessThan(down.left));
+        expect(renew.center.dy, closeTo(edit.center.dy, 0.5));
+        if (tester.getSize(section).width >= 760) {
           expect(settle.left, greaterThan(state.right));
           expect(edit.left, greaterThan(state.right));
           expect(down.right, closeTo(row.right - AppDesk.tableSide, 0.5));
@@ -1266,7 +1271,7 @@ void main() {
           expect(settle.left, closeTo(tester.getRect(keyed('account-request-open-$claimed')).left, 60));
         }
         expect(row.contains(settle.topLeft) && row.contains(down.bottomRight), isTrue);
-        for (final String key in <String>['settle', 'edit', 'take-down']) {
+        for (final String key in <String>['settle', 'edit', 'renew', 'take-down']) {
           expect(tester.widget(keyed('account-request-$key-$claimed')), isA<DeskButton>(), reason: key);
           expect(cutIn(keyed('account-request-$key-$claimed'), key), isEmpty);
         }
@@ -1282,13 +1287,14 @@ void main() {
         final Rect post = tester.getRect(keyed('account-post-request'));
         expect(post.width, lessThan(280));
         expect(post.right, closeTo(row.right, 0.5));
-        // Take down asks in a dialog; confirmed, the row stays with its new state and no actions.
+        // Take down asks in a dialog; confirmed, the row stays with its new state, and Renew alone.
         await tapKey(tester, 'account-request-take-down-$quiet');
         expect(find.ancestor(of: find.byType(ConfirmSheet), matching: find.byType(DashDesktop)), findsOneWidget);
         await tapKey(tester, 'bounty-take-down-confirm');
         expect(c.read(bountyByIdProvider(quiet))!.status, BountyStatus.takenDown);
         expect(keyed('account-request-edit-$quiet'), findsNothing);
-        expect(find.descendant(of: keyed('account-request-status-$quiet'), matching: find.text('Taken down')),
+        expect(keyed('account-request-renew-$quiet'), findsOneWidget);
+        expect(find.descendant(of: keyed('account-request-status-$quiet'), matching: find.text('Closed')),
             findsOneWidget);
         await toastGone(tester);
         // The actions go where the phone's go.
@@ -1413,7 +1419,7 @@ void main() {
         await pumpApp(tester, sessionId: demoStudentId, clock: () => dashNow);
         if (size != phoneSize) await useWindow(tester, size);
         final ProviderContainer c = containerOf(tester);
-        const String sentence = 'Not bookmarked: no connection. Try again.';
+        const String sentence = "Not bookmarked: LCM can't reach its server from this network. Try again.";
         void refuse() => c.read(serviceBookmarkTroubleProvider.notifier).report(sentence);
         // Nothing listens before a page that shows services' bookmarks is open.
         refuse();

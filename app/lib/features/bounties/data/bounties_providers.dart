@@ -58,6 +58,9 @@ class BountyStore extends Notifier<List<Bounty>> {
     state = List<Bounty>.unmodifiable(<Bounty>[bounty, ...state.where((Bounty b) => b.id != bounty.id)]);
   }
 
+  /// Takes the post [id] out for good (the practice dashboard's "Delete for good").
+  void remove(String id) => state = List<Bounty>.unmodifiable(state.where((Bounty b) => b.id != id));
+
   /// An id no post uses yet: "lf-new-1", "lf-new-2", ...
   String nextId() {
     _made += 1;
@@ -70,9 +73,27 @@ final NotifierProvider<BountyStore, List<Bounty>> bountyStoreProvider = Notifier
 );
 
 /// Every post of every college in every status: the ones written here first, then the demo ones not written here.
+/// One written here whose 30 days are over reads closed, though the store still has it open: the clock decides, and
+/// the practice clock can be set back (practice_expiry.dart).
 /// The server build: every post fetched (nothing is written on the phone there).
 final Provider<List<Bounty>> allBountiesProvider = Provider<List<Bounty>>((Ref ref) {
-  final List<Bounty> written = usesServer ? const <Bounty>[] : ref.watch(bountyStoreProvider);
+  final List<Bounty> stored = usesServer ? const <Bounty>[] : ref.watch(bountyStoreProvider);
+  // Looked at each minute, but only a post that ran out since changes the list. Not at all while none can.
+  final String ranOut = stored.any((Bounty b) => b.isOpen && b.expiresAt != null)
+      ? ref.watch(
+          bountiesNowProvider.select(
+            (DateTime now) => <String>[
+              for (final Bounty b in stored)
+                if (b.ranOutAt(now)) b.id,
+            ].join(' '),
+          ),
+        )
+      : '';
+  final Set<String> over = ranOut.split(' ').toSet();
+  final List<Bounty> written = <Bounty>[
+    for (final Bounty b in stored)
+      over.contains(b.id) ? b.copyWith(status: BountyStatus.takenDown, closedAt: b.expiresAt) : b,
+  ];
   final Set<String> writtenIds = <String>{for (final Bounty b in written) b.id};
   return List<Bounty>.unmodifiable(<Bounty>[
     ...written,

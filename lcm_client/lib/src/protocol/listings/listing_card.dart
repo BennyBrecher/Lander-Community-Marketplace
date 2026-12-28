@@ -10,6 +10,7 @@
 // ignore_for_file: invalid_use_of_internal_member
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:lcm_client/src/protocol/protocol.dart' as _iuvmid2z;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 import '../listings/auction_status.dart' as _i99aqxbt;
 import '../listings/listing_condition.dart' as _iwr4nkao;
@@ -34,6 +35,7 @@ abstract class ListingCard
     this.coverThumbUrl,
     required this.sellerId,
     required this.createdAt,
+    this.majors,
   });
 
   factory ListingCard({
@@ -52,6 +54,7 @@ abstract class ListingCard
     String? coverThumbUrl,
     required int sellerId,
     required DateTime createdAt,
+    List<String>? majors,
   }) = _ListingCardImpl;
 
   factory ListingCard.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -87,6 +90,11 @@ abstract class ListingCard
       createdAt: _isc.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
       ),
+      majors: jsonSerialization['majors'] == null
+          ? null
+          : _iuvmid2z.Protocol().deserialize<List<String>>(
+              jsonSerialization['majors'],
+            ),
     );
   }
 
@@ -120,6 +128,8 @@ abstract class ListingCard
 
   DateTime createdAt;
 
+  List<String>? majors;
+
   /// Returns a shallow copy of this [ListingCard]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
@@ -139,6 +149,7 @@ abstract class ListingCard
     String? coverThumbUrl,
     int? sellerId,
     DateTime? createdAt,
+    List<String>? majors = const _isc.$UndefinedList<String>(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -159,6 +170,7 @@ abstract class ListingCard
       if (coverThumbUrl != null) 'coverThumbUrl': coverThumbUrl,
       'sellerId': sellerId,
       'createdAt': createdAt.toJson(),
+      if (majors != null) 'majors': majors?.toJson(),
     };
   }
 
@@ -181,6 +193,7 @@ abstract class ListingCard
       if (coverThumbUrl != null) 'coverThumbUrl': coverThumbUrl,
       'sellerId': sellerId,
       'createdAt': createdAt.toJson(),
+      if (majors != null) 'majors': majors?.toJson(),
     };
   }
 
@@ -209,6 +222,7 @@ class _ListingCardImpl extends ListingCard {
     String? coverThumbUrl,
     required int sellerId,
     required DateTime createdAt,
+    List<String>? majors,
   }) : super._(
          id: id,
          title: title,
@@ -225,6 +239,7 @@ class _ListingCardImpl extends ListingCard {
          coverThumbUrl: coverThumbUrl,
          sellerId: sellerId,
          createdAt: createdAt,
+         majors: majors,
        );
 
   /// Returns a shallow copy of this [ListingCard]
@@ -247,6 +262,7 @@ class _ListingCardImpl extends ListingCard {
     Object? coverThumbUrl = _Undefined,
     int? sellerId,
     DateTime? createdAt,
+    List<String>? majors = const _isc.$UndefinedList<String>(),
   }) {
     return ListingCard(
       id: id ?? this.id,
@@ -274,6 +290,9 @@ class _ListingCardImpl extends ListingCard {
           : this.coverThumbUrl,
       sellerId: sellerId ?? this.sellerId,
       createdAt: createdAt ?? this.createdAt,
+      majors: majors is _isc.UndefinedSentinel
+          ? this.majors?.map((e0) => e0).toList()
+          : majors,
     );
   }
 }

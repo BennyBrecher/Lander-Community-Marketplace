@@ -70,6 +70,11 @@ void main() {
     }
     final RenderParagraph p = tester.renderObject<RenderParagraph>(words.first);
     final String text = p.text.toPlainText();
+    expect(
+      text.replaceAll('\u00A0', ' '),
+      'Today. Jump ahead to see what happens after 30 days: deleted listings leave bookmarks and Looking For posts end.',
+    );
+    expect(text, allOf(contains('30\u00A0days:'), endsWith('posts\u00A0end.')), reason: 'kept together');
     final TextPainter painter = TextPainter(text: p.text, textDirection: TextDirection.ltr, textScaler: p.textScaler)
       ..layout(maxWidth: p.size.width);
     final List<LineMetrics> lines = painter.computeLineMetrics();

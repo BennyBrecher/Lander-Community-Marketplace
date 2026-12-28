@@ -14,6 +14,8 @@ fields:
   # When it was taken off the hub, and when it will be deleted for good; both null unless it is unlisted.
   unlistedAt: DateTime?
   deleteAfter: DateTime?
+  # True when LCM staff took it down, not its owner.
+  takenDownByStaff: bool?
   priceNote: String?
   hours: String?
   area: String?

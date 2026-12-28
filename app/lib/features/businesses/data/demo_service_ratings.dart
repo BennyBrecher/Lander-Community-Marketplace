@@ -129,7 +129,7 @@ _Seed _seed(
 
 /// Oldest first.
 final List<_Seed> _seeds = <_Seed>[
-  // Calc Clinic: the best-rated service with enough ratings, so the Service Hub's spotlight.
+  // Calc Clinic: the best-rated service, with enough ratings for its average to show.
   _seed('b20', 's1', 5, const Duration(days: 60), body: 'Explained limits in a way that finally made sense.'),
   _seed('b20', 's2', 5, const Duration(days: 51)),
   _seed('b20', 's3', 5, const Duration(days: 44), body: 'Patient, and the group price is fair.'),
@@ -163,7 +163,7 @@ final List<_Seed> _seeds = <_Seed>[
   _seed('b05', 's3', 4, const Duration(days: 42)),
   _seed('b05', 's8', 4, const Duration(days: 26), body: 'Sleeves came back the right length.'),
   _seed('b05', 's12', 5, const Duration(days: 11)),
-  // Screen Doctor: only two, so it waits below the spotlight's three until the Rules page asks for fewer.
+  // Screen Doctor: only two, so its average waits below the rule's three until the Rules page asks for fewer.
   _seed('b13', 's5', 5, const Duration(days: 17), body: 'New screen in an hour, and he quoted the part first.'),
   _seed('b13', 's10', 5, const Duration(days: 4)),
   // The demo business owner's Finals Week Coffee Runs (now unlisted), from the student in his made-up chat about it.
@@ -281,10 +281,19 @@ class DemoServiceRatingsStore extends Notifier<List<DemoServiceRating>> {
     _put(r.copyWith(removedAt: () => _now, removedBy: () => by, removedReason: () => reason));
   }
 
+  /// Its report is decided with that, so it is cleared.
   void restore(String id) {
     final DemoServiceRating? r = byId(id);
     if (r == null || !r.removed) return;
-    _put(r.copyWith(removedAt: () => null, removedBy: () => null, removedReason: () => null));
+    _put(
+      r.copyWith(
+        removedAt: () => null,
+        removedBy: () => null,
+        removedReason: () => null,
+        reportedAt: () => null,
+        reportedBy: () => null,
+      ),
+    );
   }
 
   void keep(String id) {
@@ -292,6 +301,11 @@ class DemoServiceRatingsStore extends Notifier<List<DemoServiceRating>> {
     if (r == null || !r.openReport) return;
     _put(r.copyWith(reportedAt: () => null, reportedBy: () => null));
   }
+
+  /// Staff deleted the service [serviceId] for good: its ratings go with it, removed ones too, as on the server.
+  void dropService(String serviceId) => state = List<DemoServiceRating>.unmodifiable(
+        state.where((DemoServiceRating r) => r.serviceId != serviceId),
+      );
 
   void _put(DemoServiceRating rating) => state = List<DemoServiceRating>.unmodifiable(<DemoServiceRating>[
         for (final DemoServiceRating r in state) r.id == rating.id ? rating : r,

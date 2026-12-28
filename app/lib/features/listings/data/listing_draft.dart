@@ -81,7 +81,7 @@ class ListingDraft {
   /// switching back finds it still there.
   final String priceText;
 
-  /// The minimum bid increase exactly as typed (auctions only). Starts at $5.
+  /// The minimum bid increase exactly as typed (auctions only). Starts at $1.
   final String increaseText;
 
   /// The quick choice for when bidding ends, or null when an exact date and time was picked instead ([endsAt]).

@@ -5,6 +5,8 @@
 import 'package:serverpod/serverpod.dart';
 
 import '../accounts/accounts_service.dart';
+import '../accounts/majors_service.dart';
+import '../admin/purge.dart';
 import '../generated/protocol.dart';
 import '../matching/embedding_store.dart';
 import '../messaging/conversation_context.dart';
@@ -14,6 +16,7 @@ import '../ratings/ratings_service.dart';
 import '../recommendations/recommendations_service.dart';
 import '../requests/requests_service.dart';
 import '../shared/guard.dart';
+import '../shared/housekeeping.dart';
 import '../shared/rule_failure.dart';
 import '../settings/settings_registry.dart';
 import '../settings/settings_service.dart';
@@ -31,6 +34,11 @@ const maxDescriptionLength = 2000;
 /// the Rules page's "Keeping an unlisted post" (settings/settings_registry.dart).
 const unlistedRetention = Duration(days: 30);
 
+/// What a caller of an unlisting does in its transaction: [listing] as it now is, and whether this call is what took
+/// it off the board (changed false: it was off already).
+typedef AfterUnlisting =
+    Future<void> Function(Transaction tx, Listing listing, bool changed);
+
 class ListingsService implements ConversationContextSource {
   const ListingsService();
 
@@ -41,8 +49,10 @@ class ListingsService implements ConversationContextSource {
   static const _recommendations = RecommendationsService();
   static const _settings = SettingsService();
   static const _categories = CategoriesService();
+  static const _majors = MajorsService();
   static const _ratings = RatingsService();
   static const _auctions = AuctionService();
+  static const _purge = Purge();
   static const _createOperation = 'createListing';
 
   /// The whole shared taxonomy, in home-page order. Retired categories are included and flagged: the app
@@ -91,6 +101,7 @@ class ListingsService implements ConversationContextSource {
 
     try {
       final created = await session.db.transaction((tx) async {
+        await _majors.holdList(session, tx);
         final stored = await _requests.find(
           session,
           tx,
@@ -104,6 +115,12 @@ class ListingsService implements ConversationContextSource {
         if (draft.saleFormat == SaleFormat.auction) {
           _checkAuctionRules(draft, AuctionClock.now(), checkWindow: true);
         }
+        // After the replay lookup too: a major may have left the list since the first answer.
+        final majors = await _majors.settleForListing(
+          session,
+          tx,
+          checked.majors,
+        );
 
         final listing = await Listing.db.insertRow(
           session,
@@ -116,6 +133,7 @@ class ListingsService implements ConversationContextSource {
             condition: draft.condition,
             saleFormat: draft.saleFormat,
             priceCents: checked.priceCents,
+            majors: majors,
           ),
           transaction: tx,
         );
@@ -193,6 +211,8 @@ class ListingsService implements ConversationContextSource {
       );
     }
 
+    final majors = _checkMajors(draft.majors);
+
     await SchemaExtras.ensure(session);
     final category = await Category.db.findFirstRow(
       session,
@@ -252,7 +272,34 @@ class ListingsService implements ConversationContextSource {
       description: description,
       category: category,
       priceCents: priceCents,
+      majors: majors,
     );
+  }
+
+  /// The names under "Useful for these majors", tidied: spaces around a name dropped, a name sent twice kept once, an
+  /// empty name left out. Null when there is none, which is how a listing without majors is stored; [update] is what
+  /// tells "none" from "not sent". Each name is held against the list of majors later, inside the transaction that
+  /// saves it (accounts/majors_service.dart).
+  List<String>? _checkMajors(List<String>? sent) {
+    final names = {
+      for (final name in sent ?? const <String>[])
+        if (name.trim() case final clean when clean.isNotEmpty) clean,
+    };
+    for (final name in names) {
+      if (name.length > maxMajorLength) {
+        throw RuleFailure.invalid(
+          'majors',
+          'A major is at most $maxMajorLength characters.',
+        );
+      }
+      // Characters no name has: control characters, and half of a two-part character. The column would take them as
+      // JSON, but PostgreSQL cannot read them back as text, so one such listing would stop the recommended row of
+      // its whole college (recommendations/interest_strategy.dart) and every rename of a major.
+      if (name.runes.any((r) => r < 0x20 || (r >= 0xD800 && r <= 0xDFFF))) {
+        throw RuleFailure.invalid('majors', MajorsService.pickFromTheList);
+      }
+    }
+    return names.isEmpty ? null : names.toList();
   }
 
   /// The auction rules of a draft that passed [_check]: whole dollars within the form's limits and, with
@@ -349,6 +396,17 @@ class ListingsService implements ConversationContextSource {
     final seller = (await _accounts.studentsById(session, {
       listing.sellerId,
     }))[listing.sellerId];
+    final isMine = listing.sellerId == viewer.id;
+    // Only its seller is told who took it down.
+    final byStaff = isMine
+        ? listing.status == ListingStatus.unbrowsable &&
+              (await _notifications.takenDownByStaff(
+                session,
+                ownerId: listing.sellerId,
+                subjectKind: NotificationSubjectKind.listing,
+                subjectIds: {listing.id!},
+              )).isNotEmpty
+        : null;
     return ListingDetail(
       id: listing.id!,
       title: listing.title,
@@ -373,10 +431,15 @@ class ListingsService implements ConversationContextSource {
       sellerUsername: seller?.username ?? '',
       sellerRatingSum: seller?.ratingSum ?? 0,
       sellerRatingCount: seller?.ratingCount ?? 0,
-      isMine: listing.sellerId == viewer.id,
+      isMine: isMine,
       unlistedAt: listing.unlistedAt,
+      // The date the Rules page's number gave it when it was taken down, so the seller's count of days follows the
+      // rule. Only a taken-down listing has one, and only its seller is sent a taken-down listing.
+      deleteAfter: listing.deleteAfter,
+      takenDownByStaff: byStaff,
       createdAt: listing.createdAt,
       updatedAt: listing.updatedAt,
+      majors: listing.majors,
     );
   }
 
@@ -402,7 +465,8 @@ class ListingsService implements ConversationContextSource {
   /// Changes the seller's own listing. Once an auction has an accepted bid, its starting price, minimum
   /// increase, deadline and sale format are fixed, so a seller cannot rewrite the rules under the bidders
   /// (SDD 4.5, Editing and delisting). Once an auction has ended nothing about its listing changes: it is what
-  /// the winner bought.
+  /// the winner bought. The majors follow the title: they can change with bids. A draft without majors (null, what
+  /// an app from before export F sends) leaves them as they are; an empty list takes them off.
   Future<ListingDetail> update(
     Session session,
     Student seller,
@@ -413,6 +477,7 @@ class ListingsService implements ConversationContextSource {
     // An auction whose deadline has come is settled before this call takes its own locks.
     await _auctions.settledAuctionOf(session, listingId);
     final (updated, event) = await session.db.transaction((tx) async {
+      await _majors.holdList(session, tx);
       final listing = await _lockOwn(session, tx, seller, listingId);
       if (listing.status != ListingStatus.available) {
         throw RuleFailure.forbidden('This listing was unlisted.');
@@ -426,6 +491,15 @@ class ListingsService implements ConversationContextSource {
           tx: tx,
         );
       }
+      // A listing may also keep a major that left the list after it was posted.
+      final majors = draft.majors == null
+          ? listing.majors
+          : await _majors.settleForListing(
+              session,
+              tx,
+              checked.majors,
+              saved: listing.majors,
+            );
       final auction = await Auction.db.findFirstRow(
         session,
         where: (t) => t.listingId.equals(listingId),
@@ -516,6 +590,7 @@ class ListingsService implements ConversationContextSource {
           condition: draft.condition,
           saleFormat: draft.saleFormat,
           priceCents: checked.priceCents,
+          majors: majors,
           updatedAt: DateTime.now().toUtc(),
         ),
         transaction: tx,
@@ -572,7 +647,7 @@ class ListingsService implements ConversationContextSource {
       seller: seller,
       inSameTransaction: saleOutcome == null
           ? null
-          : (tx, listing) async {
+          : (tx, listing, _) async {
               final (_, ask) = await _applySale(
                 session,
                 tx,
@@ -590,31 +665,33 @@ class ListingsService implements ConversationContextSource {
 
   /// The dashboard's take-down: the same unlisting, by a developer instead of the seller. The auction rule
   /// is unchanged. [inSameTransaction] runs after the listing is unlisted and before the commit, so the
-  /// dashboard's audit line is saved with the change or not at all. Returns the listing as it was found.
+  /// dashboard's audit line is saved with the change or not at all; its changed is false when the listing was
+  /// already off the board, so that nobody is told twice. Returns the listing as it was found.
   Future<Listing> delistAsStaff(
     Session session,
     int listingId, {
-    required Future<void> Function(Transaction tx, Listing listing)
-    inSameTransaction,
+    required AfterUnlisting inSameTransaction,
   }) async {
     late Listing found;
     await _delist(
       session,
       listingId,
-      inSameTransaction: (tx, listing) {
+      inSameTransaction: (tx, listing, changed) {
         found = listing;
-        return inSameTransaction(tx, listing);
+        return inSameTransaction(tx, listing, changed);
       },
     );
     return found;
   }
 
   /// The staff cancel of an auction. [onlyCollegeId] is the caller's college for college staff, null for a
-  /// developer. [inSameTransaction] runs after the cancel and before the commit: the audit line goes there.
+  /// developer. [sellerReason] is why, for the seller's own notice and nobody else's; null when the seller is not to
+  /// read it. [inSameTransaction] runs after the cancel and before the commit: the audit line goes there.
   Future<Listing> cancelAuctionAsStaff(
     Session session,
     int listingId, {
     int? onlyCollegeId,
+    String? sellerReason,
     required Future<void> Function(
       Transaction tx,
       Listing listing,
@@ -670,6 +747,7 @@ class ListingsService implements ConversationContextSource {
         sellerId: listing.sellerId,
         bidderIds: bidders,
         tellSeller: true,
+        sellerReason: sellerReason,
       );
       final unlisted = await _unlist(session, tx, listing, now, retention);
       await inSameTransaction(tx, unlisted, canceled);
@@ -741,7 +819,7 @@ class ListingsService implements ConversationContextSource {
     Session session,
     int listingId, {
     Student? seller,
-    Future<void> Function(Transaction tx, Listing listing)? inSameTransaction,
+    AfterUnlisting? inSameTransaction,
   }) async {
     final retention = await _settings.days(
       session,
@@ -764,7 +842,7 @@ class ListingsService implements ConversationContextSource {
         listing = found;
       }
       if (listing.status == ListingStatus.unbrowsable) {
-        await inSameTransaction?.call(tx, listing);
+        await inSameTransaction?.call(tx, listing, false);
         return (const <Notification>[], null);
       }
 
@@ -799,13 +877,87 @@ class ListingsService implements ConversationContextSource {
         );
       }
       final unlisted = await _unlist(session, tx, listing, now, retention);
-      await inSameTransaction?.call(tx, unlisted);
+      await inSameTransaction?.call(tx, unlisted, true);
       return (notifications, event);
     });
     if (event != null) await _publish(session, event);
     for (final notification in saved) {
       await _queuePush(session, notification);
     }
+  }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // The hourly clean-up (shared/housekeeper.dart)
+  // ---------------------------------------------------------------------------------------------------------
+
+  /// Deletes for good the taken-down listings whose delete_after has come, the longest overdue first, [limit] a
+  /// call at most, and returns how many went (SDD 4.4, TB3; UC-4 steps 8 and 9). Everything of a listing goes with
+  /// it (admin/purge.dart) except the chats about it: those stay with their messages, under a title that reads as
+  /// no longer available. A rating of its seller, the audit log and the "Already on LCM?" records name a listing
+  /// by number only and are not touched. The buyer's right to rate the seller ends here, because that right is
+  /// asked of the listing's row.
+  ///
+  /// Each listing goes in a transaction of its own, so one that fails never stops the next. The list is read
+  /// without a lock, so each listing is locked and asked about again before anything of it is deleted: a developer
+  /// may have pressed Put back in between. With [countOnly] every lock, check and delete still happens and is then
+  /// rolled back: nothing changes, and the answer is how many would go.
+  Future<int> sweepUnlisted(
+    Session session, {
+    bool countOnly = false,
+    int limit = 50,
+  }) async {
+    // Without the search table's trigger the listing's search row would refuse the delete.
+    await SchemaExtras.ensure(session);
+    final now = DateTime.now().toUtc();
+    final due = await session.db.unsafeQuery(
+      "SELECT id FROM listing WHERE status = 'unbrowsable' "
+      'AND delete_after IS NOT NULL AND delete_after <= @now::timestamp '
+      'ORDER BY delete_after, id LIMIT @limit',
+      parameters: QueryParameters.named({
+        'now': Housekeeping.sqlTime(now),
+        'limit': limit,
+      }),
+    );
+    var deleted = 0;
+    for (final row in due) {
+      final id = row[0] as int;
+      try {
+        // An auction whose deadline has come is closed first, in its own transaction: only one still open with
+        // bids stands in the way of a delete. Closing changes rows, so a count leaves it out; a taken-down listing
+        // has no open auction anyway (taking it down canceled or refused it).
+        if (!countOnly) await _auctions.settledAuctionOf(session, id);
+        final went = await Housekeeping.inTransaction(
+          session,
+          countOnly: countOnly,
+          work: (tx) async {
+            final listing = await Listing.db.findById(
+              session,
+              id,
+              transaction: tx,
+              lockMode: LockMode.forUpdate,
+            );
+            // Asked again now that nobody else can change it: still taken down, and still past its date.
+            final deleteAfter = listing?.deleteAfter;
+            if (listing == null ||
+                listing.status != ListingStatus.unbrowsable ||
+                deleteAfter == null ||
+                deleteAfter.isAfter(now)) {
+              return false;
+            }
+            // The listing first, then its auction: the one lock order.
+            if (await _purge.listingsBlockedBy(session, tx, {id}) != null) {
+              return false;
+            }
+            await _purge.listings(session, tx, {id}, keepChats: true);
+            return true;
+          },
+        );
+        if (went) deleted++;
+      } catch (error) {
+        Housekeeping.rowFailed('listing', id, error);
+      }
+    }
+    return deleted;
   }
 
   // ---------------------------------------------------------------------------------------------------------
@@ -896,6 +1048,13 @@ class ListingsService implements ConversationContextSource {
       ))
         l.id!: l,
     };
+    // One question for all of them, by the rule the listing's own page goes by ([_detailOf]).
+    final byStaff = await _notifications.takenDownByStaff(
+      session,
+      ownerId: seller.id!,
+      subjectKind: NotificationSubjectKind.listing,
+      subjectIds: listings.keys.toSet(),
+    );
     return [
       for (final card in cards)
         if (listings[card.id] case final listing?)
@@ -904,6 +1063,8 @@ class ListingsService implements ConversationContextSource {
             // A taken-down listing always has unlisted_at; its last change stands in should one ever lack it.
             takenDownAt: listing.unlistedAt ?? listing.updatedAt,
             sale: await _saleView(session, null, listing),
+            deleteAfter: listing.deleteAfter,
+            takenDownByStaff: byStaff.contains(listing.id),
           ),
     ];
   }
@@ -984,7 +1145,20 @@ class ListingsService implements ConversationContextSource {
       );
       final picked = candidates.where((c) => c.studentId == buyerId);
       viaPostId = picked.firstOrNull?.viaPostId;
-      if (picked.isEmpty) {
+      // Met through a request: the chat of that request is where this buyer rates the seller, and if both students
+      // deleted it the hourly clean-up may be deleting it at this moment. Its row is locked before the sale is
+      // written, so the two take turns: the clean-up then finds the sale and leaves the chat, or the chat is gone
+      // and this student can no longer be named.
+      final chatGone =
+          viaPostId != null &&
+          !await _ratings.lockRequestChat(
+            session,
+            tx,
+            listing,
+            postId: viaPostId,
+            buyerId: buyerId!,
+          );
+      if (picked.isEmpty || chatGone) {
         if (auction != null) {
           throw RuleFailure.forbidden(
             'Only the winner of a closed auction can be named as its buyer.',
@@ -1232,10 +1406,14 @@ class _CheckedDraft {
     required this.description,
     required this.category,
     required this.priceCents,
+    required this.majors,
   });
 
   final String title;
   final String description;
   final Category category;
   final int? priceCents;
+
+  /// Null when none were sent or an empty list was.
+  final List<String>? majors;
 }

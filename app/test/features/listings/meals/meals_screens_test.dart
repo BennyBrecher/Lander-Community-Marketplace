@@ -511,7 +511,7 @@ void main() {
       app(tester).read(demoConnectionProvider.notifier).choose(DemoConnection.none);
       await tap(tester, 'give-lunch');
       await tap(tester, 'give-confirm');
-      expect(said('No connection. Check the network, then try again.'), findsOneWidget);
+      expect(said("LCM can't reach its server from this network. Try again."), findsOneWidget);
       expect(find.descendant(of: keyed('give-confirm'), matching: said('Try again')), findsOneWidget);
       app(tester).read(demoConnectionProvider.notifier).choose(DemoConnection.normal);
       // The sheet stayed open past 4:30 PM: LCM refuses, and says why. Dinner can still be picked.
@@ -757,7 +757,7 @@ void main() {
       await open(tester, screen, Clock(at(12)));
       app(tester).read(demoConnectionProvider.notifier).choose(DemoConnection.none);
       await tap(tester, 'meal-claim-$dovsLunch');
-      expect(said('No connection. Check the network, then try again.'), findsOneWidget);
+      expect(said("LCM can't reach its server from this network. Try again."), findsOneWidget);
       expect(find.byType(MealPassScreen), findsNothing);
       expect(keyed('meal-claim-$dovsLunch'), findsOneWidget);
     });

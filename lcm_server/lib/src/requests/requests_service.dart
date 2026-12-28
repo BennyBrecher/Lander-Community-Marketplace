@@ -5,9 +5,11 @@ import 'dart:convert';
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
+import '../shared/housekeeping.dart';
 import '../shared/rule_failure.dart';
 
-/// How long a request ID is remembered.
+/// How long a request ID is remembered. [RequestsService.find] answers from a record until it is this old, and
+/// the hourly clean-up ([RequestsService.sweepOld]) deletes only records older than this.
 const requestMemory = Duration(hours: 24);
 
 /// The longest request ID accepted. The app sends a UUID (36 characters).
@@ -15,6 +17,12 @@ const maxRequestIdLength = 100;
 
 class RequestsService {
   const RequestsService();
+
+  /// The clock a record's age is measured by; a test replaces it.
+  static DateTime Function() clock = DateTime.now;
+
+  /// The moment before which a record is too old to answer from.
+  static DateTime _tooOldBefore() => clock().toUtc().subtract(requestMemory);
 
   /// Refuses a missing or oversized request ID before anything is saved.
   void checkRequestId(String requestId) {
@@ -41,11 +49,15 @@ class RequestsService {
       transaction: tx,
     );
     if (record == null) return null;
-    final expired = record.createdAt.isBefore(
-      DateTime.now().toUtc().subtract(requestMemory),
-    );
-    if (expired) {
-      await IdempotencyRecord.db.deleteRow(session, record, transaction: tx);
+    if (record.createdAt.isBefore(_tooOldBefore())) {
+      // deleteWhere, not deleteRow: the hourly clean-up may have removed this record since it was read, and
+      // deleteRow throws when its row is already gone. The student's write must not fail over that.
+      await IdempotencyRecord.db.deleteWhere(
+        session,
+        where: (t) => t.id.equals(record.id!),
+        transaction: tx,
+        noReturn: true,
+      );
       return null;
     }
     return jsonDecode(record.result) as Map<String, dynamic>;
@@ -90,9 +102,53 @@ class RequestsService {
           t.requestId.equals(requestId),
     );
     if (record == null) return null;
-    final expired = record.createdAt.isBefore(
-      DateTime.now().toUtc().subtract(requestMemory),
-    );
+    final expired = record.createdAt.isBefore(_tooOldBefore());
     return expired ? null : jsonDecode(record.result) as Map<String, dynamic>;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // The hourly clean-up (shared/housekeeper.dart)
+  // ---------------------------------------------------------------------------------------------------------
+
+  /// Deletes the records older than [requestMemory], oldest first, [batch] rows a statement and [limit] rows a
+  /// call at most, and returns how many went. A stored answer holds the whole first outcome, and for a chat
+  /// message that is the message's text, so an old record is not only clutter: it is a copy of a message that
+  /// outlives its chat. With [countOnly] nothing is deleted and the answer is how many would go.
+  ///
+  /// "Older" is the same strict comparison [find] makes, against a moment read once before the first statement,
+  /// so a record [find] would still answer from is never deleted. The rows are never read into the server's
+  /// memory: the delete is one SQL statement a batch, and it answers with a count.
+  Future<int> sweepOld(
+    Session session, {
+    bool countOnly = false,
+    int batch = 2000,
+    int limit = 20000,
+  }) async {
+    final parameters = <String, Object?>{
+      'before': Housekeeping.sqlTime(_tooOldBefore()),
+    };
+    if (countOnly) {
+      // The same rows the batches below would take: the oldest [limit] of them, counted and left alone.
+      final rows = await session.db.unsafeQuery(
+        'SELECT count(*) FROM (SELECT 1 FROM idempotency_record '
+        'WHERE created_at < @before::timestamp LIMIT @limit) AS old',
+        parameters: QueryParameters.named({...parameters, 'limit': limit}),
+      );
+      return (rows.first[0] as num).toInt();
+    }
+    var deleted = 0;
+    while (deleted < limit) {
+      final size = limit - deleted < batch ? limit - deleted : batch;
+      // By id, so each statement takes the next rows in line and holds its locks only as long as one batch.
+      final gone = await session.db.unsafeExecute(
+        'DELETE FROM idempotency_record WHERE id IN ('
+        'SELECT id FROM idempotency_record '
+        'WHERE created_at < @before::timestamp ORDER BY id LIMIT @size)',
+        parameters: QueryParameters.named({...parameters, 'size': size}),
+      );
+      deleted += gone;
+      if (gone < size) break;
+    }
+    return deleted;
   }
 }

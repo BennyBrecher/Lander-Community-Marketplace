@@ -149,6 +149,7 @@ class Business {
     this.createdAt,
     this.unlistedAt,
     this.reviewNote,
+    this.takenDownByStaff = false,
   });
 
   final String id;
@@ -203,6 +204,10 @@ class Business {
   /// The reason an admin gave when turning it down (Not approved), in their words; null otherwise.
   final String? reviewNote;
 
+  /// True when LCM staff unlisted it, not its owner. Only the owner is ever told (the server sends it to nobody
+  /// else), and only while it is unlisted: its page then says so instead of "You unlisted this service".
+  final bool takenDownByStaff;
+
   /// True while it is on the Service Hub and in search.
   bool get isAvailable => status == BusinessStatus.available;
 
@@ -222,7 +227,8 @@ class Business {
   }
 
   /// The same business with the given parts changed. The writes use it: an edit changes the words, a review the
-  /// status (and the reason), delisting the status and [unlistedAt]. [clearReviewNote] removes the reason.
+  /// status (and the reason), delisting the status and [unlistedAt]. [clearReviewNote] removes the reason, and
+  /// [clearUnlisted] everything of a take-down (LCM staff put it back).
   Business copyWith({
     String? name,
     BusinessCategory? category,
@@ -234,6 +240,8 @@ class Business {
     DateTime? unlistedAt,
     String? reviewNote,
     bool clearReviewNote = false,
+    bool? takenDownByStaff,
+    bool clearUnlisted = false,
   }) =>
       Business(
         id: id,
@@ -250,8 +258,9 @@ class Business {
         vouchCount: vouchCount,
         status: status ?? this.status,
         createdAt: createdAt,
-        unlistedAt: unlistedAt ?? this.unlistedAt,
+        unlistedAt: clearUnlisted ? null : (unlistedAt ?? this.unlistedAt),
         reviewNote: clearReviewNote ? null : (reviewNote ?? this.reviewNote),
+        takenDownByStaff: !clearUnlisted && (takenDownByStaff ?? this.takenDownByStaff),
       );
 
   @override
@@ -272,11 +281,12 @@ class Business {
       other.status == status &&
       other.createdAt == createdAt &&
       other.unlistedAt == unlistedAt &&
-      other.reviewNote == reviewNote;
+      other.reviewNote == reviewNote &&
+      other.takenDownByStaff == takenDownByStaff;
 
   @override
   int get hashCode => Object.hash(id, name, category, ownerId, ownerName, classYear, tenantId, description, priceNote,
-      hours, area, vouchCount, status, createdAt, unlistedAt, reviewNote);
+      hours, area, vouchCount, status, createdAt, unlistedAt, reviewNote, takenDownByStaff);
 
   @override
   String toString() => 'Business($id, $name, ${status.name})';

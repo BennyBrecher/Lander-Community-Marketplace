@@ -391,6 +391,7 @@ class DemoMyBusinessApi implements MyBusinessApi {
       reviewedAt: b.status == BusinessStatus.waiting ? null : reviewedAt,
       unlistedAt: unlistedAt,
       deleteAfter: unlistedAt?.add(serviceBookmarkWindow),
+      takenDownByStaff: b.status == BusinessStatus.unlisted && b.takenDownByStaff,
       priceNote: b.priceNote,
       hours: b.hours,
       area: b.area,

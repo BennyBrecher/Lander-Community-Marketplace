@@ -313,9 +313,9 @@ void main() {
       final MyBusinessProblem down = await _refusal(c);
       expect(down.kind, MyBusinessProblemKind.failed);
       expect(down.canRetry, isTrue);
-      expect(down.sentence, 'No connection. Check the network, then try again.');
+      expect(down.sentence, "LCM can't reach its server from this network. Try again.");
       c.read(demoConnectionProvider.notifier).choose(DemoConnection.filtered);
-      expect((await _refusal(c)).sentence, contains("blocked by this network's filter"));
+      expect((await _refusal(c)).sentence, startsWith('This network appears to block LCM.'));
     });
 
     test('after the jump ahead the unlisted service is gone, and the fourteen days have moved on', () async {
@@ -442,7 +442,7 @@ void main() {
       c.read(demoConnectionProvider.notifier).choose(DemoConnection.none);
       final MyBusinessProblem down = await refused(c);
       expect(down.kind, MyBusinessProblemKind.failed);
-      expect(down.sentence, 'No connection. Check the network, then try again.');
+      expect(down.sentence, "LCM can't reach its server from this network. Try again.");
     });
   });
 
@@ -468,6 +468,45 @@ void main() {
       expect(<bool>[for (final MyNeed n in needs) n.hasAction], <bool>[true, true, true, false, false]);
       expect(needs.first.chat!.conversationId, 'chat-demo-4');
       expect(needs[2].service!.id, 'p02');
+    });
+
+    test('Needs you, a service LCM staff took down: who did it, the days left, and its last day', () {
+      String said(DateTime deleteAfter, {required bool byStaff}) => needsOf(
+            MyBusiness(
+              services: <MyService>[
+                MyService(
+                  id: '9',
+                  name: 'Fade Street',
+                  categoryName: 'Barbers',
+                  status: BusinessStatus.unlisted,
+                  viewsTotal: 0,
+                  views14: 0,
+                  bookmarksTotal: 0,
+                  bookmarks14: 0,
+                  chatsTotal: 0,
+                  chats14: 0,
+                  awaitingReply: 0,
+                  days: const <MyServiceDay>[],
+                  unlistedAt: testNow,
+                  deleteAfter: deleteAfter,
+                  takenDownByStaff: byStaff,
+                ),
+              ],
+              inbox: const <MyServiceChat>[],
+              events: const <MyServiceEvent>[],
+              rating: null,
+              unlistedDays: 30,
+            ),
+            testNow,
+          ).single.words.replaceAll('\u00A0', ' ');
+      final DateTime inTen = testNow.add(const Duration(days: 10));
+      final DateTime inOne = testNow.add(const Duration(hours: 5));
+      expect(said(inTen, byStaff: true),
+          'LCM staff took Fade Street down: 10 days left, then it is deleted for good.');
+      expect(said(inOne, byStaff: true), 'LCM staff took Fade Street down: 1 day left, then it is deleted for good.');
+      expect(said(testNow, byStaff: true), 'LCM staff took Fade Street down. It is deleted for good today.');
+      expect(said(inTen, byStaff: false), 'Fade Street is unlisted: 10 days left, then it is deleted for good.');
+      expect(said(testNow, byStaff: false), 'Fade Street is unlisted and is deleted for good today.');
     });
 
     test('the summary, the countdown, what each status means, and what Delete does', () async {

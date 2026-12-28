@@ -15,7 +15,7 @@
 //
 // The first two are filed under Messages (its switch in Settings): each is news from another student about
 // something between the two of you, and it also lands as a line in your chat with them, so opening that chat marks
-// it read. The third answers a Looking For request, so it is filed under Replies to my Looking For posts. A switch
+// it read. The third answers a Looking For request, so it is filed under the Looking For switch. A switch
 // of their own would be one more line in features/settings/data/notification_settings.dart.
 //
 // This file imports neither listings nor businesses (AGENTS.md rule 7): a meal is named with plain values (the word

@@ -9,6 +9,11 @@
 //
 // A conversation can also be about something this feature has no name for ([ChatSubjectKind.other]): the feature
 // that began it then hands in the word and the icon to show with its title, as two more plain values.
+//
+// A conversation outlives what it is about: the listing, service, post or meal may be deleted for good while the
+// messages stay. Its subject is then marked [ChatSubject.gone], and the title says what is gone ("Item no longer
+// available") in place of "Item · " and a name (export F, 2026-12-27; until then every kind read "No longer
+// available").
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show IconData;
 
@@ -31,6 +36,16 @@ enum ChatSubjectKind {
   final String label;
 }
 
+/// The whole title of a conversation about a [kind] of thing that is gone for good: it says what is gone. A Looking
+/// For post is called a post, as everywhere a student reads about their own; [label] is the word of a subject this
+/// feature has no name for ("Meal").
+String goneSubjectWords(ChatSubjectKind kind, {String? label}) => switch (kind) {
+      ChatSubjectKind.item => 'Item no longer available',
+      ChatSubjectKind.service => 'Service no longer available',
+      ChatSubjectKind.lookingFor => 'Post no longer available',
+      ChatSubjectKind.other => label == null || label.isEmpty ? 'No longer available' : '$label no longer available',
+    };
+
 /// The item, service or Looking For post a conversation began from (SRS 4.1.3, Conversations: "when a conversation
 /// began from an item, service, or Looking For entry, show that context").
 @immutable
@@ -44,6 +59,7 @@ class ChatSubject {
     this.label,
     this.icon,
     this.saleListingId,
+    this.gone = false,
   });
 
   final ChatSubjectKind kind;
@@ -76,9 +92,29 @@ class ChatSubject {
   /// a Looking For request ([saleListingId]). Null when the chat is about anything else.
   String? get ratesSellerOf => kind == ChatSubjectKind.item ? id : saleListingId;
 
+  /// True once the thing itself is gone for good (deleted, or past its days after it was taken down). The
+  /// conversation stays, and its title reads [goneWords].
+  final bool gone;
+
   /// The word in front of the title: the kind's own, or for [ChatSubjectKind.other] the subject's [label] (empty
   /// when it has none).
   String get kindLabel => kind == ChatSubjectKind.other ? (label ?? '') : kind.label;
+
+  /// The whole title of a conversation whose subject is [gone]: what kind of thing is gone.
+  String get goneWords => goneSubjectWords(kind, label: label);
+
+  /// The same subject, once it is gone for good.
+  ChatSubject asGone() => ChatSubject(
+        kind: kind,
+        id: id,
+        title: title,
+        route: route,
+        ownerId: ownerId,
+        label: label,
+        icon: icon,
+        saleListingId: saleListingId,
+        gone: true,
+      );
 
   /// True when [other] is about the same thing (the title may have been edited since; the id decides).
   bool sameAs(ChatSubject other) => other.kind == kind && other.id == id;
@@ -93,10 +129,11 @@ class ChatSubject {
       other.ownerId == ownerId &&
       other.label == label &&
       other.icon == icon &&
-      other.saleListingId == saleListingId;
+      other.saleListingId == saleListingId &&
+      other.gone == gone;
 
   @override
-  int get hashCode => Object.hash(kind, id, title, route, ownerId, label, icon, saleListingId);
+  int get hashCode => Object.hash(kind, id, title, route, ownerId, label, icon, saleListingId, gone);
 }
 
 /// One student's copy of a conversation.

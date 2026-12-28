@@ -300,7 +300,10 @@ void main() {
     expect(failed.status, MessageStatus.failed);
     // The words are kept, in the chat, with the reason and a way to try again.
     expect(find.text('Can you do \$10?'), findsOneWidget);
-    expect(find.text('Not sent: no connection. Your entries are kept. Try again.'), findsOneWidget);
+    expect(
+      find.text("Not sent: LCM can't reach its server from this network. Your entries are kept. Try again."),
+      findsOneWidget,
+    );
     expect(find.byKey(Key('chat-retry-${failed.id}')), findsOneWidget);
     expect(find.text('Sent'), findsNothing);
 
@@ -324,7 +327,10 @@ void main() {
     await _tapKey(tester, 'detail-message');
     await _sendInSheet(tester, 'Hello');
     await _accepted(tester);
-    expect(find.text("LCM looks blocked by this network's filter. Try mobile data, then try again."), findsOneWidget);
+    expect(
+      find.text('Not sent: this network appears to block LCM. Try another network, such as mobile data.'),
+      findsOneWidget,
+    );
     expect(find.text('Try again'), findsOneWidget);
     expect(find.text('Hello'), findsOneWidget, reason: 'the words stay in the box');
     _c(tester).read(demoConnectionProvider.notifier).choose(DemoConnection.normal);

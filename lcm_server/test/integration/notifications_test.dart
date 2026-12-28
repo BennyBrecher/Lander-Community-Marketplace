@@ -1,6 +1,7 @@
 // Notifications: the bell's list and paging, marking read, push settings and push subscriptions.
 import 'package:lcm_server/src/generated/protocol.dart' hide Notification;
 import 'package:lcm_server/src/generated/protocol.dart' as rows;
+import 'package:lcm_server/src/notifications/notification_groups.dart';
 import 'package:lcm_server/src/notifications/notifications_service.dart';
 import 'package:lcm_server/src/notifications/push_job_queue.dart';
 import 'package:serverpod/serverpod.dart';
@@ -147,18 +148,11 @@ void main() {
         expect(after, before - 1);
       });
 
-      test('when push is off, the default, then a message queues no push '
-          'job; when the recipient turns message push on then it does, '
-          'with IDs only', () async {
-        await chatWith(buyer);
-        expect(queue.jobs, isEmpty);
-
-        final on = await endpoints.notifications.setNotificationSetting(
-          seller.calls,
-          NotificationKind.message,
-          true,
-        );
-        expect(on.outcome.code, OutcomeCode.success);
+      // Until export F push was off until a student turned it on, although the Settings page showed an untouched
+      // switch as on. The page was right: no saved row now means on.
+      test('when the recipient never touched the switch, then a message '
+          'queues a push job, with IDs only; when they switch messages off '
+          'then it queues none', () async {
         final conversationId = await chatWith(buyer);
         expect(queue.jobs, hasLength(1));
         expect(queue.jobs.single.recipientId, seller.id);
@@ -168,12 +162,13 @@ void main() {
         ))!;
         expect(notification.subjectId, conversationId);
 
-        // Turning it off again stops the jobs; the in-app notification is still saved.
-        await endpoints.notifications.setNotificationSetting(
+        // Turning it off stops the jobs; the in-app notification is still saved.
+        final off = await endpoints.notifications.setNotificationSetting(
           seller.calls,
           NotificationKind.message,
           false,
         );
+        expect(off.outcome.code, OutcomeCode.success);
         final quiet = await chatWith(buyer);
         expect(queue.jobs, hasLength(1));
         expect(
@@ -188,8 +183,17 @@ void main() {
             session,
             where: (t) => t.studentId.equals(seller.id),
           ),
-          1,
+          // One row for each kind the Messages switch covers.
+          NotificationGroups.messages.kinds.length,
         );
+        // And on again.
+        await endpoints.notifications.setNotificationSetting(
+          seller.calls,
+          NotificationKind.message,
+          true,
+        );
+        await chatWith(buyer);
+        expect(queue.jobs, hasLength(2));
       });
 
       test('when a browser registers its push subscription then it is '

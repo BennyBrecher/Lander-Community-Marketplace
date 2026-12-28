@@ -135,6 +135,7 @@ void main() {
         expect(notice.recipientId, owner.id);
         expect(notice.actorId, staff.id);
         expect(notice.kind, NotificationKind.service_reviewed);
+        expect(notice.staffReason, 'Please add your prices and hours.');
         expect(queue.jobs.map((j) => j.notificationId), [notice.id]);
       });
 
@@ -153,16 +154,14 @@ void main() {
         final row = (await Service.db.findById(session, waiting.id!))!;
         expect(row.status, ServiceStatus.available);
         expect(row.reviewNote, isNull);
-        expect(
-          await Notification.db.count(
-            session,
-            where: (t) =>
-                t.recipientId.equals(owner.id) &
-                t.subjectId.equals(waiting.id!) &
-                t.kind.equals(NotificationKind.service_reviewed),
-          ),
-          1,
+        final notices = await Notification.db.find(
+          session,
+          where: (t) =>
+              t.recipientId.equals(owner.id) &
+              t.subjectId.equals(waiting.id!) &
+              t.kind.equals(NotificationKind.service_reviewed),
         );
+        expect(notices.single.staffReason, isNull);
         expect(queue.jobs, hasLength(1));
       });
     },

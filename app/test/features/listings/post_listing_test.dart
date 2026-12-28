@@ -342,6 +342,24 @@ void main() {
     }
   });
 
+  // ─── M1: the increase starts at $1 ──────────────────────────────────────────
+
+  onBoth('M1: the minimum bid increase starts at 1, shows 1 when emptied, and is posted as \$1', (
+    WidgetTester tester,
+    bool laptop,
+  ) async {
+    await openFormAs(tester, 'Auction', laptop: laptop);
+    expect(typedInForm(tester, 'post-increase'), '1');
+    await typeInForm(tester, 'post-increase', '');
+    expect(tester.widget<FormTextBox>(inForm('post-increase')).placeholder, '1');
+    await typeInForm(tester, 'post-increase', '1');
+    await typeInForm(tester, 'post-price', '20');
+    await tester.tap(find.byKey(const Key('post-submit')));
+    await tester.pumpAndSettle();
+    expect(containerOf(tester).read(postedListingsProvider).single.auction!.minIncrease, 1);
+    expect(tester.takeException(), isNull);
+  });
+
   // ─── F2: a dot in a box for dollars ─────────────────────────────────────────
 
   onBoth('F2: a dot typed in Starting bid or Minimum bid increase is shown and said at once, and nothing is posted', (

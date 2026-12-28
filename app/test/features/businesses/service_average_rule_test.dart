@@ -1,5 +1,5 @@
 // A service's average stays hidden until it has enough ratings (Benny, 2026-12-16: "i say we should hide average until
-// 3rd yeah"). "Enough" is the spotlight's own rule, "Ratings for the spotlight" (3 unless a developer changes it), so
+// 3rd yeah"). "Enough" is the rule "Ratings before an average shows" (3 unless a developer changes it), so
 // the two never disagree. Below it a student sees how many ratings ("2 ratings") and can still open and read each one.
 // Checked here in the practice build, at 0, 1, 2 and 3 ratings, on a 390-wide phone and in a 1280-wide laptop window,
 // with the words drawn in Roboto (support/real_font.dart) so "nothing cut" means what a reader would see: the Service

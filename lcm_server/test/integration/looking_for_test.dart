@@ -1123,10 +1123,11 @@ void main() {
                 t.subjectId.equals(id),
             orderBy: (t) => t.id,
           );
-          // The rating's notice (no actor, as every rating) and the settle's (naming the requester).
+          // The rating's notice (no actor, as every rating) and the settle's (naming the requester). Export F gave
+          // the settle a kind of its own; until then it was saved as bounty_claim, one word for two events.
           expect(told.map((n) => n.kind), [
             NotificationKind.student_rated,
-            NotificationKind.bounty_claim,
+            NotificationKind.bounty_settled,
           ]);
           expect(told.first.actorId, isNull);
           expect(told.last.actorId, owner.id);
@@ -1904,6 +1905,7 @@ void main() {
             developer.calls,
             id,
             'Piano teacher',
+            reason: 'Not allowed here.',
           );
           expect(report.outcome.code, OutcomeCode.success);
           expect(

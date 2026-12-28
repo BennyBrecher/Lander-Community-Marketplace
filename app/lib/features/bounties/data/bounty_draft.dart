@@ -7,6 +7,7 @@
 // the kind). Without a category there is no post, so its sentence is filed under the same box, [BountyField.kind]. Serverpod checks the same rules again, with the same sentences.
 import 'package:flutter/foundation.dart';
 
+import '../../../core/widgets/whole_dollars.dart';
 import 'bounty.dart';
 
 /// The fields of the Looking For form that can be wrong. Each wrong field gets one plain sentence under it. [kind]
@@ -34,14 +35,15 @@ class BountyDraft {
   final BountyKind? kind;
   final String details;
 
-  /// The most they would pay, as typed (digits only; the form's box takes nothing else).
+  /// The most they would pay, as typed (digits, and a dot so that it can be answered; the form's box takes nothing
+  /// else).
   final String budget;
 
   /// The id of the category picked (bounty_category.dart), or null while none is.
   final String? categoryId;
 
   /// The budget as a number, or null when the box is empty or holds something that is not a whole number.
-  int? get budgetDollars => int.tryParse(budget.trim());
+  int? get budgetDollars => hasCents(budget) ? null : int.tryParse(budget.trim());
 
   BountyDraft copyWith({String? title, BountyKind? kind, String? details, String? budget, String? categoryId}) =>
       BountyDraft(
@@ -78,6 +80,9 @@ class BountyDraft {
     final int? dollars = budgetDollars;
     if (budget.trim().isEmpty) {
       found[BountyField.budget] = r"Say the most you'd pay. $0 is fine if you hope for free.";
+    } else if (hasCents(budget)) {
+      // The amount was typed, only not in whole dollars: it gets its own sentence.
+      found[BountyField.budget] = wholeDollarsWords;
     } else if (dollars == null || dollars < 0) {
       found[BountyField.budget] = r'Write a whole number of dollars, like 40.';
     } else if (dollars > bountyBudgetMax) {

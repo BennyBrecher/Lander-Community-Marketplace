@@ -85,6 +85,7 @@ import '../data/business.dart';
 import '../data/business_category_icons.dart';
 import '../data/business_chat.dart';
 import '../data/businesses_providers.dart';
+import '../data/my_business_words.dart';
 import '../data/server_service_bookmarks.dart';
 import '../data/server_services.dart';
 import 'service_bookmark_trouble.dart';
@@ -905,16 +906,19 @@ class _Status {
   /// What to say about [b] to [viewer] at [now], or null when a student looks at a service that is up (nothing to
   /// say: the flyer itself is the point). [desk] is the students' laptop frame, where the owner's way to the edit form
   /// is a button on the sheet beside the flyer, and where an owner looking at their own unlisted service is spoken to
-  /// as "you" (the phone keeps the words every student sees, as it had them before the laptop's review).
+  /// as "you" (the phone keeps the words every student sees, as it had them before the laptop's review). An owner
+  /// whose service LCM staff unlisted is told so on both, each with its own days-left line (export F): the laptop
+  /// said "You unlisted this service" and the phone "Its owner unlisted it", and neither was true.
   static _Status? of(Business b, _Viewer viewer, DateTime now, {bool desk = false}) {
     switch (b.status) {
       case BusinessStatus.unlisted:
         final int days = b.daysLeftInBookmarks(now);
         final String left = days == 1 ? '1 more day' : '$days more days';
+        final bool byStaff = viewer == _Viewer.owner && b.takenDownByStaff;
         if (viewer == _Viewer.owner && desk) {
           return _Status(
             icon: AppIcons.unavailable,
-            title: 'You unlisted this service',
+            title: byStaff ? staffUnlistedServiceTitle : 'You unlisted this service',
             detail: 'It is off the Service Hub and out of search. Students who bookmarked it can still open it for '
                 '$left, then it is deleted for good.',
             text: AppColors.ink,
@@ -924,8 +928,8 @@ class _Status {
         return _Status(
           icon: AppIcons.unavailable,
           title: 'Service No Longer Available',
-          detail: 'Its owner unlisted it, so it cannot be contacted. It stays in bookmarks for '
-              '$left, then it is gone for good.',
+          detail: '${byStaff ? staffUnlistedServiceWords : 'Its owner unlisted it, so it cannot be contacted.'} '
+              'It stays in bookmarks for $left, then it is gone for good.',
           text: AppColors.ink,
           fill: AppColors.statusSoldFill,
         );
@@ -963,6 +967,11 @@ class _Status {
   /// phone that is the Account page; on a laptop the button is on the sheet beside the flyer.
   static const String ownerCanEditOnAccountWords = 'Edit or unlist it from your Account page.';
   static const String ownerCanEditHereWords = 'To change or unlist it, press Edit service.';
+
+  /// What the owner of a service LCM staff unlisted is told: on a phone in place of "Its owner unlisted it", and on a
+  /// laptop as the heading in place of "You unlisted this service" (a heading there has no full stop).
+  static const String staffUnlistedServiceWords = staffTookServiceDownWords;
+  static const String staffUnlistedServiceTitle = 'LCM staff took this service down';
 }
 
 /// [status] as a soft box: its icon, its words in bold, and one sentence.

@@ -1,6 +1,9 @@
 # Why a student was notified (SDD 5.3, notification.kind).
+# The default is what a reader that does not know a word gets in its place, so one new kind never breaks a whole list
+# (notifications/notice_levels.dart says which app is sent which kind).
 enum: NotificationKind
 serialized: byName
+default: unknown
 values:
   - message
   - bookmark
@@ -41,3 +44,21 @@ values:
   # The other side cancelled the recipient's paired trade; both meals went back (actor: the canceller; subject:
   # the meal the recipient was getting).
   - meal_trade_canceled
+  # A requester settled their Looking For post with the recipient, who had claimed it (actor: the requester; subject:
+  # the post). Rows saved before this kind existed hold bounty_claim.
+  - bounty_settled
+  # LCM staff took down the recipient's listing or service, or closed their Looking For post; it can still be put
+  # back (no actor; subject: the post).
+  - staff_took_down
+  # LCM staff removed the recipient's listing, service or Looking For post for good (no actor; subject: the post,
+  # which is gone, so the row keeps its title).
+  - staff_deleted
+  # The recipient's own open Looking For post is about to end (no actor; subject: the post; the view carries its
+  # end). Once per life of the post.
+  - request_expiring
+  # Staff kept the rating the recipient reported (no actor; subject as for rating_removed).
+  - rating_report_kept
+  # Staff removed the rating the recipient reported (no actor; subject as for rating_removed).
+  - rating_report_removed
+  # Never stored and never sent on purpose: a word this version does not know, as it reads it.
+  - unknown

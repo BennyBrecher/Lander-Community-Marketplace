@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../theme/app_tokens.dart';
+import 'email_text.dart';
 
 class GroupedPanel extends StatelessWidget {
   const GroupedPanel({
@@ -89,13 +90,23 @@ class PanelDivider extends StatelessWidget {
 ///
 /// With [wholeLines] each line of the value (its lines are split by "\n"; a no-break space holds a line's words
 /// together) keeps to one line: the label gives way, down to the room the value's widest line leaves it.
+///
+/// With [email] the value is an email address, broken after its "@" when it needs two lines ([EmailText]).
 class FactRow extends StatelessWidget {
-  const FactRow({required this.label, required this.value, this.icon, this.wholeLines = false, super.key});
+  const FactRow({
+    required this.label,
+    required this.value,
+    this.icon,
+    this.wholeLines = false,
+    this.email = false,
+    super.key,
+  });
 
   final String label;
   final String value;
   final IconData? icon;
   final bool wholeLines;
+  final bool email;
 
   /// How wide the widest line of [value] is drawn.
   double _widestLine(BuildContext context) {
@@ -113,13 +124,16 @@ class FactRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool stacked = MediaQuery.textScalerOf(context).scale(1) > AppType.stackRowsAbove;
     final Widget labelText = Text(label, style: AppType.subhead.copyWith(color: AppColors.inkSecondary));
+    Widget valueText({TextAlign? align}) => email
+        ? EmailText(value, style: AppType.subheadStrong, textAlign: align)
+        : Text(value, textAlign: align, style: AppType.subheadStrong);
     final Widget words = stacked
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               labelText,
               const SizedBox(height: AppSpace.s2),
-              Text(value, style: AppType.subheadStrong),
+              valueText(),
             ],
           )
         : LayoutBuilder(
@@ -136,7 +150,7 @@ class FactRow extends StatelessWidget {
                   child: labelText,
                 ),
                 const SizedBox(width: AppSpace.s16),
-                Expanded(child: Text(value, textAlign: TextAlign.end, style: AppType.subheadStrong)),
+                Expanded(child: valueText(align: TextAlign.end)),
               ],
             ),
           );

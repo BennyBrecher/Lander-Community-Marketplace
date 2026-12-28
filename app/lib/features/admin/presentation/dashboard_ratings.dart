@@ -21,7 +21,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/demo/demo_clock.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
-import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/dashboard/dashboard_parts.dart';
 import '../../../core/widgets/dashboard/dashboard_sheets.dart';
 import '../../../core/widgets/error_line.dart';
@@ -359,10 +358,12 @@ class _RatingsCardState extends RatingsCore<RatingsCard> {
 
 /// What the sheet says under the box: who reads the reason.
 const String removeRatingReaderWords =
-    'Its writer is told it was removed, with this reason. They cannot rate it again unless you restore it.';
+    'Its writer is told it was removed, with this reason. They cannot rate it again unless you restore\u00A0it.';
 
-/// What the sheet says under its quote.
-const String removeRatingAskWords = 'It will no longer be shown or counted. Say why: its writer reads your reason.';
+/// What the sheet says under its quote: what happens to the rating, and what must not be in the reason (LCM hides the
+/// student who reported a rating from its writer). Who reads the reason is said once, under the box.
+const String removeRatingAskWords =
+    'It will no longer be shown or counted. Do not name the student who reported\u00A0it.';
 
 /// The bold line of the quoted rating: "4 stars, Very good · Service: Fade Street · From dov.brenner". "From" and the
 /// name are held together, so a line never ends on "From".
@@ -453,11 +454,23 @@ class _RemoveRatingSheetState extends ConsumerState<_RemoveRatingSheet> {
   Widget build(BuildContext context) {
     final RatingRow r = widget.rating;
     final AdminProblem? problem = _problem;
-    final bool desktop = DashDesktop.of(context);
     // The server names the reason as the entry at fault; that sentence belongs under the box.
     final bool underBox = problem?.kind == AdminProblemKind.invalid && problem?.field == reasonField;
     final bool tooLong = _length > reviewReasonMax;
     return DashSheetBody(
+      footGap: problem != null && !underBox ? AppSpace.s12 : AppSpace.s16,
+      foot: <Widget>[
+        DashSheetButtons(
+          mainKey: const Key('dash-remove-rating-confirm'),
+          label: _waiting ? 'Working…' : 'Remove',
+          danger: true,
+          onPressed: _fits && !_waiting && problem?.kind != AdminProblemKind.notAllowed
+              ? () => unawaited(_send())
+              : null,
+          cancelKey: const Key('dash-remove-rating-cancel'),
+          onCancel: () => Navigator.of(context).pop(),
+        ),
+      ],
       children: <Widget>[
         Semantics(
           header: true,
@@ -470,9 +483,10 @@ class _RemoveRatingSheetState extends ConsumerState<_RemoveRatingSheet> {
         Text(removeRatingAskWords, style: AppType.subhead.copyWith(color: AppColors.inkSecondary)),
         const SizedBox(height: AppSpace.s16),
         const FormFieldLabel('Reason', required: true),
-        // The box, its count and the two buttons stay in view together above the keyboard.
+        // The box and its count stay in view together above the keyboard (the two buttons do anyway).
         DashKeepInView(
           key: const Key('dash-remove-rating-keep-in-view'),
+          boxAndLine: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -514,29 +528,15 @@ class _RemoveRatingSheetState extends ConsumerState<_RemoveRatingSheet> {
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpace.s16),
-              if (problem != null && !underBox) ...<Widget>[
-                if (desktop)
-                  ErrorLine(problem.sentence, key: const Key('dash-remove-rating-problem'))
-                else
-                  Center(
-                    child: ErrorLine(problem.sentence, key: const Key('dash-remove-rating-problem'), centred: true),
-                  ),
-                const SizedBox(height: AppSpace.s12),
-              ],
-              DashSheetButtons(
-                mainKey: const Key('dash-remove-rating-confirm'),
-                label: _waiting ? 'Working…' : 'Remove',
-                danger: true,
-                onPressed: _fits && !_waiting && problem?.kind != AdminProblemKind.notAllowed
-                    ? () => unawaited(_send())
-                    : null,
-                cancelKey: const Key('dash-remove-rating-cancel'),
-                onCancel: () => Navigator.of(context).pop(),
-              ),
             ],
           ),
         ),
+        if (problem != null && !underBox) ...<Widget>[
+          const SizedBox(height: AppSpace.s16),
+          DashShowWhenAdded(
+            child: ErrorLine(keepLastTwo(problem.sentence), key: const Key('dash-remove-rating-problem')),
+          ),
+        ],
       ],
     );
   }

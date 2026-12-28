@@ -5,8 +5,9 @@
 // A post names its owner and the students who claimed it by account id and name only. It never points at a listing
 // or a service, so this feature imports neither world (AGENTS.md rule 7; data_boundary_test.dart checks).
 //
-// The server build fills in a few more parts the practice copy leaves empty (its expiry, a claim count
-// from a card, whether the signed-in student claimed it); server_bounties.dart says where each comes from.
+// The server build fills in a few more parts the practice copy leaves empty (a claim count from a card, whether the
+// signed-in student claimed it); server_bounties.dart says where each comes from. Both builds give a post its end
+// (the practice copy only those written on this phone: practice_expiry.dart).
 import 'package:flutter/foundation.dart';
 
 /// What the student is looking for: an item to buy or a service to hire (SRS 2.2: "request an item or service").
@@ -136,7 +137,7 @@ class Bounty {
   /// request-only. Null only on a meal's note.
   final String? categoryId;
 
-  // ─── Server build only (null or false in the practice copy, which has no expiry) ───
+  // ─── Mostly the server build's (null or false in the practice copy, but for [expiresAt]) ───
 
   /// True when that category is request-only (Gigs & jobs, Rides: things a student does for you). [kind] is then
   /// [BountyKind.service], which is where the server's Services chip puts it.
@@ -144,7 +145,8 @@ class Bounty {
 
   /// When it leaves the Bounty Board by itself: 30 days after posting or its last renewal. In the server build a
   /// post its owner took down and a post that ran out are the same state (status [BountyStatus.takenDown] here,
-  /// `expired` on the server), and the owner may renew either ([canRenew]).
+  /// `expired` on the server), and the owner may renew either ([canRenew]). The practice copy reads the same. Null for
+  /// its made-up posts, which never end.
   final DateTime? expiresAt;
 
   /// How many students claimed it, when the server said so on a card (the board, Account) without naming them: the
@@ -185,8 +187,11 @@ class Bounty {
   /// How many students claimed it.
   int get claimCount => claimTotal ?? claims.length;
 
-  /// Server build: true when its owner may put it back on the board for 30 days (open or closed without settling).
-  /// Always false in the practice copy, which has no expiry.
+  /// True once an open post's time has run out by [now] (the practice copy; the server says so itself).
+  bool ranOutAt(DateTime now) => isOpen && expiresAt != null && !expiresAt!.isAfter(now);
+
+  /// True when its owner may put it back on the board for 30 days (open or closed without settling). Always false for a
+  /// post with no end.
   bool get canRenew => expiresAt != null && status != BountyStatus.settled;
 
   /// "Up to $40", or "Hoping for free" for a budget of zero.

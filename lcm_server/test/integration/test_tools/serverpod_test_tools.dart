@@ -15,6 +15,8 @@ import 'dart:async' as _ida;
 import 'dart:io' as _idi;
 import 'package:lcm_server/src/generated/accounts/account_result.dart'
     as _i5i0lsgq;
+import 'package:lcm_server/src/generated/accounts/majors_result.dart'
+    as _ivn65l3w;
 import 'package:lcm_server/src/generated/accounts/my_posts_result.dart'
     as _i3jkh5zq;
 import 'package:lcm_server/src/generated/accounts/student_role.dart'
@@ -27,6 +29,8 @@ import 'package:lcm_server/src/generated/admin/admin_colleges_result.dart'
     as _ifiriyai;
 import 'package:lcm_server/src/generated/admin/admin_listings_result.dart'
     as _i0cjvnmt;
+import 'package:lcm_server/src/generated/admin/admin_majors_result.dart'
+    as _i0u105no;
 import 'package:lcm_server/src/generated/admin/admin_requests_result.dart'
     as _ikkm60lc;
 import 'package:lcm_server/src/generated/admin/admin_services_result.dart'
@@ -181,6 +185,8 @@ import 'package:lcm_server/src/generated/ratings/seller_rating_status_result.dar
     as _irz9pdd5;
 import 'package:lcm_server/src/generated/ratings/service_ratings_result.dart'
     as _i1afg533;
+import 'package:lcm_server/src/generated/recommendations/recommended_listings.dart'
+    as _iwvru3v0;
 import 'package:lcm_server/src/generated/settings/settings_result.dart'
     as _id8hd6a1;
 import 'package:lcm_server/src/generated/shared/action_result.dart'
@@ -508,6 +514,36 @@ class _AccountEndpoint {
                   _localCallContext.arguments,
                 )
                 as _ida.Future<_i5i0lsgq.AccountResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_ivn65l3w.MajorsResult> listMajors(
+    _ist.TestSessionBuilder sessionBuilder,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'account',
+            method: 'listMajors',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'account',
+          methodName: 'listMajors',
+          parameters: _ist.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_ivn65l3w.MajorsResult>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -1141,8 +1177,9 @@ class _AdminEndpoint {
   _ida.Future<_ihi9dx0t.ActionResult> setListingListed(
     _ist.TestSessionBuilder sessionBuilder,
     int listingId,
-    bool listed,
-  ) async {
+    bool listed, {
+    String? reason,
+  }) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
@@ -1157,6 +1194,7 @@ class _AdminEndpoint {
           parameters: _ist.testObjectToJson({
             'listingId': listingId,
             'listed': listed,
+            'reason': reason,
           }),
           serializationManager: _serializationManager,
         );
@@ -1176,8 +1214,9 @@ class _AdminEndpoint {
   _ida.Future<_ihi9dx0t.ActionResult> cancelAuction(
     _ist.TestSessionBuilder sessionBuilder,
     int listingId,
-    String reason,
-  ) async {
+    String reason, {
+    bool? sellerReadsReason,
+  }) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
@@ -1192,6 +1231,7 @@ class _AdminEndpoint {
           parameters: _ist.testObjectToJson({
             'listingId': listingId,
             'reason': reason,
+            'sellerReadsReason': sellerReadsReason,
           }),
           serializationManager: _serializationManager,
         );
@@ -1242,8 +1282,9 @@ class _AdminEndpoint {
   _ida.Future<_i4qgudjh.PurgeReport> deleteListing(
     _ist.TestSessionBuilder sessionBuilder,
     int listingId,
-    String confirm,
-  ) async {
+    String confirm, {
+    String? reason,
+  }) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
@@ -1258,6 +1299,7 @@ class _AdminEndpoint {
           parameters: _ist.testObjectToJson({
             'listingId': listingId,
             'confirm': confirm,
+            'reason': reason,
           }),
           serializationManager: _serializationManager,
         );
@@ -1314,8 +1356,9 @@ class _AdminEndpoint {
   _ida.Future<_ihi9dx0t.ActionResult> setServiceListed(
     _ist.TestSessionBuilder sessionBuilder,
     int serviceId,
-    bool listed,
-  ) async {
+    bool listed, {
+    String? reason,
+  }) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
@@ -1330,6 +1373,7 @@ class _AdminEndpoint {
           parameters: _ist.testObjectToJson({
             'serviceId': serviceId,
             'listed': listed,
+            'reason': reason,
           }),
           serializationManager: _serializationManager,
         );
@@ -1380,8 +1424,9 @@ class _AdminEndpoint {
   _ida.Future<_i4qgudjh.PurgeReport> deleteService(
     _ist.TestSessionBuilder sessionBuilder,
     int serviceId,
-    String confirm,
-  ) async {
+    String confirm, {
+    String? reason,
+  }) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
@@ -1396,6 +1441,7 @@ class _AdminEndpoint {
           parameters: _ist.testObjectToJson({
             'serviceId': serviceId,
             'confirm': confirm,
+            'reason': reason,
           }),
           serializationManager: _serializationManager,
         );
@@ -1451,8 +1497,9 @@ class _AdminEndpoint {
 
   _ida.Future<_ihi9dx0t.ActionResult> closeRequest(
     _ist.TestSessionBuilder sessionBuilder,
-    int requestId,
-  ) async {
+    int requestId, {
+    String? reason,
+  }) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
@@ -1464,7 +1511,10 @@ class _AdminEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'admin',
           methodName: 'closeRequest',
-          parameters: _ist.testObjectToJson({'requestId': requestId}),
+          parameters: _ist.testObjectToJson({
+            'requestId': requestId,
+            'reason': reason,
+          }),
           serializationManager: _serializationManager,
         );
         var _localReturnValue =
@@ -1514,8 +1564,9 @@ class _AdminEndpoint {
   _ida.Future<_i4qgudjh.PurgeReport> deleteRequest(
     _ist.TestSessionBuilder sessionBuilder,
     int requestId,
-    String confirm,
-  ) async {
+    String confirm, {
+    String? reason,
+  }) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
@@ -1530,6 +1581,7 @@ class _AdminEndpoint {
           parameters: _ist.testObjectToJson({
             'requestId': requestId,
             'confirm': confirm,
+            'reason': reason,
           }),
           serializationManager: _serializationManager,
         );
@@ -2265,6 +2317,203 @@ class _AdminEndpoint {
                   _localCallContext.arguments,
                 )
                 as _ida.Future<_izsuwtuz.AdminCategoriesResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_i0u105no.AdminMajorsResult> listMajorsAdmin(
+    _ist.TestSessionBuilder sessionBuilder,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'admin',
+            method: 'listMajorsAdmin',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'admin',
+          methodName: 'listMajorsAdmin',
+          parameters: _ist.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i0u105no.AdminMajorsResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_i0u105no.AdminMajorsResult> addMajor(
+    _ist.TestSessionBuilder sessionBuilder,
+    String name,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'admin',
+            method: 'addMajor',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'admin',
+          methodName: 'addMajor',
+          parameters: _ist.testObjectToJson({'name': name}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i0u105no.AdminMajorsResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_i0u105no.AdminMajorsResult> updateMajor(
+    _ist.TestSessionBuilder sessionBuilder,
+    int id,
+    String name,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'admin',
+            method: 'updateMajor',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'admin',
+          methodName: 'updateMajor',
+          parameters: _ist.testObjectToJson({
+            'id': id,
+            'name': name,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i0u105no.AdminMajorsResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_i0u105no.AdminMajorsResult> reorderMajors(
+    _ist.TestSessionBuilder sessionBuilder,
+    List<int> ids,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'admin',
+            method: 'reorderMajors',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'admin',
+          methodName: 'reorderMajors',
+          parameters: _ist.testObjectToJson({'ids': ids}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i0u105no.AdminMajorsResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_i0u105no.AdminMajorsResult> setMajorRetired(
+    _ist.TestSessionBuilder sessionBuilder,
+    int id,
+    bool retired,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'admin',
+            method: 'setMajorRetired',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'admin',
+          methodName: 'setMajorRetired',
+          parameters: _ist.testObjectToJson({
+            'id': id,
+            'retired': retired,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i0u105no.AdminMajorsResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<_i0u105no.AdminMajorsResult> mergeMajor(
+    _ist.TestSessionBuilder sessionBuilder,
+    int fromId,
+    int intoId,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'admin',
+            method: 'mergeMajor',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'admin',
+          methodName: 'mergeMajor',
+          parameters: _ist.testObjectToJson({
+            'fromId': fromId,
+            'intoId': intoId,
+          }),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_i0u105no.AdminMajorsResult>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();
@@ -3632,6 +3881,37 @@ class _ListingsEndpoint {
     });
   }
 
+  _ida.Future<_iwvru3v0.RecommendedListings> recommendedListings(
+    _ist.TestSessionBuilder sessionBuilder, {
+    int? limit,
+  }) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'listings',
+            method: 'recommendedListings',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'listings',
+          methodName: 'recommendedListings',
+          parameters: _ist.testObjectToJson({'limit': limit}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<_iwvru3v0.RecommendedListings>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
   _ida.Future<_ijklx3s1.ListingResult> getListing(
     _ist.TestSessionBuilder sessionBuilder,
     int listingId,
@@ -4688,6 +4968,7 @@ class _NotificationsEndpoint {
     _ist.TestSessionBuilder sessionBuilder, {
     String? cursor,
     required int pageSize,
+    int? level,
   }) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
@@ -4703,6 +4984,7 @@ class _NotificationsEndpoint {
           parameters: _ist.testObjectToJson({
             'cursor': cursor,
             'pageSize': pageSize,
+            'level': level,
           }),
           serializationManager: _serializationManager,
         );
@@ -4751,8 +5033,9 @@ class _NotificationsEndpoint {
   }
 
   _ida.Future<_ihi9dx0t.ActionResult> markAllMyNotificationsRead(
-    _ist.TestSessionBuilder sessionBuilder,
-  ) async {
+    _ist.TestSessionBuilder sessionBuilder, {
+    int? level,
+  }) async {
     return _ist.callAwaitableFunctionAndHandleExceptions(() async {
       var _localUniqueSession =
           (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
@@ -4764,7 +5047,7 @@ class _NotificationsEndpoint {
           createSessionCallback: (_) => _localUniqueSession,
           endpointPath: 'notifications',
           methodName: 'markAllMyNotificationsRead',
-          parameters: _ist.testObjectToJson({}),
+          parameters: _ist.testObjectToJson({'level': level}),
           serializationManager: _serializationManager,
         );
         var _localReturnValue =
@@ -4845,6 +5128,36 @@ class _NotificationsEndpoint {
                   _localCallContext.arguments,
                 )
                 as _ida.Future<_ihi9dx0t.ActionResult>);
+        return _localReturnValue;
+      } finally {
+        await _localUniqueSession.close();
+      }
+    });
+  }
+
+  _ida.Future<List<_iayfgna3.NotificationKind>> myNotificationKindsOff(
+    _ist.TestSessionBuilder sessionBuilder,
+  ) async {
+    return _ist.callAwaitableFunctionAndHandleExceptions(() async {
+      var _localUniqueSession =
+          (sessionBuilder as _ist.InternalTestSessionBuilder).internalBuild(
+            endpoint: 'notifications',
+            method: 'myNotificationKindsOff',
+          );
+      try {
+        var _localCallContext = await _endpointDispatch.getMethodCallContext(
+          createSessionCallback: (_) => _localUniqueSession,
+          endpointPath: 'notifications',
+          methodName: 'myNotificationKindsOff',
+          parameters: _ist.testObjectToJson({}),
+          serializationManager: _serializationManager,
+        );
+        var _localReturnValue =
+            await (_localCallContext.method.call(
+                  _localUniqueSession,
+                  _localCallContext.arguments,
+                )
+                as _ida.Future<List<_iayfgna3.NotificationKind>>);
         return _localReturnValue;
       } finally {
         await _localUniqueSession.close();

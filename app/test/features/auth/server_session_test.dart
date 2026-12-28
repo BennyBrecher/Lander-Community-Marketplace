@@ -8,6 +8,7 @@ import 'package:lcm/core/backend/sign_in_gateway.dart';
 import 'package:lcm/core/demo/outcome.dart';
 import 'package:lcm/core/storage/preferences.dart';
 import 'package:lcm/features/auth/data/account.dart';
+import 'package:lcm/features/auth/data/majors.dart';
 import 'package:lcm/features/auth/data/server_session.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -77,7 +78,7 @@ class _FakeProfiles implements ProfileService {
 
   ProfileAnswer answer;
   Outcome onboardingOutcome = const Succeeded();
-  final List<String> majors = <String>[];
+  final List<String> sentMajors = <String>[];
   int asked = 0;
 
   @override
@@ -88,12 +89,18 @@ class _FakeProfiles implements ProfileService {
 
   @override
   Future<Outcome> completeOnboarding({required String major}) async {
-    majors.add(major);
+    sentMajors.add(major);
     if (onboardingOutcome.succeeded) {
       answer = const ProfileFound(account: _saraAccount, onboarded: true, collegeName: 'Lander College for Men');
     }
     return onboardingOutcome;
   }
+
+  @override
+  Future<Outcome> changeMajor(String major) async => const Succeeded();
+
+  @override
+  Future<List<Major>?> majors() async => null;
 }
 
 /// The pretend browser storage of the test that is running. The session keeps one note in it: where to come back to
@@ -156,7 +163,7 @@ void main() {
 
     final Outcome done = await c.read(serverSessionProvider.notifier).finishOnboarding(major: 'Biology');
     expect(done, isA<Succeeded>());
-    expect(profiles.majors, <String>['Biology']);
+    expect(profiles.sentMajors, <String>['Biology']);
     expect(c.read(serverSessionProvider).step, SignInStep.ready);
   });
 
@@ -202,7 +209,7 @@ void main() {
     final ProviderContainer c = _container(_FakeGateway(remembered: _sara), profiles);
     await _settle();
     expect(c.read(serverSessionProvider).step, SignInStep.unreachable);
-    expect(c.read(serverSessionProvider).message, contains('no connection'));
+    expect(c.read(serverSessionProvider).message, contains("LCM can't reach its server from this network"));
 
     profiles.answer = found;
     await c.read(serverSessionProvider.notifier).retry();

@@ -179,7 +179,7 @@ void main() {
       await scrollAndTap(tester, 'dash-category-retire:gigs-jobs');
       await tapInSheet(tester, 'dash-retire-category-confirm');
       expect(
-        find.text('This is the last open category of its board. Add or reopen another before retiring it.'),
+        find.text('This is the last open category of its board. Add or reopen another before retiring\u00A0it.'),
         findsOneWidget,
       );
       expect(find.text('Retire "Gigs & jobs"?'), findsOneWidget);

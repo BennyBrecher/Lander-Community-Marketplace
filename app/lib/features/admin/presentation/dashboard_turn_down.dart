@@ -103,6 +103,19 @@ class _TurnDownSheetState extends ConsumerState<_TurnDownSheet> {
     final bool tooLong = _length > reviewReasonMax;
     final String typed = tidyReason(_reason.text);
     return DashSheetBody(
+      footGap: problem != null && !underBox ? AppSpace.s12 : AppSpace.s16,
+      foot: <Widget>[
+        DashSheetButtons(
+          mainKey: const Key('dash-turn-down-confirm'),
+          label: _waiting ? 'Working…' : 'Turn down',
+          danger: true,
+          onPressed: _fits && !_waiting && problem?.kind != AdminProblemKind.notAllowed
+              ? () => unawaited(_send())
+              : null,
+          cancelKey: const Key('dash-turn-down-cancel'),
+          onCancel: () => Navigator.of(context).pop(),
+        ),
+      ],
       children: <Widget>[
         Semantics(
           header: true,
@@ -119,40 +132,49 @@ class _TurnDownSheetState extends ConsumerState<_TurnDownSheet> {
         ),
         const SizedBox(height: AppSpace.s16),
         const FormFieldLabel('Reason', required: true),
-        DashTextBox(
-          key: const Key('dash-turn-down-reason'),
-          controller: _reason,
-          placeholder: 'What should the student change?',
-          lines: 3,
-          error: underBox || tooLong,
-          deskAutofocus: true,
-          onChanged: (_) => setState(() => _problem = null),
-          // The count, the common reasons, the button and "Cancel" stay in view above the keyboard with it.
-          clearBelow: AppSpace.s40 + 56 + AppSpace.s8 + AppMetrics.minTapTarget + AppSpace.s24,
-        ),
-        const SizedBox(height: AppSpace.s4),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: underBox
-                  ? ErrorLine(problem!.sentence, key: const Key('dash-turn-down-reason-problem'))
-                  : Text(turnDownReaderWords, key: const Key('dash-turn-down-reader'), style: AppType.footnote),
-            ),
-            const SizedBox(width: AppSpace.s12),
-            // How much is typed, of how much may be. A screen reader hears it change.
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                '$_length of $reviewReasonMax',
-                key: const Key('dash-turn-down-count'),
-                style: AppType.footnote.copyWith(
-                  color: tooLong ? AppColors.danger : AppColors.inkSecondary,
-                  fontWeight: tooLong ? FontWeight.w600 : null,
-                ),
+        // The box and its count stay in view together above the keyboard (the two buttons do anyway).
+        DashKeepInView(
+          key: const Key('dash-turn-down-keep-in-view'),
+          boxAndLine: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              DashTextBox(
+                key: const Key('dash-turn-down-reason'),
+                controller: _reason,
+                placeholder: 'What should the student change?',
+                lines: 3,
+                error: underBox || tooLong,
+                deskAutofocus: true,
+                onChanged: (_) => setState(() => _problem = null),
               ),
-            ),
-          ],
+              const SizedBox(height: AppSpace.s4),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Expanded(
+                    child: underBox
+                        ? ErrorLine(problem!.sentence, key: const Key('dash-turn-down-reason-problem'))
+                        : Text(turnDownReaderWords, key: const Key('dash-turn-down-reader'), style: AppType.footnote),
+                  ),
+                  const SizedBox(width: AppSpace.s12),
+                  // How much is typed, of how much may be. A screen reader hears it change.
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      '$_length of $reviewReasonMax',
+                      key: const Key('dash-turn-down-count'),
+                      style: AppType.footnote.copyWith(
+                        color: tooLong ? AppColors.danger : AppColors.inkSecondary,
+                        fontWeight: tooLong ? FontWeight.w600 : null,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: AppSpace.s16),
         const FormFieldLabel('Common reasons'),
@@ -183,24 +205,12 @@ class _TurnDownSheetState extends ConsumerState<_TurnDownSheet> {
                 ),
             ],
           ),
-        const SizedBox(height: AppSpace.s16),
         if (problem != null && !underBox) ...<Widget>[
-          if (desktop)
-            ErrorLine(problem.sentence, key: const Key('dash-turn-down-problem'))
-          else
-            Center(child: ErrorLine(problem.sentence, key: const Key('dash-turn-down-problem'), centred: true)),
-          const SizedBox(height: AppSpace.s12),
+          const SizedBox(height: AppSpace.s16),
+          DashShowWhenAdded(
+            child: ErrorLine(keepLastTwo(problem.sentence), key: const Key('dash-turn-down-problem')),
+          ),
         ],
-        DashSheetButtons(
-          mainKey: const Key('dash-turn-down-confirm'),
-          label: _waiting ? 'Working…' : 'Turn down',
-          danger: true,
-          onPressed: _fits && !_waiting && problem?.kind != AdminProblemKind.notAllowed
-              ? () => unawaited(_send())
-              : null,
-          cancelKey: const Key('dash-turn-down-cancel'),
-          onCancel: () => Navigator.of(context).pop(),
-        ),
       ],
     );
   }

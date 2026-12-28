@@ -17,6 +17,9 @@ import 'package:lcm/features/listings/data/category_providers.dart';
 
 import '../../support/test_container.dart';
 
+/// The reason staff type for taking a student's post away: the post's owner reads it in their notice.
+const String why = 'The photos are not of this item.';
+
 void main() {
   late DateTime now;
 
@@ -86,7 +89,7 @@ void main() {
     test('taking down and putting back work only between "on the Hub" and "taken down"', () async {
       final DemoAdminApi api = developer();
       final ServiceRow up = (await api.findServices(state: ServiceState.available)).valueOrNull!.rows.first;
-      expect(await api.setServiceListed(up.id, listed: false), isNull);
+      expect(await api.setServiceListed(up.id, listed: false, reason: why), isNull);
       ServiceRow row = (await api.findServices(query: up.name)).valueOrNull!.rows.single;
       expect(row.state, ServiceState.unlisted);
       expect(row.unlistedAt, now);
@@ -97,7 +100,7 @@ void main() {
       expect(row.unlistedAt, isNull);
 
       expect(
-        (await api.setServiceListed('svc-1', listed: false))!.sentence,
+        (await api.setServiceListed('svc-1', listed: false, reason: why))!.sentence,
         'Only an approved service can be taken down or put back; this one is waiting for review.',
       );
       final ServiceRow no = (await api.findServices(state: ServiceState.rejected)).valueOrNull!.rows.first;
@@ -118,17 +121,17 @@ void main() {
       expect(preview.counts.last, const PurgeCount('services', 1));
       expect((await api.findServices(query: 'Laptop Tune-Up')).valueOrNull!.rows, hasLength(1));
 
-      final AdminProblem wrong = (await api.deleteService(s.id, 'laptop')).problemOrNull!;
+      final AdminProblem wrong = (await api.deleteService(s.id, 'laptop', reason: why)).problemOrNull!;
       expect(wrong.field, confirmField);
       expect(wrong.sentence, "Type the service's name exactly to delete it.");
       api.signInIsStale = true;
-      expect((await api.deleteService(s.id, s.name)).problemOrNull!.kind, AdminProblemKind.signInAgain);
+      expect((await api.deleteService(s.id, s.name, reason: why)).problemOrNull!.kind, AdminProblemKind.signInAgain);
       api.noteFreshSignIn();
-      final PurgeReport done = (await api.deleteService(s.id, s.name)).valueOrNull!;
+      final PurgeReport done = (await api.deleteService(s.id, s.name, reason: why)).valueOrNull!;
       expect(done.preview, isFalse);
       expect(done.counts, preview.counts);
       expect((await api.findServices(query: 'Laptop Tune-Up')).valueOrNull!.rows, isEmpty);
-      expect((await api.auditLog()).valueOrNull!.first.detail, 'Deleted "Laptop Tune-Up" for good.');
+      expect((await api.auditLog()).valueOrNull!.first.detail, 'Deleted "Laptop Tune-Up" for good. Reason: $why');
     });
   });
 
@@ -188,14 +191,14 @@ void main() {
       expect(ride.requesterUsername, 'moshe.kaplowitz');
       expect(ride.expiresAt.isAfter(now), isTrue);
 
-      expect(await api.closeRequest(ride.id), isNull);
+      expect(await api.closeRequest(ride.id, reason: why), isNull);
       final RequestRow closed = (await api.findRequests(query: 'monsey')).valueOrNull!.rows.single;
       expect(closed.state, RequestState.expired);
       expect(closed.expiresAt, now);
-      expect((await api.closeRequest(ride.id))!.sentence, 'Only an open request can be closed.');
+      expect((await api.closeRequest(ride.id, reason: why))!.sentence, 'Only an open request can be closed.');
       final RequestRow settled = (await api.findRequests(state: RequestState.settled)).valueOrNull!.rows.first;
-      expect((await api.closeRequest(settled.id))!.sentence, 'Only an open request can be closed.');
-      expect((await api.auditLog()).valueOrNull!.single.detail, 'Closed the request "${ride.title}".');
+      expect((await api.closeRequest(settled.id, reason: why))!.sentence, 'Only an open request can be closed.');
+      expect((await api.auditLog()).valueOrNull!.single.detail, 'Closed the request "${ride.title}". Reason: $why');
     });
 
     test('deleting needs the title typed and a fresh sign-in, and removes what the preview counted', () async {
@@ -205,13 +208,13 @@ void main() {
       expect(preview.counts.last, const PurgeCount('requests', 1));
       expect(preview.counts.first.what, 'bounty claims', reason: 'a settled post has at least one offer');
       expect(
-        (await api.deleteRequest(post.id, 'something else')).problemOrNull!.sentence,
+        (await api.deleteRequest(post.id, 'something else', reason: why)).problemOrNull!.sentence,
         "Type the request's title exactly to delete it.",
       );
       api.signInIsStale = true;
       expect((await api.deleteRequest(post.id, post.title)).problemOrNull!.kind, AdminProblemKind.signInAgain);
       api.noteFreshSignIn();
-      expect((await api.deleteRequest(post.id, post.title)).valueOrNull!.counts, preview.counts);
+      expect((await api.deleteRequest(post.id, post.title, reason: why)).valueOrNull!.counts, preview.counts);
       expect((await api.findRequests(query: post.title)).valueOrNull!.rows, isEmpty);
     });
 
@@ -355,10 +358,10 @@ void main() {
   });
 
   group('rules', () {
-    test('the nine rules start at their defaults, in four groups', () async {
+    test('the eleven rules start at their defaults, in four groups', () async {
       final List<RuleRow> rules = (await developer().rules()).valueOrNull!;
-      // Ten since the Meals rule (2026-12-20).
-      expect(rules, hasLength(9));
+      // Eleven since the expiry warning and the clean-up's switch (export F, 2026-12-27).
+      expect(rules, hasLength(11));
       expect(
         rules.map((RuleRow r) => r.group).toSet(),
         <String>{'Interest scoring', 'Keeping posts', 'Ratings', 'Staff'},
@@ -368,6 +371,10 @@ void main() {
       expect(fade.value, '30');
       expect(fade.kind, RuleKind.days);
       expect((fade.min, fade.max), (1.0, 365.0));
+      final RuleRow warning = rules.firstWhere((RuleRow r) => r.key == 'looking_for.expiry_warning_days');
+      expect((warning.value, warning.kind, warning.min, warning.max), ('3', RuleKind.days, 1.0, 14.0));
+      final RuleRow cleanup = rules.firstWhere((RuleRow r) => r.key == 'cleanup.deletes_on');
+      expect((cleanup.value, cleanup.kind, cleanup.min, cleanup.max), ('1', RuleKind.wholeNumber, 0.0, 1.0));
       expect((await staff().rules()).problemOrNull!.kind, AdminProblemKind.notAllowed);
     });
 

@@ -78,17 +78,17 @@ void main() {
     ) async {
       await openDeveloperDesktop(tester);
       await go(tester, DeskSection.services);
-      expect(find.text('50 of 66 services'), findsOneWidget, reason: 'the count at the top says it too');
+      expect(find.text('50 of 68 services'), findsOneWidget, reason: 'the count at the top says it too');
       await Scrollable.ensureVisible(
         tester.element(find.byKey(const Key('dash-services-capped'), skipOffstage: false)),
       );
       await tester.pumpAndSettle();
-      expect(textOf(tester, 'dash-services-capped'), 'Showing 50 of 66. Narrow the search to see the rest.');
+      expect(textOf(tester, 'dash-services-capped'), 'Showing 50 of 68. Narrow the search to see the rest.');
 
       await typeIn(tester, 'dash-services-search', 'haircuts');
       await click(tester, 'dash-services-search-go');
       expect(find.byKey(const Key('dash-services-capped'), skipOffstage: false), findsNothing);
-      expect(find.text('3 services'), findsOneWidget);
+      expect(find.text('4 services'), findsOneWidget);
     });
 
     testOnDesktop('a list that holds every match has no such line', (WidgetTester tester) async {
@@ -142,7 +142,7 @@ void main() {
       await tester.tap(find.text('Show 42 more'));
       await tester.pumpAndSettle();
       await scrollTo(tester, find.byKey(const Key('dash-services-capped')));
-      expect(textOf(tester, 'dash-services-capped'), 'Showing 50 of 66. Narrow the search to see the rest.');
+      expect(textOf(tester, 'dash-services-capped'), 'Showing 50 of 68. Narrow the search to see the rest.');
     });
 
     testOnPhone('the same line on the other lists, and on the review queue staff use', (WidgetTester tester) async {

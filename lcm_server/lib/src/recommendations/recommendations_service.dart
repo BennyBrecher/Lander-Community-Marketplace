@@ -22,7 +22,8 @@
 //
 // Hefker meals earn nothing on purpose: a claimed dinner every night would drown out every other interest.
 //
-// The recommended row itself (recommendedListings) is not built yet. topCategories is what it will read.
+// What reads the scores: the recommended row on Home (interest_strategy.dart) and the order of equally good search
+// results (listings/listing_search.dart). Both fade them with [fadedScoreSql], as every write here does.
 //
 // The points and the fading speed are rules a developer can change on the dashboard's Rules page
 // (settings/settings_registry.dart). The numbers below are their defaults; the code reads the live values.
@@ -31,6 +32,7 @@ import 'package:serverpod/serverpod.dart';
 import '../generated/protocol.dart';
 import '../settings/settings_registry.dart';
 import '../settings/settings_service.dart';
+import '../shared/housekeeping.dart';
 
 /// Points per action by default (SDD table T-scoring; requestPostPoints was added 2026-12-09).
 const viewPoints = 1.0;
@@ -42,28 +44,43 @@ const requestPostPoints = 5.0;
 /// By default a score halves every 30 days.
 const defaultInterestHalfLife = Duration(days: 30);
 
+/// How many whole UTC days of listing views are kept besides today's (SDD T-retention: a listing view record is
+/// deleted after two days). A view row has one use, to stop a second point for the same listing on the same day,
+/// so an old one decides nothing.
+const listingViewDaysKept = 2;
+
 /// The stored score faded for the time since it last changed, as SQL. Writing and reading both use this one
-/// piece, so the two can never disagree. It reads the named parameters @now and @halfLifeSeconds.
-const _fadedScoreSql = '''
+/// piece, so the two can never disagree. It reads the named parameters @now and @halfLifeSeconds, and the table by
+/// its own name, so a query that uses it gives user_category_interest no alias.
+///
+/// It counts at most 100 halvings. That is as good as nothing left, and without the limit a score untouched for some
+/// three years on a half-life of one day would be a number too small for PostgreSQL, which then fails the query.
+const fadedScoreSql = '''
 user_category_interest.score
     * power(0.5::double precision,
-        GREATEST(EXTRACT(EPOCH FROM
+        LEAST(GREATEST(EXTRACT(EPOCH FROM
           (@now::timestamp - user_category_interest.updated_at)), 0)::double precision
-        / @halfLifeSeconds::double precision)''';
+        / @halfLifeSeconds::double precision, 100))''';
 
 /// One of a student's interests as it stands now: the category and its faded score.
 typedef CategoryInterest = ({int categoryId, double score});
+
+/// What one action earns by the Rules page: its points, and the half-life in seconds that fades the older ones.
+/// Read it BEFORE the transaction of the action opens and hand it in. A settings read needs a connection of its
+/// own, and ten students acting at once would each hold one of the pool's ten and wait for another.
+typedef PointsRule = ({double points, int halfLifeSeconds});
 
 class RecommendationsService {
   const RecommendationsService();
 
   static const _settings = SettingsService();
 
-  /// The half-life in force, in seconds, for the fading SQL.
-  Future<int> _halfLifeSeconds(Session session) async => (await _settings.days(
-    session,
-    SettingKeys.interestHalfLifeDays,
-  )).inSeconds;
+  /// The half-life in force, in seconds, for [fadedScoreSql]. A settings read, so never inside a transaction.
+  Future<int> halfLifeSecondsNow(Session session) async =>
+      (await _settings.days(
+        session,
+        SettingKeys.interestHalfLifeDays,
+      )).inSeconds;
 
   /// The time travels as text in UTC with no zone, matching how Serverpod stores timestamps.
   static String _now() =>
@@ -71,26 +88,11 @@ class RecommendationsService {
 
   /// Adds [points] to the student's interest in a category, in the same transaction as the action that earned
   /// them. Before adding, the stored score is faded for the time since it last changed, so interests can move.
+  /// The half-life is handed in because no setting is read inside a transaction (see [PointsRule]).
   ///
   /// It is one statement on purpose. "Insert the row, or if it is already there update it" as a single
   /// INSERT ... ON CONFLICT cannot be split by another request, so two actions by the same student at the
   /// same moment both count instead of one of them failing.
-  Future<void> addPoints(
-    Session session,
-    Transaction tx, {
-    required int studentId,
-    required int categoryId,
-    required double points,
-  }) async => addPointsWith(
-    session,
-    tx,
-    studentId: studentId,
-    categoryId: categoryId,
-    points: points,
-    halfLifeSeconds: await _halfLifeSeconds(session),
-  );
-
-  /// [addPoints] with the half-life handed in, so it reads no setting inside a transaction.
   Future<void> addPointsWith(
     Session session,
     Transaction tx, {
@@ -105,7 +107,7 @@ INSERT INTO user_category_interest
   (student_id, category_id, score, updated_at, created_at)
 VALUES (@student, @category, @points, @now::timestamp, @now::timestamp)
 ON CONFLICT (student_id, category_id) DO UPDATE SET
-  score = $_fadedScoreSql
+  score = $fadedScoreSql
     + EXCLUDED.score,
   updated_at = EXCLUDED.updated_at
 ''',
@@ -120,17 +122,28 @@ ON CONFLICT (student_id, category_id) DO UPDATE SET
     );
   }
 
-  /// The two Rules-page values a bid needs, read BEFORE the bid's transaction opens.
-  Future<({double points, int halfLifeSeconds})> bidRulesNow(
-    Session session,
-  ) async => (
-    points: await _settings.decimal(session, SettingKeys.bidPoints),
-    halfLifeSeconds: await _halfLifeSeconds(session),
-  );
+  // What each action earns now. Every one of these is read before the action's transaction opens.
 
-  /// The points a chat earns now: the Rules page's value for starting a chat.
-  Future<double> conversationPointsNow(Session session) =>
-      _settings.decimal(session, SettingKeys.conversationPoints);
+  /// An accepted bid.
+  Future<PointsRule> bidRulesNow(Session session) =>
+      _rulesNow(session, SettingKeys.bidPoints);
+
+  /// A new chat (MessagingService.startLocked).
+  Future<PointsRule> conversationRulesNow(Session session) =>
+      _rulesNow(session, SettingKeys.conversationPoints);
+
+  /// A new bookmark ([recordBookmark]).
+  Future<PointsRule> bookmarkRulesNow(Session session) =>
+      _rulesNow(session, SettingKeys.bookmarkPoints);
+
+  /// A posted Looking For request ([recordRequestPost]).
+  Future<PointsRule> requestPostRulesNow(Session session) =>
+      _rulesNow(session, SettingKeys.requestPostPoints);
+
+  Future<PointsRule> _rulesNow(Session session, String pointsKey) async => (
+    points: await _settings.decimal(session, pointsKey),
+    halfLifeSeconds: await halfLifeSecondsNow(session),
+  );
 
   /// Records that a student opened a listing. A view scores at most once per listing a day, so the day's row is
   /// inserted first and the point is added only when that row is new.
@@ -144,7 +157,7 @@ ON CONFLICT (student_id, category_id) DO UPDATE SET
     final today = DateTime.utc(now.year, now.month, now.day);
     final points = await _settings.decimal(session, SettingKeys.viewPoints);
     // Read before the transaction: no setting is read while one is open.
-    final halfLifeSeconds = await _halfLifeSeconds(session);
+    final halfLifeSeconds = await halfLifeSecondsNow(session);
     await session.db.transaction((tx) async {
       final inserted = await ListingView.db.insert(
         session,
@@ -184,7 +197,7 @@ ON CONFLICT (student_id, category_id) DO UPDATE SET
     final today = DateTime.utc(now.year, now.month, now.day);
     final points = await _settings.decimal(session, SettingKeys.viewPoints);
     // Read before the transaction: no setting is read while one is open.
-    final halfLifeSeconds = await _halfLifeSeconds(session);
+    final halfLifeSeconds = await halfLifeSecondsNow(session);
     return session.db.transaction((tx) async {
       final inserted = await ServiceView.db.insert(
         session,
@@ -224,7 +237,7 @@ ON CONFLICT (student_id, category_id) DO UPDATE SET
     final today = DateTime.utc(now.year, now.month, now.day);
     final points = await _settings.decimal(session, SettingKeys.viewPoints);
     // Read before the transaction: no setting is read while one is open.
-    final halfLifeSeconds = await _halfLifeSeconds(session);
+    final halfLifeSeconds = await halfLifeSecondsNow(session);
     return session.db.transaction((tx) async {
       final inserted = await LookingForView.db.insert(
         session,
@@ -247,33 +260,38 @@ ON CONFLICT (student_id, category_id) DO UPDATE SET
 
   /// A bookmark was saved (SDD T-scoring: +3, once per listing). Call it inside the transaction that inserts
   /// the bookmark row, and only when that row is new, so pressing the bookmark twice scores once.
-  /// [categoryId] is the category of the listing or service that was bookmarked.
+  /// [categoryId] is the category of the listing or service that was bookmarked; [rules] is [bookmarkRulesNow].
   Future<void> recordBookmark(
     Session session,
     Transaction tx, {
     required int studentId,
     required int categoryId,
-  }) async => addPoints(
+    required PointsRule rules,
+  }) => addPointsWith(
     session,
     tx,
     studentId: studentId,
     categoryId: categoryId,
-    points: await _settings.decimal(session, SettingKeys.bookmarkPoints),
+    points: rules.points,
+    halfLifeSeconds: rules.halfLifeSeconds,
   );
 
   /// A Looking For request was posted: the student said in words what they want, which is as strong a sign
-  /// of interest as a bid. Call it inside the transaction that saves the post. [categoryId] is the post's.
+  /// of interest as a bid. Call it inside the transaction that saves the post. [categoryId] is the post's;
+  /// [rules] is [requestPostRulesNow].
   Future<void> recordRequestPost(
     Session session,
     Transaction tx, {
     required int studentId,
     required int categoryId,
-  }) async => addPoints(
+    required PointsRule rules,
+  }) => addPointsWith(
     session,
     tx,
     studentId: studentId,
     categoryId: categoryId,
-    points: await _settings.decimal(session, SettingKeys.requestPostPoints),
+    points: rules.points,
+    halfLifeSeconds: rules.halfLifeSeconds,
   );
 
   /// The student's strongest interests as they stand NOW, best first, at most [limit].
@@ -287,9 +305,9 @@ ON CONFLICT (student_id, category_id) DO UPDATE SET
     required int studentId,
     int limit = 5,
   }) async {
-    final halfLifeSeconds = await _halfLifeSeconds(session);
+    final halfLifeSeconds = await halfLifeSecondsNow(session);
     final rows = await session.db.unsafeQuery(
-      'SELECT category_id, $_fadedScoreSql AS faded '
+      'SELECT category_id, $fadedScoreSql AS faded '
       'FROM user_category_interest '
       'WHERE student_id = @student '
       // The category breaks a tie, so the order is always the same.
@@ -305,5 +323,46 @@ ON CONFLICT (student_id, category_id) DO UPDATE SET
       for (final row in rows)
         (categoryId: row[0] as int, score: (row[1] as num).toDouble()),
     ];
+  }
+
+  // ---------------------------------------------------------------------------------------------------------
+  // The hourly clean-up (shared/housekeeper.dart)
+  // ---------------------------------------------------------------------------------------------------------
+
+  /// Deletes the listing views of UTC days before the day [listingViewDaysKept] days ago, and returns how many
+  /// went. Today's rows always stay, and so do the two days' before: without today's, a second visit would score
+  /// again. The interest scores are stored apart (user_category_interest) and do not change. With [countOnly]
+  /// nothing is deleted and the answer is how many would go.
+  ///
+  /// Only listing_view. A service's views and a Looking For post's are kept as long as their service or post:
+  /// the owner's dashboard counts all-time views from those rows.
+  ///
+  /// [now] is for tests; the days are UTC days, the same days [recordView] stores.
+  Future<int> sweepListingViews(
+    Session session, {
+    bool countOnly = false,
+    DateTime? now,
+  }) async {
+    final at = (now ?? DateTime.now()).toUtc();
+    final firstKept = DateTime.utc(
+      at.year,
+      at.month,
+      at.day,
+    ).subtract(const Duration(days: listingViewDaysKept));
+    final where = QueryParameters.named({
+      'firstKept': Housekeeping.sqlTime(firstKept),
+    });
+    if (countOnly) {
+      final rows = await session.db.unsafeQuery(
+        'SELECT count(*) FROM listing_view '
+        'WHERE viewed_on < @firstKept::timestamp',
+        parameters: where,
+      );
+      return (rows.first[0] as num).toInt();
+    }
+    return session.db.unsafeExecute(
+      'DELETE FROM listing_view WHERE viewed_on < @firstKept::timestamp',
+      parameters: where,
+    );
   }
 }

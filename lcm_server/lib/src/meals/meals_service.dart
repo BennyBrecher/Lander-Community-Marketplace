@@ -28,7 +28,8 @@
 // HOW A MEAL ENDS BY ITSELF, with no background worker: every offer keeps its release time, and every read and
 // every rule here works its state out from the clock ([mealStateAt]), so an offer past its release time is over
 // from that moment. Reading "today" also marks such rows with one statement ([MealsService.sweepOver]), only so
-// the table says the same.
+// the table says the same. Thirty days after its release time the hourly clean-up deletes the row for good
+// ([MealsService.sweepOld]); until then the pass still answers.
 //
 // FIRST CLAIM WINS: a claim locks the offer's row (SELECT ... FOR UPDATE) for its transaction. Two claims at the
 // same moment are two transactions; the second waits at the lock, then reads the row the first one committed,
@@ -44,10 +45,12 @@
 import 'package:serverpod/serverpod.dart';
 
 import '../accounts/accounts_service.dart';
+import '../admin/purge.dart';
 import '../generated/protocol.dart';
 import '../messaging/messaging_service.dart';
 import '../notifications/notifications_service.dart';
 import '../requests/requests_service.dart';
+import '../shared/housekeeping.dart';
 import '../shared/rule_failure.dart';
 import 'college_time.dart';
 import 'meal_alerts.dart';
@@ -79,7 +82,12 @@ class MealsService {
   static const _menu = MealMenuService();
   static const _asks = MealAsks();
   static const _trades = MealTrades();
+  static const _purge = Purge();
   static const _offerOperation = 'offerMeal';
+
+  /// How long after its release time a meal's rows are kept (SDD T-retention, the meal row). Until then the pass
+  /// still answers and the bell's meal notices still open it.
+  static const keptAfterRelease = Duration(days: 30);
 
   /// The clock every meal rule goes by; a test replaces it.
   static DateTime Function() clock = DateTime.now;
@@ -193,6 +201,29 @@ class MealsService {
       parameters: parameters,
     );
     return meals;
+  }
+
+  /// The hourly clean-up's step for meals (shared/housekeeper.dart): deletes every meal, ask and trade post whose
+  /// release time is more than [keptAfterRelease] past, whatever its status, with the notices about those meals,
+  /// and returns how many rows of the three meal tables went. The status is not asked: a row is marked over only
+  /// when somebody reads "today" ([sweepOver]), so the clock decides here too. The chats LCM opened for these
+  /// meals stay; their title then reads as no longer available. The menu is never touched.
+  ///
+  /// One transaction and one moment for all three tables (admin/purge.dart, oldMeals), so the two meals of a
+  /// trade go together. With [countOnly] the deletes happen and are rolled back: nothing changes, and the answer
+  /// is how many rows would go.
+  Future<int> sweepOld(Session session, {bool countOnly = false}) async {
+    final before = now().subtract(keptAfterRelease);
+    return Housekeeping.inTransaction(
+      session,
+      countOnly: countOnly,
+      work: (tx) async {
+        final counts = await _purge.oldMeals(session, tx, before: before);
+        return counts
+            .where((c) => Purge.mealRowKinds.contains(c.what))
+            .fold<int>(0, (sum, c) => sum + c.rows);
+      },
+    );
   }
 
   // ---------------------------------------------------------------------------------------------------------

@@ -14,6 +14,8 @@ import 'dart:async' as _ida;
 import 'package:http/http.dart' as _i85jenna;
 import 'package:lcm_client/src/protocol/accounts/account_result.dart'
     as _il17o14y;
+import 'package:lcm_client/src/protocol/accounts/majors_result.dart'
+    as _iopedyxl;
 import 'package:lcm_client/src/protocol/accounts/my_posts_result.dart'
     as _i3vqvzdu;
 import 'package:lcm_client/src/protocol/accounts/student_role.dart'
@@ -26,6 +28,8 @@ import 'package:lcm_client/src/protocol/admin/admin_colleges_result.dart'
     as _i6cm8883;
 import 'package:lcm_client/src/protocol/admin/admin_listings_result.dart'
     as _iaw8n30d;
+import 'package:lcm_client/src/protocol/admin/admin_majors_result.dart'
+    as _ibdysx6o;
 import 'package:lcm_client/src/protocol/admin/admin_requests_result.dart'
     as _i9357q2f;
 import 'package:lcm_client/src/protocol/admin/admin_services_result.dart'
@@ -178,6 +182,8 @@ import 'package:lcm_client/src/protocol/ratings/seller_rating_status_result.dart
     as _i3cljsfv;
 import 'package:lcm_client/src/protocol/ratings/service_ratings_result.dart'
     as _ihosma4p;
+import 'package:lcm_client/src/protocol/recommendations/recommended_listings.dart'
+    as _ibukybwa;
 import 'package:lcm_client/src/protocol/settings/settings_result.dart'
     as _i3aa8zfk;
 import 'package:lcm_client/src/protocol/shared/action_result.dart' as _ifehwmhh;
@@ -226,6 +232,15 @@ class EndpointAccount extends _isc.EndpointRef {
       'removeAvatar': removeAvatar,
     },
   );
+
+  /// The list of majors, in order, retired ones included and marked. For anyone with a profile: the wizard asks
+  /// for it before sign-up is finished.
+  _ida.Future<_iopedyxl.MajorsResult> listMajors() =>
+      caller.callServerEndpoint<_iopedyxl.MajorsResult>(
+        'account',
+        'listMajors',
+        {},
+      );
 
   /// The caller's own listings with their status, newest first (SDD 7.3, Owner management). Own services and
   /// Looking For posts join this answer when those modules are built.
@@ -429,29 +444,35 @@ class EndpointAdmin extends _isc.EndpointRef {
   );
 
   /// Takes a listing off the board (restorable for 30 days unless the Rules page says otherwise), or puts it back.
+  /// [reason] is why it is taken down, for its seller to read.
   _ida.Future<_ifehwmhh.ActionResult> setListingListed(
     int listingId,
-    bool listed,
-  ) => caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+    bool listed, {
+    String? reason,
+  }) => caller.callServerEndpoint<_ifehwmhh.ActionResult>(
     'admin',
     'setListingListed',
     {
       'listingId': listingId,
       'listed': listed,
+      'reason': reason,
     },
   );
 
   /// Cancels a listing's open auction and tells its bidders. [reason] (3 to 300 characters) is kept in the audit
-  /// log and never shown to them. For a developer, or that college's own staff.
+  /// log and never shown to them. [sellerReadsReason] true says the dashboard told its reader that the seller reads
+  /// the reason; null comes from a dashboard that promised otherwise. For a developer, or that college's own staff.
   _ida.Future<_ifehwmhh.ActionResult> cancelAuction(
     int listingId,
-    String reason,
-  ) => caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+    String reason, {
+    bool? sellerReadsReason,
+  }) => caller.callServerEndpoint<_ifehwmhh.ActionResult>(
     'admin',
     'cancelAuction',
     {
       'listingId': listingId,
       'reason': reason,
+      'sellerReadsReason': sellerReadsReason,
     },
   );
 
@@ -463,15 +484,18 @@ class EndpointAdmin extends _isc.EndpointRef {
       );
 
   /// Deletes a listing for good. Needs a fresh sign-in and the listing's title typed as [confirm].
+  /// [reason] is why, for its seller to read.
   _ida.Future<_ih5cdbgt.PurgeReport> deleteListing(
     int listingId,
-    String confirm,
-  ) => caller.callServerEndpoint<_ih5cdbgt.PurgeReport>(
+    String confirm, {
+    String? reason,
+  }) => caller.callServerEndpoint<_ih5cdbgt.PurgeReport>(
     'admin',
     'deleteListing',
     {
       'listingId': listingId,
       'confirm': confirm,
+      'reason': reason,
     },
   );
 
@@ -491,16 +515,18 @@ class EndpointAdmin extends _isc.EndpointRef {
   );
 
   /// Takes an approved service off the Service Hub (restorable for 30 days unless the Rules page says
-  /// otherwise), or puts it back.
+  /// otherwise), or puts it back. [reason] is why it is taken down, for its owner to read.
   _ida.Future<_ifehwmhh.ActionResult> setServiceListed(
     int serviceId,
-    bool listed,
-  ) => caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+    bool listed, {
+    String? reason,
+  }) => caller.callServerEndpoint<_ifehwmhh.ActionResult>(
     'admin',
     'setServiceListed',
     {
       'serviceId': serviceId,
       'listed': listed,
+      'reason': reason,
     },
   );
 
@@ -513,15 +539,18 @@ class EndpointAdmin extends _isc.EndpointRef {
       );
 
   /// Deletes a service for good. Needs a fresh sign-in and the service's name typed as [confirm].
+  /// [reason] is why, for its owner to read.
   _ida.Future<_ih5cdbgt.PurgeReport> deleteService(
     int serviceId,
-    String confirm,
-  ) => caller.callServerEndpoint<_ih5cdbgt.PurgeReport>(
+    String confirm, {
+    String? reason,
+  }) => caller.callServerEndpoint<_ih5cdbgt.PurgeReport>(
     'admin',
     'deleteService',
     {
       'serviceId': serviceId,
       'confirm': confirm,
+      'reason': reason,
     },
   );
 
@@ -540,13 +569,19 @@ class EndpointAdmin extends _isc.EndpointRef {
     },
   );
 
-  /// Takes an open Looking For post off the board: it is marked expired now.
-  _ida.Future<_ifehwmhh.ActionResult> closeRequest(int requestId) =>
-      caller.callServerEndpoint<_ifehwmhh.ActionResult>(
-        'admin',
-        'closeRequest',
-        {'requestId': requestId},
-      );
+  /// Takes an open Looking For post off the board: it is marked expired now. [reason] is why, for the
+  /// student who posted it to read.
+  _ida.Future<_ifehwmhh.ActionResult> closeRequest(
+    int requestId, {
+    String? reason,
+  }) => caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+    'admin',
+    'closeRequest',
+    {
+      'requestId': requestId,
+      'reason': reason,
+    },
+  );
 
   /// What deleting this post would remove. Nothing is kept: the delete is run and rolled back.
   _ida.Future<_ih5cdbgt.PurgeReport> previewDeleteRequest(int requestId) =>
@@ -557,15 +592,18 @@ class EndpointAdmin extends _isc.EndpointRef {
       );
 
   /// Deletes a Looking For post for good. Needs a fresh sign-in and the post's title typed as [confirm].
+  /// [reason] is why, for the student who posted it to read.
   _ida.Future<_ih5cdbgt.PurgeReport> deleteRequest(
     int requestId,
-    String confirm,
-  ) => caller.callServerEndpoint<_ih5cdbgt.PurgeReport>(
+    String confirm, {
+    String? reason,
+  }) => caller.callServerEndpoint<_ih5cdbgt.PurgeReport>(
     'admin',
     'deleteRequest',
     {
       'requestId': requestId,
       'confirm': confirm,
+      'reason': reason,
     },
   );
 
@@ -809,6 +847,69 @@ class EndpointAdmin extends _isc.EndpointRef {
     },
   );
 
+  /// Every major in order, retired ones included, with how many students and listings carry each.
+  _ida.Future<_ibdysx6o.AdminMajorsResult> listMajorsAdmin() =>
+      caller.callServerEndpoint<_ibdysx6o.AdminMajorsResult>(
+        'admin',
+        'listMajorsAdmin',
+        {},
+      );
+
+  /// Adds a major last on the list. Answers with all majors, as every call here does.
+  _ida.Future<_ibdysx6o.AdminMajorsResult> addMajor(String name) =>
+      caller.callServerEndpoint<_ibdysx6o.AdminMajorsResult>(
+        'admin',
+        'addMajor',
+        {'name': name},
+      );
+
+  /// Renames a major; the students and listings that carry it follow.
+  _ida.Future<_ibdysx6o.AdminMajorsResult> updateMajor(
+    int id,
+    String name,
+  ) => caller.callServerEndpoint<_ibdysx6o.AdminMajorsResult>(
+    'admin',
+    'updateMajor',
+    {
+      'id': id,
+      'name': name,
+    },
+  );
+
+  /// Puts the list in the order of [ids], which must name every major once.
+  _ida.Future<_ibdysx6o.AdminMajorsResult> reorderMajors(List<int> ids) =>
+      caller.callServerEndpoint<_ibdysx6o.AdminMajorsResult>(
+        'admin',
+        'reorderMajors',
+        {'ids': ids},
+      );
+
+  /// Retires a major, or offers it again. The last open major cannot be retired.
+  _ida.Future<_ibdysx6o.AdminMajorsResult> setMajorRetired(
+    int id,
+    bool retired,
+  ) => caller.callServerEndpoint<_ibdysx6o.AdminMajorsResult>(
+    'admin',
+    'setMajorRetired',
+    {
+      'id': id,
+      'retired': retired,
+    },
+  );
+
+  /// Moves every student and listing under [fromId] to [intoId], and takes [fromId] off the list for good.
+  _ida.Future<_ibdysx6o.AdminMajorsResult> mergeMajor(
+    int fromId,
+    int intoId,
+  ) => caller.callServerEndpoint<_ibdysx6o.AdminMajorsResult>(
+    'admin',
+    'mergeMajor',
+    {
+      'fromId': fromId,
+      'intoId': intoId,
+    },
+  );
+
   /// Every dish of [collegeId], switched-off ones included, lunch first, each meal in its order.
   _ida.Future<_itxo2mje.AdminMealDishesResult> listMealDishes(int collegeId) =>
       caller.callServerEndpoint<_itxo2mje.AdminMealDishesResult>(
@@ -996,8 +1097,7 @@ class EndpointBusiness extends _isc.EndpointRef {
 
   /// A page of the Service Hub: the available services of the caller's college. With [query], the services that
   /// hold every word, best match first; without, most ratings first, then newest. [categoryId] narrows to one
-  /// category. At most 50 a page. The first page of a browse with no words and no category also carries the
-  /// spotlight. At most 60 searches a minute per student, shared with the listings' search.
+  /// category. At most 50 a page. At most 60 searches a minute per student, shared with the listings' search.
   _ida.Future<_ixxr7pge.ServiceSearchResult> searchServices({
     String? query,
     int? categoryId,
@@ -1358,6 +1458,19 @@ class EndpointListings extends _isc.EndpointRef {
       'cursor': cursor,
       'pageSize': pageSize,
     },
+  );
+
+  /// The row "Recommended for you" on Home: listings ranked for the caller, best first. [limit] null means 8; at
+  /// most 40, whatever is asked. At most 30 calls a minute per student, counted apart from the searches.
+  ///
+  /// The answer has no outcome. A refusal (too many calls, a closed account) and a failure both answer with no
+  /// cards, and Home then works out a row of its own.
+  _ida.Future<_ibukybwa.RecommendedListings> recommendedListings({
+    int? limit,
+  }) => caller.callServerEndpoint<_ibukybwa.RecommendedListings>(
+    'listings',
+    'recommendedListings',
+    {'limit': limit},
   );
 
   /// One listing in full. An unlisted listing answers unavailable = true, with no details unless the caller
@@ -1782,16 +1895,19 @@ class EndpointNotifications extends _isc.EndpointRef {
   @override
   String get name => 'notifications';
 
-  /// A page of the caller's notifications, newest first, with the unread count for the bell.
+  /// A page of the caller's notifications, newest first, with the unread count for the bell. [level] is the
+  /// caller's app's notice level (notice_levels.dart); null, from an app that knows no levels, counts as 0.
   _ida.Future<_itkgz3gi.NotificationListResult> listMyNotifications({
     String? cursor,
     required int pageSize,
+    int? level,
   }) => caller.callServerEndpoint<_itkgz3gi.NotificationListResult>(
     'notifications',
     'listMyNotifications',
     {
       'cursor': cursor,
       'pageSize': pageSize,
+      'level': level,
     },
   );
 
@@ -1804,13 +1920,15 @@ class EndpointNotifications extends _isc.EndpointRef {
     {'notificationId': notificationId},
   );
 
-  /// Marks every unread notification of the caller as read: the bell's "Mark all read".
-  _ida.Future<_ifehwmhh.ActionResult> markAllMyNotificationsRead() =>
-      caller.callServerEndpoint<_ifehwmhh.ActionResult>(
-        'notifications',
-        'markAllMyNotificationsRead',
-        {},
-      );
+  /// Marks every unread notification of the caller as read: the bell's "Mark all read". [level] as in
+  /// [listMyNotifications]: what the caller's app cannot show stays unread.
+  _ida.Future<_ifehwmhh.ActionResult> markAllMyNotificationsRead({
+    int? level,
+  }) => caller.callServerEndpoint<_ifehwmhh.ActionResult>(
+    'notifications',
+    'markAllMyNotificationsRead',
+    {'level': level},
+  );
 
   /// Stores the Web Push subscription the browser handed the app when the student allowed alerts: the push
   /// service's address for this one browser and its two encryption keys (SDD 6.5, Web Push).
@@ -1828,7 +1946,9 @@ class EndpointNotifications extends _isc.EndpointRef {
     },
   );
 
-  /// Turns push on or off for one kind of notification. The in-app notification is saved either way.
+  /// Turns the Settings switch that covers [kind] on or off, for every kind of that switch at once: the banner, the
+  /// bell's number and the push. The in-app notification is saved and listed either way. The kind unknown belongs to
+  /// no switch and is refused in words.
   _ida.Future<_ifehwmhh.ActionResult> setNotificationSetting(
     _ibcqkenl.NotificationKind kind,
     bool pushEnabled,
@@ -1840,6 +1960,16 @@ class EndpointNotifications extends _isc.EndpointRef {
       'pushEnabled': pushEnabled,
     },
   );
+
+  /// The kinds the caller has switched off in Settings: every kind of each switch that is off. The bare list has no
+  /// room for an outcome, and an empty one would read as "nothing is off", so a failure ends the call with an
+  /// LcmFailure.
+  _ida.Future<List<_ibcqkenl.NotificationKind>> myNotificationKindsOff() =>
+      caller.callServerEndpoint<List<_ibcqkenl.NotificationKind>>(
+        'notifications',
+        'myNotificationKindsOff',
+        {},
+      );
 }
 
 /// {@category Endpoint}

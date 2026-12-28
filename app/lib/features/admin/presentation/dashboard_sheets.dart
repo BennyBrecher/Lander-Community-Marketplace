@@ -7,16 +7,19 @@
 //      emptying the test-data college, resetting the all-time chart), the last of them says so.
 //   2. For a delete, WHAT WOULD BE REMOVED: the server runs the delete, counts, and undoes it (a "preview"), and the
 //      sheet lists the counts ("3 listings, 2 conversations and 14 messages").
-//   3. For the dangerous ones, a box to TYPE A CONFIRMATION in (the database server's name, the student's username,
+//   3. When it takes a student's post away, a box for the REASON, which the post's owner reads in their notice: how
+//      much is typed, of how much may be, and a line that says who reads it. The button stays grey until the reason is
+//      long enough and not too long, measured the way the server measures it.
+//   4. For the dangerous ones, a box to TYPE A CONFIRMATION in (the database server's name, the student's username,
 //      the listing's title, the words "clear test data"). The button stays grey until what is typed matches. The
 //      server checks the same words again.
-//   4. The button. A refusal is shown in the server's own sentence and the sheet stays open; when the server asks
-//      for a fresh sign-in, the sheet offers "Sign in again".
-//   5. After a delete, WHAT WAS REMOVED, and the server's note when something needs a follow-up.
+//   5. The button. A refusal is shown in the server's own sentence and the sheet stays open; when the server asks
+//      for a fresh sign-in, the sheet offers "Sign in again". (What was typed is typed again after it.)
+//   6. After a delete, WHAT WAS REMOVED, and the server's note when something needs a follow-up.
 //
 // THE KEYBOARD. A glass sheet stays where it is when the keyboard comes up, so the keyboard covers its lower part.
-// Every dashboard sheet therefore scrolls ([DashSheetBody]) with that much extra room at its end, and a box being
-// typed in asks for its button to stay in view above the keyboard with it ([DashTextBox.clearBelow]).
+// Every dashboard sheet therefore scrolls ([DashSheetBody]) with that much extra room at its end, and the two buttons
+// of this one stay in view above the keyboard while the rest scrolls ([DashSheetBody.foot]).
 //
 // Nothing on it is glass: it sits ON glass (spec 3.4).
 //
@@ -28,7 +31,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
-import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction;
+import 'package:flutter/services.dart' show KeyEvent, LogicalKeyboardKey, TextInputAction;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -38,6 +41,7 @@ import '../../../core/widgets/error_line.dart';
 import '../../../core/widgets/form_parts.dart';
 import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/main_button.dart';
+import '../../../core/widgets/sheet_measure.dart';
 import '../data/admin_api.dart';
 import '../data/admin_models.dart';
 import '../data/admin_words.dart';
@@ -45,20 +49,33 @@ import '../../../core/widgets/dashboard/dashboard_layout.dart';
 import '../../../core/widgets/dashboard/dashboard_parts.dart';
 import '../../../core/widgets/dashboard/dashboard_sheets.dart';
 import 'dashboard_parts.dart';
+import 'dashboard_turn_down.dart' show tidyReason;
 
 /// The words a typed confirmation's box shows while it is empty. Not the words to type: a box that already shows
 /// them looks filled in.
 const String dashTypeHere = 'Type it here';
 
-/// What a sheet keeps in view under a box being typed in, besides the keyboard: the gap, the button, "Cancel", and
-/// the sheet's bottom padding.
+/// What stands at the end of a sheet: the gap, the button, "Cancel", and the sheet's bottom padding.
 const double _buttonAndCancel = AppSpace.s16 + 56 + AppSpace.s8 + AppMetrics.minTapTarget + AppSpace.s24;
+
+/// The line under the reason's box, on the six sheets that take a student's post away: who reads the reason, and what
+/// must not be in it.
+const String listingReasonReaderWords = 'Its seller reads this reason. Do not name anyone who reported it.';
+const String serviceReasonReaderWords = 'Its owner reads this reason. Do not name anyone who reported it.';
+const String requestReasonReaderWords = 'Its owner reads this reason. Do not name anyone who reported it.';
+
+/// How many lines tall the reason's box is before more is typed: 3 in a laptop's dialog, 2 on a phone. With a third,
+/// the box, its line and both buttons do not fit in what Safari leaves above an iPhone SE's keyboard
+/// (dashboard_cancel_auction.dart has the same two).
+const int _deskReasonLines = 3;
+const int _phoneReasonLines = 2;
 
 /// How tall a sheet with these words rests, in points: just tall enough for its words, its button and "Cancel",
 /// with room for one sentence above the button should the server refuse. Never more than [dashSheetTall] of the
 /// screen (the sheet scrolls, and can be pulled up, when it needs more).
 ///
 /// [typed] is true for a sheet with a typed confirmation, [preview] for one that shows what a delete would remove.
+/// [reasonReader] is the line under the reason's box, for a sheet that has one: the box, its label and that line count.
 /// On a phone such a sheet rests at [dashSheetTall], so its box and button have room above the on-screen keyboard;
 /// on a laptop there is no such keyboard, and the sheet is only as tall as what is on it.
 double dashSheetHeightFor(
@@ -68,6 +85,7 @@ double dashSheetHeightFor(
   bool permanent = false,
   bool typed = false,
   bool preview = false,
+  String? reasonReader,
 }) {
   final Size screen = MediaQuery.sizeOf(context);
   final bool onScreenKeyboard =
@@ -95,6 +113,20 @@ double dashSheetHeightFor(
   // A preview of up to three lines; the label, the words to type and the box.
   if (preview) height += 3 * scaler.scale(AppType.subhead.fontSize!) * AppType.subhead.height! + AppSpace.s12;
   if (typed) height += 3 * AppSpace.s8 + 2 * scaler.scale(AppType.subhead.fontSize!) * AppType.subhead.height! + 56;
+  if (typed && reasonReader != null) height += AppSpace.s8;
+  if (reasonReader != null) {
+    final SheetMeasure m =
+        SheetMeasure(context, maxOuterWidth: dashSheetMaxOuterWidth, maxWordsWidth: dashSheetMaxWidth);
+    height += AppSpace.s8 +
+        m.label('Reason', required: true) +
+        m.textBox(_phoneReasonLines) +
+        AppSpace.s4 +
+        m.text(
+          reasonReader,
+          AppType.footnote,
+          width: m.width - AppSpace.s12 - m.widthOf('$reviewReasonMax of $reviewReasonMax', AppType.footnote),
+        );
+  }
   // One refusal of two lines, and the gap under it.
   height += 2 * scaler.scale(AppType.footnote.fontSize!) * AppType.footnote.height! + AppSpace.s12;
   height += _buttonAndCancel + MediaQuery.paddingOf(context).bottom;
@@ -116,7 +148,9 @@ AdminAnswer<bool> answerOf(AdminProblem? problem) =>
 /// when it was closed without doing anything.
 ///
 /// [lines] say what will happen. [typeThis] is the exact text that must be typed, when the action needs a typed
-/// confirmation, and [typeWhat] names it ("the student's username"). [preview] fetches what a delete would remove.
+/// confirmation, and [typeWhat] names it ("the student's username"). [reasonReader], when the action needs a reason, is
+/// the line under its box: who reads it. [onConfirm] is handed what was typed for the confirmation and the reason,
+/// tidied (each empty when the sheet has no such box). [preview] fetches what a delete would remove.
 /// [doneLines] turns the result into the sentences shown afterwards; without it the sheet closes at once.
 /// [permanent] adds the sentence that it cannot be undone; [danger] (or [permanent]) paints the button red.
 /// [cancelLabel] words "Cancel" another way ("Keep it").
@@ -127,8 +161,9 @@ Future<T?> showDashActionSheet<T extends Object>(
   required String title,
   required List<String> lines,
   required String confirmLabel,
-  required Future<AdminAnswer<T>> Function(String typed) onConfirm,
+  required Future<AdminAnswer<T>> Function(String typed, String reason) onConfirm,
   required String keyPrefix,
+  String? reasonReader,
   String? typeThis,
   String? typeWhat,
   bool typeIgnoresCase = false,
@@ -150,13 +185,17 @@ Future<T?> showDashActionSheet<T extends Object>(
     permanent: permanent,
     typed: typeThis != null,
     preview: preview != null,
+    reasonReader: reasonReader,
   ),
+  // A sheet as tall as its words has no room for a keyboard: it goes up while the reason is typed.
+  riseWithKeyboard: reasonReader != null,
   builder: (BuildContext sheetContext) => _ActionSheet<T>(
     title: title,
     lines: <String>[...lines, if (emailsDevelopers) developersEmailedWords],
     confirmLabel: confirmLabel,
     onConfirm: onConfirm,
     keyPrefix: keyPrefix,
+    reasonReader: reasonReader,
     typeThis: typeThis,
     typeWhat: typeWhat,
     typeIgnoresCase: typeIgnoresCase,
@@ -176,6 +215,7 @@ class _ActionSheet<T extends Object> extends ConsumerStatefulWidget {
     required this.confirmLabel,
     required this.onConfirm,
     required this.keyPrefix,
+    required this.reasonReader,
     required this.typeThis,
     required this.typeWhat,
     required this.typeIgnoresCase,
@@ -190,8 +230,11 @@ class _ActionSheet<T extends Object> extends ConsumerStatefulWidget {
   final String title;
   final List<String> lines;
   final String confirmLabel;
-  final Future<AdminAnswer<T>> Function(String typed) onConfirm;
+  final Future<AdminAnswer<T>> Function(String typed, String reason) onConfirm;
   final String keyPrefix;
+
+  /// The line under the reason's box, or null for an action that asks for no reason.
+  final String? reasonReader;
   final String? typeThis;
   final String? typeWhat;
   final bool typeIgnoresCase;
@@ -214,6 +257,7 @@ class _ActionSheet<T extends Object> extends ConsumerStatefulWidget {
 
 class _ActionSheetState<T extends Object> extends ConsumerState<_ActionSheet<T>> {
   final TextEditingController _typed = TextEditingController();
+  final TextEditingController _reason = TextEditingController();
 
   /// The preview's answer; null while it is on its way (or when the action has none).
   AdminAnswer<PurgeReport>? _preview;
@@ -243,6 +287,7 @@ class _ActionSheetState<T extends Object> extends ConsumerState<_ActionSheet<T>>
   @override
   void dispose() {
     _typed.dispose();
+    _reason.dispose();
     _dialogFocus.dispose();
     super.dispose();
   }
@@ -250,7 +295,10 @@ class _ActionSheetState<T extends Object> extends ConsumerState<_ActionSheet<T>>
   Future<void> _loadPreview() async {
     setState(() => _preview = null);
     final AdminAnswer<PurgeReport> answer = await widget.preview!();
-    if (mounted) setState(() => _preview = answer);
+    if (!mounted) return;
+    setState(() => _preview = answer);
+    // The box that had the keyboard is gone from a dialog: hand the keyboard back to the dialog, as after a delete.
+    if (_previewSaysNo && widget.reasonReader == null && DashDesktop.at(context)) _dialogFocus.requestFocus();
   }
 
   bool get _typedMatches {
@@ -260,11 +308,18 @@ class _ActionSheetState<T extends Object> extends ConsumerState<_ActionSheet<T>>
     return widget.typeIgnoresCase ? typed.toLowerCase() == wanted.toLowerCase() : typed == wanted;
   }
 
+  /// How long the reason is, measured the server's way.
+  int get _reasonLength => tidyReason(_reason.text).length;
+
+  bool get _reasonFits =>
+      widget.reasonReader == null || (_reasonLength >= reviewReasonMin && _reasonLength <= reviewReasonMax);
+
   /// The button works once what must be typed is typed, the preview (if any) has been seen, and the server has not
   /// said "you may not do this at all".
   bool get _canPress =>
       !_waiting &&
       _typedMatches &&
+      _reasonFits &&
       (widget.preview == null || _preview is AdminGot<PurgeReport>) &&
       _problem?.kind != AdminProblemKind.notAllowed;
 
@@ -274,7 +329,7 @@ class _ActionSheetState<T extends Object> extends ConsumerState<_ActionSheet<T>>
       _waiting = true;
       _signedInAgain = false;
     });
-    final AdminAnswer<T> answer = await widget.onConfirm(_typed.text.trim());
+    final AdminAnswer<T> answer = await widget.onConfirm(_typed.text.trim(), tidyReason(_reason.text));
     if (!mounted) return;
     switch (answer) {
       case AdminGot<T>(:final T value):
@@ -316,7 +371,21 @@ class _ActionSheetState<T extends Object> extends ConsumerState<_ActionSheet<T>>
   Widget build(BuildContext context) {
     final T? result = _result;
     final bool desktop = DashDesktop.of(context);
-    final Widget body = DashSheetBody(children: result == null ? _asking(desktop) : _done(result));
+    final bool mustSignIn = _problem?.kind == AdminProblemKind.signInAgain;
+    final Widget body = result != null
+        ? DashSheetBody(children: _done(result))
+        : DashSheetBody(
+            foot: _buttons(desktop, mustSignIn: mustSignIn),
+            // Under a notice the buttons stand as close as a notice does; right under a reason on a phone they stand
+            // closer still.
+            footGap: _notice != null ? AppSpace.s12 : _gap(desktop),
+            footExtra: mustSignIn && !desktop
+                ? AppSpace.s8 +
+                    SheetMeasure(context, maxOuterWidth: dashSheetMaxOuterWidth, maxWordsWidth: dashSheetMaxWidth)
+                        .text(_signInWords, AppType.footnote)
+                : 0,
+            children: _asking(desktop),
+          );
     if (!desktop) return body;
     // In a desktop dialog Enter presses the main button, whichever it is right now. (A button the keyboard is ON
     // answers Enter itself, so Enter on "Cancel" still cancels.)
@@ -336,7 +405,11 @@ class _ActionSheetState<T extends Object> extends ConsumerState<_ActionSheet<T>>
         const SingleActivator(LogicalKeyboardKey.numpadEnter): onEnter,
       },
       // With a box to type in, the box takes the keyboard; with none, the dialog itself does.
-      child: Focus(focusNode: _dialogFocus, autofocus: widget.typeThis == null, child: body),
+      child: Focus(
+        focusNode: _dialogFocus,
+        autofocus: widget.typeThis == null && widget.reasonReader == null,
+        child: body,
+      ),
     );
   }
 
@@ -344,11 +417,10 @@ class _ActionSheetState<T extends Object> extends ConsumerState<_ActionSheet<T>>
     final String p = widget.keyPrefix;
     final AdminProblem? problem = _problem;
     final bool wrongTyping = problem?.kind == AdminProblemKind.invalid && problem?.field == confirmField;
-    final String? typeThis = widget.typeThis;
-    final bool mustSignIn = problem?.kind == AdminProblemKind.signInAgain;
-    final String confirmWords = _waiting
-        ? 'Working…'
-        : (problem != null && problem.canRetry ? 'Try again' : widget.confirmLabel);
+    // Nothing is left to confirm once the server has said no.
+    final String? typeThis = _previewSaysNo ? null : widget.typeThis;
+    final String? reasonReader = widget.reasonReader;
+    final Widget? notice = _notice;
     return <Widget>[
       Semantics(
         header: true,
@@ -370,8 +442,23 @@ class _ActionSheetState<T extends Object> extends ConsumerState<_ActionSheet<T>>
           ),
         ),
       if (widget.preview != null) ..._previewPart(p),
-      if (typeThis != null) ...<Widget>[
+      if (reasonReader != null) ...<Widget>[
         const SizedBox(height: AppSpace.s8),
+        const FormFieldLabel('Reason', required: true),
+        // The box and the line under it stay in view together above the keyboard (the buttons do anyway).
+        DashKeepInView(
+          key: Key('$p-keep-in-view'),
+          boxAndLine: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: _reasonPart(p, desktop, reader: reasonReader, refused: _wrongReason ? problem : null),
+          ),
+        ),
+      ],
+      if (typeThis != null) ...<Widget>[
+        // 16 points under whatever stands over it: a sentence already ends with 8 of them, the reason's line with none.
+        SizedBox(height: reasonReader == null ? AppSpace.s8 : AppSpace.s16),
         FormFieldLabel('Type ${widget.typeWhat ?? 'this'} to confirm', required: true),
         // The words to type, shown so they can be read off (and selected, in a browser).
         Padding(
@@ -384,11 +471,10 @@ class _ActionSheetState<T extends Object> extends ConsumerState<_ActionSheet<T>>
           placeholder: dashTypeHere,
           error: wrongTyping,
           action: TextInputAction.done,
-          // The button and "Cancel" stay in view above the keyboard while the words are typed.
-          clearBelow: _buttonAndCancel,
           // In a desktop dialog the box has the keyboard from the start, and Enter in it presses the button (which
-          // does nothing while it is grey). A phone's "done" key only puts the keyboard away, as before.
-          deskAutofocus: true,
+          // does nothing while it is grey). A phone's "done" key only puts the keyboard away, as before. A reason,
+          // which comes first, has the keyboard first.
+          deskAutofocus: reasonReader == null,
           onSubmitted: desktop ? (_) => unawaited(_confirm()) : null,
           onChanged: (_) => setState(() {
             // A fresh try at the words clears the sentence about the last one.
@@ -396,37 +482,126 @@ class _ActionSheetState<T extends Object> extends ConsumerState<_ActionSheet<T>>
           }),
         ),
       ],
-      const SizedBox(height: AppSpace.s16),
-      if (_signedInAgain)
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpace.s12),
-          child: Text(
-            appIsDemo
-                ? 'Demo build: that counts as signing in again. Press the button once more.'
-                : 'Signed in again. Press the button once more.',
-            key: Key('$p-signed-in-again'),
-            textAlign: desktop ? TextAlign.start : TextAlign.center,
-            style: AppType.footnote,
-          ),
+      if (notice != null) ...<Widget>[SizedBox(height: _gap(desktop)), notice],
+    ];
+  }
+
+  /// True when the server answered the preview with a no (an open auction with bids). An answer that never came, or
+  /// one that asks for a fresh sign-in, is not a no: the preview then offers its own way on, and the box stays.
+  bool get _previewSaysNo => switch (_preview) {
+    AdminRefused<PurgeReport>(:final AdminProblem problem) =>
+      problem.kind != AdminProblemKind.failed && problem.kind != AdminProblemKind.signInAgain,
+    _ => false,
+  };
+
+  /// True when the server refused the reason itself: that sentence stands under the reason's box.
+  bool get _wrongReason => _problem?.kind == AdminProblemKind.invalid && _problem?.field == reasonField;
+
+  /// The room under the boxes. Right under a reason on a phone it is smaller, so all of it fits above an iPhone SE's
+  /// keyboard in Safari.
+  double _gap(bool desktop) =>
+      !desktop && widget.reasonReader != null && widget.typeThis == null ? AppSpace.s8 : AppSpace.s16;
+
+  /// The reason's box, and under it who reads the reason (or why the server refused it) and how much is typed.
+  List<Widget> _reasonPart(String p, bool desktop, {required String reader, required AdminProblem? refused}) {
+    final int length = _reasonLength;
+    final bool tooLong = length > reviewReasonMax;
+    return <Widget>[
+      // Enter in this box starts a new line. In a desktop dialog it would press the main button too, before the reason
+      // is finished: the key goes no further than here, and the box gets it from the browser as always.
+      Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: (FocusNode _, KeyEvent event) =>
+            event.logicalKey == LogicalKeyboardKey.enter || event.logicalKey == LogicalKeyboardKey.numpadEnter
+                ? KeyEventResult.skipRemainingHandlers
+                : KeyEventResult.ignored,
+        child: DashTextBox(
+          key: Key('$p-reason'),
+          controller: _reason,
+          placeholder: '',
+          semanticsLabel: 'Reason',
+          lines: desktop ? _deskReasonLines : _phoneReasonLines,
+          error: tooLong || refused != null,
+          deskAutofocus: true,
+          onChanged: (_) => setState(() {
+            // A fresh try at the reason clears the sentence about the last one.
+            if (refused != null) _problem = null;
+          }),
         ),
-      if (problem != null) ...<Widget>[
-        // A phone centres the sentence over its full-width button; a dialog's words all start at the left.
-        if (desktop)
-          ErrorLine(problem.sentence, key: Key('$p-problem'))
-        else
-          Center(child: ErrorLine(problem.sentence, key: Key('$p-problem'), centred: true)),
-        const SizedBox(height: AppSpace.s12),
-      ],
+      ),
+      const SizedBox(height: AppSpace.s4),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(
+            child: refused != null
+                ? ErrorLine(refused.sentence, key: Key('$p-reason-problem'))
+                : Text(reader, key: Key('$p-reason-reader'), style: AppType.footnote),
+          ),
+          const SizedBox(width: AppSpace.s12),
+          // How much is typed, of how much may be. A screen reader hears it change.
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              '$length of $reviewReasonMax',
+              key: Key('$p-reason-count'),
+              style: AppType.footnote.copyWith(
+                color: tooLong ? AppColors.danger : AppColors.inkSecondary,
+                fontWeight: tooLong ? FontWeight.w600 : null,
+              ),
+            ),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  /// What came back, over the buttons: a refusal, or that the sign-in is fresh again. Null: nothing did.
+  Widget? get _notice {
+    final String p = widget.keyPrefix;
+    final AdminProblem? problem = _wrongReason ? null : _problem;
+    if (problem != null) {
+      return DashShowWhenAdded(
+        key: Key('$p-problem-shown'),
+        child: ErrorLine(keepLastTwo(problem.sentence), key: Key('$p-problem')),
+      );
+    }
+    if (!_signedInAgain) return null;
+    return DashShowWhenAdded(
+      key: Key('$p-signed-in-again-shown'),
+      child: Text(
+        appIsDemo
+            ? 'Demo build: that counts as signing in again. Press the button once more.'
+            : 'Signed in again. Press the button once more.',
+        key: Key('$p-signed-in-again'),
+        textAlign: DashDesktop.of(context) ? TextAlign.start : TextAlign.center,
+        style: AppType.footnote,
+      ),
+    );
+  }
+
+  /// What "Sign in again" does, said beside it.
+  static String get _signInWords => appIsDemo
+      ? 'In the real app this signs you out and opens the sign-in page, then brings you back to this page.'
+      : 'This signs you out and opens the sign-in page. After you sign in you come back to this page, and can '
+            'do this again.';
+
+  /// The main button and "Cancel". With [mustSignIn] the main button is "Sign in again", and what it does is said too.
+  List<Widget> _buttons(bool desktop, {required bool mustSignIn}) {
+    final String p = widget.keyPrefix;
+    final AdminProblem? problem = _problem;
+    final String confirmWords = _waiting
+        ? 'Working…'
+        : (problem != null && problem.canRetry ? 'Try again' : widget.confirmLabel);
+    return <Widget>[
       if (mustSignIn && !desktop) ...<Widget>[
         MainButton(key: Key('$p-sign-in-again'), label: 'Sign in again', onPressed: () => unawaited(_signInAgain())),
         const SizedBox(height: AppSpace.s8),
       ],
       if (mustSignIn) ...<Widget>[
         Text(
-          appIsDemo
-              ? 'In the real app this signs you out and opens the sign-in page, then brings you back to this page.'
-              : 'This signs you out and opens the sign-in page. After you sign in you come back to this page, and can '
-                    'do this again.',
+          _signInWords,
           textAlign: desktop ? TextAlign.start : TextAlign.center,
           style: AppType.footnote,
         ),

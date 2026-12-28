@@ -1,5 +1,5 @@
 // The Ratings module's rules: stars about a service or about a student, who may give them, who sees what, the
-// owner's report, the staff decisions, the totals, the Service Hub's spotlight and the "rate this service" ask.
+// owner's report, the staff decisions, the totals and the "rate this service" ask.
 //
 // A service's rating and a student's rating never mix: a row names exactly one of the two, and each keeps its own
 // totals (service.rating_sum/count, student.rating_sum/count). Every write that moves a total locks the rated
@@ -28,6 +28,7 @@ import '../settings/settings_registry.dart';
 import '../settings/settings_service.dart';
 import '../shared/cursor.dart';
 import '../shared/rule_failure.dart';
+import '../shared/schema_extras.dart';
 
 /// A rating refused by one of the rating rules. It is a forbidden outcome like any other refusal, plus the rule
 /// that said no, so the app can tell "chat first" from "staff removed your rating" without reading the sentence.
@@ -672,7 +673,8 @@ class RatingsService {
     return RatingWrite(saved, notification);
   }
 
-  /// Queues the push alert of a saved rating's notification, if its recipient wants one. Call after the commit.
+  /// Queues the push alert of a saved rating's notification, if its recipient wants one. Call after the commit; a
+  /// failure never reaches the rater.
   Future<void> pushAfterCommit(Session session, RatingWrite written) =>
       _notifications.queuePushIfWanted(session, written.notification);
 
@@ -1040,10 +1042,11 @@ class RatingsService {
       }
     }
     if (!about) throw RuleFailure.forbidden(noSuchRatingAboutYou);
-    // One statement, so two reports at once keep the first one's time and reporter.
+    // One statement, so two reports at once keep the first one's time and reporter, and a rating staff remove in
+    // this moment takes no report: its reporter would never be told of the removal.
     await session.db.unsafeExecute(
       'UPDATE rating SET reported_at = @now::timestamp, reported_by = @by '
-      'WHERE id = @id AND reported_at IS NULL',
+      'WHERE id = @id AND reported_at IS NULL AND removed_at IS NULL',
       parameters: QueryParameters.named({
         'now': _sqlTime(DateTime.now().toUtc()),
         'by': reporter.id,
@@ -1177,77 +1180,83 @@ class RatingsService {
   }
 
   /// Staff remove a rating: it stays in the table, marked removed with [reason] (3 to 300 characters), is no
-  /// longer shown or counted, and its rater is told. The rater cannot rate that target again until it is
-  /// restored.
+  /// longer shown or counted, and its rater is told, with the reason. So is the student who reported it, if anyone
+  /// did: not who wrote it, and not the reason. The rater cannot rate that target again until it is restored.
   Future<void> remove(
     Session session, {
     required Student actor,
     required bool developer,
     required int ratingId,
     required String? reason,
-  }) async {
-    final notification = await _decide(
-      session,
-      actor: actor,
-      developer: developer,
-      ratingId: ratingId,
-      (tx, rating) async {
-        if (rating.removedAt != null) {
-          throw RuleFailure.forbidden('This rating was already removed.');
-        }
-        final note = _removeReason(reason);
-        await Rating.db.updateRow(
-          session,
-          rating.copyWith(
-            removedAt: DateTime.now().toUtc(),
-            removedBy: actor.id,
-            removedReason: note,
+  }) => _decide(
+    session,
+    actor: actor,
+    developer: developer,
+    ratingId: ratingId,
+    (tx, rating) async {
+      if (rating.removedAt != null) {
+        throw RuleFailure.forbidden('This rating was already removed.');
+      }
+      final note = _removeReason(reason);
+      await Rating.db.updateRow(
+        session,
+        rating.copyWith(
+          removedAt: DateTime.now().toUtc(),
+          removedBy: actor.id,
+          removedReason: note,
+        ),
+        columns: (t) => [t.removedAt, t.removedBy, t.removedReason],
+        transaction: tx,
+      );
+      await _moveTotals(
+        session,
+        tx,
+        serviceId: rating.serviceId,
+        studentId: rating.ratedStudentId,
+        sum: -rating.stars,
+        count: -1,
+      );
+      await _audit.record(
+        session,
+        tx: tx,
+        actor: actor,
+        action: 'rating.remove',
+        targetKind: 'rating',
+        targetId: rating.id,
+        collegeId: rating.collegeId,
+        detail:
+            'Removed a ${rating.stars}-star rating of '
+            '${await _targetWords(session, tx, rating)}: $note',
+      );
+      final raterId = rating.raterId;
+      final subject = _subjectOf(rating);
+      return [
+        if (raterId != null)
+          await _notifications.addInTransaction(
+            session,
+            tx,
+            recipientId: raterId,
+            actorId: actor.id,
+            kind: NotificationKind.rating_removed,
+            subjectKind: subject.kind,
+            subjectId: subject.id,
+            // For the writer alone: the reporter's notice, below, never has it.
+            staffReason: note,
           ),
-          columns: (t) => [t.removedAt, t.removedBy, t.removedReason],
-          transaction: tx,
-        );
-        await _moveTotals(
+        ?await _tellReporter(
           session,
           tx,
-          serviceId: rating.serviceId,
-          studentId: rating.ratedStudentId,
-          sum: -rating.stars,
-          count: -1,
-        );
-        await _audit.record(
-          session,
-          tx: tx,
-          actor: actor,
-          action: 'rating.remove',
-          targetKind: 'rating',
-          targetId: rating.id,
-          collegeId: rating.collegeId,
-          detail:
-              'Removed a ${rating.stars}-star rating of '
-              '${await _targetWords(session, tx, rating)}: $note',
-        );
-        final raterId = rating.raterId;
-        if (raterId == null) return null;
-        final subject = rating.serviceId != null
-            ? (kind: NotificationSubjectKind.service, id: rating.serviceId!)
-            : _subjectOfBasis(rating.basedOnKind, rating.basedOnId);
-        return _notifications.addInTransaction(
-          session,
-          tx,
-          recipientId: raterId,
-          actorId: actor.id,
-          kind: NotificationKind.rating_removed,
-          subjectKind: subject.kind,
-          subjectId: subject.id,
-        );
-      },
-    );
-    if (notification != null) {
-      await _notifications.queuePushIfWanted(session, notification);
-    }
-  }
+          rating,
+          actor,
+          NotificationKind.rating_report_removed,
+        ),
+      ];
+    },
+  );
 
-  /// Staff put a removed rating back as it was: shown and counted again, with the stars and text it had.
+  /// Staff put a removed rating back as it was: shown and counted again, with the stars and text it had, and its
+  /// writer is no longer told that it was removed. Its report is decided with that, the other way: the report is
+  /// cleared, the student who made it is no longer told that the rating was removed, and is told that it was kept.
   Future<void> restore(
     Session session, {
     required Student actor,
@@ -1264,8 +1273,20 @@ class RatingsService {
       }
       await Rating.db.updateRow(
         session,
-        rating.copyWith(removedAt: null, removedBy: null, removedReason: null),
-        columns: (t) => [t.removedAt, t.removedBy, t.removedReason],
+        rating.copyWith(
+          removedAt: null,
+          removedBy: null,
+          removedReason: null,
+          reportedAt: null,
+          reportedBy: null,
+        ),
+        columns: (t) => [
+          t.removedAt,
+          t.removedBy,
+          t.removedReason,
+          t.reportedAt,
+          t.reportedBy,
+        ],
         transaction: tx,
       );
       await _moveTotals(
@@ -1288,11 +1309,37 @@ class RatingsService {
             'Restored a ${rating.stars}-star rating of '
             '${await _targetWords(session, tx, rating)}.',
       );
-      return null;
+      await _withdrawRemovalNotice(
+        session,
+        tx,
+        rating,
+        recipientId: rating.raterId,
+        kind: NotificationKind.rating_removed,
+      );
+      // A reporter who removed the rating themselves was not told (see _tellReporter): nothing to take back.
+      if (rating.reportedBy != rating.removedBy) {
+        await _withdrawRemovalNotice(
+          session,
+          tx,
+          rating,
+          recipientId: rating.reportedBy,
+          kind: NotificationKind.rating_report_removed,
+        );
+      }
+      return [
+        ?await _tellReporter(
+          session,
+          tx,
+          rating,
+          actor,
+          NotificationKind.rating_report_kept,
+        ),
+      ];
     },
   );
 
-  /// Staff keep a reported rating as it is: the report is cleared and the rating stays shown.
+  /// Staff keep a reported rating as it is: the report is cleared, the rating stays shown, and the student who
+  /// reported it is told.
   Future<void> keep(
     Session session, {
     required Student actor,
@@ -1325,32 +1372,119 @@ class RatingsService {
             'Kept a reported ${rating.stars}-star rating of '
             '${await _targetWords(session, tx, rating)}.',
       );
-      return null;
+      return [
+        ?await _tellReporter(
+          session,
+          tx,
+          rating,
+          actor,
+          NotificationKind.rating_report_kept,
+        ),
+      ];
     },
   );
 
-  /// Runs one staff decision on a rating in a transaction: finds it (staff only in their own college), locks its
-  /// target and then the rating itself, and hands [decide] the rating as it is under those locks.
-  Future<Notification?> _decide(
+  /// Tells the student who reported [rating] what [actor] decided ([kind]), inside the decision's own transaction.
+  /// [rating] is the row as it was read under the lock: two of the decisions clear the reporter. Nobody is told when
+  /// nobody reported it, when the reporter's account is gone, or when the reporter is [actor], who just did it. The
+  /// notice names neither the staff member, nor who wrote the rating, nor staff's written reason.
+  Future<Notification?> _tellReporter(
     Session session,
-    Future<Notification?> Function(Transaction tx, Rating rating) decide, {
+    Transaction tx,
+    Rating rating,
+    Student actor,
+    NotificationKind kind,
+  ) async {
+    final reporterId = rating.reportedBy;
+    if (reporterId == null || reporterId == actor.id) return null;
+    final subject = _subjectOf(rating);
+    return _notifications.addInTransaction(
+      session,
+      tx,
+      recipientId: reporterId,
+      actorId: null,
+      kind: kind,
+      subjectKind: subject.kind,
+      subjectId: subject.id,
+    );
+  }
+
+  /// How long after a rating's removed_at the notices of that removal were made, at the very most: they are saved in
+  /// the removal's own transaction, milliseconds later.
+  static const _removalNoticeWithin = Duration(minutes: 1);
+
+  /// Takes back the notice of [kind] that told [recipientId], the writer or the reporter of the removed [rating],
+  /// that it was removed. A notice names what the rating is about and not the rating, and one student may have
+  /// reported two ratings of one service, so at most one notice goes: the first one made since this rating was
+  /// removed, and only if it was made with the removal. A later one is about another rating, and a rating removed
+  /// before reporters were told has none of its own. [rating] is the row as it was before it was put back.
+  Future<void> _withdrawRemovalNotice(
+    Session session,
+    Transaction tx,
+    Rating rating, {
+    required int? recipientId,
+    required NotificationKind kind,
+  }) async {
+    final removedAt = rating.removedAt;
+    if (recipientId == null || removedAt == null) return;
+    final subject = _subjectOf(rating);
+    final notice = await Notification.db.findFirstRow(
+      session,
+      where: (t) =>
+          t.recipientId.equals(recipientId) &
+          t.kind.equals(kind) &
+          t.subjectKind.equals(subject.kind) &
+          t.subjectId.equals(subject.id) &
+          (t.createdAt >= removedAt) &
+          (t.createdAt < removedAt.add(_removalNoticeWithin)),
+      orderBy: (t) => t.id,
+      transaction: tx,
+    );
+    if (notice == null) return;
+    await Notification.db.deleteWhere(
+      session,
+      where: (t) => t.id.equals(notice.id!),
+      transaction: tx,
+      noReturn: true,
+    );
+  }
+
+  /// Runs one staff decision on a rating in a transaction: finds it (staff only in their own college), locks its
+  /// target and then the rating itself, and hands [decide] the rating as it is under those locks. A rating deleted
+  /// with its service during the wait is answered like one that never existed. [decide] returns the notices it saved,
+  /// to one person or two; the push of each is queued after the commit.
+  Future<void> _decide(
+    Session session,
+    Future<List<Notification>> Function(Transaction tx, Rating rating) decide, {
     required Student actor,
     required bool developer,
     required int ratingId,
-  }) => session.db.transaction((tx) async {
-    final found = await Rating.db.findById(session, ratingId, transaction: tx);
-    if (found == null || (!developer && found.collegeId != actor.collegeId)) {
-      throw RuleFailure.forbidden(noSuchRating);
+  }) async {
+    // The two kinds about a report are new words: the database's list is brought up to date before one is saved.
+    await SchemaExtras.ensure(session);
+    final saved = await session.db.transaction((tx) async {
+      final found = await Rating.db.findById(
+        session,
+        ratingId,
+        transaction: tx,
+      );
+      if (found == null || (!developer && found.collegeId != actor.collegeId)) {
+        throw RuleFailure.forbidden(noSuchRating);
+      }
+      await _lockTarget(session, tx, found);
+      final rating = await Rating.db.findById(
+        session,
+        ratingId,
+        transaction: tx,
+        lockMode: LockMode.forUpdate,
+      );
+      if (rating == null) throw RuleFailure.forbidden(noSuchRating);
+      return decide(tx, rating);
+    });
+    for (final notification in saved) {
+      await _notifications.queuePushIfWanted(session, notification);
     }
-    await _lockTarget(session, tx, found);
-    final rating = (await Rating.db.findById(
-      session,
-      ratingId,
-      transaction: tx,
-      lockMode: LockMode.forUpdate,
-    ))!;
-    return decide(tx, rating);
-  });
+  }
 
   /// The reason for removing a rating, tidied, or a refusal naming the field. The rater reads it.
   String _removeReason(String? reason) {
@@ -1387,6 +1521,14 @@ class RatingsService {
     return 'the student ${student?.username ?? rating.ratedStudentId}';
   }
 
+  /// What a notice about [rating] points at: the service, or for a rating of a person what it was based on.
+  static ({NotificationSubjectKind kind, int id}) _subjectOf(Rating rating) {
+    final serviceId = rating.serviceId;
+    return serviceId != null
+        ? (kind: NotificationSubjectKind.service, id: serviceId)
+        : _subjectOfBasis(rating.basedOnKind, rating.basedOnId);
+  }
+
   /// What a notification about a student's rating opens: the Looking For post, the auction or the listing it
   /// was based on.
   static ({NotificationSubjectKind kind, int id}) _subjectOfBasis(
@@ -1403,39 +1545,14 @@ class RatingsService {
   );
 
   // ---------------------------------------------------------------------------------------------------------
-  // The Service Hub's spotlight
+  // When an average shows
   // ---------------------------------------------------------------------------------------------------------
 
-  /// The Rules page's "Ratings for the spotlight" as it stands now: the fewest ratings a service needs before it
-  /// can be the spotlight, and before students see its average. The Service Hub's answers and a service's page
-  /// carry it, so the app hides an average by the same rule.
+  /// The Rules page's "Ratings before an average shows" as it stands now: the fewest ratings a service needs before
+  /// students see its average. The Service Hub's answers and a service's page carry it, so the app hides an average
+  /// by the same rule. (Its name, like its key, is from when the hub still picked a best-rated service.)
   Future<int> spotlightMinRatings(Session session) =>
       _settings.wholeNumber(session, SettingKeys.spotlightMinRatings);
-
-  /// The available service of [collegeId] with the highest average among those with at least the Rules page's
-  /// "Ratings for the spotlight" ratings; a tie goes to more ratings, then to the older service. Null when none
-  /// qualifies.
-  Future<Service?> spotlight(Session session, int collegeId) async {
-    final least = await spotlightMinRatings(session);
-    // The averages are compared as sum_a * count_b against sum_b * count_a: whole numbers, so two equal averages
-    // are always a tie, which a division into decimals cannot promise.
-    final rows = await session.db.unsafeQuery(
-      'SELECT s.id FROM service s '
-      "WHERE s.college_id = @college AND s.status = 'available' "
-      'AND s.rating_count >= @least '
-      'AND NOT EXISTS (SELECT 1 FROM service o '
-      "  WHERE o.college_id = s.college_id AND o.status = 'available' "
-      '  AND o.rating_count >= @least '
-      '  AND o.rating_sum * s.rating_count > s.rating_sum * o.rating_count) '
-      'ORDER BY s.rating_count DESC, s.created_at ASC, s.id ASC LIMIT 1',
-      parameters: QueryParameters.named({
-        'college': collegeId,
-        'least': least,
-      }),
-    );
-    if (rows.isEmpty) return null;
-    return Service.db.findById(session, rows.first[0] as int);
-  }
 
   // ---------------------------------------------------------------------------------------------------------
   // A listing's sale: who may be named as its buyer, whether the sale is locked, and the buyer's ask
@@ -1700,6 +1817,38 @@ class RatingsService {
           t.subjectId.equals(listingId),
       transaction: tx,
     );
+  }
+
+  /// Locks the chat through the Looking For request [postId] between [buyerId] and [listing]'s seller for the
+  /// rest of [tx], and says whether there is one. A buyer met through a request rates the seller in that chat, so
+  /// the seller's "sold to" and the hourly clean-up's delete of a chat both students deleted take turns at its row
+  /// (messaging_service.dart, sweepDeletedByBoth). Either the clean-up waits, and once the sale is saved finds the
+  /// chat held by it; or this waits, finds the chat gone and answers false. The caller holds the listing's row
+  /// and takes the chat after it, as [lockWinnerChats] does. FOR KEY SHARE, the lightest lock a delete waits for:
+  /// a message being sent in the chat does not wait for it.
+  Future<bool> lockRequestChat(
+    Session session,
+    Transaction tx,
+    Listing listing, {
+    required int postId,
+    required int buyerId,
+  }) async {
+    final rows = await session.db.unsafeQuery(
+      'SELECT c.id FROM conversation c '
+      "WHERE c.context_kind = 'looking_for' AND c.context_id = @post "
+      'AND EXISTS (SELECT 1 FROM conversation_participant bp '
+      '  WHERE bp.conversation_id = c.id AND bp.student_id = @buyer) '
+      'AND EXISTS (SELECT 1 FROM conversation_participant sp '
+      '  WHERE sp.conversation_id = c.id AND sp.student_id = @seller) '
+      'ORDER BY c.id FOR KEY SHARE OF c',
+      parameters: QueryParameters.named({
+        'post': postId,
+        'buyer': buyerId,
+        'seller': listing.sellerId,
+      }),
+      transaction: tx,
+    );
+    return rows.isNotEmpty;
   }
 
   /// Locks the winner's chats about [listing] for the rest of [tx], so that a message of theirs and the seller's

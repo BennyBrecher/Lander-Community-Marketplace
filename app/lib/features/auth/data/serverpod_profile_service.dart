@@ -1,4 +1,4 @@
-// The real [ProfileService]: the two Accounts calls the session makes, through the generated Serverpod client
+// The real [ProfileService]: the Accounts calls the app makes, through the generated Serverpod client
 // (server build only; server_session.dart explains where they fit).
 import 'package:lcm_client/lcm_client.dart' as api;
 
@@ -6,6 +6,7 @@ import '../../../core/backend/server_outcome.dart';
 import '../../../core/backend/sign_in_gateway.dart';
 import '../../../core/demo/outcome.dart';
 import 'account.dart';
+import 'majors.dart';
 import 'ratings.dart';
 import 'server_session.dart';
 import 'tenants.dart';
@@ -52,6 +53,29 @@ class ServerpodProfileService implements ProfileService {
       return outcomeFrom(result.outcome);
     } on Object catch (error) {
       return failureFromError(error);
+    }
+  }
+
+  @override
+  Future<Outcome> changeMajor(String major) async {
+    try {
+      final api.AccountResult result = await _client.account.updateMyProfile(major: major, removeAvatar: false);
+      return outcomeFrom(result.outcome);
+    } on Object catch (error) {
+      return failureFromError(error);
+    }
+  }
+
+  @override
+  Future<List<Major>?> majors() async {
+    try {
+      final api.MajorsResult result = await _client.account.listMajors();
+      if (!outcomeFrom(result.outcome).succeeded) return null;
+      return <Major>[
+        for (final api.MajorView m in result.majors) Major(m.name, formerNames: m.formerNames, retired: m.retired),
+      ];
+    } on Object {
+      return null;
     }
   }
 }

@@ -7,7 +7,7 @@
 // too, so Title, Category and Condition always fit on the first screen.
 //
 // THE PRICE (SRS 3.2, 4A to 4C): a three-way switch, Price · Free · Auction. Each shows only its own fields (SRS
-// 4.1.2, item entry): a price; nothing (Free); or a starting bid, a minimum bid increase ($5 to start) and when
+// 4.1.2, item entry): a price; nothing (Free); or a starting bid, a minimum bid increase ($1 to start) and when
 // bidding ends (four quick choices, or an exact date and time, between 1 hour and 1 week away).
 //
 // FORM FEEDBACK (SRS 4.1.1): the fields that must be filled say "Required" before anything is pressed, and the line
@@ -33,7 +33,7 @@
 // once more, then the listing turns Unbrowsable, and then asks "Did it sell?" (did_it_sell_sheet.dart).
 // In the server build the listing is READ IN FULL before the fields show (LCM's loading sign meanwhile; a read that
 // failed says so, with "Try again"): a card's short row, which is all My listings may hold, has no description and
-// no exact auction numbers, and a form filled from it would save the description empty and the increase as $5.
+// no exact auction numbers, and a form filled from it would save the description empty and the increase as $1.
 //
 // AN AUCTION BEING EDITED (bidding, 2026-12-27). With bids, its price rules are fixed: the sale-format switch, the
 // starting bid, the minimum increase and the end time show greyed and cannot be changed, with one sentence under
@@ -87,6 +87,8 @@ import '../../../core/widgets/pushed_page.dart';
 import '../../../core/widgets/student_desk.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../core/widgets/whole_word_text.dart';
+import '../../auth/data/major_providers.dart';
+import '../../auth/data/majors.dart';
 import '../data/auction_words.dart';
 import '../data/category_catalog.dart';
 import '../data/category_providers.dart';
@@ -504,6 +506,13 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
     );
   }
 
+  /// The list of majors changed while the form is open: one that got a new name stays ticked, under that name.
+  void _majorsNowCalled(MajorCatalog now) {
+    Set<String> called(Set<String> majors) => <String>{for (final String m in majors) now.nowCalled(m)};
+    _start = _start.copyWith(majors: called(_start.majors));
+    _draft = _draft.copyWith(majors: called(_draft.majors));
+  }
+
   /// The page, which asks before it is left while the form is changed.
   @override
   Widget build(BuildContext context) => AsksBeforeDiscarding(changed: _draft != _start, child: _page(context));
@@ -586,7 +595,11 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
     final EdgeInsets safe = MediaQuery.paddingOf(context);
     final Seller seller = ref.watch(currentStudentProvider);
     final DateTime now = ref.watch(listingsNowProvider);
-    final List<String> majors = ref.watch(listingMajorsProvider);
+    // The majors offered: the list the sign-up asks from. A major the listing being edited has, or one ticked here,
+    // that is not on that list (any more) keeps its chip, so that it can be seen and taken off.
+    final MajorCatalog majorList = ref.watch(majorCatalogProvider);
+    ref.listen(majorCatalogProvider, (MajorCatalog? _, MajorCatalog now) => setState(() => _majorsNowCalled(now)));
+    final List<String> majors = <String>{...majorList.open, ..._start.majors, ..._draft.majors}.toList();
     final ListingDraft d = _draft;
     final CategoryCatalog catalog = ref.watch(categoryCatalogProvider);
     // The top-level category picked (the family of what the listing is filed under), and the "Type" choices under it.
@@ -988,14 +1001,13 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
           ],
         ],
       ),
-      // The server build does not ask for these three: the design's listing table (SDD 5.3) has no
-      // column for a course, majors or a pickup spot, so they could not be kept.
-      if (!usesServer) ...<Widget>[
+      // The server build asks for the majors only: its listing table (SDD 5.3) has no column for a course or a pickup
+      // spot, so those two could not be kept.
       const SizedBox(height: AppSpace.groupGap),
       GroupedPanel(
         label: 'Details',
         children: <Widget>[
-          if (textbook) ...<Widget>[
+          if (textbook && !usesServer) ...<Widget>[
             const FormFieldLabel('Course'),
             short(
               named(
@@ -1030,24 +1042,25 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: AppSpace.s16),
-          const FormFieldLabel('Pickup spot'),
-          InsetChipWrap(
-            children: <Widget>[
-              for (final String spot in pickupSpots)
-                InsetChip(
-                  key: Key('post-pickup-$spot'),
-                  label: spot,
-                  // None is shown chosen until the student picks one (or has a usual spot in Settings).
-                  selected: d.pickupSpot == spot,
-                  oneOf: true,
-                  onTap: () => _choose(d.copyWith(pickupSpot: spot)),
-                ),
-            ],
-          ),
+          if (!usesServer) ...<Widget>[
+            const SizedBox(height: AppSpace.s16),
+            const FormFieldLabel('Pickup spot'),
+            InsetChipWrap(
+              children: <Widget>[
+                for (final String spot in pickupSpots)
+                  InsetChip(
+                    key: Key('post-pickup-$spot'),
+                    label: spot,
+                    // None is shown chosen until the student picks one (or has a usual spot in Settings).
+                    selected: d.pickupSpot == spot,
+                    oneOf: true,
+                    onTap: () => _choose(d.copyWith(pickupSpot: spot)),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
-      ],
       const SizedBox(height: AppSpace.groupGap),
       // On a laptop, Tab to the box brings the line under the panel into view with it (core/widgets/student_desk.dart).
       deskKept(

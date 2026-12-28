@@ -10,6 +10,12 @@ fields:
   kind: NotificationKind
   subjectKind: NotificationSubjectKind, column=subject_kind
   subjectId: int, column=subject_id
+  # The subject's title when the row was saved, kept for a notice that outlives its subject (staff_took_down and
+  # staff_deleted). Null for every other kind: the bell looks the live title up.
+  subjectTitle: String?, column=subject_title
+  # Why staff acted, as they typed it, on the notice of the one student it is written for. Null when staff gave no
+  # reason, and on every row saved before this column existed.
+  staffReason: String?, column=staff_reason
   readAt: DateTime?, column=read_at
   createdAt: DateTime, default=now, column=created_at
 indexes:

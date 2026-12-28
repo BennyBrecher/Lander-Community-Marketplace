@@ -11,9 +11,13 @@
 // ignore_for_file: dead_code, unnecessary_type_check
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+import 'package:lcm_client/src/protocol/notifications/notification_kind.dart'
+    as _ibcqkenl;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 import 'accounts/account_result.dart' as _izdtrbpe;
 import 'accounts/account_view.dart' as _i054pu60;
+import 'accounts/major_view.dart' as _ioepe6ie;
+import 'accounts/majors_result.dart' as _iyoz796m;
 import 'accounts/my_posts_result.dart' as _iq6j3n7c;
 import 'accounts/student_role.dart' as _idobj5w4;
 import 'admin/admin_access.dart' as _ihuj30ec;
@@ -24,6 +28,8 @@ import 'admin/admin_college_row.dart' as _ipnfnqb3;
 import 'admin/admin_colleges_result.dart' as _ivanjio6;
 import 'admin/admin_listing_row.dart' as _ifefb393;
 import 'admin/admin_listings_result.dart' as _is1g8qho;
+import 'admin/admin_major_row.dart' as _iicrmxur;
+import 'admin/admin_majors_result.dart' as _idiic5sz;
 import 'admin/admin_request_row.dart' as _izpxbjk8;
 import 'admin/admin_requests_result.dart' as _i1hg0uwv;
 import 'admin/admin_service_row.dart' as _i3l1tmlp;
@@ -179,6 +185,7 @@ import 'ratings/seller_rating_status.dart' as _iot0z26f;
 import 'ratings/seller_rating_status_result.dart' as _ido7zqey;
 import 'ratings/service_ratings.dart' as _izoq6r0n;
 import 'ratings/service_ratings_result.dart' as _ixa1s228;
+import 'recommendations/recommended_listings.dart' as _irjmy5m3;
 import 'settings/setting_kind.dart' as _i15d2qcx;
 import 'settings/setting_row.dart' as _iccmge69;
 import 'settings/settings_result.dart' as _icnqc47d;
@@ -188,6 +195,8 @@ import 'shared/outcome.dart' as _iuxtutzl;
 import 'shared/outcome_code.dart' as _ie6uhax6;
 export 'accounts/account_result.dart';
 export 'accounts/account_view.dart';
+export 'accounts/major_view.dart';
+export 'accounts/majors_result.dart';
 export 'accounts/my_posts_result.dart';
 export 'accounts/student_role.dart';
 export 'admin/admin_access.dart';
@@ -198,6 +207,8 @@ export 'admin/admin_college_row.dart';
 export 'admin/admin_colleges_result.dart';
 export 'admin/admin_listing_row.dart';
 export 'admin/admin_listings_result.dart';
+export 'admin/admin_major_row.dart';
+export 'admin/admin_majors_result.dart';
 export 'admin/admin_request_row.dart';
 export 'admin/admin_requests_result.dart';
 export 'admin/admin_service_row.dart';
@@ -353,6 +364,7 @@ export 'ratings/seller_rating_status.dart';
 export 'ratings/seller_rating_status_result.dart';
 export 'ratings/service_ratings.dart';
 export 'ratings/service_ratings_result.dart';
+export 'recommendations/recommended_listings.dart';
 export 'settings/setting_kind.dart';
 export 'settings/setting_row.dart';
 export 'settings/settings_result.dart';
@@ -377,6 +389,8 @@ class Protocol extends _isc.SerializationManager
         types: const [
           _isc.getType<_izdtrbpe.AccountResult>,
           _isc.getType<_i054pu60.AccountView>,
+          _isc.getType<_ioepe6ie.MajorView>,
+          _isc.getType<_iyoz796m.MajorsResult>,
           _isc.getType<_iq6j3n7c.MyPostsResult>,
           _isc.getType<_idobj5w4.StudentRole>,
           _isc.getType<_ihuj30ec.AdminAccess>,
@@ -387,6 +401,8 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_ivanjio6.AdminCollegesResult>,
           _isc.getType<_ifefb393.AdminListingRow>,
           _isc.getType<_is1g8qho.AdminListingsResult>,
+          _isc.getType<_iicrmxur.AdminMajorRow>,
+          _isc.getType<_idiic5sz.AdminMajorsResult>,
           _isc.getType<_izpxbjk8.AdminRequestRow>,
           _isc.getType<_i1hg0uwv.AdminRequestsResult>,
           _isc.getType<_i3l1tmlp.AdminServiceRow>,
@@ -542,6 +558,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_ido7zqey.SellerRatingStatusResult>,
           _isc.getType<_izoq6r0n.ServiceRatings>,
           _isc.getType<_ixa1s228.ServiceRatingsResult>,
+          _isc.getType<_irjmy5m3.RecommendedListings>,
           _isc.getType<_i15d2qcx.SettingKind>,
           _isc.getType<_iccmge69.SettingRow>,
           _isc.getType<_icnqc47d.SettingsResult>,
@@ -551,6 +568,8 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_ie6uhax6.OutcomeCode>,
           _isc.getType<_izdtrbpe.AccountResult?>,
           _isc.getType<_i054pu60.AccountView?>,
+          _isc.getType<_ioepe6ie.MajorView?>,
+          _isc.getType<_iyoz796m.MajorsResult?>,
           _isc.getType<_iq6j3n7c.MyPostsResult?>,
           _isc.getType<_idobj5w4.StudentRole?>,
           _isc.getType<_ihuj30ec.AdminAccess?>,
@@ -561,6 +580,8 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_ivanjio6.AdminCollegesResult?>,
           _isc.getType<_ifefb393.AdminListingRow?>,
           _isc.getType<_is1g8qho.AdminListingsResult?>,
+          _isc.getType<_iicrmxur.AdminMajorRow?>,
+          _isc.getType<_idiic5sz.AdminMajorsResult?>,
           _isc.getType<_izpxbjk8.AdminRequestRow?>,
           _isc.getType<_i1hg0uwv.AdminRequestsResult?>,
           _isc.getType<_i3l1tmlp.AdminServiceRow?>,
@@ -716,6 +737,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_ido7zqey.SellerRatingStatusResult?>,
           _isc.getType<_izoq6r0n.ServiceRatings?>,
           _isc.getType<_ixa1s228.ServiceRatingsResult?>,
+          _isc.getType<_irjmy5m3.RecommendedListings?>,
           _isc.getType<_i15d2qcx.SettingKind?>,
           _isc.getType<_iccmge69.SettingRow?>,
           _isc.getType<_icnqc47d.SettingsResult?>,
@@ -723,11 +745,13 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<_igem3nan.LcmFailure?>,
           _isc.getType<_iuxtutzl.Outcome?>,
           _isc.getType<_ie6uhax6.OutcomeCode?>,
+          _isc.getType<List<String>>,
+          _isc.getType<List<_ioepe6ie.MajorView>>,
           _isc.getType<List<_ibqw6njw.ListingCard>>,
           _isc.getType<List<_idru9aqz.AdminCategoryRow>>,
-          _isc.getType<List<String>>,
           _isc.getType<List<_ipnfnqb3.AdminCollegeRow>>,
           _isc.getType<List<_ifefb393.AdminListingRow>>,
+          _isc.getType<List<_iicrmxur.AdminMajorRow>>,
           _isc.getType<List<_izpxbjk8.AdminRequestRow>>,
           _isc.getType<List<_i3l1tmlp.AdminServiceRow>>,
           _isc.getType<List<_ie2p3com.AdminStudentRow>>,
@@ -750,6 +774,7 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<List<_i18p07lg.RequestMatch>>,
           _isc.getType<List<_il23z3hs.ServiceCard>>,
           _isc.getType<List<_itj1uida.CategoryView>>,
+          _isc.getType<List<String>?>,
           _isc.getType<List<_io8q3w39.MyTakenDownListing>>,
           _isc.getType<List<_ip7pd4jc.SaleCandidate>>,
           _isc.getType<List<_i015cfq7.MatchingKindFill>>,
@@ -777,11 +802,14 @@ class Protocol extends _isc.SerializationManager
           _isc.getType<List<String>>,
           _isc.getType<List<int>>,
           _isc.getType<List<String>?>,
+          _isc.getType<List<_ibcqkenl.NotificationKind>>,
         ],
         modules: const [],
         classNames: const [
           'AccountResult',
           'AccountView',
+          'MajorView',
+          'MajorsResult',
           'MyPostsResult',
           'StudentRole',
           'AdminAccess',
@@ -792,6 +820,8 @@ class Protocol extends _isc.SerializationManager
           'AdminCollegesResult',
           'AdminListingRow',
           'AdminListingsResult',
+          'AdminMajorRow',
+          'AdminMajorsResult',
           'AdminRequestRow',
           'AdminRequestsResult',
           'AdminServiceRow',
@@ -947,6 +977,7 @@ class Protocol extends _isc.SerializationManager
           'SellerRatingStatusResult',
           'ServiceRatings',
           'ServiceRatingsResult',
+          'RecommendedListings',
           'SettingKind',
           'SettingRow',
           'SettingsResult',
@@ -987,6 +1018,12 @@ class Protocol extends _isc.SerializationManager
     if (t == _i054pu60.AccountView) {
       return _i054pu60.AccountView.fromJson(data) as T;
     }
+    if (t == _ioepe6ie.MajorView) {
+      return _ioepe6ie.MajorView.fromJson(data) as T;
+    }
+    if (t == _iyoz796m.MajorsResult) {
+      return _iyoz796m.MajorsResult.fromJson(data) as T;
+    }
     if (t == _iq6j3n7c.MyPostsResult) {
       return _iq6j3n7c.MyPostsResult.fromJson(data) as T;
     }
@@ -1016,6 +1053,12 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _is1g8qho.AdminListingsResult) {
       return _is1g8qho.AdminListingsResult.fromJson(data) as T;
+    }
+    if (t == _iicrmxur.AdminMajorRow) {
+      return _iicrmxur.AdminMajorRow.fromJson(data) as T;
+    }
+    if (t == _idiic5sz.AdminMajorsResult) {
+      return _idiic5sz.AdminMajorsResult.fromJson(data) as T;
     }
     if (t == _izpxbjk8.AdminRequestRow) {
       return _izpxbjk8.AdminRequestRow.fromJson(data) as T;
@@ -1482,6 +1525,9 @@ class Protocol extends _isc.SerializationManager
     if (t == _ixa1s228.ServiceRatingsResult) {
       return _ixa1s228.ServiceRatingsResult.fromJson(data) as T;
     }
+    if (t == _irjmy5m3.RecommendedListings) {
+      return _irjmy5m3.RecommendedListings.fromJson(data) as T;
+    }
     if (t == _i15d2qcx.SettingKind) {
       return _i15d2qcx.SettingKind.fromJson(data) as T;
     }
@@ -1509,6 +1555,12 @@ class Protocol extends _isc.SerializationManager
     }
     if (t == _isc.getType<_i054pu60.AccountView?>()) {
       return (data != null ? _i054pu60.AccountView.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ioepe6ie.MajorView?>()) {
+      return (data != null ? _ioepe6ie.MajorView.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_iyoz796m.MajorsResult?>()) {
+      return (data != null ? _iyoz796m.MajorsResult.fromJson(data) : null) as T;
     }
     if (t == _isc.getType<_iq6j3n7c.MyPostsResult?>()) {
       return (data != null ? _iq6j3n7c.MyPostsResult.fromJson(data) : null)
@@ -1552,6 +1604,14 @@ class Protocol extends _isc.SerializationManager
       return (data != null
               ? _is1g8qho.AdminListingsResult.fromJson(data)
               : null)
+          as T;
+    }
+    if (t == _isc.getType<_iicrmxur.AdminMajorRow?>()) {
+      return (data != null ? _iicrmxur.AdminMajorRow.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_idiic5sz.AdminMajorsResult?>()) {
+      return (data != null ? _idiic5sz.AdminMajorsResult.fromJson(data) : null)
           as T;
     }
     if (t == _isc.getType<_izpxbjk8.AdminRequestRow?>()) {
@@ -2186,6 +2246,12 @@ class Protocol extends _isc.SerializationManager
               : null)
           as T;
     }
+    if (t == _isc.getType<_irjmy5m3.RecommendedListings?>()) {
+      return (data != null
+              ? _irjmy5m3.RecommendedListings.fromJson(data)
+              : null)
+          as T;
+    }
     if (t == _isc.getType<_i15d2qcx.SettingKind?>()) {
       return (data != null ? _i15d2qcx.SettingKind.fromJson(data) : null) as T;
     }
@@ -2208,6 +2274,15 @@ class Protocol extends _isc.SerializationManager
     if (t == _isc.getType<_ie6uhax6.OutcomeCode?>()) {
       return (data != null ? _ie6uhax6.OutcomeCode.fromJson(data) : null) as T;
     }
+    if (t == List<String>) {
+      return (data as List).map((e) => deserialize<String>(e)).toList() as T;
+    }
+    if (t == List<_ioepe6ie.MajorView>) {
+      return (data as List)
+              .map((e) => deserialize<_ioepe6ie.MajorView>(e))
+              .toList()
+          as T;
+    }
     if (t == List<_ibqw6njw.ListingCard>) {
       return (data as List)
               .map((e) => deserialize<_ibqw6njw.ListingCard>(e))
@@ -2220,9 +2295,6 @@ class Protocol extends _isc.SerializationManager
               .toList()
           as T;
     }
-    if (t == List<String>) {
-      return (data as List).map((e) => deserialize<String>(e)).toList() as T;
-    }
     if (t == List<_ipnfnqb3.AdminCollegeRow>) {
       return (data as List)
               .map((e) => deserialize<_ipnfnqb3.AdminCollegeRow>(e))
@@ -2232,6 +2304,12 @@ class Protocol extends _isc.SerializationManager
     if (t == List<_ifefb393.AdminListingRow>) {
       return (data as List)
               .map((e) => deserialize<_ifefb393.AdminListingRow>(e))
+              .toList()
+          as T;
+    }
+    if (t == List<_iicrmxur.AdminMajorRow>) {
+      return (data as List)
+              .map((e) => deserialize<_iicrmxur.AdminMajorRow>(e))
               .toList()
           as T;
     }
@@ -2364,6 +2442,12 @@ class Protocol extends _isc.SerializationManager
       return (data as List)
               .map((e) => deserialize<_itj1uida.CategoryView>(e))
               .toList()
+          as T;
+    }
+    if (t == _isc.getType<List<String>?>()) {
+      return (data != null
+              ? (data as List).map((e) => deserialize<String>(e)).toList()
+              : null)
           as T;
     }
     if (t == List<_io8q3w39.MyTakenDownListing>) {
@@ -2530,6 +2614,12 @@ class Protocol extends _isc.SerializationManager
               : null)
           as T;
     }
+    if (t == List<_ibcqkenl.NotificationKind>) {
+      return (data as List)
+              .map((e) => deserialize<_ibcqkenl.NotificationKind>(e))
+              .toList()
+          as T;
+    }
     return super.deserialize<T>(data, t);
   }
 
@@ -2537,6 +2627,8 @@ class Protocol extends _isc.SerializationManager
     return switch (type) {
       _izdtrbpe.AccountResult => 'AccountResult',
       _i054pu60.AccountView => 'AccountView',
+      _ioepe6ie.MajorView => 'MajorView',
+      _iyoz796m.MajorsResult => 'MajorsResult',
       _iq6j3n7c.MyPostsResult => 'MyPostsResult',
       _idobj5w4.StudentRole => 'StudentRole',
       _ihuj30ec.AdminAccess => 'AdminAccess',
@@ -2547,6 +2639,8 @@ class Protocol extends _isc.SerializationManager
       _ivanjio6.AdminCollegesResult => 'AdminCollegesResult',
       _ifefb393.AdminListingRow => 'AdminListingRow',
       _is1g8qho.AdminListingsResult => 'AdminListingsResult',
+      _iicrmxur.AdminMajorRow => 'AdminMajorRow',
+      _idiic5sz.AdminMajorsResult => 'AdminMajorsResult',
       _izpxbjk8.AdminRequestRow => 'AdminRequestRow',
       _i1hg0uwv.AdminRequestsResult => 'AdminRequestsResult',
       _i3l1tmlp.AdminServiceRow => 'AdminServiceRow',
@@ -2702,6 +2796,7 @@ class Protocol extends _isc.SerializationManager
       _ido7zqey.SellerRatingStatusResult => 'SellerRatingStatusResult',
       _izoq6r0n.ServiceRatings => 'ServiceRatings',
       _ixa1s228.ServiceRatingsResult => 'ServiceRatingsResult',
+      _irjmy5m3.RecommendedListings => 'RecommendedListings',
       _i15d2qcx.SettingKind => 'SettingKind',
       _iccmge69.SettingRow => 'SettingRow',
       _icnqc47d.SettingsResult => 'SettingsResult',
@@ -2727,6 +2822,10 @@ class Protocol extends _isc.SerializationManager
         return 'AccountResult';
       case _i054pu60.AccountView():
         return 'AccountView';
+      case _ioepe6ie.MajorView():
+        return 'MajorView';
+      case _iyoz796m.MajorsResult():
+        return 'MajorsResult';
       case _iq6j3n7c.MyPostsResult():
         return 'MyPostsResult';
       case _idobj5w4.StudentRole():
@@ -2747,6 +2846,10 @@ class Protocol extends _isc.SerializationManager
         return 'AdminListingRow';
       case _is1g8qho.AdminListingsResult():
         return 'AdminListingsResult';
+      case _iicrmxur.AdminMajorRow():
+        return 'AdminMajorRow';
+      case _idiic5sz.AdminMajorsResult():
+        return 'AdminMajorsResult';
       case _izpxbjk8.AdminRequestRow():
         return 'AdminRequestRow';
       case _i1hg0uwv.AdminRequestsResult():
@@ -3057,6 +3160,8 @@ class Protocol extends _isc.SerializationManager
         return 'ServiceRatings';
       case _ixa1s228.ServiceRatingsResult():
         return 'ServiceRatingsResult';
+      case _irjmy5m3.RecommendedListings():
+        return 'RecommendedListings';
       case _i15d2qcx.SettingKind():
         return 'SettingKind';
       case _iccmge69.SettingRow():
@@ -3087,6 +3192,12 @@ class Protocol extends _isc.SerializationManager
     if (dataClassName == 'AccountView') {
       return deserialize<_i054pu60.AccountView>(data['data']);
     }
+    if (dataClassName == 'MajorView') {
+      return deserialize<_ioepe6ie.MajorView>(data['data']);
+    }
+    if (dataClassName == 'MajorsResult') {
+      return deserialize<_iyoz796m.MajorsResult>(data['data']);
+    }
     if (dataClassName == 'MyPostsResult') {
       return deserialize<_iq6j3n7c.MyPostsResult>(data['data']);
     }
@@ -3116,6 +3227,12 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'AdminListingsResult') {
       return deserialize<_is1g8qho.AdminListingsResult>(data['data']);
+    }
+    if (dataClassName == 'AdminMajorRow') {
+      return deserialize<_iicrmxur.AdminMajorRow>(data['data']);
+    }
+    if (dataClassName == 'AdminMajorsResult') {
+      return deserialize<_idiic5sz.AdminMajorsResult>(data['data']);
     }
     if (dataClassName == 'AdminRequestRow') {
       return deserialize<_izpxbjk8.AdminRequestRow>(data['data']);
@@ -3581,6 +3698,9 @@ class Protocol extends _isc.SerializationManager
     }
     if (dataClassName == 'ServiceRatingsResult') {
       return deserialize<_ixa1s228.ServiceRatingsResult>(data['data']);
+    }
+    if (dataClassName == 'RecommendedListings') {
+      return deserialize<_irjmy5m3.RecommendedListings>(data['data']);
     }
     if (dataClassName == 'SettingKind') {
       return deserialize<_i15d2qcx.SettingKind>(data['data']);

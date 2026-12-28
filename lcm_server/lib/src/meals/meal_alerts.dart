@@ -56,7 +56,7 @@ class MealAlerts {
     );
   }
 
-  /// Push, for those who turned it on for this kind, once the meal is committed. A failure here is not the
+  /// Push, for those who did not switch this kind off, once the meal is committed. A failure here is not the
   /// giver's: the meal is up and the notices are saved.
   Future<void> pushAfterCommit(
     Session session,

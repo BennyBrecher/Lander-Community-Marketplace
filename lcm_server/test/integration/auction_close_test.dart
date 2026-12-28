@@ -134,14 +134,14 @@ void main() {
         expect(answer.outcome.code, OutcomeCode.success);
       }
 
-      /// Turns push on for one kind of notice.
-      Future<void> wantsPush(TestStudent who, NotificationKind kind) =>
+      /// Switches one kind of notice off, and with it every kind of its switch.
+      Future<void> switchesPushOff(TestStudent who, NotificationKind kind) =>
           NotificationSetting.db.insertRow(
             session,
             NotificationSetting(
               studentId: who.id,
               kind: kind,
-              pushEnabled: true,
+              pushEnabled: false,
             ),
           );
 
@@ -522,8 +522,8 @@ void main() {
       });
 
       test('C7: when an auction closes '
-          'then a push is queued once for each student who turned it on, '
-          'after the commit', () async {
+          'then a push is queued once for each student who did not switch it '
+          'off, after the commit', () async {
         final queue = _PushQueueAfterCommit();
         NotificationsService.pushQueue = queue;
         final s = await student();
@@ -531,14 +531,15 @@ void main() {
         final loser = await student();
         final w = await student();
         final posted = await postAuction(endpoints, session, s);
+        // Export F: a switch nobody touched counts as on, for push too, so it is the quiet loser who has to say so.
+        await switchesPushOff(quietLoser, NotificationKind.auction_closed);
         await accepted(quietLoser, posted.auctionId, 1000);
         await accepted(loser, posted.auctionId, 1100);
         await accepted(w, posted.auctionId, 1200);
-        await wantsPush(w, NotificationKind.auction_won);
-        await wantsPush(s, NotificationKind.auction_closed);
-        await wantsPush(loser, NotificationKind.auction_closed);
-        // Nobody asked for a push about being outbid, so the bids queued nothing.
-        expect(queue.jobs, isEmpty);
+        // One switch covers all four auction kinds: of the two students who were outbid, only the loser is pushed.
+        expect(queue.jobs.map((job) => job.recipientId), [loser.id]);
+        queue.jobs.clear();
+        queue.rowWasSaved.clear();
         await makeDue(session, posted.auctionId);
 
         expect(await auctions.closeIfDue(session, posted.auctionId), isTrue);
@@ -559,7 +560,7 @@ void main() {
         );
         // Each notification was saved for everyone to read before its push was queued.
         expect(queue.rowWasSaved, [true, true, true]);
-        // The loser without the setting has the notice in the bell all the same.
+        // The loser who switched it off has the notice in the bell all the same.
         expect(
           await noticesTo(quietLoser, NotificationKind.auction_closed),
           hasLength(1),
@@ -917,8 +918,6 @@ void main() {
         final b2 = await student();
         final posted = await postAuction(endpoints, session, s);
         await accepted(b1, posted.auctionId, 1000);
-        await wantsPush(b1, NotificationKind.outbid);
-        await wantsPush(b2, NotificationKind.auction_won);
 
         final answer = await bid(endpoints, b2, posted.auctionId, 1100);
 
@@ -937,7 +936,9 @@ void main() {
         // The same for a close.
         await makeDue(session, posted.auctionId);
         expect(await auctions.closeIfDue(session, posted.auctionId), isTrue);
-        expect(queue.asked, 2);
+        // The winner's push, and the one to the seller and the loser: with no saved row push is on (export F), so
+        // nobody had to ask for them.
+        expect(queue.asked, 3);
         final row = await rowOf(posted.auctionId);
         expect(row.status, AuctionStatus.closed);
         expect(row.winnerId, b2.id);

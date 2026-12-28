@@ -10,6 +10,7 @@ class ConversationContext {
     required this.available,
     required this.title,
     this.interestCategoryId,
+    this.endsAt,
   });
 
   /// The seller, business owner or requester: the other side of any chat about it.
@@ -23,6 +24,9 @@ class ConversationContext {
   /// The category of the listing, service or post: starting a chat about it adds interest points there
   /// (SDD 4.7; recommendations_service.dart lists every action that scores).
   final int? interestCategoryId;
+
+  /// When it runs out by itself: a Looking For post's expiry. Null for a thing that has no such end.
+  final DateTime? endsAt;
 }
 
 /// Implemented by the module that owns a kind of context. Messaging never reads those tables itself.

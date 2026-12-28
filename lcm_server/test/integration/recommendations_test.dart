@@ -32,12 +32,13 @@ void main() {
           ))!.score;
 
       Future<void> add(int studentId, double points) => session.db.transaction(
-        (tx) => recommendations.addPoints(
+        (tx) => recommendations.addPointsWith(
           session,
           tx,
           studentId: studentId,
           categoryId: categoryId,
           points: points,
+          halfLifeSeconds: defaultInterestHalfLife.inSeconds,
         ),
       );
 
@@ -81,13 +82,17 @@ void main() {
       test('when a bookmark, an accepted bid and a posted request are recorded '
           'then each adds its own points', () async {
         final student = await makeStudent(sessionBuilder);
+        // Each rule is read before the transaction and handed in: no setting is read while one is open.
         final bidRules = await recommendations.bidRulesNow(session);
+        final bookmarkRules = await recommendations.bookmarkRulesNow(session);
+        final postRules = await recommendations.requestPostRulesNow(session);
         await session.db.transaction((tx) async {
           await recommendations.recordBookmark(
             session,
             tx,
             studentId: student.id,
             categoryId: categoryId,
+            rules: bookmarkRules,
           );
           await recommendations.addPointsWith(
             session,
@@ -102,6 +107,7 @@ void main() {
             tx,
             studentId: student.id,
             categoryId: categoryId,
+            rules: postRules,
           );
         });
         expect(

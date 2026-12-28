@@ -23,6 +23,7 @@ import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/account_avatar.dart';
 import '../../../../core/widgets/haptics.dart';
 import '../../data/account.dart';
+import '../../data/major_providers.dart';
 import '../../data/server_session.dart';
 import '../../data/tenants.dart';
 import '../gate_parts.dart';
@@ -171,12 +172,23 @@ class _AlertsStepState extends ConsumerState<AlertsStep> {
         // and the router swaps the wizard for Home by itself.
         ref.read(onboardingDraftProvider.notifier).reset();
       case Invalid(:final Map<String, String> problems):
-        _failed(problems.values.first);
+        final String? major = problems['major'];
+        major == null ? _failed(problems.values.first) : _backToMajor(major);
       case NotAllowed(:final String reason):
         _failed(reason);
       case final Failed failed:
         _failed(failed.sentence('Not saved'));
     }
+  }
+
+  /// LCM refused the major itself (it left the list since it was picked): back to the Major step, which says so over
+  /// the choices. The list is asked for again, so that the refused one is not offered a second time.
+  void _backToMajor(String sentence) {
+    playHaptic(ref, Haptic.error);
+    ref.read(majorRefusalProvider.notifier).say(sentence);
+    ref.read(onboardingDraftProvider.notifier).forgetMajor();
+    unawaited(ref.read(serverMajorsProvider.notifier).refresh());
+    context.go(RoutePaths.onboarding(OnboardingStep.major.name));
   }
 
   void _failed(String sentence) {

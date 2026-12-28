@@ -1,4 +1,4 @@
-// The developer dashboard's Rules page, in both layouts, against the demo stand-in's seven rules: the groups, each
+// The developer dashboard's Rules page, in both layouts, against the demo stand-in's rules: the groups, each
 // rule's value, default and range, the edit form with its check before anything is sent, and "Back to default".
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -157,6 +157,8 @@ void main() {
           'interest.request_post_points',
           fading,
           keeping,
+          'looking_for.expiry_warning_days',
+          'cleanup.deletes_on',
           'ratings.spotlight_min_ratings',
           'staff.invite_days',
         ]);

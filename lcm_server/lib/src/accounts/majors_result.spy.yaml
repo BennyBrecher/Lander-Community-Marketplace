@@ -1,0 +1,5 @@
+# The answer of listMajors: every major in order, retired ones included and marked.
+class: MajorsResult
+fields:
+  outcome: Outcome
+  majors: List<MajorView>

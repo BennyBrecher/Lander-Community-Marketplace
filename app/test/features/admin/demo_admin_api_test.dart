@@ -9,6 +9,9 @@ import 'package:lcm/features/auth/data/account.dart';
 import 'package:lcm/features/auth/data/people.dart';
 import 'package:lcm/features/auth/data/tenants.dart';
 
+/// The reason staff type for taking a student's post away: the post's owner reads it in their notice.
+const String why = 'The photos are not of this item.';
+
 void main() {
   late DateTime now;
   Failed? down;
@@ -74,7 +77,10 @@ void main() {
       final DemoAdminApi api = developer();
       down = const Failed(FailureReason.noConnection);
       expect((await api.access()).problemOrNull!.kind, AdminProblemKind.failed);
-      expect((await api.systemStatus()).problemOrNull!.sentence, 'No connection. Check the network, then try again.');
+      expect(
+        (await api.systemStatus()).problemOrNull!.sentence,
+        "LCM can't reach its server from this network. Try again.",
+      );
       expect((await api.colleges()).problemOrNull!.kind, AdminProblemKind.failed);
       down = null;
       expect((await api.colleges()).valueOrNull, isNotEmpty);
@@ -353,7 +359,7 @@ void main() {
       final ListingRow lamp = (await api.findListings(query: 'desk lamp')).valueOrNull!.rows.single;
       expect(lamp.listed, isTrue);
 
-      expect(await api.setListingListed(lamp.id, listed: false), isNull);
+      expect(await api.setListingListed(lamp.id, listed: false, reason: why), isNull);
       expect((await api.findListings(listed: false)).valueOrNull!.rows, hasLength(2));
       expect(await api.setListingListed(lamp.id, listed: true), isNull);
       expect((await api.findListings(query: 'desk lamp')).valueOrNull!.rows.single.unlistedAt, isNull);
@@ -361,11 +367,11 @@ void main() {
       final PurgeReport preview = (await api.previewDeleteListing(lamp.id)).valueOrNull!;
       expect(preview.counts, contains(const PurgeCount('conversations', 1)));
       expect(
-        (await api.deleteListing(lamp.id, 'desk lamp')).problemOrNull!.field,
+        (await api.deleteListing(lamp.id, 'desk lamp', reason: why)).problemOrNull!.field,
         confirmField,
         reason: 'exact title only',
       );
-      final PurgeReport done = (await api.deleteListing(lamp.id, lamp.title)).valueOrNull!;
+      final PurgeReport done = (await api.deleteListing(lamp.id, lamp.title, reason: why)).valueOrNull!;
       expect(done.counts, preview.counts);
       expect((await api.findListings(query: 'desk lamp')).valueOrNull!.rows, isEmpty);
     });

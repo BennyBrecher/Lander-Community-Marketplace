@@ -17,6 +17,8 @@ import 'package:lcm/core/demo/demo_network.dart';
 import 'package:lcm/core/router/app_router.dart';
 import 'package:lcm/core/router/route_paths.dart';
 import 'package:lcm/core/theme/app_tokens.dart';
+import 'package:lcm/core/util/words.dart' show keepLastTwo;
+import 'package:lcm/core/widgets/dashboard/dashboard_desktop_shell.dart' show DeskRailItem;
 import 'package:lcm/core/widgets/error_line.dart';
 import 'package:lcm/features/admin/data/admin_models.dart';
 import 'package:lcm/features/admin/data/admin_providers.dart';
@@ -127,7 +129,7 @@ Set<String> keysStarting(WidgetTester tester, String prefix, {List<String> witho
 Future<void> stirTheData(WidgetTester tester) async {
   final DemoAdminApi api = demoApi(tester);
   expect(await api.setStudentClosed('s1', closed: true), isNull);
-  expect(await api.setListingListed('item-2', listed: false), isNull);
+  expect(await api.setListingListed('item-2', listed: false, reason: 'The photos are not of this item.'), isNull);
   expect((await api.populateDemo()).valueOrNull, isNotNull);
 }
 
@@ -301,6 +303,7 @@ void main() {
         DashSection.demo: <String>['dash-demo', 'dash-demo-none', 'dash-demo-load'],
         DashSection.log: <String>['dash-log', 'dash-log-empty', 'dash-log-refresh'],
         DashSection.mealMenu: <String>['dash-meal-menu'],
+        DashSection.majors: <String>['dash-majors', 'dash-majors-add', 'dash-major:6'],
       };
       for (final DashSection section in DashSection.values) {
         await go(tester, DeskSection.of(section));
@@ -445,6 +448,45 @@ void main() {
       await go(tester, DeskSection.students);
       expect(pageTitle(tester), 'Students');
     });
+
+    // Export F's look, P20: with "Majors" added the entries no longer fit a window this short.
+    for (final double height in <double>[800, 720]) {
+      testOnDesktop('at 1280 by ${height.round()} the rail\'s pages scroll above its foot, and each can be pressed', (
+        WidgetTester tester,
+      ) async {
+        await openDeveloperDesktop(tester, size: Size(1280, height));
+        Finder keyed(String key) => find.byKey(Key(key), skipOffstage: false);
+        Finder entry(DeskSection s) => keyed('dash-nav-${s.name}');
+        final Finder area = find.ancestor(of: entry(DeskSection.overview), matching: find.byType(Scrollable)).first;
+        final ScrollableState list = tester.state<ScrollableState>(area);
+        final Rect room = tester.getRect(area);
+        final Rect foot = tester
+            .getRect(keyed('dash-status-link'))
+            .expandToInclude(tester.getRect(find.byKey(const Key('page-back'))));
+        expect(room.bottom, lessThanOrEqualTo(foot.top));
+        expect(foot.bottom, lessThanOrEqualTo(height));
+        expect(list.position.maxScrollExtent, greaterThan(0), reason: 'the entries do not all fit');
+
+        /// What shows of an entry: the list cuts off the rest.
+        Rect shows(DeskSection s) => tester.getRect(entry(s)).intersect(room);
+        for (final double at in <double>[0, list.position.maxScrollExtent / 2, list.position.maxScrollExtent]) {
+          list.position.jumpTo(at);
+          await tester.pumpAndSettle();
+          for (final DeskSection s in DeskSection.forDevelopers) {
+            if (shows(s).height > 0) expect(shows(s).overlaps(foot), isFalse, reason: '${s.name} at $at');
+          }
+        }
+        for (final DeskSection s in DeskSection.forDevelopers.reversed) {
+          await Scrollable.ensureVisible(tester.element(entry(s)), alignment: 0.5);
+          await tester.pumpAndSettle();
+          expect(shows(s), tester.getRect(entry(s)), reason: '${s.name} is wholly in view');
+          await tester.tapAt(tester.getCenter(entry(s)));
+          await tester.pumpAndSettle();
+          expect(tester.widget<DeskRailItem>(entry(s)).entry.selected, isTrue, reason: '${s.name} opened');
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testOnDesktop('nothing overflows or is cut on any page at 1024, 1280, 1440 and 1920 wide', (
       WidgetTester tester,
@@ -673,7 +715,11 @@ void main() {
       final Set<String> desktopRows = await onDesktop(tester, DashSection.listings, 'dash-listing-');
       expect(desktopRows, phoneRows);
       expect(phoneRows, contains('dash-listing-restore-item-2'));
-      expect(phoneRows.where((String k) => k.startsWith('dash-listing-delete-')), hasLength(21), reason: '13 and 8');
+      expect(
+        phoneRows.where((String k) => k.startsWith('dash-listing-delete-')),
+        hasLength(24),
+        reason: '13 and 8 invented, 3 real',
+      );
       final Set<String> desktopFilters = keysStarting(tester, 'dash-listings-', without: <String>['-college-menu']);
       await tapKey(tester, 'dash-listings-college-menu');
       desktopFilters.addAll(keysStarting(tester, 'dash-listings-', without: <String>['-college-menu']));
@@ -883,7 +929,7 @@ void main() {
     ) async {
       await openDeveloperDesktop(tester);
       await go(tester, DeskSection.listings);
-      expect(find.text('13 listings'), findsOneWidget);
+      expect(find.text('16 listings'), findsOneWidget);
       await tapKey(tester, 'dash-listings-unlisted');
       expect(find.text('1 listing'), findsOneWidget);
       expect(chipWords(tester, 'dash-listing-status-item-9'), 'Unlisted');
@@ -899,6 +945,8 @@ void main() {
       await tapKey(tester, 'dash-listings-search-go');
       await tapKey(tester, 'dash-listing-unlist-item-2');
       expect(find.text('Unlist "Desk lamp with a USB port"?'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('dash-unlist-reason')), 'The photos are not of this lamp.');
+      await tester.pumpAndSettle();
       await tapKey(tester, 'dash-unlist-confirm');
       expect(chipWords(tester, 'dash-listing-status-item-2'), 'Unlisted');
       await toastGone(tester);
@@ -908,6 +956,7 @@ void main() {
       await tapKey(tester, 'dash-listing-delete-item-2');
       expect(find.text('This would remove 6 messages, 1 conversation, 4 listing views and 1 listing.'), findsOneWidget);
       expect(buttonIsOn(tester, 'dash-delete-listing-confirm'), isFalse);
+      await tester.enterText(find.byKey(const Key('dash-delete-listing-reason')), 'The photos are not of this lamp.');
       await tester.enterText(find.byKey(const Key('dash-delete-listing-typed')), 'Desk lamp with a USB port');
       await tester.pumpAndSettle();
       await tapKey(tester, 'dash-delete-listing-confirm');
@@ -1153,7 +1202,7 @@ void main() {
       await tester.enterText(find.byKey(const Key('dash-stop-typed')), demoDatabaseName);
       await tester.pumpAndSettle();
       await tapKey(tester, 'dash-stop-confirm');
-      expect(find.text(freshSignInSentence), findsOneWidget);
+      expect(find.text(keepLastTwo(freshSignInSentence)), findsOneWidget);
       expect(find.byKey(const Key('dash-stop-sign-in-again')), findsOneWidget);
       expect(
         find.byKey(const Key('dash-stop-confirm')),
@@ -1396,7 +1445,7 @@ void main() {
       await openDeveloperByAddress(tester);
       expect(find.byKey(const Key('dash-unreachable')), findsOneWidget);
       expect(find.text('The dashboard could not load'), findsOneWidget);
-      expect(find.text('No connection. Check the network, then try again.'), findsOneWidget);
+      expect(find.text("LCM can't reach its server from this network. Try again."), findsOneWidget);
       expect(find.byKey(const Key('dash-open-status')), findsOneWidget);
       // In the middle of the page beside the rail.
       final Rect notice = tester.getRect(find.byKey(const Key('dash-unreachable')));

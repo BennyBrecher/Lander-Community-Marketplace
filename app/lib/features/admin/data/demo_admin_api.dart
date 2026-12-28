@@ -14,10 +14,19 @@
 // post form read. The router hands it in ([DemoAdminApi.categoryPort], data/category_port.dart), so a category
 // renamed on the practice dashboard is renamed on the practice Home at once.
 //
+// THE MAJORS are the practice copy's own list too ([DemoAdminApi.majorPort], data/major_port.dart): a major renamed
+// here is renamed at once on Account, on the practice Home and in sign-up.
+//
 // THE RATINGS are not kept here either: they are the demo build's own ratings of services and people, which the
 // flyer, the cards and the Account page read. The router hands them in the same way ([DemoAdminApi.ratingsPort],
 // data/ratings_port.dart), so a rating removed here is gone from the practice flyer at once, and the Rules page's
-// spotlight rule moves the practice Service Hub's spotlight.
+// "Ratings before an average shows" decides when the practice Service Hub shows a service's average.
+//
+// THE POSTS OF THE STUDENTS WHO CAN SIGN IN to the practice copy are the real ones, handed in the same way
+// ([DemoAdminApi.postsPort], data/student_posts_port.dart), beside the invented ones of the simulated students: one
+// taken down here is off the practice Home, Service Hub or Bounty Board at once, and its owner is told. They go with
+// their student when a developer deletes the student. The counts and the lists hold both; the activity chart, the
+// matching and the category counts are of the invented ones alone.
 //
 // The DATABASE really moves: available → stopping → stopped, and after Start with the demo passphrase, starting →
 // available, each step a few seconds long. Nothing ticks to make that happen: the state is worked out from the
@@ -34,15 +43,18 @@ import 'package:flutter/foundation.dart' show ValueNotifier, listEquals;
 
 import '../../../core/demo/outcome.dart';
 import '../../auth/data/account.dart';
+import '../../auth/data/demo_major_store.dart';
 import '../../auth/data/people.dart';
 import '../../auth/data/tenants.dart';
 import 'admin_api.dart';
 import 'admin_models.dart';
 import 'admin_words.dart';
 import 'category_port.dart';
+import 'major_port.dart';
 import 'meal_menu_port.dart';
 import 'demo_admin_seed.dart';
 import 'ratings_port.dart';
+import 'student_posts_port.dart';
 
 /// The name the server gives the test-data college, and so does the demo.
 const String demoCollegeName = 'LCM Test Data College';
@@ -130,12 +142,19 @@ class _Listing {
     this.conversations = 0,
     this.unlistedAt,
     this.bidCount,
+    this.portId,
+    this.sellerUsername,
+    this.takesBids = true,
   });
 
   final String id;
   final String title;
   final String sellerId;
   final String collegeId;
+
+  /// The listing's own id in the practice copy, for one of a student who can sign in there; null for an invented one.
+  final String? portId;
+  final String? sellerUsername;
   final AdminSaleKind sale;
   final int? priceCents;
   final int conversations;
@@ -145,8 +164,14 @@ class _Listing {
   /// An auction's bids; null for any other listing.
   final int? bidCount;
 
-  /// True while it still takes bids. A made-up auction never reaches an end: it is open until it leaves the board.
-  bool get auctionOpen => sale == AdminSaleKind.auction && unlistedAt == null;
+  /// False once a student's own auction has ended. An invented one never reaches an end: it is open until it leaves the
+  /// board.
+  final bool takesBids;
+
+  /// True while it still takes bids.
+  bool get auctionOpen => sale == AdminSaleKind.auction && unlistedAt == null && takesBids;
+
+  bool get hasBids => (bidCount ?? 0) > 0;
 }
 
 class _Service {
@@ -163,16 +188,21 @@ class _Service {
     this.state = ServiceState.available,
     this.conversations = 0,
     this.bookmarks = 0,
+    this.ratings = 0,
     this.reviewNote,
     this.unlistedAt,
     this.priceNote,
     this.hours,
     this.area,
     this.contactNote,
+    this.portId,
   });
 
   final String id;
   final String name;
+
+  /// As a listing's.
+  final String? portId;
   final String description;
   final String ownerId;
   final String ownerUsername;
@@ -185,6 +215,7 @@ class _Service {
   final DateTime createdAt;
   final int conversations;
   final int bookmarks;
+  final int ratings;
   final String? priceNote;
   final String? hours;
   final String? area;
@@ -208,9 +239,15 @@ class _Request {
     required this.expiresAt,
     required this.createdAt,
     this.budgetCents,
+    this.portId,
+    this.requesterUsername,
   });
 
   final String id;
+
+  /// As a listing's.
+  final String? portId;
+  final String? requesterUsername;
   final String title;
   final String requesterId;
   final String collegeId;
@@ -372,6 +409,9 @@ class DemoAdminApi implements AdminApi {
 
   final List<_College> _colleges = <_College>[];
   final List<_Student> _students = <_Student>[];
+
+  /// The ids of the students deleted here: they no longer count under their major.
+  final Set<String> _deletedStudents = <String>{};
   final List<_Listing> _listings = <_Listing>[];
   final List<_Service> _services = <_Service>[];
   final List<_Request> _requests = <_Request>[];
@@ -385,12 +425,86 @@ class DemoAdminApi implements AdminApi {
   /// category calls then say the list is not connected.
   DemoCategoryPort? categoryPort;
 
+  /// The practice copy's list of majors, handed in by the router (major_port.dart), as the category list is.
+  DemoMajorPort? majorPort;
+
   /// The demo build's meal menu, handed in by the router (meal_menu_port.dart), as the category list is.
   DemoMealMenuPort? mealMenuPort;
 
   /// The demo build's ratings, handed in by the router the same way. Null where nobody handed them in: the ratings
   /// calls then say the list is not connected.
   DemoRatingsPort? ratingsPort;
+
+  /// The practice copy's posts of the students who can sign in there, handed in by the router the same way. Null where
+  /// nobody handed them in: the lists then hold the invented ones only.
+  DemoStudentPostsPort? postsPort;
+
+  /// How the id of such a post begins on the dashboard, so that it is never an invented one's ("svc-1" is both).
+  static const String _portIdStart = 'student-';
+
+  /// Every listing, the invented ones and the students' own as they stand now.
+  List<_Listing> get _allListings => <_Listing>[
+    ..._listings,
+    for (final StudentListing l in postsPort?.listings() ?? const <StudentListing>[])
+      _Listing(
+        id: '$_portIdStart${l.id}',
+        portId: l.id,
+        title: l.title,
+        sellerId: l.sellerId,
+        sellerUsername: l.sellerUsername,
+        collegeId: l.collegeId,
+        sale: l.sale,
+        priceCents: l.priceCents,
+        conversations: l.conversations,
+        createdAt: l.createdAt,
+        unlistedAt: l.unlistedAt,
+        bidCount: l.bidCount,
+        takesBids: l.auctionOpen,
+      ),
+  ];
+
+  List<_Service> get _allServices => <_Service>[
+    ..._services,
+    for (final StudentService s in postsPort?.services() ?? const <StudentService>[])
+      _Service(
+        id: '$_portIdStart${s.id}',
+        portId: s.id,
+        name: s.name,
+        description: '',
+        ownerId: s.ownerId,
+        ownerUsername: s.ownerUsername,
+        collegeId: s.collegeId,
+        categorySlug: s.categorySlug,
+        categoryName: s.categoryName,
+        createdAt: s.createdAt,
+        state: s.state,
+        conversations: s.conversations,
+        bookmarks: s.bookmarks,
+        ratings: s.ratings,
+        unlistedAt: s.unlistedAt,
+      ),
+  ];
+
+  List<_Request> get _allRequests => <_Request>[
+    ..._requests,
+    for (final StudentRequest r in postsPort?.requests() ?? const <StudentRequest>[])
+      _Request(
+        id: '$_portIdStart${r.id}',
+        portId: r.id,
+        title: r.title,
+        requesterId: r.requesterId,
+        requesterUsername: r.requesterUsername,
+        collegeId: r.collegeId,
+        categorySlug: r.categorySlug,
+        categoryName: r.categoryName,
+        budgetCents: r.budgetCents,
+        state: r.state,
+        claims: r.claims,
+        conversations: r.conversations,
+        expiresAt: r.expiresAt,
+        createdAt: r.createdAt,
+      ),
+  ];
 
   /// The meaning vectors the demo "holds", by kind and id ("listings:item-3"): true for one that is current, false
   /// for one made from older words. A thing matching can search that is not in here has none yet.
@@ -529,7 +643,7 @@ class DemoAdminApi implements AdminApi {
     listing('Intro to Accounting textbook', 's1', AdminSaleKind.priced, 3000, 0, 9);
     listing('Electric kettle', 's7', AdminSaleKind.priced, 1000, 0, 11, unlistedDays: 3);
     listing('Bike lock', 's8', AdminSaleKind.free, null, 1, 12);
-    listing('Standing desk converter', demoStudentId, AdminSaleKind.priced, 5500, 2, 13);
+    listing('Standing desk converter', 's9', AdminSaleKind.priced, 5500, 2, 13);
     listing('Sample College hoodie', 'x1', AdminSaleKind.priced, 2000, 0, 2);
     listing('Lab coat, size M', 'x2', AdminSaleKind.free, null, 1, 8);
 
@@ -1102,7 +1216,7 @@ class DemoAdminApi implements AdminApi {
         emailDomains: c.emailDomains,
         isDemo: c.isDemo,
         students: _students.where((_Student s) => s.collegeId == c.id).length,
-        listings: _listings.where((_Listing l) => l.collegeId == c.id).length,
+        listings: _allListings.where((_Listing l) => l.collegeId == c.id).length,
         createdAt: c.createdAt,
       ),
   ];
@@ -1179,7 +1293,7 @@ class DemoAdminApi implements AdminApi {
     final String id = _isDeveloper ? (collegeId ?? this.collegeId) : this.collegeId;
     if (!_colleges.any((_College c) => c.id == id)) return AdminRefused<CollegeSummary>(_no(_notAllowedHere));
     final List<_Student> students = _students.where((_Student s) => s.collegeId == id).toList();
-    final List<_Listing> listings = _listings.where((_Listing l) => l.collegeId == id).toList();
+    final List<_Listing> listings = _allListings.where((_Listing l) => l.collegeId == id).toList();
     final int conversations = listings.fold<int>(0, (int sum, _Listing l) => sum + l.conversations);
     final DateTime today = _today();
     return AdminGot<CollegeSummary>(
@@ -1191,16 +1305,16 @@ class DemoAdminApi implements AdminApi {
         closedAccounts: students.where((_Student s) => s.closed).length,
         listingsAvailable: listings.where((_Listing l) => l.unlistedAt == null).length,
         listingsUnlisted: listings.where((_Listing l) => l.unlistedAt != null).length,
-        auctionsOpen: listings.where((_Listing l) => l.sale == AdminSaleKind.auction && l.unlistedAt == null).length,
+        auctionsOpen: listings.where((_Listing l) => l.auctionOpen).length,
         conversations: conversations,
         messages: conversations * _messagesPerChat,
-        servicesPending: _services
+        servicesPending: _allServices
             .where((_Service s) => s.collegeId == id && s.state == ServiceState.pendingReview)
             .length,
-        servicesAvailable: _services
+        servicesAvailable: _allServices
             .where((_Service s) => s.collegeId == id && s.state == ServiceState.available)
             .length,
-        requestsOpen: _requests.where((_Request r) => r.collegeId == id && r.state == RequestState.open).length,
+        requestsOpen: _allRequests.where((_Request r) => r.collegeId == id && r.state == RequestState.open).length,
         daily: <DailyCount>[
           for (int i = 13; i >= 0; i--) _recentDay(id, DateTime(today.year, today.month, today.day - i), i),
         ],
@@ -1352,7 +1466,7 @@ class DemoAdminApi implements AdminApi {
     onboarded: s.onboarded,
     closed: s.closed,
     seed: s.seed,
-    listings: _listings.where((_Listing l) => l.sellerId == s.id).length,
+    listings: _allListings.where((_Listing l) => l.sellerId == s.id).length,
     createdAt: s.createdAt,
   );
 
@@ -1430,8 +1544,8 @@ class DemoAdminApi implements AdminApi {
     );
     // Closing it cancels their open auctions; reopening it brings none of them back.
     if (closed) {
-      for (final _Listing l in _listings) {
-        if (l.sellerId == student.id && l.auctionOpen) _cancelAuction(l, _sellerAccountClosed);
+      for (final _Listing l in _allListings) {
+        if (l.sellerId == student.id && l.auctionOpen) _cancelAuction(l, _sellerAccountClosed, sellerReads: false);
       }
     }
     return null;
@@ -1439,15 +1553,23 @@ class DemoAdminApi implements AdminApi {
 
   /// What deleting [student] removes. The preview and the delete both use this, so they can never disagree.
   List<PurgeCount> _studentCounts(_Student student) {
-    final List<_Listing> own = _listings.where((_Listing l) => l.sellerId == student.id).toList();
-    final int chats = own.fold<int>(0, (int sum, _Listing l) => sum + l.conversations);
-    final int posts = _requests.where((_Request r) => r.requesterId == student.id).length;
+    final List<_Listing> own = _allListings.where((_Listing l) => l.sellerId == student.id).toList();
+    final List<_Request> requests = _allRequests.where((_Request r) => r.requesterId == student.id).toList();
+    final List<_Service> services = _allServices.where((_Service s) => s.ownerId == student.id).toList();
+    // The chats about an invented Looking For post are not counted, and its claims are not either.
+    final Iterable<_Request> real = requests.where((_Request r) => r.portId != null);
+    final int claims = real.fold<int>(0, (int sum, _Request r) => sum + r.claims);
+    final int chats = own.fold<int>(0, (int sum, _Listing l) => sum + l.conversations) +
+        services.fold<int>(0, (int sum, _Service s) => sum + s.conversations) +
+        real.fold<int>(0, (int sum, _Request r) => sum + r.conversations);
     return <PurgeCount>[
       if (own.isNotEmpty) PurgeCount('listing views', own.length * 4),
       if (own.isNotEmpty) PurgeCount('listings', own.length),
+      if (services.isNotEmpty) PurgeCount('services', services.length),
       if (chats > 0) PurgeCount('messages', chats * _messagesPerChat),
       if (chats > 0) PurgeCount('conversations', chats),
-      if (posts > 0) PurgeCount('requests', posts),
+      if (claims > 0) PurgeCount('bounty claims', claims),
+      if (requests.isNotEmpty) PurgeCount('requests', requests.length),
       if (!student.seed) const PurgeCount('notification settings', 1),
       const PurgeCount('students', 1),
     ];
@@ -1461,6 +1583,9 @@ class DemoAdminApi implements AdminApi {
         "This student has bid on another student's auction. Deleting them would rewrite that auction, so close the "
         'account instead.',
       );
+    }
+    if (_allListings.any((_Listing l) => l.sellerId == studentId && l.auctionOpen && l.hasBids)) {
+      return _no(studentHasOpenAuctionWords);
     }
     return null;
   }
@@ -1482,9 +1607,23 @@ class DemoAdminApi implements AdminApi {
     }
     final List<PurgeCount> counts = _studentCounts(student);
     final int rows = counts.fold<int>(0, (int sum, PurgeCount c) => sum + c.rows);
+    // The student's real posts, for one who can sign in to the practice copy, go through the port. Named as the one who
+    // deletes them, the student is told nothing of it: on the server their bell goes with the account.
+    final List<(StudentPostKind, String?)> own = <(StudentPostKind, String?)>[
+      for (final _Listing l in _allListings)
+        if (l.sellerId == student.id) (StudentPostKind.listing, l.portId),
+      for (final _Service s in _allServices)
+        if (s.ownerId == student.id) (StudentPostKind.service, s.portId),
+      for (final _Request r in _allRequests)
+        if (r.requesterId == student.id) (StudentPostKind.request, r.portId),
+    ];
+    for (final (StudentPostKind kind, String? id) in own) {
+      if (id != null) postsPort!.delete(kind, id, byId: student.id);
+    }
     _listings.removeWhere((_Listing l) => l.sellerId == student.id);
     _requests.removeWhere((_Request r) => r.requesterId == student.id);
     _students.remove(student);
+    _deletedStudents.add(student.id);
     _record(
       'student.delete',
       'Deleted ${student.username} and $rows rows of theirs.',
@@ -1519,7 +1658,7 @@ class DemoAdminApi implements AdminApi {
     collegeId: l.collegeId,
     collegeName: _collegeName(l.collegeId),
     sellerId: l.sellerId,
-    sellerUsername: _student(l.sellerId)?.username ?? '',
+    sellerUsername: l.sellerUsername ?? _student(l.sellerId)?.username ?? '',
     listed: l.unlistedAt == null,
     sale: l.sale,
     priceCents: l.priceCents,
@@ -1531,7 +1670,7 @@ class DemoAdminApi implements AdminApi {
   );
 
   _Listing? _listing(String id) {
-    for (final _Listing l in _listings) {
+    for (final _Listing l in _allListings) {
       if (l.id == id) return l;
     }
     return null;
@@ -1543,7 +1682,7 @@ class DemoAdminApi implements AdminApi {
     if (no != null) return AdminRefused<AdminList<ListingRow>>(no);
     final String words = (query ?? '').trim().toLowerCase();
     final List<_Listing> found =
-        _listings
+        _allListings
             .where((_Listing l) => collegeId == null || l.collegeId == collegeId)
             .where((_Listing l) => listed == null || (l.unlistedAt == null) == listed)
             .where((_Listing l) => words.isEmpty || l.title.toLowerCase().contains(words))
@@ -1557,17 +1696,29 @@ class DemoAdminApi implements AdminApi {
   }
 
   @override
-  Future<AdminProblem?> setListingListed(String listingId, {required bool listed}) async {
+  Future<AdminProblem?> setListingListed(String listingId, {required bool listed, String? reason}) async {
     final AdminProblem? no = _refusal();
     if (no != null) return no;
     final _Listing? listing = _listing(listingId);
     if (listing == null) return _no('No such listing.');
     if ((listing.unlistedAt == null) == listed) return null;
     if (listed && listing.sale == AdminSaleKind.auction) return _no(_unlistedAuctionStays);
-    listing.unlistedAt = listed ? null : _clock();
+    // Everyone who bid has to be told, and only "Cancel auction" tells them.
+    if (!listed && listing.auctionOpen && listing.hasBids) return _no(auctionHasBidsDashboardWords);
+    final String note = _tidy(reason);
+    final AdminProblem? unsaid = listed ? null : _reasonProblem(reason, StudentPostKind.listing);
+    if (unsaid != null) return unsaid;
+    final String? own = listing.portId;
+    if (own == null) {
+      listing.unlistedAt = listed ? null : _clock();
+    } else if (listed) {
+      postsPort!.putBack(StudentPostKind.listing, own);
+    } else {
+      postsPort!.takeDown(StudentPostKind.listing, own, byId: meId, reason: note);
+    }
     _record(
       listed ? 'listing.restore' : 'listing.unlist',
-      '${listed ? 'Restored' : 'Unlisted'} "${listing.title}".',
+      '${listed ? 'Restored' : 'Unlisted'} "${listing.title}".${listed ? '' : ' Reason: $note'}',
       targetKind: 'listing',
       targetId: listing.id,
       college: listing.collegeId,
@@ -1579,9 +1730,25 @@ class DemoAdminApi implements AdminApi {
   static const String _sellerAccountClosed = "The seller's account was closed.";
   static const String _unlistedAuctionStays = unlistedAuctionStaysWords;
 
-  /// Takes [listing] off the board for good and writes the activity log's line, as the server does.
-  void _cancelAuction(_Listing listing, String reason) {
+  /// A reason as the server measures it: its ends cut, each run of spaces made one.
+  static String _tidy(String? reason) => (reason ?? '').trim().replaceAll(RegExp(r'\s+'), ' ');
+
+  static bool _reasonFits(String note) => note.length >= reviewReasonMin && note.length <= reviewReasonMax;
+
+  /// Why the server would refuse this [reason] for taking a student's post away ([deleted], or only taken down or
+  /// closed), or null. None at all is what a dashboard page from before LCM asked for one sends.
+  static AdminProblem? _reasonProblem(String? reason, StudentPostKind kind, {bool deleted = false}) {
+    if (reason == null) {
+      return _invalid(reasonField, 'LCM now asks for a reason here. Reload the dashboard and try again.');
+    }
+    return _reasonFits(_tidy(reason)) ? null : _invalid(reasonField, postReasonRule(kind, deleted: deleted));
+  }
+
+  /// Takes [listing] off the board for good and writes the activity log's line, as the server does. [sellerReads]:
+  /// its seller's notice holds the [reason] too. Its bidders are never shown it.
+  void _cancelAuction(_Listing listing, String reason, {required bool sellerReads}) {
     listing.unlistedAt = _clock();
+    if (listing.portId case final String own) postsPort!.cancelAuction(own, sellerReason: sellerReads ? reason : null);
     final int bids = listing.bidCount ?? 0;
     _record(
       'auction.cancel',
@@ -1593,23 +1760,22 @@ class DemoAdminApi implements AdminApi {
   }
 
   @override
-  Future<AdminProblem?> cancelAuction(String listingId, String reason) async {
+  Future<AdminProblem?> cancelAuction(String listingId, String reason, {required bool sellerReadsReason}) async {
     final AdminProblem? no = _refusal();
     if (no != null) return no;
-    // The reason is tidied the server's way before it is measured: its ends cut, each run of spaces made one.
-    final String note = reason.trim().replaceAll(RegExp(r'\s+'), ' ');
-    if (note.length < reviewReasonMin || note.length > reviewReasonMax) {
+    final String note = _tidy(reason);
+    if (!_reasonFits(note)) {
       return _invalid(
         reasonField,
-        'Say in $reviewReasonMin to $reviewReasonMax characters why the auction is canceled. Students are not shown '
-        'it.',
+        'Say in $reviewReasonMin to $reviewReasonMax characters why the auction is canceled. '
+        '${sellerReadsReason ? 'Its seller will read it; bidders are not shown it.' : 'Students are not shown it.'}',
       );
     }
     final _Listing? listing = _listing(listingId);
     if (listing == null) return _no(_notAllowedHere);
     if (listing.sale != AdminSaleKind.auction) return _no('This listing is not an auction.');
     if (!listing.auctionOpen) return _no('This auction has already ended.');
-    _cancelAuction(listing, note);
+    _cancelAuction(listing, note, sellerReads: sellerReadsReason);
     return null;
   }
 
@@ -1626,23 +1792,31 @@ class DemoAdminApi implements AdminApi {
     if (no != null) return AdminRefused<PurgeReport>(no);
     final _Listing? listing = _listing(listingId);
     if (listing == null) return AdminRefused<PurgeReport>(_no('No such listing.'));
+    if (listing.auctionOpen && listing.hasBids) return AdminRefused<PurgeReport>(_no(openAuctionHasBidsWords));
     return AdminGot<PurgeReport>(PurgeReport(counts: _listingCounts(listing), preview: true));
   }
 
   @override
-  Future<AdminAnswer<PurgeReport>> deleteListing(String listingId, String confirm) async {
+  Future<AdminAnswer<PurgeReport>> deleteListing(String listingId, String confirm, {String? reason}) async {
     final AdminProblem? no = _refusal(fresh: true);
     if (no != null) return AdminRefused<PurgeReport>(no);
     final _Listing? listing = _listing(listingId);
     if (listing == null) return AdminRefused<PurgeReport>(_no('No such listing.'));
+    if (listing.auctionOpen && listing.hasBids) return AdminRefused<PurgeReport>(_no(openAuctionHasBidsWords));
     if (confirm.trim() != listing.title) {
       return AdminRefused<PurgeReport>(_invalid(confirmField, "Type the listing's title exactly to delete it."));
     }
+    final AdminProblem? unsaid = _reasonProblem(reason, StudentPostKind.listing, deleted: true);
+    if (unsaid != null) return AdminRefused<PurgeReport>(unsaid);
+    final String note = _tidy(reason);
     final List<PurgeCount> counts = _listingCounts(listing);
     _listings.remove(listing);
+    if (listing.portId case final String own) {
+      postsPort!.delete(StudentPostKind.listing, own, byId: meId, reason: note);
+    }
     _record(
       'listing.delete',
-      'Deleted "${listing.title}" for good.',
+      'Deleted "${listing.title}" for good. Reason: $note',
       targetKind: 'listing',
       targetId: listing.id,
       college: listing.collegeId,
@@ -1676,7 +1850,7 @@ class DemoAdminApi implements AdminApi {
   );
 
   _Service? _service(String id) {
-    for (final _Service s in _services) {
+    for (final _Service s in _allServices) {
       if (s.id == id) return s;
     }
     return null;
@@ -1692,7 +1866,7 @@ class DemoAdminApi implements AdminApi {
     if (no != null) return AdminRefused<AdminList<ServiceRow>>(no);
     final String words = (query ?? '').trim().toLowerCase();
     final List<_Service> found =
-        _services
+        _allServices
             .where((_Service s) => collegeId == null || s.collegeId == collegeId)
             .where((_Service s) => state == null || s.state == state)
             .where((_Service s) => words.isEmpty || s.name.toLowerCase().contains(words))
@@ -1706,7 +1880,7 @@ class DemoAdminApi implements AdminApi {
   }
 
   @override
-  Future<AdminProblem?> setServiceListed(String serviceId, {required bool listed}) async {
+  Future<AdminProblem?> setServiceListed(String serviceId, {required bool listed, String? reason}) async {
     final AdminProblem? no = _refusal();
     if (no != null) return no;
     final _Service? service = _service(serviceId);
@@ -1721,12 +1895,20 @@ class DemoAdminApi implements AdminApi {
             : 'Only an approved service can be taken down or put back; this one is waiting for review.',
       );
     }
+    final String note = _tidy(reason);
+    final AdminProblem? unsaid = listed ? null : _reasonProblem(reason, StudentPostKind.service);
+    if (unsaid != null) return unsaid;
     service
       ..state = to
       ..unlistedAt = listed ? null : _clock();
+    if (service.portId case final String own) {
+      listed
+          ? postsPort!.putBack(StudentPostKind.service, own)
+          : postsPort!.takeDown(StudentPostKind.service, own, byId: meId, reason: note);
+    }
     _record(
       listed ? 'service.restore' : 'service.unlist',
-      '${listed ? 'Restored' : 'Unlisted'} "${service.name}".',
+      '${listed ? 'Restored' : 'Took down'} "${service.name}".${listed ? '' : ' Reason: $note'}',
       targetKind: 'service',
       targetId: service.id,
       college: service.collegeId,
@@ -1738,6 +1920,7 @@ class DemoAdminApi implements AdminApi {
     if (s.conversations > 0) PurgeCount('messages', s.conversations * _messagesPerChat),
     if (s.conversations > 0) PurgeCount('conversations', s.conversations),
     if (s.bookmarks > 0) PurgeCount('bookmarks', s.bookmarks),
+    if (s.ratings > 0) PurgeCount('ratings', s.ratings),
     const PurgeCount('services', 1),
   ];
 
@@ -1751,7 +1934,7 @@ class DemoAdminApi implements AdminApi {
   }
 
   @override
-  Future<AdminAnswer<PurgeReport>> deleteService(String serviceId, String confirm) async {
+  Future<AdminAnswer<PurgeReport>> deleteService(String serviceId, String confirm, {String? reason}) async {
     final AdminProblem? no = _refusal(fresh: true);
     if (no != null) return AdminRefused<PurgeReport>(no);
     final _Service? service = _service(serviceId);
@@ -1759,11 +1942,17 @@ class DemoAdminApi implements AdminApi {
     if (confirm.trim() != service.name) {
       return AdminRefused<PurgeReport>(_invalid(confirmField, "Type the service's name exactly to delete it."));
     }
+    final AdminProblem? unsaid = _reasonProblem(reason, StudentPostKind.service, deleted: true);
+    if (unsaid != null) return AdminRefused<PurgeReport>(unsaid);
+    final String note = _tidy(reason);
     final List<PurgeCount> counts = _serviceCounts(service);
     _services.remove(service);
+    if (service.portId case final String own) {
+      postsPort!.delete(StudentPostKind.service, own, byId: meId, reason: note);
+    }
     _record(
       'service.delete',
-      'Deleted "${service.name}" for good.',
+      'Deleted "${service.name}" for good. Reason: $note',
       targetKind: 'service',
       targetId: service.id,
       college: service.collegeId,
@@ -1779,7 +1968,7 @@ class DemoAdminApi implements AdminApi {
     collegeId: r.collegeId,
     collegeName: _collegeName(r.collegeId),
     requesterId: r.requesterId,
-    requesterUsername: _student(r.requesterId)?.username ?? '',
+    requesterUsername: r.requesterUsername ?? _student(r.requesterId)?.username ?? '',
     categoryName: _categoryNow(r.categorySlug, r.categoryName),
     state: r.state,
     budgetCents: r.budgetCents,
@@ -1790,7 +1979,7 @@ class DemoAdminApi implements AdminApi {
   );
 
   _Request? _request(String id) {
-    for (final _Request r in _requests) {
+    for (final _Request r in _allRequests) {
       if (r.id == id) return r;
     }
     return null;
@@ -1806,7 +1995,7 @@ class DemoAdminApi implements AdminApi {
     if (no != null) return AdminRefused<AdminList<RequestRow>>(no);
     final String words = (query ?? '').trim().toLowerCase();
     final List<_Request> found =
-        _requests
+        _allRequests
             .where((_Request r) => collegeId == null || r.collegeId == collegeId)
             .where((_Request r) => state == null || r.state == state)
             .where((_Request r) => words.isEmpty || r.title.toLowerCase().contains(words))
@@ -1820,18 +2009,24 @@ class DemoAdminApi implements AdminApi {
   }
 
   @override
-  Future<AdminProblem?> closeRequest(String requestId) async {
+  Future<AdminProblem?> closeRequest(String requestId, {String? reason}) async {
     final AdminProblem? no = _refusal();
     if (no != null) return no;
     final _Request? post = _request(requestId);
     if (post == null) return _no('No such request.');
     if (post.state != RequestState.open) return _no('Only an open request can be closed.');
+    final AdminProblem? unsaid = _reasonProblem(reason, StudentPostKind.request);
+    if (unsaid != null) return unsaid;
+    final String note = _tidy(reason);
     post
       ..state = RequestState.expired
       ..expiresAt = _clock();
+    if (post.portId case final String own) {
+      postsPort!.takeDown(StudentPostKind.request, own, byId: meId, reason: note);
+    }
     _record(
       'request.close',
-      'Closed the request "${post.title}".',
+      'Closed the request "${post.title}". Reason: $note',
       targetKind: 'looking_for',
       targetId: post.id,
       college: post.collegeId,
@@ -1856,7 +2051,7 @@ class DemoAdminApi implements AdminApi {
   }
 
   @override
-  Future<AdminAnswer<PurgeReport>> deleteRequest(String requestId, String confirm) async {
+  Future<AdminAnswer<PurgeReport>> deleteRequest(String requestId, String confirm, {String? reason}) async {
     final AdminProblem? no = _refusal(fresh: true);
     if (no != null) return AdminRefused<PurgeReport>(no);
     final _Request? post = _request(requestId);
@@ -1864,11 +2059,17 @@ class DemoAdminApi implements AdminApi {
     if (confirm.trim() != post.title) {
       return AdminRefused<PurgeReport>(_invalid(confirmField, "Type the request's title exactly to delete it."));
     }
+    final AdminProblem? unsaid = _reasonProblem(reason, StudentPostKind.request, deleted: true);
+    if (unsaid != null) return AdminRefused<PurgeReport>(unsaid);
+    final String note = _tidy(reason);
     final List<PurgeCount> counts = _requestCounts(post);
     _requests.remove(post);
+    if (post.portId case final String own) {
+      postsPort!.delete(StudentPostKind.request, own, byId: meId, reason: note);
+    }
     _record(
       'request.delete',
-      'Deleted the request "${post.title}" for good.',
+      'Deleted the request "${post.title}" for good. Reason: $note',
       targetKind: 'looking_for',
       targetId: post.id,
       college: post.collegeId,
@@ -2592,6 +2793,109 @@ class DemoAdminApi implements AdminApi {
     return AdminGot<List<CategoryRow>>(_categoryRows(port, row.board));
   }
 
+  // ─── Majors ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  static const AdminProblem _noMajorList = AdminProblem(
+    AdminProblemKind.failed,
+    'The practice list of majors is not connected here.',
+  );
+
+  List<MajorRow> _majorRows() => majorPort!.rows(deleted: _deletedStudents);
+
+  MajorRow? _major(String id) {
+    for (final MajorRow m in majorPort?.rows(deleted: _deletedStudents) ?? const <MajorRow>[]) {
+      if (m.id == id) return m;
+    }
+    return null;
+  }
+
+  /// "3 students and 1 listing rewritten", the server's words for what a rename or a merge touched: whoever had [m].
+  static String _rewritten(MajorRow m) =>
+      '${plural(m.students, 'student')} and ${plural(m.listings, 'listing')} rewritten';
+
+  /// Runs one change of the list, writes its line in the log when it changed anything, and answers with all of it.
+  /// [log] gives the line: the action, its words, and the id of the major it is about.
+  Future<AdminAnswer<List<MajorRow>>> _changeMajors(
+    MajorChange Function(DemoMajorStore list) change, {
+    required (String action, String words, String? id)? Function(MajorChange done) log,
+  }) async {
+    final AdminProblem? no = _refusal() ?? (majorPort == null ? _noMajorList : null);
+    if (no != null) return AdminRefused<List<MajorRow>>(no);
+    final MajorChange done = change(majorPort!.list);
+    if (!done.done) {
+      return AdminRefused<List<MajorRow>>(
+        done.field == null ? _no(done.sentence!) : _invalid(done.field!, done.sentence!),
+      );
+    }
+    if (log(done) case (final String action, final String words, final String? id)) {
+      _record(action, words, targetKind: 'major', targetId: id);
+    }
+    return AdminGot<List<MajorRow>>(_majorRows());
+  }
+
+  @override
+  Future<AdminAnswer<List<MajorRow>>> majors() async {
+    final AdminProblem? no = _refusal() ?? (majorPort == null ? _noMajorList : null);
+    return no != null ? AdminRefused<List<MajorRow>>(no) : AdminGot<List<MajorRow>>(_majorRows());
+  }
+
+  @override
+  Future<AdminAnswer<List<MajorRow>>> addMajor(String name) => _changeMajors(
+    (DemoMajorStore list) => list.add(name),
+    log: (MajorChange c) => (majorAddAction, 'Added the major "${_major(c.id!)!.name}".', c.id),
+  );
+
+  @override
+  Future<AdminAnswer<List<MajorRow>>> updateMajor(String id, {required String name}) {
+    final MajorRow? before = _major(id);
+    return _changeMajors(
+      (DemoMajorStore list) => list.rename(id, name),
+      log: (MajorChange _) {
+        final String after = _major(id)!.name;
+        return after == before!.name
+            ? null
+            : (majorUpdateAction, 'Renamed the major "${before.name}" to "$after": ${_rewritten(before)}.', id);
+      },
+    );
+  }
+
+  @override
+  Future<AdminAnswer<List<MajorRow>>> reorderMajors(List<String> orderedIds) => _changeMajors(
+    (DemoMajorStore list) => list.reorder(orderedIds),
+    log: (MajorChange _) {
+      final List<String> names = <String>[for (final MajorRow m in _majorRows()) m.name];
+      return (majorReorderAction, 'Reordered ${names.length} majors: ${names.join(', ')}.', null);
+    },
+  );
+
+  @override
+  Future<AdminAnswer<List<MajorRow>>> setMajorRetired(String id, {required bool retired}) {
+    final MajorRow? before = _major(id);
+    return _changeMajors(
+      (DemoMajorStore list) => list.setRetired(id, retired: retired),
+      log: (MajorChange _) => before!.retired == retired
+          ? null
+          : (
+              retired ? majorRetireAction : majorReopenAction,
+              '${retired ? 'Retired' : 'Offered again'} the major "${before.name}".',
+              id,
+            ),
+    );
+  }
+
+  @override
+  Future<AdminAnswer<List<MajorRow>>> mergeMajor(String id, {required String intoId}) {
+    final MajorRow? from = _major(id);
+    return _changeMajors(
+      (DemoMajorStore list) => list.merge(id, intoId: intoId),
+      log: (MajorChange _) => (
+        majorMergeAction,
+        'Merged the major "${from!.name}" into "${_major(intoId)!.name}": ${_rewritten(from)}.',
+        intoId,
+      ),
+    );
+  }
+
   // ─── Meal menu ──────────────────────────────────────────────────────────────────────────────────────────────────
 
   static const AdminProblem _noMealMenu = AdminProblem(AdminProblemKind.failed, 'The meal menu is not loaded yet.');
@@ -2791,6 +3095,7 @@ class DemoAdminApi implements AdminApi {
     if (_ruleChanges[rule.key]?.value != text) {
       _ruleChanges[rule.key] = (value: text, by: username, at: _clock());
       if (rule.key == spotlightRuleKey) ratingsPort?.spotlightRuleChanged(number.toInt());
+      if (rule.key == expiryWarningRuleKey) postsPort?.expiryWarningChanged(number.toInt());
       _record(
         'setting.change',
         'Changed "${rule.label}" (${rule.key}) from $old to $text ${rule.unit}.',
@@ -2808,6 +3113,9 @@ class DemoAdminApi implements AdminApi {
     if (rule == null) return _noSuchRule;
     final ({String value, String by, DateTime at})? removed = _ruleChanges.remove(rule.key);
     if (removed != null && rule.key == spotlightRuleKey) ratingsPort?.spotlightRuleChanged(rule.defaultValue.toInt());
+    if (removed != null && rule.key == expiryWarningRuleKey) {
+      postsPort?.expiryWarningChanged(rule.defaultValue.toInt());
+    }
     if (removed != null) {
       _record(
         'setting.reset',

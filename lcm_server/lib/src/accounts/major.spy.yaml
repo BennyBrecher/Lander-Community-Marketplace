@@ -1,0 +1,17 @@
+# The list of majors, one for every college. Students and listings carry a major's name as text, never its id.
+# Server only: the app never receives this row; it gets the view classes instead.
+class: Major
+table: major
+serverOnly: true
+fields:
+  name: String
+  # The names this major had before, and those of the majors merged into it: whoever still sends one means this major.
+  formerNames: List<String>, column=former_names
+  sortOrder: int, column=sort_order
+  # Set when a developer retires the major: nobody new may pick it, and whoever already has it keeps it.
+  retiredAt: DateTime?, column=retired_at
+  createdAt: DateTime, default=now, column=created_at
+indexes:
+  major_name_idx:
+    fields: name
+    unique: true

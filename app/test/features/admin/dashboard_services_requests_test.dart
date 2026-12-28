@@ -3,6 +3,7 @@
 // deleting for good with its preview, the typed name and the fresh sign-in.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lcm/core/util/words.dart' show keepLastTwo;
 import 'package:lcm/features/admin/data/admin_models.dart';
 import 'package:lcm/features/admin/data/demo_admin_api.dart';
 import 'package:lcm/features/admin/presentation/dashboard_desktop.dart';
@@ -30,6 +31,9 @@ Future<void> searchFor(WidgetTester tester, String keyPrefix, String words) asyn
   await tester.testTextInput.receiveAction(TextInputAction.search);
   await tester.pumpAndSettle();
 }
+
+/// The reason staff type for taking a student's post away.
+const String why = 'The post breaks the rules.';
 
 void main() {
   setUp(() => dashNow = DateTime(2026, 12, 2, 12));
@@ -90,6 +94,7 @@ void main() {
         ),
         findsOneWidget,
       );
+      await typeIn(tester, 'dash-unlist-service-reason', why);
       await tapInSheet(tester, 'dash-unlist-service-confirm');
       expect(chipWords(tester, 'dash-service-status-$onTheHub'), 'Taken down');
       expect(await stateOf(tester, 'Phone Screen Repair'), ServiceState.unlisted);
@@ -116,10 +121,11 @@ void main() {
       );
       expect(textOf(tester, 'dash-delete-service-type-this'), 'Phone Screen Repair');
       expect(mainButtonIsOn(tester, 'dash-delete-service-confirm'), isFalse);
+      await typeIn(tester, 'dash-delete-service-reason', why);
       await typeIn(tester, 'dash-delete-service-typed', 'Phone Screen Repair');
       await tapInSheet(tester, 'dash-delete-service-confirm');
       // The server wants a password typed in the last few minutes.
-      expect(find.text(freshSignInSentence), findsOneWidget);
+      expect(find.text(keepLastTwo(freshSignInSentence)), findsOneWidget);
       await tapInSheet(tester, 'dash-delete-service-sign-in-again');
       await tapInSheet(tester, 'dash-delete-service-confirm');
       expect(find.text('Removed 18 messages, 3 conversations, 3 bookmarks and 1 service.'), findsOneWidget);
@@ -159,6 +165,7 @@ void main() {
         find.text('Nothing is removed: its offers and chats are kept. It cannot be opened again from here.'),
         findsOneWidget,
       );
+      await typeIn(tester, 'dash-close-request-reason', why);
       await tapInSheet(tester, 'dash-close-request-confirm');
       expect(chipWords(tester, 'dash-request-status-$openPost'), 'Closed');
       expect(find.byKey(const Key('dash-request-close-$openPost')), findsNothing, reason: 'closed already');
@@ -167,6 +174,7 @@ void main() {
       await scrollAndTap(tester, 'dash-request-delete-$openPost');
       expect(find.text('Delete "Ride to Monsey this Thursday night" for good?'), findsOneWidget);
       expect(textOf(tester, 'dash-delete-request-preview'), 'This would remove 1 request.');
+      await typeIn(tester, 'dash-delete-request-reason', why);
       await typeIn(tester, 'dash-delete-request-typed', 'Ride to Monsey');
       expect(
         mainButtonIsOn(tester, 'dash-delete-request-confirm'),
@@ -207,11 +215,11 @@ void main() {
 
       await click(tester, 'dash-services-kind-menu');
       await click(tester, 'dash-services-unlisted');
-      expect(find.text('6 services'), findsOneWidget);
+      expect(find.text('7 services'), findsOneWidget, reason: 'the demo owner\'s own one among them');
       expect(find.byKey(const Key('dash-service-restore-$takenDown')), findsOneWidget);
       await click(tester, 'dash-service-restore-$takenDown');
       expect(find.text('"Suit Alterations" is back on the Service Hub.'), findsOneWidget);
-      expect(find.text('5 services'), findsOneWidget, reason: 'the list was read again');
+      expect(find.text('6 services'), findsOneWidget, reason: 'the list was read again');
     });
 
     testOnDesktop('taking down and deleting a service go through dialogs, with the same words as the phone', (
@@ -223,6 +231,7 @@ void main() {
       expect(find.text('1 service'), findsOneWidget);
       await click(tester, 'dash-service-unlist-$onTheHub');
       expect(find.text('Take "Phone Screen Repair" down?'), findsOneWidget);
+      await typeIn(tester, 'dash-unlist-service-reason', why);
       await click(tester, 'dash-unlist-service-confirm');
       expect(chipWords(tester, 'dash-service-status-$onTheHub'), 'Taken down');
       await toastGone(tester);
@@ -232,6 +241,7 @@ void main() {
       // Taken down already, so the sheet does not suggest taking it down instead.
       expect(find.textContaining('take it down instead'), findsNothing);
       expect(deskButtonIsOn(tester, 'dash-delete-service-confirm'), isFalse);
+      await typeIn(tester, 'dash-delete-service-reason', why);
       await typeIn(tester, 'dash-delete-service-typed', 'Phone Screen Repair');
       expect(deskButtonIsOn(tester, 'dash-delete-service-confirm'), isTrue);
       await click(tester, 'dash-delete-service-confirm');
@@ -260,11 +270,13 @@ void main() {
 
         await click(tester, 'dash-request-close-$openPost');
         expect(find.text('Close "Ride to Monsey this Thursday night"?'), findsOneWidget);
+        await typeIn(tester, 'dash-close-request-reason', why);
         await click(tester, 'dash-close-request-confirm');
         expect(chipWords(tester, 'dash-request-status-$openPost'), 'Closed');
         await toastGone(tester);
 
         await click(tester, 'dash-request-delete-$openPost');
+        await typeIn(tester, 'dash-delete-request-reason', why);
         await typeIn(tester, 'dash-delete-request-typed', 'Ride to Monsey this Thursday night');
         await click(tester, 'dash-delete-request-confirm');
         await click(tester, 'dash-delete-request-done');

@@ -212,7 +212,7 @@ void main() {
 
     await tester.pump(simulatedClaimDelay);
     await tester.pumpAndSettle();
-    expect(find.text('$helperName claimed your Looking For post'), findsOneWidget); // the banner
+    expect(find.text('$helperName claimed your Looking For\u00A0post'), findsOneWidget); // the banner
     expect(_c(tester).read(openBountiesProvider).first.claims.single.claimantId, helperId);
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
@@ -281,7 +281,7 @@ void main() {
     await tester.scrollUntilVisible(find.byKey(Key('account-request-take-down-$id')), 300, scrollable: scroll);
     await tester.pumpAndSettle();
     expect(find.byKey(Key('account-request-settle-$id')), findsNothing, reason: 'no claims yet: nothing to settle');
-    expect(find.text('On the Bounty Board. No claims yet.'), findsOneWidget);
+    expect(find.text('On the Bounty Board until 29 Oct 2026. No claims yet.'), findsOneWidget);
     await _tapKey(tester, 'account-request-take-down-$id');
     expect(find.text('Take down “Shofar for Elul”?'), findsOneWidget);
     await _tapKey(tester, 'bounty-take-down-confirm');
@@ -313,6 +313,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.byKey(const Key('settings-notify-lookingFor')), 200,
         scrollable: find.byType(Scrollable).first);
-    expect(find.text('Replies to my Looking For posts'), findsOneWidget);
+    // Export F (2026-12-27): the switch is named "Looking For" (it was "Replies to my Looking For posts"), because it
+    // now also covers matches, a post about to end and meals given while a request for one is open.
+    expect(
+      find.descendant(of: find.byKey(const Key('settings-notify-lookingFor')), matching: find.text('Looking For')),
+      findsOneWidget,
+    );
+    expect(find.text('Replies to my Looking For posts'), findsNothing);
   });
 }

@@ -80,7 +80,10 @@ void main() {
     // No connection: nothing is said to have been sent, the words stay, and the button offers to try again.
     containerOf(tester).read(demoConnectionProvider.notifier).choose(DemoConnection.none);
     await _send(tester);
-    expect(tester.widget<ErrorLine>(_keyed('message-problem')).message, contains('no connection'));
+    expect(
+      tester.widget<ErrorLine>(_keyed('message-problem')).message,
+      contains("LCM can't reach its server from this network"),
+    );
     expect(sent, 0);
     expect(_inTheBox(tester), 'Hi, I am looking for: a desk lamp. Is yours still there?');
 

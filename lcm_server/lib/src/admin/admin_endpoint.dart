@@ -8,6 +8,7 @@
 // The app hides the dashboard from students, but that is a courtesy. Step 1 is the lock.
 import 'package:serverpod/serverpod.dart';
 
+import '../accounts/majors_service.dart';
 import '../demo/demo_service.dart';
 import '../generated/protocol.dart';
 import '../listings/categories_service.dart';
@@ -30,6 +31,7 @@ class AdminEndpoint extends Endpoint {
   static const _audit = AdminAuditLog();
   static const _settings = SettingsService();
   static const _categories = CategoriesService();
+  static const _majors = MajorsService();
   static const _mealDishes = MealMenuService();
   static const _activity = ActivityService();
   static const _ratings = RatingsService();
@@ -366,33 +368,39 @@ class AdminEndpoint extends Endpoint {
   );
 
   /// Takes a listing off the board (restorable for 30 days unless the Rules page says otherwise), or puts it back.
+  /// [reason] is why it is taken down, for its seller to read: 3 to 300 characters. Putting back ignores it.
   Future<ActionResult> setListingListed(
     Session session,
     int listingId,
-    bool listed,
-  ) => _write(session, 'setListingListed', () async {
+    bool listed, {
+    String? reason,
+  }) => _write(session, 'setListingListed', () async {
     final actor = await _gate.developer(session);
     await _admin.setListed(
       session,
       actor: actor,
       listingId: listingId,
       listed: listed,
+      reason: reason,
     );
   });
 
   /// Cancels a listing's open auction and tells its bidders. [reason] (3 to 300 characters) is kept in the audit
-  /// log and never shown to them. For a developer, or that college's own staff.
+  /// log and never shown to them. [sellerReadsReason] true says the dashboard told its reader that the seller reads
+  /// the reason; null comes from a dashboard that promised otherwise. For a developer, or that college's own staff.
   Future<ActionResult> cancelAuction(
     Session session,
     int listingId,
-    String reason,
-  ) => _write(session, 'cancelAuction', () async {
+    String reason, {
+    bool? sellerReadsReason,
+  }) => _write(session, 'cancelAuction', () async {
     final actor = await _gate.staff(session);
     await _admin.cancelAuction(
       session,
       actor: actor,
       listingId: listingId,
       reason: reason,
+      sellerReadsReason: sellerReadsReason ?? false,
     );
   });
 
@@ -403,17 +411,20 @@ class AdminEndpoint extends Endpoint {
       });
 
   /// Deletes a listing for good. Needs a fresh sign-in and the listing's title typed as [confirm].
+  /// [reason] is why, for its seller to read: 3 to 300 characters.
   Future<PurgeReport> deleteListing(
     Session session,
     int listingId,
-    String confirm,
-  ) => _purge(session, 'deleteListing', preview: false, () async {
+    String confirm, {
+    String? reason,
+  }) => _purge(session, 'deleteListing', preview: false, () async {
     final actor = await _gate.freshDeveloper(session);
     return _admin.deleteListing(
       session,
       actor: actor,
       listingId: listingId,
       typedTitle: confirm,
+      reason: reason,
     );
   });
 
@@ -448,18 +459,21 @@ class AdminEndpoint extends Endpoint {
   );
 
   /// Takes an approved service off the Service Hub (restorable for 30 days unless the Rules page says
-  /// otherwise), or puts it back.
+  /// otherwise), or puts it back. [reason] is why it is taken down, for its owner to read: 3 to 300 characters.
+  /// Putting back ignores it.
   Future<ActionResult> setServiceListed(
     Session session,
     int serviceId,
-    bool listed,
-  ) => _write(session, 'setServiceListed', () async {
+    bool listed, {
+    String? reason,
+  }) => _write(session, 'setServiceListed', () async {
     final actor = await _gate.developer(session);
     await _admin.setServiceListed(
       session,
       actor: actor,
       serviceId: serviceId,
       listed: listed,
+      reason: reason,
     );
   });
 
@@ -471,17 +485,20 @@ class AdminEndpoint extends Endpoint {
       });
 
   /// Deletes a service for good. Needs a fresh sign-in and the service's name typed as [confirm].
+  /// [reason] is why, for its owner to read: 3 to 300 characters.
   Future<PurgeReport> deleteService(
     Session session,
     int serviceId,
-    String confirm,
-  ) => _purge(session, 'deleteService', preview: false, () async {
+    String confirm, {
+    String? reason,
+  }) => _purge(session, 'deleteService', preview: false, () async {
     final actor = await _gate.freshDeveloper(session);
     return _admin.deleteService(
       session,
       actor: actor,
       serviceId: serviceId,
       typedName: confirm,
+      reason: reason,
     );
   });
 
@@ -515,12 +532,21 @@ class AdminEndpoint extends Endpoint {
     },
   );
 
-  /// Takes an open Looking For post off the board: it is marked expired now.
-  Future<ActionResult> closeRequest(Session session, int requestId) =>
-      _write(session, 'closeRequest', () async {
-        final actor = await _gate.developer(session);
-        await _admin.closeRequest(session, actor: actor, requestId: requestId);
-      });
+  /// Takes an open Looking For post off the board: it is marked expired now. [reason] is why, for the
+  /// student who posted it to read: 3 to 300 characters.
+  Future<ActionResult> closeRequest(
+    Session session,
+    int requestId, {
+    String? reason,
+  }) => _write(session, 'closeRequest', () async {
+    final actor = await _gate.developer(session);
+    await _admin.closeRequest(
+      session,
+      actor: actor,
+      requestId: requestId,
+      reason: reason,
+    );
+  });
 
   /// What deleting this post would remove. Nothing is kept: the delete is run and rolled back.
   Future<PurgeReport> previewDeleteRequest(Session session, int requestId) =>
@@ -530,17 +556,20 @@ class AdminEndpoint extends Endpoint {
       });
 
   /// Deletes a Looking For post for good. Needs a fresh sign-in and the post's title typed as [confirm].
+  /// [reason] is why, for the student who posted it to read: 3 to 300 characters.
   Future<PurgeReport> deleteRequest(
     Session session,
     int requestId,
-    String confirm,
-  ) => _purge(session, 'deleteRequest', preview: false, () async {
+    String confirm, {
+    String? reason,
+  }) => _purge(session, 'deleteRequest', preview: false, () async {
     final actor = await _gate.freshDeveloper(session);
     return _admin.deleteRequest(
       session,
       actor: actor,
       requestId: requestId,
       typedTitle: confirm,
+      reason: reason,
     );
   });
 
@@ -626,7 +655,7 @@ class AdminEndpoint extends Endpoint {
   );
 
   /// Removes a rating: it is no longer shown or counted, its writer is told, and they cannot rate that service
-  /// or student again. Needs a [reason] of 3 to 300 characters, which the log keeps.
+  /// or student again. Needs a [reason] of 3 to 300 characters, which its writer is told and the log keeps.
   Future<ActionResult> removeRating(
     Session session,
     int ratingId,
@@ -889,6 +918,62 @@ class AdminEndpoint extends Endpoint {
   );
 
   // -------------------------------------------------------------------------------------------------------
+  // Majors (developer): one list for every college. There is no delete: a major is retired, or merged into another.
+  // -------------------------------------------------------------------------------------------------------
+
+  /// Every major in order, retired ones included, with how many students and listings carry each.
+  Future<AdminMajorsResult> listMajorsAdmin(Session session) =>
+      _majorList(session, 'listMajorsAdmin', (actor) async {});
+
+  /// Adds a major last on the list. Answers with all majors, as every call here does.
+  Future<AdminMajorsResult> addMajor(Session session, String name) =>
+      _majorList(
+        session,
+        'addMajor',
+        (actor) => _majors.add(session, actor: actor, name: name),
+      );
+
+  /// Renames a major; the students and listings that carry it follow.
+  Future<AdminMajorsResult> updateMajor(Session session, int id, String name) =>
+      _majorList(
+        session,
+        'updateMajor',
+        (actor) => _majors.rename(session, actor: actor, id: id, name: name),
+      );
+
+  /// Puts the list in the order of [ids], which must name every major once.
+  Future<AdminMajorsResult> reorderMajors(Session session, List<int> ids) =>
+      _majorList(
+        session,
+        'reorderMajors',
+        (actor) => _majors.reorder(session, actor: actor, ids: ids),
+      );
+
+  /// Retires a major, or offers it again. The last open major cannot be retired.
+  Future<AdminMajorsResult> setMajorRetired(
+    Session session,
+    int id,
+    bool retired,
+  ) => _majorList(
+    session,
+    'setMajorRetired',
+    (actor) =>
+        _majors.setRetired(session, actor: actor, id: id, retired: retired),
+  );
+
+  /// Moves every student and listing under [fromId] to [intoId], and takes [fromId] off the list for good.
+  Future<AdminMajorsResult> mergeMajor(
+    Session session,
+    int fromId,
+    int intoId,
+  ) => _majorList(
+    session,
+    'mergeMajor',
+    (actor) =>
+        _majors.merge(session, actor: actor, fromId: fromId, intoId: intoId),
+  );
+
+  // -------------------------------------------------------------------------------------------------------
   // Meal menu (developer): meals/meal_menu_service.dart. College staff do not edit it. There is no delete: a dish
   // is switched off, and old meals keep the name they were made with.
   // -------------------------------------------------------------------------------------------------------
@@ -1115,6 +1200,24 @@ class AdminEndpoint extends Endpoint {
           session,
           kind: kind ?? touched?.kind,
         ),
+      );
+    },
+  );
+
+  /// Runs one Majors-page action as a developer, then answers with every major as it now stands.
+  Future<AdminMajorsResult> _majorList(
+    Session session,
+    String operation,
+    Future<void> Function(Student actor) action,
+  ) => guard(
+    session,
+    operation,
+    onFailure: (outcome) => AdminMajorsResult(outcome: outcome, majors: []),
+    body: () async {
+      await action(await _gate.developer(session));
+      return AdminMajorsResult(
+        outcome: successOutcome(),
+        majors: await _majors.adminRows(session),
       );
     },
   );

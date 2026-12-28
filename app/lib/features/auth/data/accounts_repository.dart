@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/app_info.dart';
 import '../../../core/storage/preferences.dart';
 import 'account.dart';
+import 'demo_major_store.dart';
 import 'password_hash.dart';
 import 'people.dart';
 
@@ -116,12 +117,23 @@ class AccountsNotifier extends Notifier<List<StoredAccount>> {
       username: details.username.trim(),
       tenantId: details.tenantId,
       email: details.email.trim().toLowerCase(),
-      major: details.major,
+      major: ref.read(demoMajorStoreProvider.notifier).nameToKeep(details.major),
       photo: details.photo,
     );
     final StoredAccount stored = StoredAccount(account: account, password: hashPassword(password, random: source));
     _save(<StoredAccount>[...state, stored]);
     return account;
+  }
+
+  /// Saves [major] as the major of the account [id], when that is one made on this phone. What is written is the name
+  /// the major has when the app opens: a rename on the practice dashboard is gone then (demo_major_store.dart).
+  void changeMajor(String id, String major) {
+    if (!state.any((StoredAccount s) => s.account.id == id)) return;
+    final String kept = ref.read(demoMajorStoreProvider.notifier).nameToKeep(major);
+    _save(<StoredAccount>[
+      for (final StoredAccount s in state)
+        if (s.account.id == id) StoredAccount(account: s.account.withMajor(kept), password: s.password) else s,
+    ]);
   }
 
   /// The account whose username (at any college) and password match, or null. Every account with that username

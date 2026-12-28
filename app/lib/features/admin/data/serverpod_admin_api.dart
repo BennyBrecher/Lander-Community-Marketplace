@@ -566,6 +566,16 @@ class ServerpodAdminApi implements AdminApi {
         ],
       );
 
+  static Future<AdminAnswer<List<MajorRow>>> _majors(Future<api.AdminMajorsResult> Function() call) =>
+      _fetch<api.AdminMajorsResult, List<MajorRow>>(
+        call,
+        outcome: (api.AdminMajorsResult r) => r.outcome,
+        value: (api.AdminMajorsResult r) => <MajorRow>[
+          for (final api.AdminMajorRow m in r.majors)
+            MajorRow(id: '${m.id}', name: m.name, retired: m.retired, students: m.students, listings: m.listings),
+        ],
+      );
+
   static Future<AdminAnswer<List<RuleRow>>> _rules(Future<api.SettingsResult> Function() call) =>
       _fetch<api.SettingsResult, List<RuleRow>>(
         call,
@@ -574,6 +584,7 @@ class ServerpodAdminApi implements AdminApi {
       );
 
   static const AdminRefused<List<CategoryRow>> _noSuchCategory = AdminRefused<List<CategoryRow>>(noSuchRecord);
+  static const AdminRefused<List<MajorRow>> _noSuchMajor = AdminRefused<List<MajorRow>>(noSuchRecord);
 
   /// Serverpod's number for the app's text id, or null when the text is not a number.
   static int? _number(String? id) => id == null ? null : int.tryParse(id);
@@ -716,17 +727,17 @@ class ServerpodAdminApi implements AdminApi {
       );
 
   @override
-  Future<AdminProblem?> setListingListed(String listingId, {required bool listed}) async {
+  Future<AdminProblem?> setListingListed(String listingId, {required bool listed, String? reason}) async {
     final int? id = _number(listingId);
     if (id == null) return noSuchRecord;
-    return _change(() => _client.admin.setListingListed(id, listed));
+    return _change(() => _client.admin.setListingListed(id, listed, reason: reason));
   }
 
   @override
-  Future<AdminProblem?> cancelAuction(String listingId, String reason) async {
+  Future<AdminProblem?> cancelAuction(String listingId, String reason, {required bool sellerReadsReason}) async {
     final int? id = _number(listingId);
     if (id == null) return noSuchRecord;
-    return _change(() => _client.admin.cancelAuction(id, reason));
+    return _change(() => _client.admin.cancelAuction(id, reason, sellerReadsReason: sellerReadsReason));
   }
 
   @override
@@ -737,10 +748,10 @@ class ServerpodAdminApi implements AdminApi {
   }
 
   @override
-  Future<AdminAnswer<PurgeReport>> deleteListing(String listingId, String confirm) async {
+  Future<AdminAnswer<PurgeReport>> deleteListing(String listingId, String confirm, {String? reason}) async {
     final int? id = _number(listingId);
     if (id == null) return const AdminRefused<PurgeReport>(noSuchRecord);
-    return _purge(() => _client.admin.deleteListing(id, confirm));
+    return _purge(() => _client.admin.deleteListing(id, confirm, reason: reason));
   }
 
   @override
@@ -758,10 +769,10 @@ class ServerpodAdminApi implements AdminApi {
       );
 
   @override
-  Future<AdminProblem?> setServiceListed(String serviceId, {required bool listed}) async {
+  Future<AdminProblem?> setServiceListed(String serviceId, {required bool listed, String? reason}) async {
     final int? id = _number(serviceId);
     if (id == null) return noSuchRecord;
-    return _change(() => _client.admin.setServiceListed(id, listed));
+    return _change(() => _client.admin.setServiceListed(id, listed, reason: reason));
   }
 
   @override
@@ -772,10 +783,10 @@ class ServerpodAdminApi implements AdminApi {
   }
 
   @override
-  Future<AdminAnswer<PurgeReport>> deleteService(String serviceId, String confirm) async {
+  Future<AdminAnswer<PurgeReport>> deleteService(String serviceId, String confirm, {String? reason}) async {
     final int? id = _number(serviceId);
     if (id == null) return const AdminRefused<PurgeReport>(noSuchRecord);
-    return _purge(() => _client.admin.deleteService(id, confirm));
+    return _purge(() => _client.admin.deleteService(id, confirm, reason: reason));
   }
 
   @override
@@ -793,10 +804,10 @@ class ServerpodAdminApi implements AdminApi {
       );
 
   @override
-  Future<AdminProblem?> closeRequest(String requestId) async {
+  Future<AdminProblem?> closeRequest(String requestId, {String? reason}) async {
     final int? id = _number(requestId);
     if (id == null) return noSuchRecord;
-    return _change(() => _client.admin.closeRequest(id));
+    return _change(() => _client.admin.closeRequest(id, reason: reason));
   }
 
   @override
@@ -807,10 +818,10 @@ class ServerpodAdminApi implements AdminApi {
   }
 
   @override
-  Future<AdminAnswer<PurgeReport>> deleteRequest(String requestId, String confirm) async {
+  Future<AdminAnswer<PurgeReport>> deleteRequest(String requestId, String confirm, {String? reason}) async {
     final int? id = _number(requestId);
     if (id == null) return const AdminRefused<PurgeReport>(noSuchRecord);
-    return _purge(() => _client.admin.deleteRequest(id, confirm));
+    return _purge(() => _client.admin.deleteRequest(id, confirm, reason: reason));
   }
 
   @override
@@ -982,6 +993,43 @@ class ServerpodAdminApi implements AdminApi {
     final int? number = _number(id);
     if (number == null) return _noSuchCategory;
     return _categories(() => _client.admin.setCategoryRetired(number, retired));
+  }
+
+  // ─── Majors ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  @override
+  Future<AdminAnswer<List<MajorRow>>> majors() => _majors(() => _client.admin.listMajorsAdmin());
+
+  @override
+  Future<AdminAnswer<List<MajorRow>>> addMajor(String name) => _majors(() => _client.admin.addMajor(name));
+
+  @override
+  Future<AdminAnswer<List<MajorRow>>> updateMajor(String id, {required String name}) async {
+    final int? number = _number(id);
+    if (number == null) return _noSuchMajor;
+    return _majors(() => _client.admin.updateMajor(number, name));
+  }
+
+  @override
+  Future<AdminAnswer<List<MajorRow>>> reorderMajors(List<String> orderedIds) async {
+    final List<int?> ids = <int?>[for (final String id in orderedIds) _number(id)];
+    if (ids.contains(null)) return _noSuchMajor;
+    return _majors(() => _client.admin.reorderMajors(ids.cast<int>()));
+  }
+
+  @override
+  Future<AdminAnswer<List<MajorRow>>> setMajorRetired(String id, {required bool retired}) async {
+    final int? number = _number(id);
+    if (number == null) return _noSuchMajor;
+    return _majors(() => _client.admin.setMajorRetired(number, retired));
+  }
+
+  @override
+  Future<AdminAnswer<List<MajorRow>>> mergeMajor(String id, {required String intoId}) async {
+    final int? from = _number(id);
+    final int? into = _number(intoId);
+    if (from == null || into == null) return _noSuchMajor;
+    return _majors(() => _client.admin.mergeMajor(from, into));
   }
 
   // ─── Meal menu ──────────────────────────────────────────────────────────────────────────────────────────────────

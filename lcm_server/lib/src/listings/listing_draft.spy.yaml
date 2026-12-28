@@ -14,3 +14,6 @@ fields:
   auctionEndsAt: DateTime?
   # Up to 5 photo IDs, cover first.
   photoIds: List<int>
+  # The majors it is useful for, by name. Null: none on a new listing, and "leave them as they are" on an edit (an
+  # app that does not know the field sends null); an empty list clears them.
+  majors: List<String>?

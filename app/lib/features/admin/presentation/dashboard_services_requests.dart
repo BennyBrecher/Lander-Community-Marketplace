@@ -129,6 +129,7 @@ abstract class ServicesCore<W extends ConsumerStatefulWidget> extends DashLoadSt
     final bool? done = await showDashActionSheet<bool>(
       context,
       keyPrefix: 'dash-unlist-service',
+      reasonReader: serviceReasonReaderWords,
       title: 'Take "${s.name}" down?',
       lines: const <String>[
         'It leaves the Service Hub at once.',
@@ -136,7 +137,8 @@ abstract class ServicesCore<W extends ConsumerStatefulWidget> extends DashLoadSt
       ],
       confirmLabel: 'Take down',
       danger: true,
-      onConfirm: (String _) async => answerOf(await ref.read(adminApiProvider).setServiceListed(s.id, listed: false)),
+      onConfirm: (String _, String reason) async =>
+          answerOf(await ref.read(adminApiProvider).setServiceListed(s.id, listed: false, reason: reason)),
     );
     if (done != true || !mounted) return;
     dashToast(context, ref, problem: null, done: 'Took "${s.name}" down. It can be put back.');
@@ -155,6 +157,7 @@ abstract class ServicesCore<W extends ConsumerStatefulWidget> extends DashLoadSt
     final PurgeReport? report = await showDashActionSheet<PurgeReport>(
       context,
       keyPrefix: 'dash-delete-service',
+      reasonReader: serviceReasonReaderWords,
       title: 'Delete "${s.name}" for good?',
       lines: <String>[
         'This removes the service with its chats, its bookmarks and everything else that points at it.',
@@ -168,7 +171,8 @@ abstract class ServicesCore<W extends ConsumerStatefulWidget> extends DashLoadSt
       permanent: true,
       emailsDevelopers: true,
       doneLines: purgeDoneLines,
-      onConfirm: (String typed) => ref.read(adminApiProvider).deleteService(s.id, typed),
+      onConfirm: (String typed, String reason) =>
+          ref.read(adminApiProvider).deleteService(s.id, typed, reason: reason),
     );
     if (report != null && mounted) _changed();
   }
@@ -353,6 +357,7 @@ abstract class RequestsCore<W extends ConsumerStatefulWidget> extends DashLoadSt
     final bool? done = await showDashActionSheet<bool>(
       context,
       keyPrefix: 'dash-close-request',
+      reasonReader: requestReasonReaderWords,
       title: 'Close "${r.title}"?',
       lines: const <String>[
         'It leaves the Looking For board at once, as if its time had run out.',
@@ -360,7 +365,8 @@ abstract class RequestsCore<W extends ConsumerStatefulWidget> extends DashLoadSt
       ],
       confirmLabel: 'Close the post',
       danger: true,
-      onConfirm: (String _) async => answerOf(await ref.read(adminApiProvider).closeRequest(r.id)),
+      onConfirm: (String _, String reason) async =>
+          answerOf(await ref.read(adminApiProvider).closeRequest(r.id, reason: reason)),
     );
     if (done != true || !mounted) return;
     dashToast(context, ref, problem: null, done: 'Closed "${r.title}". Nothing was removed.');
@@ -372,6 +378,7 @@ abstract class RequestsCore<W extends ConsumerStatefulWidget> extends DashLoadSt
     final PurgeReport? report = await showDashActionSheet<PurgeReport>(
       context,
       keyPrefix: 'dash-delete-request',
+      reasonReader: requestReasonReaderWords,
       title: 'Delete "${r.title}" for good?',
       lines: <String>[
         'This removes the post with its offers, its chats and everything else that points at it.',
@@ -384,7 +391,8 @@ abstract class RequestsCore<W extends ConsumerStatefulWidget> extends DashLoadSt
       permanent: true,
       emailsDevelopers: true,
       doneLines: purgeDoneLines,
-      onConfirm: (String typed) => ref.read(adminApiProvider).deleteRequest(r.id, typed),
+      onConfirm: (String typed, String reason) =>
+          ref.read(adminApiProvider).deleteRequest(r.id, typed, reason: reason),
     );
     if (report != null && mounted) _changed();
   }

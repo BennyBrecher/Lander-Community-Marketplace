@@ -26,9 +26,9 @@ const Seller _covy = Seller(id: 'covy', name: 'Covy Stuhl', major: 'Finance', cl
 final DateTime _later = appTestNow.add(const Duration(hours: 2));
 final DateTime _before = appTestNow.subtract(const Duration(hours: 1));
 
-/// A running auction: top bid $45 after [bids] bids (or a $45 starting bid with none).
+/// A running auction: top bid $45 after [bids] bids (or a $45 starting bid with none), in steps of $5.
 Auction _live({int bids = 3, bool leading = false, bool bidByMe = false}) =>
-    Auction(currentBid: 45, bidCount: bids, endsAt: _later, leading: leading, bidByMe: bidByMe);
+    Auction(currentBid: 45, bidCount: bids, endsAt: _later, minIncrease: 5, leading: leading, bidByMe: bidByMe);
 
 /// An auction whose end LCM has recorded.
 Auction _ended({
@@ -85,7 +85,7 @@ class _State {
 final List<_State> _states = <_State>[
   _State(
     'canceled',
-    auction: Auction(currentBid: 45, bidCount: 3, endsAt: _later, state: AuctionState.canceled, recorded: true),
+    auction: _live().copyWith(state: AuctionState.canceled, recorded: true),
     status: canceledWords,
   ),
   _State(

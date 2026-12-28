@@ -3,7 +3,8 @@
 //
 // The sheet (a dialog on the desktop layout) says so, and holds a box for the reason with a count of what is typed.
 // The button stays grey until the reason has 3 to 300 characters, measured the way the server measures it. The reason
-// goes to the activity log; no student reads it. What the server answers when it refuses lands under the box.
+// goes to the activity log and to the seller, in their notice; bidders are not shown it (2026-12-28: until then no
+// student read it). What the server answers when it refuses lands under the box.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -26,7 +27,7 @@ const String cancelAuctionWords =
     'Every student who bid is told it was canceled, and so is the seller. It cannot be opened again.';
 
 /// What it says under the box: who reads the reason.
-const String cancelAuctionReaderWords = 'Kept in the activity log. Students are not shown it.';
+const String cancelAuctionReaderWords = 'The seller reads this reason. Bidders are not shown it.';
 
 /// How many lines tall the box is on a phone before more is typed. With a third (and the usual 16 points over the
 /// buttons), the box, its count and both buttons do not fit in what Safari leaves above an iPhone SE's keyboard.
@@ -64,8 +65,10 @@ class _CancelAuctionSheetState extends ConsumerState<_CancelAuctionSheet> {
   Future<void> _send() async {
     if (_waiting || !_fits) return;
     setState(() => _waiting = true);
-    final AdminProblem? problem =
-        await ref.read(adminApiProvider).cancelAuction(widget.listing.id, tidyReason(_reason.text));
+    // The line under the box said that the seller reads it, so the call says so too: the server then hands it to them.
+    final AdminProblem? problem = await ref
+        .read(adminApiProvider)
+        .cancelAuction(widget.listing.id, tidyReason(_reason.text), sellerReadsReason: true);
     if (!mounted) return;
     if (problem == null) {
       playHaptic(ref, Haptic.success);
@@ -85,6 +88,21 @@ class _CancelAuctionSheetState extends ConsumerState<_CancelAuctionSheet> {
     final bool desktop = DashDesktop.of(context);
     final bool tooLong = _length > reviewReasonMax;
     return DashSheetBody(
+      footGap: desktop ? AppSpace.s16 : AppSpace.s8,
+      foot: <Widget>[
+        DashSheetButtons(
+          mainKey: const Key('dash-cancel-auction-confirm'),
+          label: _waiting ? 'Working…' : 'Cancel auction',
+          danger: true,
+          onPressed: _fits && !_waiting && problem?.kind != AdminProblemKind.notAllowed
+              ? () => unawaited(_send())
+              : null,
+          cancelKey: const Key('dash-cancel-auction-cancel'),
+          // "Cancel" beside "Cancel auction" would not say which of the two keeps it.
+          cancelLabel: 'Keep it',
+          onCancel: () => Navigator.of(context).pop(),
+        ),
+      ],
       children: <Widget>[
         Semantics(
           header: true,
@@ -98,9 +116,10 @@ class _CancelAuctionSheetState extends ConsumerState<_CancelAuctionSheet> {
         Text(cancelAuctionWords, style: AppType.subhead.copyWith(color: AppColors.inkSecondary)),
         const SizedBox(height: AppSpace.s16),
         const FormFieldLabel('Reason', required: true),
-        // The box, its count and the two buttons stay in view together above the keyboard.
+        // The box and its count stay in view together above the keyboard (the two buttons do anyway).
         DashKeepInView(
           key: const Key('dash-cancel-auction-keep-in-view'),
+          boxAndLine: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -114,9 +133,6 @@ class _CancelAuctionSheetState extends ConsumerState<_CancelAuctionSheet> {
                 error: tooLong || problem?.field == reasonField,
                 deskAutofocus: true,
                 onChanged: (_) => setState(() => _problem = null),
-                // The box's own scroll clears the keyboard only where the keyboard covers the sheet. A solid sheet
-                // already stands above it: counted a second time, each letter typed pushed the box out at the top.
-                clearBelow: AppSpace.s20 + dashSheetKeyboard(context, ref) - MediaQuery.viewInsetsOf(context).bottom,
               ),
               const SizedBox(height: AppSpace.s4),
               Row(
@@ -145,19 +161,6 @@ class _CancelAuctionSheetState extends ConsumerState<_CancelAuctionSheet> {
                     ),
                   ),
                 ],
-              ),
-              SizedBox(height: desktop ? AppSpace.s16 : AppSpace.s8),
-              DashSheetButtons(
-                mainKey: const Key('dash-cancel-auction-confirm'),
-                label: _waiting ? 'Working…' : 'Cancel auction',
-                danger: true,
-                onPressed: _fits && !_waiting && problem?.kind != AdminProblemKind.notAllowed
-                    ? () => unawaited(_send())
-                    : null,
-                cancelKey: const Key('dash-cancel-auction-cancel'),
-                // "Cancel" beside "Cancel auction" would not say which of the two keeps it.
-                cancelLabel: 'Keep it',
-                onCancel: () => Navigator.of(context).pop(),
               ),
             ],
           ),

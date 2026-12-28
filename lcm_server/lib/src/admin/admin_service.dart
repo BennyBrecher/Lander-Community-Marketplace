@@ -8,6 +8,8 @@ import 'package:serverpod/serverpod.dart' hide Message;
 
 import '../accounts/school_email.dart';
 import '../businesses/business_service.dart';
+import '../businesses/looking_for_rows.dart';
+import '../businesses/looking_for_service.dart';
 import '../generated/protocol.dart';
 import '../listings/auction_rules.dart';
 import '../listings/auction_service.dart';
@@ -46,6 +48,7 @@ class AdminService {
   static const _notifications = NotificationsService();
   static const _settings = SettingsService();
   static const _business = BusinessService();
+  static const _requests = LookingForService();
 
   /// The most rows a search answers with.
   static const pageSize = 50;
@@ -759,48 +762,149 @@ class AdminService {
     return (rows: rows, total: total);
   }
 
-  /// Takes a listing off the board (it can be restored for the Rules page's retention, 30 days by default), or puts it back.
+  /// Takes a listing off the board (it can be restored for the Rules page's retention, 30 days by default), or puts
+  /// it back. Its seller is told of a take-down that changed something, with its [reason] ([_ownerReason]), and the
+  /// staff log gets its line; one that changed nothing does neither. A put-back takes that notice away again and asks
+  /// for no reason.
   Future<void> setListed(
     Session session, {
     required Student actor,
     required int listingId,
     required bool listed,
+    required String? reason,
   }) async {
-    Future<void> log(Transaction tx, Listing listing) => _audit.record(
-      session,
-      tx: tx,
-      actor: actor,
-      action: listed ? 'listing.restore' : 'listing.unlist',
-      targetKind: 'listing',
-      targetId: listing.id,
-      collegeId: listing.collegeId,
-      detail: '${listed ? 'Restored' : 'Unlisted'} "${listing.title}".',
-    );
+    await SchemaExtras.ensure(session);
+    Notification? told;
+    Future<void> log(Transaction tx, Listing listing, String words) =>
+        _audit.record(
+          session,
+          tx: tx,
+          actor: actor,
+          action: listed ? 'listing.restore' : 'listing.unlist',
+          targetKind: 'listing',
+          targetId: listing.id,
+          collegeId: listing.collegeId,
+          detail: words,
+        );
     if (listed) {
       await _listings.restoreAsStaff(
         session,
         listingId,
-        inSameTransaction: log,
+        inSameTransaction: (tx, listing) async {
+          await log(tx, listing, 'Restored "${listing.title}".');
+          await _notifications.withdraw(
+            session,
+            tx,
+            kinds: const {NotificationKind.staff_took_down},
+            subjectKind: NotificationSubjectKind.listing,
+            subjectId: listing.id!,
+          );
+        },
       );
     } else {
       await _listings.delistAsStaff(
         session,
         listingId,
-        inSameTransaction: log,
+        inSameTransaction: (tx, listing, changed) async {
+          // The listing's own checks come first; a reason refused here rolls the whole take-down back.
+          final note = _ownerReason(
+            reason,
+            rule: reasonRule('listing', 'taken down', 'Its seller'),
+          );
+          // It was off the board already: nothing was done, so nothing is written down and nobody is told.
+          if (!changed) return;
+          await log(
+            tx,
+            listing,
+            'Unlisted "${listing.title}". Reason: $note',
+          );
+          told = await _tellOwner(
+            session,
+            tx,
+            actor: actor,
+            ownerId: listing.sellerId,
+            kind: NotificationKind.staff_took_down,
+            subjectKind: NotificationSubjectKind.listing,
+            subjectId: listing.id!,
+            title: listing.title,
+            reason: note,
+          );
+        },
       );
     }
+    await _pushOwner(session, told);
   }
 
-  /// Cancels an open auction, with or without bids. [reason] goes to the audit log and is never shown to a
-  /// student. [alert] false keeps the developers' email quiet (the account-close loop already sent one).
+  /// Tells a post's owner that staff took it down or removed it, inside that action's own transaction. The notice
+  /// keeps the post's title and staff's [reason], and never says who on the staff did it. A developer acting on a
+  /// post of their own is not told what they just did: their reason is in the audit log alone. The callers await
+  /// [SchemaExtras.ensure] before they open [tx]: both kinds are new words.
+  Future<Notification?> _tellOwner(
+    Session session,
+    Transaction tx, {
+    required Student actor,
+    required int ownerId,
+    required NotificationKind kind,
+    required NotificationSubjectKind subjectKind,
+    required int subjectId,
+    required String title,
+    required String reason,
+  }) async {
+    if (ownerId == actor.id) return null;
+    return _notifications.addInTransaction(
+      session,
+      tx,
+      recipientId: ownerId,
+      actorId: null,
+      kind: kind,
+      subjectKind: subjectKind,
+      subjectId: subjectId,
+      subjectTitle: title,
+      staffReason: reason,
+    );
+  }
+
+  /// Queues the push of what [_tellOwner] saved, if anything. After the commit only.
+  Future<void> _pushOwner(Session session, Notification? told) async {
+    if (told != null) await _notifications.queuePushIfWanted(session, told);
+  }
+
+  /// Whether the owner hears that their post is now gone for good: it was [stillUp], or they had been told that staff
+  /// took it down or canceled its auction. One they took down themselves, or that ran out, goes without a word. Ask
+  /// BEFORE the purge, which deletes every notice about the post; save the notice after it.
+  Future<bool> _tellsOfDelete(
+    Session session,
+    Transaction tx, {
+    required bool stillUp,
+    required int ownerId,
+    required NotificationSubjectKind subjectKind,
+    required int subjectId,
+  }) async =>
+      stillUp ||
+      (await _notifications.takenDownByStaff(
+        session,
+        ownerId: ownerId,
+        subjectKind: subjectKind,
+        subjectIds: {subjectId},
+        tx: tx,
+      )).isNotEmpty;
+
+  /// Cancels an open auction, with or without bids. [reason] goes to the audit log, and to the seller's own notice
+  /// only when [sellerReadsReason] is true: a dashboard that has not reloaded promises its reader that no student is
+  /// shown it, and that promise holds. The bidders and followers are never told it. [alert] false keeps the
+  /// developers' email quiet (the account-close loop already sent one).
   Future<void> cancelAuction(
     Session session, {
     required Student actor,
     required int listingId,
     required String reason,
+    bool sellerReadsReason = false,
     bool alert = true,
   }) async {
-    final note = _reviewReason(reason, rule: cancelReasonRule);
+    final note = _reviewReason(
+      reason,
+      rule: sellerReadsReason ? cancelReasonRule : cancelPrivateReasonRule,
+    );
     final listing = await _listings.cancelAuctionAsStaff(
       session,
       listingId,
@@ -808,6 +912,7 @@ class AdminService {
       onlyCollegeId: actor.role == StudentRole.developer
           ? null
           : actor.collegeId,
+      sellerReason: sellerReadsReason ? note : null,
       inSameTransaction: (tx, listing, auction) async {
         final actorHasBid =
             await Bid.db.findFirstRow(
@@ -819,7 +924,8 @@ class AdminService {
             ) !=
             null;
         final bids = auction.lastBidSeq;
-        // The one place the reason is written. No notice, event or view carries it.
+        // Besides the seller's notice, the one place the reason is written. No other notice, no event and no view of
+        // the auction or its listing carries it.
         await _audit.record(
           session,
           tx: tx,
@@ -860,13 +966,16 @@ class AdminService {
   }
 
   /// Deletes a listing for good, with its auction, its chats and everything else that points at it.
-  /// [typedTitle] must be the listing's title, typed by the developer.
+  /// [typedTitle] must be the listing's title, typed by the developer. Its seller is told, with the [reason], if it
+  /// was still up or they knew that staff took it down ([_tellsOfDelete]).
   Future<PurgeReport> deleteListing(
     Session session, {
     required Student actor,
     required int listingId,
     required String typedTitle,
+    required String? reason,
   }) async {
+    await SchemaExtras.ensure(session);
     await _auctions.settledAuctionOf(session, listingId);
     final deleted = await session.db.transaction((tx) async {
       final listing = await _lockListing(session, tx, listingId);
@@ -878,7 +987,32 @@ class AdminService {
           'Type the listing\'s title exactly to delete it.',
         );
       }
+      final note = _ownerReason(
+        reason,
+        rule: reasonRule('listing', 'deleted', 'Its seller'),
+      );
+      final tells = await _tellsOfDelete(
+        session,
+        tx,
+        stillUp: listing.status == ListingStatus.available,
+        ownerId: listing.sellerId,
+        subjectKind: NotificationSubjectKind.listing,
+        subjectId: listingId,
+      );
       final counts = await _purge.listings(session, tx, {listingId});
+      final told = !tells
+          ? null
+          : await _tellOwner(
+              session,
+              tx,
+              actor: actor,
+              ownerId: listing.sellerId,
+              kind: NotificationKind.staff_deleted,
+              subjectKind: NotificationSubjectKind.listing,
+              subjectId: listingId,
+              title: listing.title,
+              reason: note,
+            );
       await _audit.record(
         session,
         tx: tx,
@@ -887,10 +1021,11 @@ class AdminService {
         targetKind: 'listing',
         targetId: listingId,
         collegeId: listing.collegeId,
-        detail: 'Deleted "${listing.title}" for good.',
+        detail: 'Deleted "${listing.title}" for good. Reason: $note',
       );
-      return (counts: counts, title: listing.title);
+      return (counts: counts, title: listing.title, told: told);
     });
+    await _pushOwner(session, deleted.told);
     await DeveloperAlerts.tell(
       session,
       actor: actor,
@@ -969,7 +1104,8 @@ class AdminService {
   }
 
   /// Approves or rejects one waiting service. Staff may decide only their own college's. Turning a service
-  /// down needs a [reason] of 3 to 300 characters, which its owner is shown; approving clears any old one.
+  /// down needs a [reason] of 3 to 300 characters, which its owner is shown, on the service and in the notice;
+  /// approving clears any old one.
   /// The owner is notified in the same transaction, and their push alert is queued after the commit.
   Future<void> decideService(
     Session session, {
@@ -1026,6 +1162,7 @@ class AdminService {
         kind: NotificationKind.service_reviewed,
         subjectKind: NotificationSubjectKind.service,
         subjectId: service.id!,
+        staffReason: note,
       );
     });
     await _notifications.queuePushIfWanted(session, notification);
@@ -1050,6 +1187,21 @@ class AdminService {
       throw RuleFailure.invalid('reason', rule);
     }
     return clean;
+  }
+
+  /// The refusal for a call that sent no reason at all: it comes from a dashboard page opened before LCM asked for one.
+  static const reloadForReason =
+      'LCM now asks for a reason here. Reload the dashboard and try again.';
+
+  /// What the six take-downs and deletes answer to a reason that is too short or too long.
+  static String reasonRule(String thing, String done, String reader) =>
+      'Say in 3 to 300 characters why the $thing is $done. $reader will read it.';
+
+  /// The reason for taking down, closing or deleting a student's post, trimmed as [_reviewReason] trims it. Every one
+  /// of those calls asks it after its other checks, and before anything is saved for good.
+  String _ownerReason(String? reason, {required String rule}) {
+    if (reason == null) throw RuleFailure.invalid('reason', reloadForReason);
+    return _reviewReason(reason, rule: rule);
   }
 
   // -------------------------------------------------------------------------------------------------------
@@ -1117,28 +1269,37 @@ class AdminService {
   }
 
   /// Takes an approved service off the Service Hub (kept for the Rules page's retention, 30 days by default,
-  /// so it can be put back), or puts it back. A service waiting for review or turned down is neither.
+  /// so it can be put back), or puts it back. A service waiting for review or turned down is neither. Its owner is
+  /// told of a take-down, with its [reason]; a put-back takes that notice away again and asks for no reason.
   Future<void> setServiceListed(
     Session session, {
     required Student actor,
     required int serviceId,
     required bool listed,
+    required String? reason,
   }) async {
+    await SchemaExtras.ensure(session);
     final retention = await _settings.days(
       session,
       SettingKeys.unlistedRetentionDays,
     );
-    await session.db.transaction((tx) async {
+    final told = await session.db.transaction((tx) async {
       final service = await _lockService(session, tx, serviceId);
       final from = listed ? ServiceStatus.unlisted : ServiceStatus.available;
       final to = listed ? ServiceStatus.available : ServiceStatus.unlisted;
-      if (service.status == to) return;
+      if (service.status == to) return null;
       if (service.status != from) {
         throw RuleFailure.forbidden(
           'Only an approved service can be taken down or put back; this one '
           'is ${service.status == ServiceStatus.rejected ? 'turned down' : 'waiting for review'}.',
         );
       }
+      final note = listed
+          ? null
+          : _ownerReason(
+              reason,
+              rule: reasonRule('service', 'taken down', 'Its owner'),
+            );
       if (listed) {
         await Service.db.updateRow(
           session,
@@ -1158,9 +1319,33 @@ class AdminService {
         targetKind: 'service',
         targetId: service.id,
         collegeId: service.collegeId,
-        detail: '${listed ? 'Restored' : 'Unlisted'} "${service.name}".',
+        detail: note == null
+            ? 'Restored "${service.name}".'
+            : 'Took down "${service.name}". Reason: $note',
+      );
+      if (note == null) {
+        await _notifications.withdraw(
+          session,
+          tx,
+          kinds: const {NotificationKind.staff_took_down},
+          subjectKind: NotificationSubjectKind.service,
+          subjectId: serviceId,
+        );
+        return null;
+      }
+      return _tellOwner(
+        session,
+        tx,
+        actor: actor,
+        ownerId: service.ownerId,
+        kind: NotificationKind.staff_took_down,
+        subjectKind: NotificationSubjectKind.service,
+        subjectId: serviceId,
+        title: service.name,
+        reason: note,
       );
     });
+    await _pushOwner(session, told);
   }
 
   Future<PurgeReport> previewDeleteService(
@@ -1172,13 +1357,16 @@ class AdminService {
   });
 
   /// Deletes a service for good, with its chats, bookmarks, notifications and poster photo. [typedName] must
-  /// be the service's name, typed by the developer.
+  /// be the service's name, typed by the developer. Its owner is told as [deleteListing] tells a seller, with the
+  /// [reason]; a service still waiting for review counts as up.
   Future<PurgeReport> deleteService(
     Session session, {
     required Student actor,
     required int serviceId,
     required String typedName,
+    required String? reason,
   }) async {
+    await SchemaExtras.ensure(session);
     final deleted = await session.db.transaction((tx) async {
       final service = await _lockService(session, tx, serviceId);
       if (typedName.trim() != service.name) {
@@ -1187,7 +1375,34 @@ class AdminService {
           'Type the service\'s name exactly to delete it.',
         );
       }
+      final note = _ownerReason(
+        reason,
+        rule: reasonRule('service', 'deleted', 'Its owner'),
+      );
+      final tells = await _tellsOfDelete(
+        session,
+        tx,
+        stillUp:
+            service.status == ServiceStatus.available ||
+            service.status == ServiceStatus.pending_review,
+        ownerId: service.ownerId,
+        subjectKind: NotificationSubjectKind.service,
+        subjectId: serviceId,
+      );
       final counts = await _purge.services(session, tx, {serviceId});
+      final told = !tells
+          ? null
+          : await _tellOwner(
+              session,
+              tx,
+              actor: actor,
+              ownerId: service.ownerId,
+              kind: NotificationKind.staff_deleted,
+              subjectKind: NotificationSubjectKind.service,
+              subjectId: serviceId,
+              title: service.name,
+              reason: note,
+            );
       await _audit.record(
         session,
         tx: tx,
@@ -1196,10 +1411,11 @@ class AdminService {
         targetKind: 'service',
         targetId: serviceId,
         collegeId: service.collegeId,
-        detail: 'Deleted "${service.name}" for good.',
+        detail: 'Deleted "${service.name}" for good. Reason: $note',
       );
-      return (counts: counts, name: service.name);
+      return (counts: counts, name: service.name, told: told);
     });
+    await _pushOwner(session, deleted.told);
     await DeveloperAlerts.tell(
       session,
       actor: actor,
@@ -1287,36 +1503,61 @@ class AdminService {
     );
   }
 
-  /// Takes an open post off the board: it becomes expired now. A settled or expired post is left alone.
+  /// Takes an open post off the board: it becomes expired now. A settled or expired post is left alone. Its requester
+  /// is told, with the [reason], unless its time had already run out: such a post is still stored as open, but
+  /// nothing was taken down.
   Future<void> closeRequest(
     Session session, {
     required Student actor,
     required int requestId,
-  }) => session.db.transaction((tx) async {
-    final post = await _lockRequest(session, tx, requestId);
-    if (post.status != LookingForStatus.open) {
-      throw RuleFailure.forbidden('Only an open request can be closed.');
-    }
-    await LookingForPost.db.updateRow(
-      session,
-      post.copyWith(
-        status: LookingForStatus.expired,
-        expiresAt: DateTime.now().toUtc(),
-      ),
-      columns: (t) => [t.status, t.expiresAt],
-      transaction: tx,
-    );
-    await _audit.record(
-      session,
-      tx: tx,
-      actor: actor,
-      action: 'request.close',
-      targetKind: 'looking_for',
-      targetId: post.id,
-      collegeId: post.collegeId,
-      detail: 'Closed the request "${post.title}".',
-    );
-  });
+    required String? reason,
+  }) async {
+    await SchemaExtras.ensure(session);
+    final told = await session.db.transaction((tx) async {
+      final post = await _lockRequest(session, tx, requestId);
+      final wasUp = isOpenNow(post, DateTime.now().toUtc());
+      if (post.status != LookingForStatus.open) {
+        throw RuleFailure.forbidden('Only an open request can be closed.');
+      }
+      final note = _ownerReason(
+        reason,
+        rule: reasonRule('post', 'closed', 'The student who posted it'),
+      );
+      await LookingForPost.db.updateRow(
+        session,
+        post.copyWith(
+          status: LookingForStatus.expired,
+          expiresAt: DateTime.now().toUtc(),
+        ),
+        columns: (t) => [t.status, t.expiresAt],
+        transaction: tx,
+      );
+      await _audit.record(
+        session,
+        tx: tx,
+        actor: actor,
+        action: 'request.close',
+        targetKind: 'looking_for',
+        targetId: post.id,
+        collegeId: post.collegeId,
+        detail: 'Closed the request "${post.title}". Reason: $note',
+      );
+      await _requests.withdrawExpiryWarning(session, tx, requestId);
+      if (!wasUp) return null;
+      return _tellOwner(
+        session,
+        tx,
+        actor: actor,
+        ownerId: post.requesterId,
+        kind: NotificationKind.staff_took_down,
+        subjectKind: NotificationSubjectKind.looking_for,
+        subjectId: requestId,
+        title: post.title,
+        reason: note,
+      );
+    });
+    await _pushOwner(session, told);
+  }
 
   Future<PurgeReport> previewDeleteRequest(
     Session session, {
@@ -1327,13 +1568,15 @@ class AdminService {
   });
 
   /// Deletes a Looking For post for good, with its claims, chats and notifications. [typedTitle] must be its
-  /// title, typed by the developer.
+  /// title, typed by the developer. Its requester is told as [deleteListing] tells a seller, with the [reason].
   Future<PurgeReport> deleteRequest(
     Session session, {
     required Student actor,
     required int requestId,
     required String typedTitle,
+    required String? reason,
   }) async {
+    await SchemaExtras.ensure(session);
     final deleted = await session.db.transaction((tx) async {
       final post = await _lockRequest(session, tx, requestId);
       if (typedTitle.trim() != post.title) {
@@ -1342,7 +1585,32 @@ class AdminService {
           'Type the request\'s title exactly to delete it.',
         );
       }
+      final note = _ownerReason(
+        reason,
+        rule: reasonRule('post', 'deleted', 'The student who posted it'),
+      );
+      final tells = await _tellsOfDelete(
+        session,
+        tx,
+        stillUp: isOpenNow(post, DateTime.now().toUtc()),
+        ownerId: post.requesterId,
+        subjectKind: NotificationSubjectKind.looking_for,
+        subjectId: requestId,
+      );
       final counts = await _purge.lookingForPosts(session, tx, {requestId});
+      final told = !tells
+          ? null
+          : await _tellOwner(
+              session,
+              tx,
+              actor: actor,
+              ownerId: post.requesterId,
+              kind: NotificationKind.staff_deleted,
+              subjectKind: NotificationSubjectKind.looking_for,
+              subjectId: requestId,
+              title: post.title,
+              reason: note,
+            );
       await _audit.record(
         session,
         tx: tx,
@@ -1351,10 +1619,11 @@ class AdminService {
         targetKind: 'looking_for',
         targetId: requestId,
         collegeId: post.collegeId,
-        detail: 'Deleted the request "${post.title}" for good.',
+        detail: 'Deleted the request "${post.title}" for good. Reason: $note',
       );
-      return (counts: counts, title: post.title);
+      return (counts: counts, title: post.title, told: told);
     });
+    await _pushOwner(session, deleted.told);
     await DeveloperAlerts.tell(
       session,
       actor: actor,

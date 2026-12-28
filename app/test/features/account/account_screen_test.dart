@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/core/theme/app_tokens.dart';
+import 'package:lcm/core/widgets/email_text.dart';
 import 'package:lcm/core/widgets/whole_word_text.dart';
 import 'package:lcm/features/account/presentation/account_screen.dart';
 import 'package:lcm/features/auth/data/accounts_repository.dart';
@@ -46,6 +47,9 @@ Future<void> scrollAccountTo(WidgetTester tester, Finder target) async {
   }
 }
 
+/// The school email [email] on the page: one line, or two broken after its "@" when it does not fit (email_text.dart).
+Finder _email(String email) => find.byWidgetPredicate((Widget w) => w is EmailText && w.email == email);
+
 void main() {
   testOnPhone('the profile: initials disc, name and username, major and year, the verified chip with its words, '
       'and DETAILS with the college and email', (WidgetTester tester) async {
@@ -60,7 +64,7 @@ void main() {
     final Rect name = tester.getRect(find.byKey(const Key('account-name')));
     expect(name.center.dx, closeTo(phoneSize.width / 2, 1));
     await scrollAccountTo(tester, find.byKey(const Key('account-email')));
-    expect(find.text(testEmail), findsOneWidget);
+    expect(_email(testEmail), findsOneWidget);
     expect(find.descendant(of: find.byKey(const Key('account-college')), matching: find.text('Lander College')),
         findsOneWidget);
   });
@@ -260,7 +264,7 @@ void main() {
     // DETAILS: the value moves under its label, so the email has the row's whole width.
     await scrollAccountTo(tester, find.byKey(const Key('account-email')));
     final Rect label = tester.getRect(find.text('School email'));
-    final Rect value = tester.getRect(find.text(testEmail));
+    final Rect value = tester.getRect(_email(testEmail));
     expect(value.left, closeTo(label.left, 1));
     expect(value.top, greaterThanOrEqualTo(label.bottom));
     // And on down to the bottom of the page.

@@ -1,5 +1,5 @@
 // Browsing and searching the Service Hub (SDD table T-api, searchServices): the available services of the caller's
-// college, by category and by words, in pages, with the spotlight on the first page of a plain browse.
+// college, by category and by words, in pages.
 //
 // The rules are the practice copy's, so both builds give the same answer for the same data:
 //   - words (app/lib/features/businesses/data/service_search.dart): the search is cut into words at white space,
@@ -128,20 +128,10 @@ class ServiceSearch {
     final hasMore = rows.length > size;
     final shown = hasMore ? rows.sublist(0, size) : rows.toList();
 
-    // The spotlight crowns the plain hub only: the first page, no words, no category.
-    ServiceCard? spotlight;
-    if (words.isEmpty && categoryId == null && offset == 0) {
-      final best = await _ratings.spotlight(session, collegeId);
-      if (best != null) {
-        spotlight = (await serviceCardsById(session, [best.id!]))[best.id!];
-      }
-    }
-
     return ServiceSearchResult(
       outcome: successOutcome(),
       items: shown.map(serviceCardFromRow).toList(),
       nextCursor: hasMore ? encodeCursor([offset + size]) : null,
-      spotlight: spotlight,
       spotlightMinRatings: await _ratings.spotlightMinRatings(session),
     );
   }

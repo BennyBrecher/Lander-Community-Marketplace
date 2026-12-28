@@ -40,6 +40,7 @@ import '../data/admin_models.dart';
 import '../data/admin_providers.dart';
 import 'dashboard_desktop_log.dart';
 import 'dashboard_desktop_marketplace.dart';
+import 'dashboard_majors.dart';
 import 'dashboard_meal_menu.dart';
 import 'dashboard_desktop_overview.dart';
 import 'dashboard_desktop_ratings.dart';
@@ -68,6 +69,7 @@ enum DeskSection {
   logins(AppIcons.signIns, phone: DashSection.logins, group: 'Records'),
   staff(AppIcons.staffInvite, phone: DashSection.staff, group: 'Records'),
   categories(AppIcons.categories, phone: DashSection.categories, group: 'Marketplace'),
+  majors(AppIcons.major, phone: DashSection.majors, group: 'Marketplace'),
   mealMenu(AppIcons.mealMenu, phone: DashSection.mealMenu, group: 'Marketplace'),
   rules(AppIcons.rules, phone: DashSection.rules, group: 'Marketplace'),
   demo(AppIcons.demoData, phone: DashSection.demo, group: 'Tools'),
@@ -105,6 +107,7 @@ enum DeskSection {
     logins,
     staff,
     categories,
+    majors,
     mealMenu,
     rules,
     demo,
@@ -271,6 +274,7 @@ class _DashDesktopShellState extends ConsumerState<DashDesktopShell> {
       DeskSection.logins => const DeskLoginsPage(),
       DeskSection.staff => const DeskStaffPage(),
       DeskSection.categories => const DeskCategoriesPage(),
+      DeskSection.majors => const DeskMajorsPage(),
       DeskSection.mealMenu => const DeskMealMenuPage(),
       DeskSection.rules => const DeskRulesPage(),
       DeskSection.demo => const DeskDemoPage(),

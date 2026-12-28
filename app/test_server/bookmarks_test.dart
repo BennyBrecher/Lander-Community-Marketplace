@@ -11,7 +11,9 @@ import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/core/backend/backend.dart';
 import 'package:lcm/core/backend/server_bookmarks.dart';
+import 'package:lcm/core/backend/sign_in_gateway.dart';
 import 'package:lcm/core/demo/demo_clock.dart';
+import 'package:lcm/core/storage/preferences.dart';
 import 'package:lcm/features/auth/data/account.dart';
 import 'package:lcm/features/auth/data/session.dart';
 import 'package:lcm/features/businesses/data/business.dart';
@@ -31,6 +33,7 @@ import 'package:lcm/features/messages/data/messages_repository.dart';
 import 'package:lcm/features/notifications/data/notifications_repository.dart';
 import 'package:lcm_client/lcm_client.dart' as api;
 
+import '../test/support/test_prefs.dart';
 import 'fakes.dart';
 
 /// Stands where the network would be: the fake endpoints never reach it, and say so if they ever did.
@@ -206,6 +209,9 @@ Future<ProviderContainer> _container(
       demoClockProvider.overrideWithValue(() => _utc.toLocal()),
       currentAccountProvider.overrideWithValue(_me),
       browsingCollegeNameProvider.overrideWithValue(null),
+      // The listings read the list of majors, which goes by who is signed in: here nobody has said.
+      signInGatewayProvider.overrideWithValue(FakeGateway()),
+      sharedPreferencesProvider.overrideWithValue(await emptyTestPrefs()),
       bookmarksApiProvider.overrideWithValue(ServerpodBookmarksApi(bookmarks)),
       listingsApiProvider.overrideWithValue(listings ?? FakeListings()),
       servicesApiProvider.overrideWithValue(ServerpodServicesApi(business, _QuietCategories())),

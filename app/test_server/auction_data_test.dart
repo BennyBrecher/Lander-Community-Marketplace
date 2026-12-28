@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lcm/core/backend/live_link.dart';
 import 'package:lcm/core/backend/server_bookmarks.dart';
 import 'package:lcm/core/backend/sign_in_gateway.dart';
 import 'package:lcm/core/demo/outcome.dart';
@@ -80,7 +81,7 @@ class _App {
 
   Auction get auction => desk!.auction!;
 
-  bool get reconnecting => c.read(auctionReconnectingProvider('40'));
+  bool get reconnecting => c.read(auctionLinkTroubleProvider('40')) == LiveTrouble.reconnecting;
 
   /// Lets [time] pass, on the clock and on every timer.
   Future<void> pass(Duration time) async {

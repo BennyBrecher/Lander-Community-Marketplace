@@ -12,7 +12,7 @@ void main() {
   test('a failure says what did not happen, that the entries are kept, and to try again', () {
     expect(
       const Failed(FailureReason.noConnection).sentence('Not posted'),
-      'Not posted: no connection. Your entries are kept. Try again.',
+      "Not posted: LCM can't reach its server from this network. Your entries are kept. Try again.",
     );
     expect(
       const Failed(FailureReason.serviceDown).sentence('Not saved'),
@@ -23,7 +23,7 @@ void main() {
   test('a network filter gets its own sentence, naming the filter and what to try (SRS 6.2)', () {
     expect(
       const Failed(FailureReason.filtered).sentence('Not posted'),
-      "LCM looks blocked by this network's filter. Try mobile data, then try again.",
+      'Not posted: this network appears to block LCM. Try another network, such as mobile data.',
     );
   });
 

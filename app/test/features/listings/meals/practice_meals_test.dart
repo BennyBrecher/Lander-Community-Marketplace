@@ -271,7 +271,7 @@ void main() {
       c.read(demoConnectionProvider.notifier).choose(DemoConnection.none);
       final Outcome outcome = await api(c).offer(MealType.lunch);
       expect(outcome, isA<Failed>());
-      expect(mealProblemWords(outcome), 'No connection. Check the network, then try again.');
+      expect(mealProblemWords(outcome), "LCM can't reach its server from this network. Try again.");
       c.read(demoConnectionProvider.notifier).choose(DemoConnection.normal);
       expect((await today(c)).myOffers, isEmpty);
     });

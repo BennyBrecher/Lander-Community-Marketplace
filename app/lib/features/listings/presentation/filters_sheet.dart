@@ -38,6 +38,7 @@ import '../../../core/widgets/haptics.dart';
 import '../../../core/widgets/inset_chip.dart';
 import '../../../core/widgets/main_button.dart';
 import '../../../core/widgets/message_sheet.dart' show SheetDialogButtons;
+import '../../../core/widgets/whole_dollars.dart';
 import '../data/category_catalog.dart';
 import '../data/category_providers.dart';
 import '../data/listing.dart';
@@ -105,7 +106,7 @@ Future<void> showFiltersSheet(BuildContext context) async {
   );
 }
 
-class FiltersSheet extends ConsumerWidget {
+class FiltersSheet extends ConsumerStatefulWidget {
   const FiltersSheet({super.key});
 
   /// The sheet's header: the 20 points that hold the drag handle, then the 56-point row with "Filters".
@@ -167,10 +168,57 @@ class FiltersSheet extends ConsumerWidget {
   /// choosing one never moves the others: the chips grew, and the dialog with them, so every filter still shows.)
   static const double dialogWidth = 900;
 
+  /// The dialog's most height, as a share of the window's. (0.88 until export F: the fifth condition, Worn, takes a
+  /// second line of chips, and a window 768 tall then had to scroll to show it.)
+  static const double dialogMostOfWindow = 0.92;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FiltersSheet> createState() => _FiltersSheetState();
+}
+
+class _FiltersSheetState extends ConsumerState<FiltersSheet> {
+  /// What is in the two price boxes. Kept here, over the boxes, because Reset answers to it too: a refused amount
+  /// ("12.50") is in no filter, and Reset must still take it away.
+  late final TextEditingController _min = _priceBox(ref.read(listingFiltersProvider).minPrice);
+  late final TextEditingController _max = _priceBox(ref.read(listingFiltersProvider).maxPrice);
+
+  /// True while either box holds any text.
+  bool _priceTyped = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _priceTyped = _min.text.isNotEmpty || _max.text.isNotEmpty;
+  }
+
+  TextEditingController _priceBox(int? dollars) =>
+      TextEditingController(text: _PriceRangeState._words(dollars))..addListener(_priceTextChanged);
+
+  void _priceTextChanged() {
+    final bool typed = _min.text.isNotEmpty || _max.text.isNotEmpty;
+    if (typed != _priceTyped) setState(() => _priceTyped = typed);
+  }
+
+  /// Every filter off, and both boxes empty (a refused amount too, whose red sentence goes with it).
+  void _reset() {
+    ref.read(listingFiltersProvider.notifier).reset();
+    _min.clear();
+    _max.clear();
+  }
+
+  @override
+  void dispose() {
+    _min.dispose();
+    _max.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     // The laptop's dialog has its own layout (see the top of this file).
-    if (DashDesktop.of(context)) return const _FiltersDialogBody();
+    if (DashDesktop.of(context)) {
+      return _FiltersDialogBody(min: _min, max: _max, priceTyped: _priceTyped, onReset: _reset);
+    }
     final ListingFilters filters = ref.watch(listingFiltersProvider);
     final ListingFiltersNotifier change = ref.read(listingFiltersProvider.notifier);
     final List<String> majors = ref.watch(listingMajorsProvider);
@@ -185,7 +233,7 @@ class FiltersSheet extends ConsumerWidget {
     }
 
     const double side = AppSpace.s24;
-    final VoidCallback? reset = filters == ListingFilters.none ? null : () => tapped(change.reset);
+    final VoidCallback? reset = filters == ListingFilters.none && !_priceTyped ? null : () => tapped(_reset);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -244,7 +292,7 @@ class FiltersSheet extends ConsumerWidget {
                 ),
                 const SizedBox(height: AppSpace.s24),
                 const _SectionLabel('Price'),
-                _PriceRange(keyboard: keyboard),
+                _PriceRange(min: _min, max: _max, keyboard: keyboard),
                 const SizedBox(height: AppSpace.s12),
                 InsetChipWrap(
                   children: <Widget>[
@@ -277,19 +325,22 @@ class FiltersSheet extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: AppSpace.s24),
-                const _SectionLabel('Major'),
-                InsetChipWrap(
-                  children: <Widget>[
-                    for (final String major in majors)
-                      InsetChip(
-                        key: Key('filter-major-$major'),
-                        label: major,
-                        selected: filters.majors.contains(major),
-                        onTap: () => tapped(() => change.toggleMajor(major)),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: AppSpace.s24),
+                // No heading over nothing: until a listing carries a major there is none to filter by.
+                if (majors.isNotEmpty) ...<Widget>[
+                  const _SectionLabel('Major'),
+                  InsetChipWrap(
+                    children: <Widget>[
+                      for (final String major in majors)
+                        InsetChip(
+                          key: Key('filter-major-$major'),
+                          label: major,
+                          selected: filters.majors.contains(major),
+                          onTap: () => tapped(() => change.toggleMajor(major)),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.s24),
+                ],
                 const _SectionLabel('Condition'),
                 InsetChipWrap(
                   children: <Widget>[
@@ -354,7 +405,7 @@ Future<bool?> _showFiltersDialog(BuildContext context) => showGeneralDialog<bool
             child: ConstrainedBox(
               constraints: BoxConstraints(
                 maxWidth: FiltersSheet.dialogWidth,
-                maxHeight: math.max(240, window.height * 0.88),
+                maxHeight: math.max(240, window.height * FiltersSheet.dialogMostOfWindow),
               ),
               child: Semantics(
                 scopesRoute: true,
@@ -394,7 +445,18 @@ Future<bool?> _showFiltersDialog(BuildContext context) => showGeneralDialog<bool
 
 /// The filters laid out for the laptop's dialog. See the top of this file.
 class _FiltersDialogBody extends ConsumerWidget {
-  const _FiltersDialogBody();
+  const _FiltersDialogBody({
+    required this.min,
+    required this.max,
+    required this.priceTyped,
+    required this.onReset,
+  });
+
+  /// What is in the two price boxes, whether either holds any text, and what Reset does ([_FiltersSheetState]).
+  final TextEditingController min;
+  final TextEditingController max;
+  final bool priceTyped;
+  final VoidCallback onReset;
 
   /// Between the dialog's two columns, and between two sections of a column.
   static const double _columnGap = AppSpace.s32;
@@ -434,7 +496,7 @@ class _FiltersDialogBody extends ConsumerWidget {
                 key: const Key('filters-reset'),
                 label: 'Reset',
                 kind: DeskButtonKind.plain,
-                onTap: filters == ListingFilters.none ? null : () => tapped(change.reset),
+                onTap: filters == ListingFilters.none && !priceTyped ? null : () => tapped(onReset),
               ),
             ],
           ),
@@ -544,7 +606,7 @@ class _FiltersDialogBody extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               mainAxisSize: MainAxisSize.min,
                               children: <Widget>[
-                                const _PriceRange(keyboard: 0, compact: true),
+                                _PriceRange(min: min, max: max, keyboard: 0, compact: true),
                                 const SizedBox(height: AppSpace.s8),
                                 InsetChipWrap(
                                   children: <Widget>[
@@ -567,21 +629,23 @@ class _FiltersDialogBody extends ConsumerWidget {
                               ],
                             ),
                           ),
-                          const SizedBox(height: _sectionGap),
-                          section(
-                            'Major',
-                            InsetChipWrap(
-                              children: <Widget>[
-                                for (final String major in majors)
-                                  InsetChip(
-                                    key: Key('filter-major-$major'),
-                                    label: major,
-                                    selected: filters.majors.contains(major),
-                                    onTap: () => tapped(() => change.toggleMajor(major)),
-                                  ),
-                              ],
+                          if (majors.isNotEmpty) ...<Widget>[
+                            const SizedBox(height: _sectionGap),
+                            section(
+                              'Major',
+                              InsetChipWrap(
+                                children: <Widget>[
+                                  for (final String major in majors)
+                                    InsetChip(
+                                      key: Key('filter-major-$major'),
+                                      label: major,
+                                      selected: filters.majors.contains(major),
+                                      onTap: () => tapped(() => change.toggleMajor(major)),
+                                    ),
+                                ],
+                              ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ),
@@ -609,9 +673,14 @@ class _FiltersDialogBody extends ConsumerWidget {
 }
 
 /// The two price boxes, "From $" and "To $", in whole dollars. What is typed sets the range at once (so the count
-/// on the button follows); a chip below, or Reset, writes its range back into the boxes.
+/// on the button follows); a chip below, or Reset, writes its range back into the boxes. A dot is answered at once
+/// (core/widgets/whole_dollars.dart): its box counts as empty, and one red sentence under the two says why.
 class _PriceRange extends ConsumerStatefulWidget {
-  const _PriceRange({required this.keyboard, this.compact = false});
+  const _PriceRange({required this.min, required this.max, required this.keyboard, this.compact = false});
+
+  /// What is in the two boxes ([_FiltersSheetState] keeps it).
+  final TextEditingController min;
+  final TextEditingController max;
 
   /// How tall the keyboard is right now (0 when it is down), so a box scrolls clear of it.
   final double keyboard;
@@ -623,36 +692,46 @@ class _PriceRange extends ConsumerStatefulWidget {
   ConsumerState<_PriceRange> createState() => _PriceRangeState();
 }
 
-class _PriceRangeState extends ConsumerState<_PriceRange> {
-  late final TextEditingController _min =
-      TextEditingController(text: _words(ref.read(listingFiltersProvider).minPrice));
-  late final TextEditingController _max =
-      TextEditingController(text: _words(ref.read(listingFiltersProvider).maxPrice));
+class _PriceRangeState extends ConsumerState<_PriceRange> with AutomaticKeepAliveClientMixin<_PriceRange> {
+  TextEditingController get _min => widget.min;
+  TextEditingController get _max => widget.max;
+
+  /// Kept while the phone's list is scrolled past the boxes, so they still follow the chips.
+  @override
+  bool get wantKeepAlive => true;
 
   static String _words(int? dollars) => dollars == null ? '' : '$dollars';
 
-  static int? _dollars(String text) => int.tryParse(text.trim());
+  static int? _dollars(String text) => hasCents(text) ? null : int.tryParse(text.trim());
 
-  @override
-  void dispose() {
-    _min.dispose();
-    _max.dispose();
-    super.dispose();
-  }
+  /// The filters as this file's own boxes last set them, and whether they are setting them now: the boxes are not
+  /// written over by what was just typed in them.
+  ListingFilters? _own;
+  bool _typing = false;
 
   void _typed() {
+    _typing = true;
     ref.read(listingFiltersProvider.notifier).setPriceRange(min: _dollars(_min.text), max: _dollars(_max.text));
+    _own = ref.read(listingFiltersProvider);
+    _typing = false;
+    // The range can be the same as before while a dot came or went: the sentence and the outline follow the boxes.
+    setState(() {});
   }
 
-  /// Puts [value] in [box] when the box does not already say it (so typing is never interrupted).
+  /// Puts [value] in [box] when the box does not already say it. An amount with a dot in it is no amount, so it goes.
   static void _show(TextEditingController box, int? value) {
-    if (_dollars(box.text) != value) box.text = _words(value);
+    if (box.text != _words(value)) box.text = _words(value);
   }
 
   @override
   Widget build(BuildContext context) {
-    // A chip or Reset changed the range: write it into the boxes.
+    super.build(context);
+    // A chip changed the range, or Reset took every filter off: write it into the boxes, over an amount with a dot in
+    // it too. Not when they set it themselves, and not when some other filter changed.
     ref.listen<ListingFilters>(listingFiltersProvider, (ListingFilters? before, ListingFilters now) {
+      if (_typing || identical(now, _own)) return;
+      final bool sameRange = before?.minPrice == now.minPrice && before?.maxPrice == now.maxPrice;
+      if (sameRange && now != ListingFilters.none) return;
       _show(_min, now.minPrice);
       _show(_max, now.maxPrice);
     });
@@ -660,6 +739,8 @@ class _PriceRangeState extends ConsumerState<_PriceRange> {
     final int? min = filters.minPrice;
     final int? max = filters.maxPrice;
     final bool backwards = min != null && max != null && min > max;
+    final bool minCents = hasCents(_min.text);
+    final bool maxCents = hasCents(_max.text);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -671,7 +752,7 @@ class _PriceRangeState extends ConsumerState<_PriceRange> {
                 controller: _min,
                 placeholder: 'From',
                 spoken: 'Lowest price, in dollars',
-                error: backwards,
+                error: backwards || minCents,
                 keyboard: widget.keyboard,
                 compact: widget.compact,
                 onChanged: _typed,
@@ -687,7 +768,7 @@ class _PriceRangeState extends ConsumerState<_PriceRange> {
                 controller: _max,
                 placeholder: 'To',
                 spoken: 'Highest price, in dollars',
-                error: backwards,
+                error: backwards || maxCents,
                 keyboard: widget.keyboard,
                 compact: widget.compact,
                 onChanged: _typed,
@@ -699,13 +780,17 @@ class _PriceRangeState extends ConsumerState<_PriceRange> {
           const SizedBox(height: AppSpace.s8),
           const ErrorLine('The lowest price is above the highest. Lower "From" or raise "To".'),
         ],
+        if (minCents || maxCents) ...<Widget>[
+          const SizedBox(height: AppSpace.s8),
+          const ErrorLine(wholeDollarsWords, key: Key('filter-price-error')),
+        ],
       ],
     );
   }
 }
 
-/// One price box: solid white with an outline (red while the range is backwards), a dollar sign in front, the
-/// number keypad, whole dollars only.
+/// One price box: solid white with an outline (red while the range is backwards or a dot is in it), a dollar sign in
+/// front, the number keypad, whole dollars only.
 class _PriceBox extends StatelessWidget {
   const _PriceBox({
     required this.controller,
@@ -746,7 +831,8 @@ class _PriceBox extends StatelessWidget {
         cursorColor: AppColors.brandBlue,
         keyboardType: TextInputType.number,
         inputFormatters: <TextInputFormatter>[
-          FilteringTextInputFormatter.digitsOnly,
+          // Digits, and a dot so that it is not dropped unseen: the sentence under the boxes answers it.
+          FilteringTextInputFormatter.allow(dollarKeys),
           LengthLimitingTextInputFormatter(6),
         ],
         // The number keypad has no return key: tapping anywhere else puts it away.

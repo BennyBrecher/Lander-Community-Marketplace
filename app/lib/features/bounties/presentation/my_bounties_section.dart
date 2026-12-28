@@ -21,7 +21,9 @@
 // THE SERVER BUILD (features/bounties/data/server_bounties.dart): the requests are the server's, every state. Until
 // the first answer the section says "Loading your requests…"; when they did not load it says so with "Try again". A
 // request closed without settling is "Closed" (taken down or ran out: the server keeps no difference), and Renew puts
-// it back on the board for 30 days; an open one says until when it stays up.
+// it back on the board for 30 days; an open one says until when it stays up, and since export F (2026-12-27) has
+// Renew too, between Edit and Take down, so its owner can keep it up before it runs out. A request written in the
+// practice copy ends after 30 days as well, and reads the same (data/practice_expiry.dart).
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -100,7 +102,11 @@ class MyBountiesSection extends ConsumerWidget {
       final Outcome outcome = await ref.read(lookingForWritesProvider).renew(b.id);
       if (!context.mounted) return;
       playHaptic(ref, outcome.succeeded ? Haptic.success : Haptic.error);
-      showLcmToast(context, message: bountyRenewedWords(outcome), bottomGap: toastGapWithoutTabBar);
+      showLcmToast(
+        context,
+        message: bountyRenewedWords(outcome, wasOpen: b.isOpen),
+        bottomGap: toastGapWithoutTabBar,
+      );
     }
 
     final Widget list = GroupedPanel(
@@ -108,7 +114,7 @@ class MyBountiesSection extends ConsumerWidget {
       label: sectionLabel,
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
       dividers: true,
-      note: usesServer ? serverSectionNote : sectionNote,
+      note: sectionNote,
       children: <Widget>[
         _PostRow(onTap: post),
         if (waiting != null)
@@ -151,11 +157,8 @@ class MyBountiesSection extends ConsumerWidget {
 
   /// The section's name, the sentence under it and what it says while the student has no request.
   static const String sectionLabel = 'My Looking For posts';
-  static const String sectionNote = 'A request stays up until you settle it or take it down.';
-
-  /// The server build's note: there a request also comes down by itself after 30 days.
-  static const String serverSectionNote =
-      'A request stays up for 30 days, or until you settle it or take it down. Renew puts it back up.';
+  static const String sectionNote =
+      'A request stays up for 30 days, or until you settle it or take it down. Renew starts its 30 days again.';
   static const String noRequestsWords = 'No requests yet. Yours will show here.';
 
   /// The narrowest room the table is drawn in: under it its columns would squeeze each other's words. (The Account
@@ -195,6 +198,10 @@ class _MyBountiesTable extends StatelessWidget {
   /// The narrowest section that keeps the buttons in a column at the rows' end: the titles keep about 200 points.
   static const double _actionsUnderBelow = 680;
 
+  /// What Renew adds to both, on a table with an open request that can be renewed: the button and the gap
+  /// before it.
+  static const double _renewWidth = 80;
+
   static const List<DeskGroupColumn> _columns = <DeskGroupColumn>[
     DeskGroupColumn('Request'),
     DeskGroupColumn('State', width: _stateWidth),
@@ -211,8 +218,10 @@ class _MyBountiesTable extends StatelessWidget {
   /// the buttons go on a line of their own under each request's words instead: the same line on every row, claim or
   /// not.
   Widget _table(double width) {
-    final bool below = width < _actionsUnderBelow;
-    final double actionsWidth = below ? 0 : _actionsWidth;
+    // One width for every row of the table, so the buttons stand in one column.
+    final double renew = bounties.any((Bounty b) => b.isOpen && b.canRenew) ? _renewWidth : 0;
+    final bool below = width < _actionsUnderBelow + renew;
+    final double actionsWidth = below ? 0 : _actionsWidth + renew;
     return DeskGroup(
       key: const Key('account-requests'),
       label: MyBountiesSection.sectionLabel,
@@ -222,7 +231,7 @@ class _MyBountiesTable extends StatelessWidget {
         icon: AppIcons.postRequest,
         onTap: onPost,
       ),
-      note: usesServer ? MyBountiesSection.serverSectionNote : MyBountiesSection.sectionNote,
+      note: MyBountiesSection.sectionNote,
       dividerInset: 0,
       children: <Widget>[
         if (waiting != null)
@@ -281,9 +290,9 @@ class _MyBountiesTable extends StatelessWidget {
   }
 
   /// The controls that apply to [b] (SRS 4.1.4), or null for none. One line, the same with or without a claim:
-  /// Settle Bounty, Edit and (kept apart, in red) Take down.
+  /// Settle Bounty, Edit, Renew (a request that runs out) and (kept apart, in red) Take down.
   Widget? _actions(Bounty b) => !b.isOpen
-      // The server build: a request closed without settling can be put back up.
+      // A request closed without settling can be put back up.
       ? (b.canRenew
           ? DeskButton(
               key: Key('account-request-renew-${b.id}'),
@@ -321,6 +330,14 @@ class _MyBountiesTable extends StatelessWidget {
                     height: AppDesk.rowControl,
                     onTap: () => onEdit(b),
                   ),
+                  if (b.canRenew)
+                    DeskButton(
+                      key: Key('account-request-renew-${b.id}'),
+                      label: 'Renew',
+                      semantics: 'Renew ${b.title} for 30 days',
+                      height: AppDesk.rowControl,
+                      onTap: () => onRenew(b),
+                    ),
                 ],
                 danger: DeskButton(
                   key: Key('account-request-take-down-${b.id}'),
@@ -418,7 +435,7 @@ class _MyBountyRow extends StatelessWidget {
   final VoidCallback onTakeDown;
   final VoidCallback onRenew;
 
-  /// One sentence on where the request stands. The server build's requests have an expiry ([Bounty.expiresAt]): their
+  /// One sentence on where the request stands. A request written by a student has an end ([Bounty.expiresAt]): their
   /// sentences say until when an open one stays up and that a closed one may have run out, and name who claimed it
   /// only once the names have come (the count comes first, with the list).
   static String explain(Bounty b) {
@@ -440,8 +457,9 @@ class _MyBountyRow extends StatelessWidget {
       BountyStatus.open when b.claims.isEmpty => '$upTo ${b.claimWords}.',
       BountyStatus.open => '$upTo Claimed by ${b.claims.map((BountyClaim c) => c.claimantName).join(', ')}.',
       BountyStatus.settled when b.settledWithName == null => 'Settled. It is off the Bounty Board.',
+      // The server sends no stars back, so there "no rating" would be a guess.
       BountyStatus.settled => b.stars == null
-          ? 'Settled with ${b.settledWithName}.'
+          ? 'Settled with ${b.settledWithName}.${usesServer ? '' : ' No rating was added.'}'
           : 'Settled with ${b.settledWithName}. You gave ${starsInWords(b.stars!)}.',
       BountyStatus.takenDown => 'Closed on ${bountyDay(b.closedAt ?? until)}: taken down or ran out. Renew puts it '
           'back for 30 days.',
@@ -519,6 +537,16 @@ class _MyBountyRow extends StatelessWidget {
                 colour: AppColors.brandBlueBright,
                 onTap: onEdit,
               ),
+              // An open request can be kept up before it runs out.
+              if (b.canRenew)
+                _RowAction(
+                  key: Key('account-request-renew-${b.id}'),
+                  label: 'Renew',
+                  semantics: 'Renew ${b.title} for 30 days',
+                  icon: AppIcons.retry,
+                  colour: AppColors.brandBlueBright,
+                  onTap: onRenew,
+                ),
               _RowAction(
                 key: Key('account-request-take-down-${b.id}'),
                 label: 'Take down',
@@ -530,7 +558,7 @@ class _MyBountyRow extends StatelessWidget {
             ],
           )
         else if (b.canRenew)
-          // The server build: a request closed without settling can be put back up.
+          // A request closed without settling can be put back up.
           Wrap(
             alignment: WrapAlignment.end,
             children: <Widget>[

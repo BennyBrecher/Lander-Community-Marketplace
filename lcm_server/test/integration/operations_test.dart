@@ -1,6 +1,8 @@
 // Operations: who may stop the database and how, how a stopped database is started without a sign-in, and the
 // dashboard's readings of AWS (SDD 6.5; course constraint C2). AWS itself is a stand-in here (fake_cloud.dart);
 // the rules around it are the real ones.
+import 'dart:io';
+
 import 'package:lcm_server/src/admin/admin_gate.dart';
 import 'package:lcm_server/src/generated/protocol.dart';
 import 'package:lcm_server/src/operations/cloud/rds_request.dart';
@@ -26,6 +28,20 @@ const imageDlq =
     'https://sqs.us-east-2.amazonaws.com/000000000000/lcm-images-dlq';
 
 void main() {
+  // No test can call run() itself (it would start a second server), so its text is read instead.
+  test('Given the server\'s run() when it starts '
+      'then the start time is taken before the server can answer', () {
+    final source = File('lib/server.dart').readAsStringSync();
+    final marked = source.indexOf(
+      RegExp(
+        r'^  OpsService\.startedAt = DateTime\.now\(\)\.toUtc\(\);',
+        multiLine: true,
+      ),
+    );
+    expect(marked, isNonNegative);
+    expect(marked, lessThan(source.indexOf('await pod.start()')));
+  });
+
   withServerpod(
     'Given a server with AWS settings and a start passphrase',
     (sessionBuilder, endpoints) {
@@ -503,6 +519,18 @@ void main() {
           expect(health.databaseVersion, isNotNull);
           expect(health.databaseSizeBytes, greaterThan(0));
           expect(health.migrationVersion, isNotNull);
+        });
+
+        test('then the health card says when the server started, however '
+            'late it is first asked', () async {
+          final before = OpsService.startedAt;
+          addTearDown(() => OpsService.startedAt = before);
+          final started = DateTime.utc(2026, 12, 2, 11, 42);
+          OpsService.startedAt = started;
+          now = started.add(const Duration(minutes: 14));
+          final result = await endpoints.admin.getHealth(developer.calls);
+          expect(result.outcome.code, OutcomeCode.success);
+          expect(result.health!.serverStartedAt, started);
         });
 
         test('then none of them answers a student', () async {

@@ -1,0 +1,5 @@
+# The answer of every Majors-page call: all majors, retired ones included, as they now stand.
+class: AdminMajorsResult
+fields:
+  outcome: Outcome
+  majors: List<AdminMajorRow>

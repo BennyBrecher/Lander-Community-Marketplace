@@ -72,21 +72,21 @@ void _expectNoLongerAvailable(AuctionApp app) {
 void main() {
   for (final bool laptop in <bool>[false, true]) {
     (laptop ? testOnDesktop : testOnPhone)(
-        'V7: from a card\'s short row: no "Place bid" and no stream until the full read answers; then an event '
-        'changes the page with no press, ${laptop ? 'in a laptop window' : 'on the phone'}',
+        'V7: from a card\'s short row: no bid button, only a greyed "Place bid", and no stream until the full read '
+        'answers; then an event changes the page with no press, ${laptop ? 'in a laptop window' : 'on the phone'}',
         (WidgetTester tester) async {
       final Completer<ListingAnswer> read = Completer<ListingAnswer>();
       final AuctionApp app =
           await startAuctionApp(tester, deskAuction(), laptop: laptop, onDetail: (String _) => read.future);
       await app.openDesk();
-      // The card's row shows, with the way to message the seller and nothing to bid with. A row knows the bid count
-      // and the end time, not the next bid or the step, so the panel says only those two.
+      // The card's row shows, with its buttons greyed and nothing to bid with. A row knows the bid count and the end
+      // time, not the next bid or the step, so the panel says only those two.
       expect(app.words('detail-countdown'), '10m');
       expect(app.words('detail-next-bid'), '1 bid');
       expect(app.words('detail-auction-rules'), 'Ends today at 12:10\u00A0PM');
       expect(_keyed('detail-message'), findsOneWidget);
       expect(_keyed('detail-bid'), findsNothing);
-      expect(find.text('Place bid'), findsNothing);
+      expect(app.button('detail-bid-waiting'), (label: 'Place bid', pressable: false));
       expect(_keyed('detail-stale'), findsNothing, reason: 'the read is on its way: it has not failed');
       expect(app.listings.details, <String>['40']);
       expect(app.auctions.streams, isEmpty);
@@ -95,6 +95,7 @@ void main() {
       read.complete(ListingAnswer.found(oakDesk(deskAuction())));
       await tester.pumpAndSettle();
       expect(app.button('detail-bid'), (label: 'Place bid', pressable: true));
+      expect(_keyed('detail-bid-waiting'), findsNothing);
       expect(app.words('detail-next-bid'), '1 bid · next bid at least \$30');
       expect(app.auctions.watched, <String>['7']);
       expect(app.auctions.isWatched, isTrue);
@@ -145,7 +146,7 @@ void main() {
         'not know; the answer brings the real words, ${laptop ? 'in a laptop window' : 'on the phone'}',
         (WidgetTester tester) async {
       // On the "server" the desk stands at $5 after one bid and goes up in steps of $1, so the next bid is $6. A
-      // card's row knows neither; the app's stand-ins for them would read "$5" and "$10".
+      // card's row knows neither; the app's stand-ins for them would read "$5" and "$6".
       final Auction up = deskAuction(bid: 5, count: 1, increase: 1);
       final Completer<ListingAnswer> read = Completer<ListingAnswer>();
       final VeiledListings listings = VeiledListings(<Listing>[_cardRow(up)])..onDetail = (String _) => read.future;

@@ -1,6 +1,6 @@
 // The line that says what went wrong: an error icon AND a sentence in red, never colour alone (spec 7). It sits
 // under a field that was rejected ("Give the item a name."), or above a button whose request failed ("Not posted:
-// no connection. Your entries are kept. Try again."). SRS 4.1.1: form feedback and request feedback.
+// LCM did not answer. Your entries are kept. Try again."). SRS 4.1.1: form feedback and request feedback.
 //
 // VoiceOver reads it out as soon as it appears (a "live region"). The login screen and the wizard use it too,
 // through GateError (features/auth/presentation/gate_parts.dart).

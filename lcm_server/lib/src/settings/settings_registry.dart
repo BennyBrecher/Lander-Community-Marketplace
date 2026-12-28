@@ -56,6 +56,10 @@ abstract final class SettingKeys {
   static const requestPostPoints = 'interest.request_post_points';
   static const interestHalfLifeDays = 'interest.half_life_days';
   static const unlistedRetentionDays = 'retention.unlisted_days';
+  static const expiryWarningDays = 'looking_for.expiry_warning_days';
+  static const cleanupDeletesOn = 'cleanup.deletes_on';
+  // "Ratings before an average shows". The key keeps the name of the Service Hub's spotlight, which is gone: a value
+  // saved under it is found by this name, and a new name would put a changed rule back to its default.
   static const spotlightMinRatings = 'ratings.spotlight_min_ratings';
   // The matching rules. The two bars were renamed when their scale changed on 2026-12-16 (from the raw closeness
   // to the match score), so a value saved under the old names (matching.answer_bar, matching.alert_bar) is not
@@ -250,13 +254,44 @@ final List<SettingDefinition> settingsRegistry = [
     max: 365,
   ),
   SettingDefinition(
+    key: SettingKeys.expiryWarningDays,
+    group: _keeping,
+    label: 'Days before a Looking For post ends that its owner is warned',
+    help:
+        'An open Looking For post ends by itself 30 days after it was posted '
+        'or renewed. Its owner is sent one notice this many days before, in '
+        'time to renew it.',
+    kind: SettingKind.days,
+    unit: 'days',
+    defaultValue: 3,
+    min: 1,
+    max: 14,
+  ),
+  SettingDefinition(
+    key: SettingKeys.cleanupDeletesOn,
+    group: _keeping,
+    label:
+        'The hourly clean-up deletes what is past its date (1), or only '
+        'counts it (0)',
+    help:
+        '1: every hour LCM deletes for good what is past its date, such as a '
+        'listing or a service taken down longer ago than the rule above '
+        'allows. 0: it deletes nothing, warns nobody, and only writes its '
+        'counts in the server\'s log. The first run after the server starts '
+        'only counts, whatever is set here.',
+    kind: SettingKind.whole_number,
+    unit: '(1 on, 0 off)',
+    defaultValue: 1,
+    min: 0,
+    max: 1,
+  ),
+  SettingDefinition(
     key: SettingKeys.spotlightMinRatings,
     group: _ratings,
-    label: 'Ratings for the spotlight',
+    label: 'Ratings before an average shows',
     help:
-        'The fewest ratings a service needs before students see its average, '
-        'and before it can be the Service Hub\'s spotlight, the best-rated '
-        'available service of its college.',
+        'The fewest ratings a service needs before students see its average. '
+        'Below that they see only how many ratings it has.',
     kind: SettingKind.whole_number,
     unit: 'ratings',
     defaultValue: 3,

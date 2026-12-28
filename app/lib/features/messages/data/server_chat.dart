@@ -11,6 +11,8 @@
 //      that stays open so the server can push to it). Every message saved in that conversation arrives on it.
 //   3. CATCH-UP. A stream gives speed, not storage. When it drops, the page says "Reconnecting…", the app connects
 //      again, and then asks for every message newer than the last one it holds. Nothing sent in the gap is missed.
+//      On a network that lets such calls through and blocks the stream for good, the page says that instead
+//      (core/backend/live_link.dart).
 //   4. NO DOUBLES. A message can reach the app twice: once as the answer to its own send, once on the stream, and
 //      again in a catch-up. Every saved message has an id, and the app keeps one copy per id ([mergeMessages]).
 //
@@ -28,7 +30,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/backend/backend.dart';
+import '../../../core/backend/live_link.dart';
 import '../../../core/backend/request_id.dart';
+import '../../../core/backend/server_outcome.dart';
 import '../../../core/demo/demo_clock.dart';
 import '../../../core/demo/outcome.dart';
 import '../../auth/data/account.dart';
@@ -47,6 +51,11 @@ const List<Duration> reconnectWaits = <Duration>[
   Duration(seconds: 5),
   Duration(seconds: 10),
 ];
+
+/// How long a chat's stream has to hold after a drop before it counts as back. The stream says nothing when it opens,
+/// only when a message arrives, and on a network that swallows live links the try to open it can take about ten
+/// seconds to fail. Until then the app cannot tell a quiet stream from a blocked one.
+const Duration streamHolds = Duration(seconds: 15);
 
 /// The longest message LCM takes (SDD table T-tbmethods: "text up to 2,000 characters").
 const int messageMaxLength = 2000;
@@ -183,22 +192,10 @@ final Provider<ChatApi> chatApiProvider = Provider<ChatApi>(
   ),
 );
 
-/// The conversations whose stream is down right now. The conversation page shows "Reconnecting…" for one of them
-/// (SDD table T-uirules, "Live updates").
-class ReconnectingChats extends Notifier<Set<String>> {
-  @override
-  Set<String> build() => const <String>{};
-
-  void set(String conversationId, {required bool reconnecting}) {
-    if (state.contains(conversationId) == reconnecting) return;
-    state = Set<String>.unmodifiable(
-      reconnecting ? <String>{...state, conversationId} : (Set<String>.of(state)..remove(conversationId)),
-    );
-  }
-}
-
-final NotifierProvider<ReconnectingChats, Set<String>> reconnectingChatsProvider =
-    NotifierProvider<ReconnectingChats, Set<String>>(ReconnectingChats.new);
+/// The conversations whose stream is down right now, and what the page of each says: "Reconnecting…" (SDD table
+/// T-uirules, "Live updates"), or that this network blocks live updates (T-cc1).
+final NotifierProvider<LiveTroubles, Map<String, LiveTrouble>> chatLinkTroublesProvider =
+    NotifierProvider<LiveTroubles, Map<String, LiveTrouble>>(LiveTroubles.new);
 
 /// What a conversation page watches while it is open. In the server build, watching it opens the conversation's
 /// stream and fetches its history, and the stream closes when the page goes. The demo build has no stream, and
@@ -206,7 +203,7 @@ final NotifierProvider<ReconnectingChats, Set<String>> reconnectingChatsProvider
 ///
 /// It deliberately watches nothing that changes while the page is open. A provider that is rebuilt runs its
 /// clean-up first, so if this one also watched "is the stream down?", every drop would close the stream and open a
-/// new one at once, with no wait between tries. That question is [conversationReconnectingProvider]'s.
+/// new one at once, with no wait between tries. That question is [conversationLinkTroubleProvider]'s.
 final conversationLiveProvider = Provider.autoDispose.family<void, String>((Ref ref, String conversationId) {
   if (!usesServer) return;
   final ServerChat chat = ref.watch(serverChatProvider);
@@ -214,11 +211,12 @@ final conversationLiveProvider = Provider.autoDispose.family<void, String>((Ref 
   ref.onDispose(() => chat.close(conversationId));
 });
 
-/// True while the conversation's stream is down (server build): the page shows "Reconnecting…". Always false in
-/// the demo build.
-final conversationReconnectingProvider = Provider.family<bool, String>(
-  (Ref ref, String conversationId) =>
-      usesServer && ref.watch(reconnectingChatsProvider.select((Set<String> down) => down.contains(conversationId))),
+/// What the page says while the conversation's stream is down (server build); null while it is up, and always in the
+/// demo build.
+final conversationLinkTroubleProvider = Provider.family<LiveTrouble?, String>(
+  (Ref ref, String conversationId) => usesServer
+      ? ref.watch(chatLinkTroublesProvider.select((Map<String, LiveTrouble> down) => down[conversationId]))
+      : null,
 );
 
 /// One open conversation's stream.
@@ -226,8 +224,11 @@ class _Link {
   StreamSubscription<ChatMessage>? stream;
   Timer? retry;
 
-  /// How many reconnects in a row have failed; picks the wait from [reconnectWaits].
-  int failures = 0;
+  /// The failures in a row: picks the wait from [reconnectWaits], and what the page says.
+  final LiveLinkCount count = LiveLinkCount();
+
+  /// Runs while the stream holds after a drop; when it ends ([streamHolds]) the stream counts as back.
+  Timer? holding;
 }
 
 /// The server build's chat: fetching, the streams, catch-up and sending. One per signed-in student.
@@ -321,6 +322,7 @@ class ServerChat {
     for (final _Link link in _links.values) {
       unawaited(link.stream?.cancel());
       link.retry?.cancel();
+      link.holding?.cancel();
     }
     _links.clear();
   }
@@ -423,14 +425,18 @@ class ServerChat {
     if (link == null) return;
     unawaited(link.stream?.cancel());
     link.retry?.cancel();
+    link.holding?.cancel();
     if (!_disposed) {
       // Clearing the "Reconnecting…" flag changes a provider, which may not happen while the page is being torn
       // down: so just after.
       unawaited(Future<void>.microtask(() {
-        if (!_disposed) _ref.read(reconnectingChatsProvider.notifier).set(conversationId, reconnecting: false);
+        if (!_disposed) _say(conversationId, null);
       }));
     }
   }
+
+  void _say(String conversationId, LiveTrouble? trouble) =>
+      _ref.read(chatLinkTroublesProvider.notifier).set(conversationId, trouble);
 
   Future<void> _connect(String conversationId) async {
     final _Link? link = _links[conversationId];
@@ -440,12 +446,19 @@ class ServerChat {
     // The stream first, the history second: a message saved between the two then arrives on the stream, and a
     // message that arrives both ways is kept once.
     await link.stream?.cancel();
-    link.stream = _api.watch(conversationId).listen(
-          (ChatMessage message) => _arrived(conversationId, message),
-          onError: (Object _) => _dropped(conversationId),
-          onDone: () => _dropped(conversationId),
+    final StreamSubscription<ChatMessage> stream = _api.watch(conversationId).listen(
+          (ChatMessage message) {
+            _returned(conversationId);
+            _arrived(conversationId, message);
+          },
+          onError: (Object error) => _dropped(
+            conversationId,
+            isSignInRefusal(error) ? link.count.refusedForSignIn : link.count.failed,
+          ),
+          onDone: () => _dropped(conversationId, link.count.failed),
           cancelOnError: true,
         );
+    link.stream = stream;
     if (_store.copyOf(me, conversationId) == null) {
       // Opened by its address before Chat Archives was fetched: the conversation itself is not known yet.
       await refreshList();
@@ -464,26 +477,53 @@ class ServerChat {
     );
     if (_links[conversationId] != link || _disposed) return;
     if (fetched == null) {
-      _dropped(conversationId);
+      // Unless this try's stream has failed meanwhile: then the try was counted already, and another may be on its way.
+      if (link.stream == stream) _dropped(conversationId, link.count.callFailed);
       return;
     }
     _historyFetched.add(conversationId);
-    link.failures = 0;
     _add(conversationId, fetched);
-    _ref.read(reconnectingChatsProvider.notifier).set(conversationId, reconnecting: false);
+    _callSucceeded(conversationId, link);
     _tellRead(conversationId);
   }
 
-  /// The stream ended or failed: say so on the page, and connect again after a wait that grows.
-  void _dropped(String conversationId) {
+  /// The history arrived, by an ordinary call, which proves that the network works and not that the stream does.
+  void _callSucceeded(String conversationId, _Link link) {
+    final bool first = !link.count.callWorked;
+    link.count.callSucceeded();
+    if (link.count.failures == 0) return;
+    if (link.stream == null) {
+      _say(conversationId, link.count.trouble);
+      return;
+    }
+    // The stream has not failed so far. The first time, the page takes it to be back. A stream that failed again after
+    // such an answer has to hold first: on a network that blocks it, the line would only go away and come back.
+    if (first) _say(conversationId, null);
+    link.holding?.cancel();
+    link.holding = Timer(streamHolds, () => _returned(conversationId));
+  }
+
+  /// The stream is back: a message arrived on it, or it has held for [streamHolds].
+  void _returned(String conversationId) {
+    final _Link? link = _links[conversationId];
+    if (link == null || _disposed) return;
+    link.holding?.cancel();
+    link.count.returned();
+    _say(conversationId, null);
+  }
+
+  /// The stream ended or failed: say so on the page, and connect again after a wait that grows. [note] tells the
+  /// link's count what happened.
+  void _dropped(String conversationId, void Function() note) {
     final _Link? link = _links[conversationId];
     if (link == null || _disposed) return;
     unawaited(link.stream?.cancel());
     link.stream = null;
+    link.holding?.cancel();
     if (link.retry?.isActive ?? false) return;
-    _ref.read(reconnectingChatsProvider.notifier).set(conversationId, reconnecting: true);
-    final Duration wait = reconnectWaits[min(link.failures, reconnectWaits.length - 1)];
-    link.failures += 1;
+    final Duration wait = reconnectWaits[min(link.count.failures, reconnectWaits.length - 1)];
+    note();
+    _say(conversationId, link.count.trouble);
     link.retry = Timer(wait, () => unawaited(_connect(conversationId)));
   }
 

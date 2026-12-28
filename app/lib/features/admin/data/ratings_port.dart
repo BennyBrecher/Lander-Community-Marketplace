@@ -9,8 +9,8 @@
 // that does it with the real stores. Removing a rating on the practice dashboard therefore takes it off the
 // practice flyer at once, and tells its writer.
 //
-// The spotlight's rule travels the same way: the practice Rules page changes it, and the Service Hub (in the
-// businesses world) follows it.
+// The rule "Ratings before an average shows" travels the same way: the practice Rules page changes it, and the
+// averages students see (in the businesses world) follow it.
 import 'admin_models.dart';
 
 abstract interface class DemoRatingsPort {
@@ -26,6 +26,7 @@ abstract interface class DemoRatingsPort {
   /// Staff keep the reported rating [id] as it is; its report is cleared.
   void keep(String id);
 
-  /// The Rules page's "Ratings for the spotlight" is now [value].
+  /// The Rules page's "Ratings before an average shows" is now [value]. (The name is from the spotlight card the rule
+  /// was made for, gone since 2026-12-23.)
   void spotlightRuleChanged(int value);
 }

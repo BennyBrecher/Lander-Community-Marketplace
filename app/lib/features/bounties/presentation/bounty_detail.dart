@@ -28,7 +28,9 @@
 // the server to claim with those words (claimRequest), and "Open chat" opens the conversation it answered with. The
 // requester sees each student who claimed it with "Open chat" beside them. An open request says until when it stays
 // up; one closed without settling was taken down or ran out (the server keeps no difference), and its owner can renew
-// it for 30 days here.
+// it for 30 days here. Since export F (2026-12-27) the owner can renew an OPEN request here too, before it runs out
+// (LCM warns them three days ahead): on a phone "Renew for 30 days" stands under the line that says until when it
+// stays up; on the laptop's sheet it is a quiet button under Settle Bounty, with the owner's other controls.
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
@@ -177,13 +179,18 @@ class BountyDetail extends ConsumerWidget {
     );
   }
 
-  /// The server build's Renew, on the owner's own request closed without settling: back on the board for 30 days.
+  /// Renew, on the owner's own request, open or closed without settling: on the board for 30
+  /// days from now. It asks nothing first (nothing is lost by it); the toast says what happened.
   Future<void> _renew(BuildContext context, WidgetRef ref, Bounty b) async {
     playHaptic(ref, Haptic.medium);
     final Outcome outcome = await ref.read(lookingForWritesProvider).renew(b.id);
     if (!context.mounted) return;
     playHaptic(ref, outcome.succeeded ? Haptic.success : Haptic.error);
-    showLcmToast(context, message: bountyRenewedWords(outcome), bottomGap: toastGapWithoutTabBar);
+    showLcmToast(
+      context,
+      message: bountyRenewedWords(outcome, wasOpen: b.isOpen),
+      bottomGap: toastGapWithoutTabBar,
+    );
   }
 
   /// The requester opens the chat a student's claim began, [id]. Chat Archives reads its list again first, so the
@@ -446,7 +453,7 @@ class _BigNote extends ConsumerWidget {
   final VoidCallback? onOpenChat;
   final VoidCallback onSettle;
 
-  /// The server build: Renew on the owner's request closed without settling, and "Open chat" beside a claimer.
+  /// Renew on the owner's own request (open, or closed without settling).
   final VoidCallback onRenew;
 
   /// Opens the chat with this id: one a student's claim began.
@@ -502,7 +509,7 @@ class _BigNote extends ConsumerWidget {
     );
     final Widget posted =
         _Fact(label: 'Posted', value: postedAgo(b.postedAt, now), valueKey: const Key('bounty-detail-posted'));
-    // The server build: until when an open request stays up.
+    // Until when an open request stays up (null for the practice copy's made-up ones, which have no end).
     final String? until = bountyUntilWords(b, mine: mine);
     final List<Widget> untilLine = <Widget>[
       if (until != null) ...<Widget>[
@@ -518,6 +525,40 @@ class _BigNote extends ConsumerWidget {
             Expanded(child: Text(until, key: const Key('bounty-detail-until'), style: AppType.footnote)),
           ],
         ),
+        // A phone: the owner's Renew stands right under the line that speaks of it, in line with its words, quiet
+        // beside the page's one main button. (On the laptop it is on the sheet, with the owner's other controls.)
+        if (!desk && mine && b.canRenew)
+          Padding(
+            padding: const EdgeInsets.only(left: AppSpace.s16 + AppSpace.s8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Semantics(
+                button: true,
+                label: renewLabel,
+                excludeSemantics: true,
+                child: GestureDetector(
+                  key: const Key('bounty-renew'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onRenew,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: AppMetrics.minTapTarget,
+                      minWidth: AppMetrics.minTapTarget,
+                    ),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: Text(
+                        renewLabel,
+                        style: AppType.subheadStrong.copyWith(color: AppColors.brandBlueBright),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     ];
     if (part == _NotePart.side) {
@@ -626,8 +667,8 @@ class _BigNote extends ConsumerWidget {
         ? BoardSideActions(children: <Widget>[BoardPaperButton(key: Key(key), label: label, onTap: onTap)])
         : MainButton(key: Key(key), label: label, height: 52, onPressed: onTap);
     // The server build sends no stars back for a settled request: only the ones given in this visit are known, so
-    // "with no rating" would be a guess there. (Its requests have an expiry; the practice copy's never do.)
-    final bool server = b.expiresAt != null;
+    // "with no rating" would be a guess there.
+    const bool server = usesServer;
     if (!b.isOpen) {
       final String detail = switch (b.status) {
         BountyStatus.settled when mine && server && b.stars == null =>
@@ -641,7 +682,7 @@ class _BigNote extends ConsumerWidget {
             : '${b.ownerName} settled it with you and gave you ${starsInWords(b.stars!)}. It is off the Bounty '
                 'Board.',
         BountyStatus.settled => 'It is off the Bounty Board and takes no more claims.',
-        _ when server => bountyClosedWords(b, mine: mine),
+        _ when b.expiresAt != null => bountyClosedWords(b, mine: mine),
         _ => '${mine ? 'You' : b.ownerName} took it down. It is off the Bounty Board.',
       };
       return <Widget>[
@@ -653,14 +694,15 @@ class _BigNote extends ConsumerWidget {
         ),
         if (mine && b.canRenew) ...<Widget>[
           const SizedBox(height: AppSpace.s12),
-          button('bounty-renew', 'Renew for 30 days', onRenew),
+          button('bounty-renew', renewLabel, onRenew),
         ],
       ];
     }
     if (mine && desk) {
       // The laptop's sheet: the owner's controls first, as on Account and always in the same place, so a claim
-      // arriving never moves them under the pointer: Settle Bounty (greyed until someone claims it), then Edit and
-      // Take down. Under them, who claimed it, each with a way to their chat when there is one.
+      // arriving never moves them under the pointer: Settle Bounty (greyed until someone claims it), Renew for a
+      // request that runs out, then Edit and Take down. Under them, who claimed it, each with a
+      // way to their chat when there is one.
       return <Widget>[
         BoardSideActions(
           stacked: true,
@@ -671,6 +713,9 @@ class _BigNote extends ConsumerWidget {
               semantics: b.claimCount > 0 ? null : 'Settle Bounty. Opens once someone claims it',
               onTap: b.claimCount > 0 ? onSettle : null,
             ),
+            // Quiet: Settle Bounty is the sheet's one filled button.
+            if (b.canRenew)
+              BoardPaperButton(key: const Key('bounty-renew'), label: renewLabel, filled: false, onTap: onRenew),
             DeskRowActions(
               soft: <Widget>[
                 DeskButton(

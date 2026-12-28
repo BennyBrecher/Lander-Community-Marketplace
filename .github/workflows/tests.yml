@@ -1,9 +1,12 @@
-# Runs the server's whole test suite on PostgreSQL 18 with the vector add-on at 0.8.1, the version LCM's database
-# on RDS has.
+# Runs LCM's tests on GitHub's computers, as jobs side by side:
+#   1. the server's whole test suite, on PostgreSQL 18 with the vector add-on at 0.8.1, the version LCM's database
+#      on RDS has;
+#   2. the app's own tests (since 2026-12-28), split into four parts so that no part is long;
+#   3. the app's code check, and its tests of the build that talks to the real server.
 #
-# Why this exists: a laptop runs the tests on whichever PostgreSQL 18 it has installed (lcm_server/tool/postgres18.sh),
-# the right major version but rarely the exact one. Here GitHub starts a PostgreSQL 18 image beside the tests and the
-# tests are pointed at it (lcm_server/test/integration/support.dart explains the switch).
+# Why the server job exists: a laptop runs the tests on whichever PostgreSQL 18 it has installed
+# (lcm_server/tool/postgres18.sh), the right major version but rarely the exact one. Here GitHub starts a PostgreSQL 18
+# image beside the tests and the tests are pointed at it (lcm_server/test/integration/support.dart explains the switch).
 #
 # Since meaning-based matching (2026-12-16) the server's tables need the vector add-on (pgvector): the embedding
 # table has a vector column, and its migration begins with CREATE EXTENSION IF NOT EXISTS vector. The official
@@ -11,9 +14,10 @@
 # add-on version 0.8.1, the version on RDS. Its PostgreSQL is an 18.x from that image's build (February 2026), not
 # necessarily RDS's exact 18.3; the last step prints which.
 #
-# What starts it: a push to main that changes the server, or by hand (Actions tab, "Server tests on PostgreSQL 18",
-# Run workflow). It is separate from "Build images" on purpose for now, so a problem in this new file cannot stop
-# an image from being built; once it has run green, the server image should be made to wait for it.
+# What starts it: a push to main that changes the app, the server or the generated client, or by hand (Actions tab,
+# "Server tests on PostgreSQL 18", Run workflow; the name is from when only the server's tests ran here). It runs
+# beside "Build images" on purpose for now, so a problem in a new job here cannot stop an image from being built;
+# once every job has run green, the images should be made to wait for them.
 
 name: Server tests on PostgreSQL 18
 
@@ -21,7 +25,9 @@ on:
   push:
     branches: [main]
     paths:
+      - "app/**"
       - "lcm_server/**"
+      - "lcm_client/**"
       - "pubspec.yaml"
       - "pubspec.lock"
       - ".github/workflows/tests.yml"
@@ -33,6 +39,10 @@ permissions:
 concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  # The Flutter release the app is developed with. images.yml names the same one: change the two together.
+  FLUTTER_VERSION: "3.47.2"
 
 jobs:
   server-tests:
@@ -102,3 +112,90 @@ jobs:
           psql -h localhost -U postgres -d lcm_test -At
           -c "select version()"
           -c "select extversion from pg_extension where extname = 'vector'"
+
+  # 2. The app's own tests (app/test), which run the practice copy: the app with its built-in pretend data. There are
+  #    about 2,600, so four computers each take a quarter. Flutter does the splitting: every computer opens every
+  #    test file and runs its own quarter of the tests in it, so a new test file needs no change here.
+  app-tests:
+    name: App tests, part ${{ matrix.part }} of 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      # When one part fails the others still finish, so one push shows every failing test.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    env:
+      # GitHub's computers keep UTC (the world's reference clock). The app's tests are written for a computer in New
+      # York: at their noon the cafeteria's lunch is up. On UTC that noon is 7 or 8 in the morning in New York, no
+      # lunch is up yet, and test/shell_layout_test.dart fails (seen on 2026-12-28).
+      TZ: America/New_York
+    steps:
+      # The whole repository, not only app/: some of the app's tests read files of lcm_server beside it.
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2.24.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      # Proof in the log of the time zone the tests run in: it must say EST or EDT, not UTC.
+      - name: Show the clock
+        run: date
+
+      # The app is not part of the Dart workspace at the repository root, so its packages are fetched from app/.
+      - name: Download the app's packages
+        working-directory: app
+        run: flutter pub get
+
+      # Flutter counts the parts from 0, so part 1 is number 0.
+      - name: Run this part of the app's tests
+        working-directory: app
+        run: >-
+          flutter test --reporter failures-only
+          --total-shards=4 --shard-index=${{ strategy.job-index }}
+
+  # 3. The app's code check, and the tests in app/test_server. Those check the build students use, the one that talks
+  #    to the real server, so they are compiled as that build. The two addresses are made-up names that nothing
+  #    contacts; they only have to be present (app/test_server/README.md).
+  app-server-build:
+    name: App code check and server-build tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # New York, for the reason given in the job above.
+      TZ: America/New_York
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2.24.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Show the clock
+        run: date
+
+      - name: Download the app's packages
+        working-directory: app
+        run: flutter pub get
+
+      - name: Check the app's code
+        working-directory: app
+        run: flutter analyze
+
+      # Runs even when the code check above found something, so one push shows both answers.
+      - name: Run the server-build tests
+        if: ${{ !cancelled() }}
+        working-directory: app
+        run: >-
+          flutter test test_server --reporter failures-only
+          --dart-define=LCM_BACKEND=server
+          --dart-define=LCM_API_URL=http://api.test/
+          --dart-define=LCM_AUTH_ISSUER=http://auth.test/realms/lcm

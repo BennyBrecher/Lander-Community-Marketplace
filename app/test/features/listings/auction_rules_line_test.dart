@@ -69,7 +69,7 @@ void main() {
             pickupSpot: 'Lander lobby',
             postedAt: _now.subtract(const Duration(hours: 3)),
             photoCount: 1,
-            auction: Auction(currentBid: 15, bidCount: 0, endsAt: _end),
+            auction: Auction(currentBid: 15, bidCount: 0, endsAt: _end, minIncrease: 5),
           ),
         );
     await tester.pump();

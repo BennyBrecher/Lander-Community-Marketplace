@@ -19,6 +19,7 @@ import 'package:lcm/core/backend/sign_in_gateway.dart';
 import 'package:lcm/core/router/route_paths.dart';
 import 'package:lcm/core/theme/app_tokens.dart';
 import 'package:lcm/core/widgets/error_line.dart';
+import 'package:lcm/core/widgets/form_parts.dart';
 import 'package:lcm/features/auth/data/server_session.dart';
 import 'package:lcm/features/listings/data/listing.dart';
 import 'package:lcm/features/listings/data/server_listings.dart';
@@ -161,7 +162,8 @@ void main() {
     await tester.enterText(box('post-price'), '5');
     await tester.pumpAndSettle();
     await click(box('post-title'));
-    await tabTo(tester, 'post-description', most: 30);
+    // Past the switch, the price and the eleven majors.
+    await tabTo(tester, 'post-description', most: 40);
     expectWholeAboveFoot(tester, keyed('post-description'));
     expectWholeAboveFoot(tester, find.textContaining('Meet somewhere public on campus'));
     expect(tester.takeException(), isNull);
@@ -187,6 +189,25 @@ void main() {
     expect(find.byKey(const Key('post-preview-starting-bid'), skipOffstage: false), findsNothing);
     expect(find.textContaining('Starts at', skipOffstage: false), findsNothing);
     expect(tester.takeException(), isNull);
+    await _closeAll(tester);
+  });
+
+  _onBoth('M1: the minimum bid increase starts at 1 and is sent as \$1', (WidgetTester tester, bool laptop) async {
+    final SellerListings listings = SellerListings();
+    await startSidesApp(tester, listings: listings, laptop: laptop);
+    await openPage(tester, RoutePaths.postListing);
+    await _type(tester, 'post-title', 'Tehillim, pocket size');
+    await _press(tester, keyed('post-category-seforim-judaica'));
+    await Scrollable.ensureVisible(tester.element(keyed('post-sale-kind')), alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byKey(const Key('post-sale-kind')), matching: find.text('Auction')));
+    await tester.pumpAndSettle();
+    expect(_typed(tester, 'post-increase'), '1');
+    expect(tester.widget<FormTextBox>(keyed('post-increase')).placeholder, '1');
+    await _type(tester, 'post-price', '20');
+    await tester.tap(keyed('post-submit'));
+    await tester.pumpAndSettle();
+    expect(listings.sentDrafts.single.increase, 1);
     await _closeAll(tester);
   });
 

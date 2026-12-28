@@ -7,7 +7,8 @@
 //
 // Settling is safe to run any number of times and from two requests at once: it takes a database lock, starts
 // after the last day already written for each college, and an insert that finds its day already there does
-// nothing. It runs when the server starts and at the top of every read; the server has no periodic job yet.
+// nothing. It runs when the server starts, at the top of every read, and at the start of every run of the hourly
+// clean-up (shared/housekeeper.dart), which deletes rows this chart counts and so must not run ahead of it.
 //
 // The test data college is never counted: its listings are dated years back on purpose.
 import 'package:serverpod/serverpod.dart' hide Message;

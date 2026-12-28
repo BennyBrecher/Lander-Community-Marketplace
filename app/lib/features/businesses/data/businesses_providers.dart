@@ -22,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/backend/backend.dart';
 import '../../../core/backend/server_bookmarks.dart';
+import '../../../core/demo/deleted_posts.dart';
 import '../../../core/demo/demo_clock.dart';
 import '../../../core/router/route_paths.dart';
 import '../../../core/storage/preferences.dart';
@@ -81,12 +82,25 @@ class ServiceStore extends Notifier<List<Business>> {
     ]);
   }
 
-  /// An id no service uses yet: "svc-1", "svc-2", ...
-  String nextId() => 'svc-${state.where((Business b) => b.id.startsWith('svc-')).length + 1}';
+  /// Takes the service [id] out for good (the practice dashboard's "Delete for good").
+  void remove(String id) {
+    state = List<Business>.unmodifiable(state.where((Business b) => b.id != id));
+    ref.read(deletedServiceIdsProvider.notifier).add(id);
+  }
+
+  /// An id no service uses yet: "svc-1", "svc-2", ... A deleted one still counts, so its id is never given again.
+  String nextId() {
+    final Iterable<String> used = state.map((Business b) => b.id).followedBy(ref.read(deletedServiceIdsProvider));
+    return 'svc-${used.where((String id) => id.startsWith('svc-')).length + 1}';
+  }
 }
 
 final NotifierProvider<ServiceStore, List<Business>> serviceStoreProvider =
     NotifierProvider<ServiceStore, List<Business>>(ServiceStore.new);
+
+/// The services LCM staff deleted for good on the practice dashboard (core/demo/deleted_posts.dart).
+final NotifierProvider<DeletedPosts, Set<String>> deletedServiceIdsProvider =
+    NotifierProvider<DeletedPosts, Set<String>>(DeletedPosts.new);
 
 /// Every business of every college in every status: the ones written on this phone first, then the repository's.
 /// A business written here (edited, reviewed, delisted) is kept under its own id, so this copy wins.
@@ -94,10 +108,13 @@ final NotifierProvider<ServiceStore, List<Business>> serviceStoreProvider =
 /// The server build never builds the practice copy's store: nothing is written on the phone there.
 final Provider<List<Business>> allBusinessesProvider = Provider<List<Business>>((Ref ref) {
   final List<Business> written = usesServer ? const <Business>[] : ref.watch(serviceStoreProvider);
-  final Set<String> writtenIds = <String>{for (final Business b in written) b.id};
+  final Set<String> leftOut = <String>{
+    for (final Business b in written) b.id,
+    if (!usesServer) ...ref.watch(deletedServiceIdsProvider),
+  };
   return List<Business>.unmodifiable(<Business>[
     ...written,
-    ...ref.watch(businessesRepositoryProvider).all().where((Business b) => !writtenIds.contains(b.id)),
+    ...ref.watch(businessesRepositoryProvider).all().where((Business b) => !leftOut.contains(b.id)),
   ]);
 });
 

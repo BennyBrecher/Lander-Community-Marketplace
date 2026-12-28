@@ -304,6 +304,30 @@ void main() {
       expect(b.awaitingReply, 8, reason: 'the four services together');
     });
 
+    test('M5: it says who took a service off the hub: staff only when the server says so, and only while it is off',
+        () async {
+      final api.MyServiceRow coffee = _business().services.last;
+      MyService read(api.MyServiceRow row) => serviceFromApi(row);
+      expect(read(coffee).takenDownByStaff, isFalse, reason: 'an older server does not say');
+      expect(read(coffee.copyWith(takenDownByStaff: false)).takenDownByStaff, isFalse);
+      final MyService byStaff = read(coffee.copyWith(takenDownByStaff: true));
+      expect(byStaff.takenDownByStaff, isTrue);
+      expect(
+        read(coffee.copyWith(takenDownByStaff: true, status: api.ServiceStatus.available)).takenDownByStaff,
+        isFalse,
+      );
+      expect(
+        statusMeansWords(byStaff, _utcNoon.toLocal()),
+        'LCM staff took this service down. Students who bookmarked it can open it for 18 more days; then it is '
+        'deleted for good.',
+      );
+      expect(
+        statusMeansWords(byStaff, _utcNoon.add(const Duration(days: 18)).toLocal()),
+        'LCM staff took this service down. It is deleted for good today.',
+      );
+      expect(statusMeansWords(read(coffee), _utcNoon.toLocal()), startsWith('Unlisted since 20 Nov 2026. Students'));
+    });
+
     test('a day of a chart keeps the server\'s calendar date, wherever the device is', () async {
       final _FakeBusiness fake = _FakeBusiness()
         ..onLoad = () => api.MyBusinessResult(outcome: _ok, business: _business());
@@ -425,10 +449,10 @@ void main() {
       fake.onLoad = () => throw const api.ServerpodClientNetworkException('no route');
       final MyBusinessProblem down = await _notLoaded(fake);
       expect(down.kind, MyBusinessProblemKind.failed);
-      expect(down.sentence, 'No connection. Check the network, then try again.');
+      expect(down.sentence, "LCM can't reach its server from this network. Try again.");
       // Something that is not LCM answered in its place: a network filter.
       fake.onLoad = () => throw const FormatException('<html>');
-      expect((await _notLoaded(fake)).sentence, contains("blocked by this network's filter"));
+      expect((await _notLoaded(fake)).sentence, startsWith('This network appears to block LCM.'));
     });
 
     test('a success with nothing in it is not shown as an empty dashboard', () async {
@@ -514,7 +538,7 @@ void main() {
       fake.onHistory = (int? _) => throw api.ServerpodClientUnauthorized();
       expect(await problem(), serverSignedOut);
       fake.onHistory = (int? _) => throw const api.ServerpodClientNetworkException('no route');
-      expect((await problem()).sentence, 'No connection. Check the network, then try again.');
+      expect((await problem()).sentence, "LCM can't reach its server from this network. Try again.");
       fake.onHistory = (int? _) => api.MyBusinessHistoryResult(outcome: _ok);
       expect(await problem(), serverEmptyAnswer);
     });
@@ -546,7 +570,7 @@ void main() {
       fake.onDelist = (int _) => throw api.ServerpodClientUnauthorized();
       expect(await service.delist('7'), serverSignedOut);
       fake.onDelist = (int _) => throw TimeoutException('slow');
-      expect((await service.delist('7'))!.sentence, 'No connection. Check the network, then try again.');
+      expect((await service.delist('7'))!.sentence, "LCM can't reach its server from this network. Try again.");
     });
 
     test('an id that is not one of the server\'s numbers is refused without asking', () async {
@@ -693,5 +717,8 @@ class _NoticesBox implements NotificationsApi {
   Future<Outcome> markAllRead() async => const Succeeded();
 
   @override
-  Future<Set<int>?> myRequestIds() async => <int>{};
+  Future<List<api.NotificationKind>?> kindsOff() async => const <api.NotificationKind>[];
+
+  @override
+  Future<Outcome> setSwitch(api.NotificationKind kind, {required bool on}) async => const Succeeded();
 }

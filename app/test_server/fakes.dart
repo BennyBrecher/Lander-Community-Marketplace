@@ -5,10 +5,12 @@ import 'dart:async';
 import 'package:lcm/core/backend/sign_in_gateway.dart';
 import 'package:lcm/core/demo/outcome.dart';
 import 'package:lcm/features/auth/data/account.dart';
+import 'package:lcm/features/auth/data/majors.dart';
 import 'package:lcm/features/auth/data/ratings.dart';
 import 'package:lcm/features/auth/data/server_session.dart';
 import 'package:lcm/features/auth/data/tenants.dart';
 import 'package:lcm/features/listings/data/category_catalog.dart';
+import 'package:lcm/features/listings/data/home_feed.dart';
 import 'package:lcm/features/listings/data/listing.dart';
 import 'package:lcm/features/listings/data/listing_draft.dart';
 import 'package:lcm/features/listings/data/server_listings.dart';
@@ -101,6 +103,7 @@ class FakeProfiles implements ProfileService {
 
   @override
   Future<ProfileAnswer> me(SignedIn who) async {
+    asked += 1;
     final String? no = refusal;
     if (no != null) return ProfileRefused(no);
     // The real service notes the college as it reads the profile (serverpod_profile_service.dart).
@@ -115,11 +118,42 @@ class FakeProfiles implements ProfileService {
     );
   }
 
+  /// Set to make the next Done, or the next change of the major, answer this instead of saving.
+  Outcome? nextMajorAnswer;
+
+  /// How many times the profile was read, and every major sent, at Done or from Account.
+  int asked = 0;
+  final List<String> sentMajors = <String>[];
+
+  Outcome _save(String major) {
+    sentMajors.add(major);
+    final Outcome? answer = nextMajorAnswer;
+    nextMajorAnswer = null;
+    if (answer != null) return answer;
+    this.major = major;
+    return const Succeeded();
+  }
+
   @override
   Future<Outcome> completeOnboarding({required String major}) async {
-    this.major = major;
-    onboarded = true;
-    return const Succeeded();
+    final Outcome saved = _save(major);
+    if (saved.succeeded) onboarded = true;
+    return saved;
+  }
+
+  @override
+  Future<Outcome> changeMajor(String major) async => _save(major);
+
+  /// What listMajors answers: the "server's" list, or null for a call that did not get through.
+  List<Major>? majorList;
+
+  /// How many times the list was asked for.
+  int majorFetches = 0;
+
+  @override
+  Future<List<Major>?> majors() async {
+    majorFetches += 1;
+    return majorList;
   }
 }
 
@@ -170,6 +204,19 @@ class FakeListings implements ListingsApi {
 
   @override
   Future<List<Listing>?> newest({required String tenantId}) async => List<Listing>.of(up);
+
+  /// What recommendedListings answers, given how many cards were asked for. Left alone it does not come, as from a
+  /// server too old to know the call: Home then works its first row out itself.
+  FutureOr<RecommendedRow?> Function(int limit) onRecommended = (int _) => null;
+
+  /// How many cards each ask for the first row wanted, in order.
+  final List<int> recommendedAsks = <int>[];
+
+  @override
+  Future<RecommendedRow?> recommended({required int limit, required String tenantId}) async {
+    recommendedAsks.add(limit);
+    return onRecommended(limit);
+  }
 
   @override
   Future<List<TakenDownListing>?> mineTakenDown({required String tenantId}) async {

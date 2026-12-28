@@ -1,6 +1,6 @@
 // Ratings: who may rate a service or a student, one voice per target, who sees what, reports, the staff
-// decisions, the totals under two ratings at once, the spotlight, the "rate this service" ask, and what deletes
-// do to ratings.
+// decisions, the totals under two ratings at once, when an average shows, the "rate this service" ask, and what
+// deletes do to ratings.
 import 'package:lcm_server/src/admin/admin_gate.dart';
 import 'package:lcm_server/src/generated/protocol.dart';
 import 'package:lcm_server/src/ratings/ratings_service.dart';
@@ -69,7 +69,6 @@ void main() {
       Future<Service> service(
         TestStudent owner, {
         ServiceStatus status = ServiceStatus.available,
-        DateTime? createdAt,
       }) => Service.db.insertRow(
         session,
         Service(
@@ -79,7 +78,6 @@ void main() {
           name: 'Haircuts ${tag()}',
           description: 'Dorm haircuts.',
           status: status,
-          createdAt: createdAt,
         ),
       );
 
@@ -996,7 +994,9 @@ void main() {
           expect(row.removedReason, isNull);
           expect(row.stars, 1);
           expect(row.body, 'Rude words');
-          expect(row.reportedAt, isNotNull);
+          // Export F: putting it back decides the report (the reporter is told it was kept), so the report is no
+          // longer open. It used to stay, and a later Keep then told the reporter the same thing twice.
+          expect(row.reportedAt, isNull);
           final after = await reread(shop);
           expect(after.ratingSum, 5);
           expect(after.ratingCount, 2);
@@ -1145,7 +1145,7 @@ void main() {
       });
 
       // ---------------------------------------------------------------------------------------------------
-      group('when the Service Hub picks its spotlight', () {
+      group('when the Rules page says how many ratings an average needs', () {
         tearDown(() async {
           await const SettingsService().reset(
             session,
@@ -1154,31 +1154,25 @@ void main() {
           );
         });
 
-        /// A college of its own for each test, so no other test's services can take the spotlight.
+        /// A college of its own for each test, so no other test's services are on its hub.
         Future<College> newCollege() {
           final t = tag();
           return College.db.insertRow(
             session,
             College(
-              name: 'Spotlight College $t',
-              shortName: 'spot-$t',
-              emailDomains: ['spot-$t.test'],
+              name: 'Average College $t',
+              shortName: 'avg-$t',
+              emailDomains: ['avg-$t.test'],
             ),
           );
         }
 
-        Future<Service> rated(
-          College college,
-          int sum,
-          int count, {
-          ServiceStatus status = ServiceStatus.available,
-          DateTime? createdAt,
-        }) async {
+        Future<Service> rated(College college, int sum, int count) async {
           final owner = await makeStudent(
             sessionBuilder,
             collegeId: college.id,
           );
-          final s = await service(owner, status: status, createdAt: createdAt);
+          final s = await service(owner);
           await Service.db.updateById(
             session,
             s.id!,
@@ -1187,64 +1181,31 @@ void main() {
           return s;
         }
 
-        test('then with no service at the least number of ratings there is '
-            'none', () async {
-          final college = await newCollege();
-          await rated(college, 10, 2);
-          expect(await ratings.spotlight(session, college.id!), isNull);
-        });
-
-        test('then the highest average wins; ties go to more ratings, then '
-            'to the older service', () async {
-          final college = await newCollege();
-          final now = DateTime.now().toUtc();
-          await rated(college, 12, 3); // 4.0
-          final more = await rated(college, 18, 4, createdAt: now); // 4.5 of 4
-          await rated(college, 9, 2); // 4.5 but under the least
-          // 5.0, but off the hub.
-          await rated(college, 15, 3, status: ServiceStatus.unlisted);
-          // 5.0 in another college.
-          await rated(await newCollege(), 25, 5);
-          final older = await rated(
-            college,
-            18,
-            4,
-            createdAt: now.subtract(const Duration(days: 9)),
+        // Export F (spec 4.7) removed RatingsService.spotlight, the pick of a best-rated service that no page shows
+        // since 23 December. Three tests stood here. Two were about the pick alone and went with it (none qualifies;
+        // the highest average and its ties). The third also held the rule's default and its limits, which stay true
+        // and are kept below, with the rule's new name.
+        test('FS32: then the rule is named for what it does, under the key a '
+            'saved value is found by, and keeps its default and '
+            'limits', () async {
+          final row = (await endpoints.admin.listSettings(developer.calls))
+              .settings
+              .singleWhere((s) => s.key == 'ratings.spotlight_min_ratings');
+          expect(row.label, 'Ratings before an average shows');
+          expect(
+            row.help,
+            'The fewest ratings a service needs before students see its '
+            'average. Below that they see only how many ratings it has.',
           );
-          expect((await ratings.spotlight(session, college.id!))!.id, older.id);
-
-          await Service.db.updateById(
-            session,
-            more.id!,
-            columnValues: (t) => [t.ratingSum(27), t.ratingCount(6)],
-          );
-          expect((await ratings.spotlight(session, college.id!))!.id, more.id);
-        });
-
-        test('then the Rules page sets the least number of ratings', () async {
-          final college = await newCollege();
-          final two = await rated(college, 10, 2); // 5.0 with two ratings
-          final three = await rated(college, 12, 3); // 4.0 with three
-          expect((await ratings.spotlight(session, college.id!))!.id, three.id);
-          await const SettingsService().set(
-            session,
-            actor: developer.row,
-            key: SettingKeys.spotlightMinRatings,
-            value: '2',
-          );
-          expect((await ratings.spotlight(session, college.id!))!.id, two.id);
+          expect(row.defaultValue, '3');
+          expect(row.min, 1);
+          expect(row.max, 20);
           final outOfRange = await endpoints.admin.setSetting(
             developer.calls,
             SettingKeys.spotlightMinRatings,
             '21',
           );
           expect(outOfRange.outcome.code, OutcomeCode.invalid_input);
-          final row = (await endpoints.admin.listSettings(developer.calls))
-              .settings
-              .singleWhere((s) => s.key == SettingKeys.spotlightMinRatings);
-          expect(row.defaultValue, '3');
-          expect(row.min, 1);
-          expect(row.max, 20);
         });
 
         test('then the hub, its search and a service\'s page tell the app the '
@@ -1501,6 +1462,7 @@ void main() {
             developer.calls,
             shop.id!,
             shop.name,
+            reason: 'Not allowed here.',
           );
           expect(done.outcome.code, OutcomeCode.success);
           expect(
@@ -1522,6 +1484,7 @@ void main() {
             developer.calls,
             done.id!,
             done.title,
+            reason: 'Not allowed here.',
           );
           expect(deletedPost.outcome.code, OutcomeCode.success);
 
@@ -1534,6 +1497,7 @@ void main() {
             developer.calls,
             listing.id!,
             listing.title,
+            reason: 'Not allowed here.',
           );
           expect(deletedListing.outcome.code, OutcomeCode.success);
 

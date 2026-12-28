@@ -151,7 +151,19 @@ void main() {
       final DateTime end = testNow.add(const Duration(hours: 5));
       expect(nextBidFloor(_item('a', auction: Auction(currentBid: 20, bidCount: 0, endsAt: end, minIncrease: 10))), 20);
       expect(nextBidFloor(_item('a', auction: Auction(currentBid: 20, bidCount: 1, endsAt: end, minIncrease: 10))), 30);
-      expect(nextBidFloor(_item('a', auction: Auction(currentBid: 95, bidCount: 9, endsAt: end))), 100);
+      expect(nextBidFloor(_item('a', auction: Auction(currentBid: 95, bidCount: 9, endsAt: end))), 96);
+    });
+
+    test('M1: every auction of the practice copy still goes up in steps of \$5', () {
+      final List<Listing> auctions = <Listing>[
+        for (final Listing l in buildDemoListings(testNow)) if (l.auction != null) l,
+      ];
+      expect(_ids(auctions), <String>['t12', 'c4', 'p1', 'p3', 'e1', 'e5', 'o6']);
+      for (final Listing l in auctions) {
+        expect(l.auction!.minIncrease, 5, reason: l.id);
+        expect(nextBidFloor(l), l.currentPrice + 5, reason: l.id);
+      }
+      expect(defaultBidIncrease, 1, reason: 'the form\'s own starting value is another number');
     });
   });
 

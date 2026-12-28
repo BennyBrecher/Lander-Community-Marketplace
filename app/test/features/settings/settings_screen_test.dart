@@ -41,10 +41,12 @@ CupertinoSwitch switchIn(WidgetTester tester, Key row) =>
 void main() {
   testOnPhone('a whole switch row is one tap area, and the choice is saved on the phone', (WidgetTester tester) async {
     await openSettings(tester);
-    // Changed by the SRS (slice 4, plan 2.8): the switches are the three kinds LCM really sends in the app.
+    // Changed by the SRS (slice 4, plan 2.8): the switches are the three kinds LCM really sends in the app. Export
+    // F (2026-12-27) widened "Service approvals" to "Staff decisions": it also covers a post staff took down.
     expect(find.text('Messages'), findsOneWidget);
     expect(find.text('Bookmarks on my posts'), findsOneWidget);
-    expect(find.text('Service approvals'), findsOneWidget);
+    expect(find.text('Staff decisions'), findsOneWidget);
+    expect(find.text('Service approvals'), findsNothing);
     expect(find.text('Bids on my listings'), findsNothing);
     expect(find.text('Price drops'), findsNothing);
     const Key bookmarks = Key('settings-notify-bookmarks');

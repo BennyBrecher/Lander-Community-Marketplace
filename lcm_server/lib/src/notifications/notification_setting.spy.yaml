@@ -1,4 +1,4 @@
-# Per-kind push preferences. Turning push off never hides the in-app notification. The SDD's key is (student_id, kind); here a unique index.
+# Per-switch notice preferences. Turning push off never hides the in-app notification. The SDD's key is (student_id, kind); here a unique index.
 # Server only: the app never receives this row; it gets the view classes instead.
 class: NotificationSetting
 table: notification_setting

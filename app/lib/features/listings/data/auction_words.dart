@@ -4,6 +4,10 @@ import '../../../core/widgets/price_tag.dart';
 import 'listing.dart';
 import 'listing_words.dart';
 
+// Whole dollars: the rule every box for dollars follows, on LCM's other pages too. It lives beside PriceTag; the files
+// that read it from here still can.
+export '../../../core/widgets/whole_dollars.dart' show dollarKeys, hasCents, wholeDollarsWords;
+
 /// "$45", "$1,200": money as every LCM screen writes it.
 String _money(int dollars) => PriceTag.format(dollars.toDouble());
 
@@ -22,6 +26,9 @@ const String sellerHasBidsWords =
 String sellerWonWords(String winner, int amount) => '$winner won at ${_money(amount)}.';
 const String sellerNobodyBidWords = 'Nobody bid. Take it down, then post it again to try once more.';
 const String reconnectingWords = 'Reconnecting…';
+
+/// The same line on a network that lets ordinary calls through and blocks live links (core/backend/live_link.dart).
+const String liveUnavailableWords = 'Live updates are unavailable on this network. Reload to see new\u00A0bids.';
 const String staleWords = 'The price shown may be out of date.';
 
 const String topBidIsYoursLabel = 'Top bid is yours';
@@ -71,22 +78,6 @@ String bidPlacedOutbidWords(int amount) =>
     'Your ${_money(amount)} bid was placed. Another student has bid more since.';
 String bidPlacedRecordingWords(int amount) =>
     'Your ${_money(amount)} bid was placed. LCM is recording the result.';
-
-// ─── Whole dollars ────────────────────────────────────────────────────────────
-// LCM takes whole dollars everywhere an amount is typed: the bid and offer dialogs, and the form's price, starting
-// bid and minimum increase. A dot used to be dropped as it was typed, so "7.5" read $75 and "5.50" read $550 with
-// nothing said (seen on a laptop, 2026-12-27). Now the box shows the dot, the amount counts as not there, and this
-// one sentence says why, in red. A comma is still left out as it is typed, as it always was: it stands between
-// thousands ("1,400" for a month's rent), and what it leaves is the amount that was meant.
-
-const String wholeDollarsWords = 'Whole dollars only, no cents.';
-
-/// What a box for dollars lets in: digits, and a dot so that it can be seen and answered. A comma, letters and a
-/// minus sign stay out, as they always did.
-final RegExp dollarKeys = RegExp('[0-9.]');
-
-/// True when [typed] holds a dot, so it is not an amount in whole dollars.
-bool hasCents(String typed) => typed.contains('.');
 
 // ─── The seller: the edit form, taking it down, "Did it sell?" ────────────────
 

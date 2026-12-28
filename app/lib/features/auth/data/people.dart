@@ -42,7 +42,7 @@ const Account demoOwner = Account(
   name: 'Noam Sternberg',
   tenantId: landerCollegeId,
   email: 'nsternberg@lander.test',
-  major: 'Business Management',
+  major: 'Management/Marketing',
   classYear: 2027,
 );
 
@@ -101,15 +101,15 @@ final List<Account> simulatedSellers = <Account>[
   _simulated('s1', 'Moshe Kaplowitz', major: 'Accounting', classYear: 2027),
   _simulated('s2', 'Dov Brenner', major: 'Computer Science', classYear: 2026),
   _simulated('s3', 'Shmuel Tessler', major: 'Biology', classYear: 2028),
-  _simulated('s4', 'Yaakov Hersh', major: 'Business Management', classYear: 2027),
+  _simulated('s4', 'Yaakov Hersh', major: 'Management/Marketing', classYear: 2027),
   _simulated('s5', 'Avi Lerner', major: 'Finance', classYear: 2026),
   _simulated('s6', 'Naftali Stern', major: 'Psychology', classYear: 2028),
   _simulated('s7', 'Eitan Roth', major: 'Mathematics', classYear: 2027),
   _simulated('s8', 'Meir Danziger', major: 'Political Science', classYear: 2029),
   _simulated('s9', 'Chaim Weinberg', major: 'Computer Science', classYear: 2027),
-  _simulated('s10', 'Zev Kramer', major: 'Marketing', classYear: 2026),
+  _simulated('s10', 'Zev Kramer', major: 'Management/Marketing', classYear: 2026),
   _simulated('s11', 'Binyomin Feuer', major: 'Education', classYear: 2028),
-  _simulated('s12', 'Gavriel Mandel', major: 'Speech Pathology', classYear: 2029),
+  _simulated('s12', 'Gavriel Mandel', major: 'Psychology', classYear: 2029),
   _simulated('x1', 'Rivka Sample', tenantId: sampleCollegeId, major: 'Biology', classYear: 2027),
   _simulated('x2', 'Ari Example', tenantId: sampleCollegeId, major: 'Accounting', classYear: 2028),
 ];

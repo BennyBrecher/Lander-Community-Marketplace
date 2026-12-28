@@ -95,7 +95,10 @@ class _Notifications implements NotificationsApi {
   Future<Outcome> markAllRead() async => const Succeeded();
 
   @override
-  Future<Set<int>?> myRequestIds() async => <int>{};
+  Future<List<api.NotificationKind>?> kindsOff() async => const <api.NotificationKind>[];
+
+  @override
+  Future<Outcome> setSwitch(api.NotificationKind kind, {required bool on}) async => const Succeeded();
 }
 
 MyBusinessAnswer _business(int unlistedDays) => MyBusinessLoaded(

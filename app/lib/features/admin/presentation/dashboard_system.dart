@@ -282,7 +282,7 @@ class _DatabaseCardState extends ConsumerState<DatabaseCard> {
       confirmLabel: 'Stop database',
       danger: true,
       emailsDevelopers: true,
-      onConfirm: (String typed) => ref.read(adminApiProvider).stopDatabase(typed),
+      onConfirm: (String typed, String _) => ref.read(adminApiProvider).stopDatabase(typed),
     );
     if (status == null || !mounted) return;
     setState(() => _stopSent = true);
@@ -306,7 +306,7 @@ class _DatabaseCardState extends ConsumerState<DatabaseCard> {
         'LCM keeps working while AWS saves it. The copy stays in AWS until someone deletes it there.',
       ],
       confirmLabel: 'Save snapshot',
-      onConfirm: (String _) => ref.read(adminApiProvider).snapshotDatabase(),
+      onConfirm: (String _, String _) => ref.read(adminApiProvider).snapshotDatabase(),
     );
     if (status == null || !mounted) return;
     dashToast(

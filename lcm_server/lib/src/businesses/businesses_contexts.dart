@@ -87,5 +87,6 @@ class LookingForContexts implements ConversationContextSource {
             post.expiresAt.isAfter(DateTime.now().toUtc()),
         title: post.title,
         interestCategoryId: post.categoryId,
+        endsAt: post.expiresAt,
       );
 }

@@ -17,7 +17,9 @@ import 'features/admin/data/admin_models.dart';
 import 'features/admin/data/admin_providers.dart';
 import 'features/auth/data/account.dart';
 import 'features/auth/data/session.dart';
+import 'features/bounties/data/practice_expiry.dart';
 import 'features/listings/data/practice_auctions.dart';
+import 'features/notifications/data/server_notification_switches.dart';
 import 'features/notifications/presentation/notification_banner.dart';
 import 'core/router/open_route.dart';
 
@@ -46,6 +48,11 @@ class LcmApp extends ConsumerWidget {
     // The practice copy plays the server's part at an auction's end. Listened to here so that it runs from the app's
     // start to its end, whatever page shows.
     if (!usesServer) ref.listen(practiceAuctionsProvider, (_, _) {});
+    // And its part at a Looking For post's end: the warning three days before.
+    if (!usesServer) ref.listen(practiceExpiryProvider, (_, _) {});
+    // The server build keeps the Settings switches on the server. Listened to here so that each sign-in brings this
+    // browser's copy in step with it, whatever page shows.
+    if (usesServer) ref.listen(serverSwitchesProvider, (_, _) {});
     return MaterialApp.router(
       // The browser tab's words until the first page is up; from then on they name the page ([BrowserTabTitle]).
       title: 'LCM',

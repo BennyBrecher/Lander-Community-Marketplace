@@ -43,6 +43,7 @@ List<AppNotification> demoRatingNotifications(DateTime launchedAt) => <AppNotifi
         title: ratingRemovedTitle,
         body: ratingRemovedBody('Late Night Deli Run', demoRatingRemovedReason),
         route: RoutePaths.serviceRatings('b09'),
+        hasReason: true,
         // The made-up rating was given 5 days before the app opened and removed 2 days after that.
         at: launchedAt.subtract(const Duration(days: 3)),
         read: true,

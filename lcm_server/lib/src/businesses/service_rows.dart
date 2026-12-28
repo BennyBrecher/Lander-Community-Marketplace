@@ -1,5 +1,5 @@
 // The one SQL shape every list of service cards uses, and the code that turns one of its rows into a card. The
-// Service Hub, its search, its spotlight and the Services tab of Bookmarks all read services the same way.
+// Service Hub, its search and the Services tab of Bookmarks all read services the same way.
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';

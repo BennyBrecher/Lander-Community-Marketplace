@@ -66,6 +66,7 @@ import '../data/listing.dart';
 import '../data/listing_filters.dart';
 import '../data/listings_providers.dart';
 import '../data/server_listings.dart';
+import '../data/server_recommendations.dart';
 import '../meals/data/meals_providers.dart';
 import '../meals/presentation/meals_today_row.dart';
 import 'filters_sheet.dart';
@@ -176,7 +177,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     // While Home is in front (its tab chosen, no page over it: then its animations run), the day's meals are asked
     // for every 20 seconds (meals/data/meals_providers.dart).
-    if (TickerMode.valuesOf(context).enabled) ref.watch(mealsOnHomeProvider);
+    // Server build: the first row is asked for each time Home comes to the front, and at no other time
+    // (data/server_recommendations.dart).
+    if (TickerMode.valuesOf(context).enabled) {
+      ref.watch(mealsOnHomeProvider);
+      ref.watch(recommendedOnHomeProvider);
+    }
     final ListingFilters filters = ref.watch(listingFiltersProvider);
     final String query = ref.watch(listingSearchQueryProvider).trim();
     final bool narrowed = query.isNotEmpty || filters.activeCount > 0;
@@ -322,7 +328,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         title: "LCM can't load listings right now",
         message: failure.sentence('Not loaded'),
         actionLabel: 'Try again',
-        onAction: () => unawaited(ref.read(serverListingsProvider.notifier).refresh()),
+        onAction: () {
+          unawaited(ref.read(serverListingsProvider.notifier).refresh());
+          unawaited(ref.read(serverListingsProvider.notifier).askRecommended());
+        },
       );
     } else {
       words = const EmptyState(

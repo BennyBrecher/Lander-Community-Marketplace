@@ -245,7 +245,7 @@ abstract class CategoriesCore<W extends ConsumerStatefulWidget> extends DashLoad
       ],
       confirmLabel: 'Retire',
       danger: true,
-      onConfirm: (String _) => ref.read(adminApiProvider).setCategoryRetired(c.id, retired: true),
+      onConfirm: (String _, String _) => ref.read(adminApiProvider).setCategoryRetired(c.id, retired: true),
     );
     if (rows == null || !mounted) return;
     _show(rows);

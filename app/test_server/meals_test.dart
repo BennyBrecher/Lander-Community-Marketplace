@@ -311,7 +311,10 @@ class _MealNotices implements NotificationsApi {
   Future<Outcome> markAllRead() async => const Succeeded();
 
   @override
-  Future<Set<int>?> myRequestIds() async => <int>{};
+  Future<List<api.NotificationKind>?> kindsOff() async => const <api.NotificationKind>[];
+
+  @override
+  Future<Outcome> setSwitch(api.NotificationKind kind, {required bool on}) async => const Succeeded();
 }
 
 /// Serverpod's Chat endpoint, for the translation of what it sends: one page of conversations and of messages.
@@ -1038,7 +1041,7 @@ void main() {
   group('the notices about meals, in the practice copy\'s words', () {
     final _Meals server = _Meals(at(12))..put(id: 77);
     final api.MealOfferView meal = server.rows[77]!;
-    AppNotification say(api.NotificationView view) => notificationFromServer(view, recipientId: '12');
+    AppNotification say(api.NotificationView view) => notificationFromServer(view, recipientId: '12', now: at(12));
 
     test('claimed: who and which meal; it opens the pass, and opening the chat marks it read', () {
       final AppNotification n = say(

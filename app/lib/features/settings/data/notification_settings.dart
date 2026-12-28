@@ -9,9 +9,18 @@
 // rating you or your service, staff removing your rating, and the ask to rate a service you used. Bidding (export E,
 // 2026-12-27) adds Auctions: being outbid, the end of an auction you bid on or sell, and a cancel.
 //
+// Export F (2026-12-27) widens three of them, and their words say so: "Service approvals" is now "Staff decisions"
+// (it also covers a post LCM staff took down), "Replies to my Looking For posts" is "Looking For" (a post about to
+// end too), and each description names everything its switch covers. The storage keys stay as they were, so a
+// switch a student had off stays off.
+//
 // Notifications are IN-APP for now (a banner under the header, a count on the Chats tab and on the bell); phone (push)
 // notifications need Apple's push service and LCM's server (SRS 4.3, optional). A switch turned off stops that kind's
 // banner and its count; the bell's list still keeps every notification, so nothing is lost.
+//
+// WHERE A SWITCH IS KEPT. The practice copy keeps it on the phone, here. The server build keeps it on LCM's server,
+// one choice per student on every device, and this storage is the copy this browser shows: it is brought in step at
+// sign-in, and a tap is sent up (features/notifications/data/server_notification_switches.dart).
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -20,18 +29,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/storage/preferences.dart';
 import '../../../core/theme/app_tokens.dart';
 
-/// What a student can be told about. Each has its own storage key, so adding one is one line here.
+/// What a student can be told about. Each has its own storage key, so adding one is one line here. The last space of a
+/// description is a non-breaking one, so it never ends with a word alone on a line.
 enum NotificationKind {
-  messages('Messages', 'When someone writes to you', AppIcons.message, 'lcm.notify.messages'),
-  bookmarks('Bookmarks on my posts', 'When someone bookmarks your listing or service', AppIcons.savedOn,
+  messages('Messages', 'When someone writes to you, and news about a meal you gave, asked for or\u00A0traded',
+      AppIcons.message, 'lcm.notify.messages'),
+  bookmarks('Bookmarks on my posts', 'When someone bookmarks your listing or\u00A0service', AppIcons.savedOn,
       'lcm.notify.bookmarks'),
-  approvals('Service approvals', 'When college staff approve or turn down your service', AppIcons.approve,
+  approvals('Staff decisions', 'When staff review your service, or take down one of your\u00A0posts', AppIcons.approve,
       'lcm.notify.approvals'),
-  lookingFor('Replies to my Looking For posts', 'When someone claims your request, or settles theirs with you',
-      AppIcons.bountiesOn, 'lcm.notify.looking_for'),
-  ratings('Ratings', 'When a student rates you or your service, when staff remove your rating, and when you can rate '
-      'a service you used', AppIcons.rating, 'lcm.notify.ratings'),
-  auctions('Auctions', 'When you are outbid, when an auction you bid on or sell ends, and when one is canceled',
+  lookingFor('Looking For', 'Claims and matches on your posts, a post about to end, and meals given while you wait '
+      'for\u00A0one', AppIcons.bountiesOn, 'lcm.notify.looking_for'),
+  ratings('Ratings', 'When you or your service are rated, when you can rate, and what staff decide about a\u00A0rating',
+      AppIcons.rating, 'lcm.notify.ratings'),
+  auctions('Auctions', 'When you are outbid, when an auction you bid on or sell ends, and when one is\u00A0canceled',
       AppIcons.bids, 'lcm.notify.auctions');
 
   const NotificationKind(this.label, this.detail, this.icon, this.storageKey);

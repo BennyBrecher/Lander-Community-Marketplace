@@ -159,12 +159,18 @@ void main() {
                 who.calls,
                 1,
                 false,
+                reason: 'Not allowed here.',
               )).outcome,
               (await endpoints.admin.previewDeleteListing(
                 who.calls,
                 1,
               )).outcome,
-              (await endpoints.admin.deleteListing(who.calls, 1, 'x')).outcome,
+              (await endpoints.admin.deleteListing(
+                who.calls,
+                1,
+                'x',
+                reason: 'Not allowed here.',
+              )).outcome,
               (await endpoints.admin.listLogins(who.calls)).outcome,
               (await endpoints.admin.deleteLogin(
                 who.calls,
@@ -1169,6 +1175,7 @@ void main() {
             developer.calls,
             listingId,
             false,
+            reason: 'Not allowed here.',
           );
           expect(off.outcome.code, OutcomeCode.success);
           var row = await Listing.db.findById(session, listingId);
@@ -1204,6 +1211,7 @@ void main() {
             developer.calls,
             auctioned,
             false,
+            reason: 'Not allowed here.',
           );
           final back = await endpoints.admin.setListingListed(
             developer.calls,
@@ -1237,6 +1245,7 @@ void main() {
             developer.calls,
             listingId,
             'not the title',
+            reason: 'Not allowed here.',
           );
           expect(wrong.outcome.field, 'confirm');
 
@@ -1244,6 +1253,7 @@ void main() {
             developer.calls,
             listingId,
             title,
+            reason: 'Not allowed here.',
           );
           expect(done.outcome.code, OutcomeCode.success);
           expect(await Listing.db.findById(session, listingId), isNull);

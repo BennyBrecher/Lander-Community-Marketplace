@@ -1,17 +1,23 @@
-// The starting point of LCM's server: builds the Serverpod server with Keycloak sign-in, starts it, then puts
-// the database extras in place and starts the meaning vectors' filler (bin/main.dart calls run).
+// The starting point of LCM's server: builds the Serverpod server with Keycloak sign-in, starts it, starts its
+// three timers (the meaning vectors' filler, the auctions' closer, the hourly clean-up) and puts the database
+// extras in place (bin/main.dart calls run).
 import 'dart:io';
 
 import 'src/admin/activity_service.dart';
 import 'src/generated/serverpod.dart';
 import 'src/listings/auction_closer.dart';
 import 'src/matching/embedding_store.dart';
+import 'src/operations/ops_service.dart';
 import 'src/shared/auth/keycloak_auth.dart';
 import 'src/shared/auth/keycloak_token_verifier.dart';
+import 'src/shared/housekeeper.dart';
 import 'src/shared/lcm_env.dart';
 import 'src/shared/schema_extras.dart';
 
 Future<void> run(List<String> args) async {
+  // The health card's "Server started": taken here, before the first request can arrive.
+  OpsService.startedAt = DateTime.now().toUtc();
+
   final pod = Serverpod(
     args,
     // Every call's token goes through LCM's own check of Keycloak's signature (SDD decision D6).
@@ -42,6 +48,9 @@ Future<void> run(List<String> args) async {
   EmbeddingKeeper.startSweeps(pod);
   // The auctions' closer: every minute it closes the auctions whose deadline has come. It needs no embedder.
   AuctionCloser.start(pod);
+  // The hourly clean-up: it deletes what is past its date. Its first run, 90 seconds from now, only counts and
+  // prints what it would delete; the first delete comes an hour later (src/shared/housekeeper.dart).
+  Housekeeper.start(pod);
 
   // The search table, the check constraints and the starting rows (see schema_extras.dart). A request that
   // needs them and arrives before this finishes waits for this same run.

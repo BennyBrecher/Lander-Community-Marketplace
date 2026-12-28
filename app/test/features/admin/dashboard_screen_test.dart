@@ -161,7 +161,7 @@ void main() {
 
     await openSection(tester, DashSection.listings);
     expect(find.byKey(const Key('dash-listings')), findsOneWidget);
-    expect(find.text('Show 5 more'), findsOneWidget);
+    expect(find.text('Show 8 more'), findsOneWidget, reason: '13 invented ones and the demo student\'s three');
 
     await openSection(tester, DashSection.review);
     expect(find.byKey(const Key('dash-review-svc-1')), findsOneWidget);
@@ -290,7 +290,7 @@ void main() {
     await tester.pumpAndSettle();
     await tapKey(tester, 'dash-stop-confirm');
 
-    expect(find.text(freshSignInSentence), findsOneWidget);
+    expect(find.text(keepLastTwo(freshSignInSentence)), findsOneWidget);
     expect(find.byKey(const Key('dash-stop-sign-in-again')), findsOneWidget);
     expect(
       find.byKey(const Key('dash-stop-confirm')),
@@ -438,6 +438,8 @@ void main() {
 
     await scrollAndTap(tester, 'dash-listing-unlist-item-2');
     expect(find.text('Unlist "Desk lamp with a USB port"?'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('dash-unlist-reason')), 'The photos are not of this lamp.');
+    await tester.pumpAndSettle();
     await tapKey(tester, 'dash-unlist-confirm');
     expect(chipWords(tester, 'dash-listing-status-item-2'), 'Unlisted');
     await toastGone(tester);
@@ -448,6 +450,7 @@ void main() {
     await scrollAndTap(tester, 'dash-listing-delete-item-2');
     expect(find.text('This would remove 6 messages, 1 conversation, 4 listing views and 1 listing.'), findsOneWidget);
     expect(buttonIsOn(tester, 'dash-delete-listing-confirm'), isFalse);
+    await tester.enterText(find.byKey(const Key('dash-delete-listing-reason')), 'The photos are not of this lamp.');
     await tester.enterText(find.byKey(const Key('dash-delete-listing-typed')), 'Desk lamp with a USB port');
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('dash-delete-listing-confirm')));
@@ -667,7 +670,7 @@ void main() {
     // Typed as an address: with no connection Account cannot learn that this is a developer, so it shows no row.
     await openDeveloperByAddress(tester);
     expect(find.byKey(const Key('dash-unreachable')), findsOneWidget);
-    expect(find.text('No connection. Check the network, then try again.'), findsOneWidget);
+    expect(find.text("LCM can't reach its server from this network. Try again."), findsOneWidget);
     expect(find.byKey(const Key('dash-open-status')), findsOneWidget);
 
     containerOf(tester).read(demoConnectionProvider.notifier).choose(DemoConnection.normal);
@@ -767,7 +770,7 @@ void main() {
       expect(statusWords(tester, 'status-server'), 'Not answering');
       expect(statusWords(tester, 'status-database'), 'Unknown');
       expect(find.text("LCM's server did not answer"), findsOneWidget);
-      expect(find.textContaining("blocked by this network's filter"), findsOneWidget);
+      expect(find.textContaining('This network appears to block LCM.'), findsOneWidget);
       expect(find.byKey(const Key('status-passphrase')), findsNothing);
     });
 

@@ -3,7 +3,8 @@
 // (rules approved 2026-12-14): All, Reported, Removed; who wrote each one (staff only) and what a person's rating was
 // for; Keep, Restore and Remove with a reason of 3 to 300 characters that its writer is told, on one line at a phone
 // row's end; 50 at a time with "Show more" and a true count; the open reports beside Ratings in the rail; staff see
-// their own college only; and the Rules page's spotlight rule, which reaches the practice Service Hub.
+// their own college only; and the Rules page's "Ratings before an average shows", which reaches the practice Service
+// Hub.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lcm/core/router/route_paths.dart';
@@ -100,13 +101,18 @@ void main() {
       expect(sample.rows.every((RatingRow r) => r.collegeId == 'sample'), isTrue);
     });
 
-    testOnPhone('the spotlight rule is on the practice Rules page and reaches the practice Service Hub', (
+    testOnPhone('"Ratings before an average shows" is on the practice Rules page and reaches the Service Hub', (
       WidgetTester tester,
     ) async {
       await pumpApp(tester, sessionId: demoDeveloperId, clock: () => dashNow);
       final RuleRow rule =
           (await demoApi(tester).rules()).valueOrNull!.firstWhere((RuleRow r) => r.key == spotlightRuleKey);
-      expect(rule.label, 'Ratings for the spotlight');
+      expect(rule.label, 'Ratings before an average shows');
+      expect(
+        rule.help,
+        'The fewest ratings a service needs before students see its average. Below that they see only how many ratings '
+        'it has.',
+      );
       expect(rule.group, 'Ratings');
       expect(<String>[rule.value, rule.defaultValue], <String>['3', '3']);
       expect(<double>[rule.min, rule.max], <double>[1, 20]);
@@ -116,6 +122,29 @@ void main() {
       await demoApi(tester).resetRule(spotlightRuleKey);
       expect(containerOf(tester).read(spotlightMinRatingsProvider), 3);
       expect((await demoApi(tester).setRule(spotlightRuleKey, '21')).problemOrNull, isNotNull);
+    });
+  });
+
+  group('FA 4.7: the Rules page names the rule by what it does', () {
+    void expectNamed() {
+      final Finder rule = find.byKey(const Key('dash-rule:$spotlightRuleKey'));
+      expect(find.descendant(of: rule, matching: find.text('Ratings before an average shows')), findsOneWidget);
+      expect(find.textContaining('spotlight'), findsNothing);
+    }
+
+    testOnPhone('on a phone', (WidgetTester tester) async {
+      await openDeveloperPhone(tester);
+      await openSection(tester, DashSection.rules);
+      await scrollTo(tester, find.byKey(const Key('dash-rule:$spotlightRuleKey')));
+      expectNamed();
+    });
+
+    testOnDesktop('in a laptop window', (WidgetTester tester) async {
+      await openDeveloperDesktop(tester);
+      await go(tester, DeskSection.rules);
+      await tester.ensureVisible(find.byKey(const Key('dash-rule:$spotlightRuleKey')));
+      await tester.pumpAndSettle();
+      expectNamed();
     });
   });
 

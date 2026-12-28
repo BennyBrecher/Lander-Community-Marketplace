@@ -34,6 +34,7 @@ abstract class ServiceDetail
     this.reviewNote,
     this.unlistedAt,
     this.deleteAfter,
+    this.takenDownByStaff,
     required this.createdAt,
   });
 
@@ -56,6 +57,7 @@ abstract class ServiceDetail
     String? reviewNote,
     DateTime? unlistedAt,
     DateTime? deleteAfter,
+    bool? takenDownByStaff,
     required DateTime createdAt,
   }) = _ServiceDetailImpl;
 
@@ -90,6 +92,11 @@ abstract class ServiceDetail
           ? null
           : _isc.DateTimeJsonExtension.fromJson(
               jsonSerialization['deleteAfter'],
+            ),
+      takenDownByStaff: jsonSerialization['takenDownByStaff'] == null
+          ? null
+          : _isc.BoolJsonExtension.fromJson(
+              jsonSerialization['takenDownByStaff'],
             ),
       createdAt: _isc.DateTimeJsonExtension.fromJson(
         jsonSerialization['createdAt'],
@@ -133,6 +140,8 @@ abstract class ServiceDetail
 
   DateTime? deleteAfter;
 
+  bool? takenDownByStaff;
+
   DateTime createdAt;
 
   /// Returns a shallow copy of this [ServiceDetail]
@@ -157,6 +166,7 @@ abstract class ServiceDetail
     String? reviewNote,
     DateTime? unlistedAt = const _isc.$UndefinedDateTime(),
     DateTime? deleteAfter = const _isc.$UndefinedDateTime(),
+    bool? takenDownByStaff,
     DateTime? createdAt,
   });
   @override
@@ -181,6 +191,7 @@ abstract class ServiceDetail
       if (reviewNote != null) 'reviewNote': reviewNote,
       if (unlistedAt != null) 'unlistedAt': unlistedAt?.toJson(),
       if (deleteAfter != null) 'deleteAfter': deleteAfter?.toJson(),
+      if (takenDownByStaff != null) 'takenDownByStaff': takenDownByStaff,
       'createdAt': createdAt.toJson(),
     };
   }
@@ -207,6 +218,7 @@ abstract class ServiceDetail
       if (reviewNote != null) 'reviewNote': reviewNote,
       if (unlistedAt != null) 'unlistedAt': unlistedAt?.toJson(),
       if (deleteAfter != null) 'deleteAfter': deleteAfter?.toJson(),
+      if (takenDownByStaff != null) 'takenDownByStaff': takenDownByStaff,
       'createdAt': createdAt.toJson(),
     };
   }
@@ -239,6 +251,7 @@ class _ServiceDetailImpl extends ServiceDetail {
     String? reviewNote,
     DateTime? unlistedAt,
     DateTime? deleteAfter,
+    bool? takenDownByStaff,
     required DateTime createdAt,
   }) : super._(
          id: id,
@@ -259,6 +272,7 @@ class _ServiceDetailImpl extends ServiceDetail {
          reviewNote: reviewNote,
          unlistedAt: unlistedAt,
          deleteAfter: deleteAfter,
+         takenDownByStaff: takenDownByStaff,
          createdAt: createdAt,
        );
 
@@ -285,6 +299,7 @@ class _ServiceDetailImpl extends ServiceDetail {
     Object? reviewNote = _Undefined,
     DateTime? unlistedAt = const _isc.$UndefinedDateTime(),
     DateTime? deleteAfter = const _isc.$UndefinedDateTime(),
+    Object? takenDownByStaff = _Undefined,
     DateTime? createdAt,
   }) {
     return ServiceDetail(
@@ -312,6 +327,9 @@ class _ServiceDetailImpl extends ServiceDetail {
       deleteAfter: deleteAfter is _isc.UndefinedSentinel
           ? this.deleteAfter
           : deleteAfter,
+      takenDownByStaff: takenDownByStaff is bool?
+          ? takenDownByStaff
+          : this.takenDownByStaff,
       createdAt: createdAt ?? this.createdAt,
     );
   }

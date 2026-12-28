@@ -17,6 +17,7 @@ import 'package:lcm/features/listings/data/listing_photo.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/accounts.dart';
+import '../../support/dashboard_driver.dart' show laptopWindow, testOnDesktop, useWindow;
 import '../../support/pump_app.dart';
 import '../listings/listing_photo_test.dart' show FakePhotoPicker, testPhotoBytes;
 
@@ -69,7 +70,29 @@ Future<void> answerUpToPhoto(
   expect(find.text('Add a profile picture'), findsOneWidget);
 }
 
+/// What step 4 says the major is for (export F, spec 4.4): it goes by what sellers marked, not by who is selling.
+const String _majorLead = 'Home has a row of listings that sellers marked as useful for your major.';
+
 void main() {
+  testOnDesktop('FA 4.4: the major step says what the major is for, in a laptop window', (WidgetTester tester) async {
+    await openWizard(tester);
+    await useWindow(tester, laptopWindow);
+    await tapKey(tester, 'college-$landerCollegeId');
+    await pressContinue(tester);
+    await tester.enterText(find.byKey(const Key('onboarding-email')), 'sara@student.touro.edu');
+    await pressContinue(tester);
+    await tester.enterText(find.byKey(const Key('onboarding-username')), 'sara_k');
+    await tester.enterText(find.byKey(const Key('onboarding-password')), testPassword);
+    await tester.enterText(find.byKey(const Key('onboarding-repeat')), testPassword);
+    await pressContinue(tester);
+    expect(find.text('STEP 4 OF 5'), findsOneWidget);
+    // The laptop's page keeps the sentence's last two words together with a no-break space.
+    expect(
+      find.byWidgetPredicate((Widget w) => w is Text && w.data?.replaceAll('\u00A0', ' ') == _majorLead),
+      findsOneWidget,
+    );
+  });
+
   testOnPhone('the whole wizard: every step\'s problem is named under its field, then the account is made, signed '
       'in on Home with its picture, and its password kept only as a hash', (WidgetTester tester) async {
     await openWizard(tester);
@@ -111,6 +134,7 @@ void main() {
 
     // 4. Major.
     expect(find.text('STEP 4 OF 5'), findsOneWidget);
+    expect(find.text(_majorLead), findsOneWidget);
     await pressContinue(tester);
     expect(find.text('Choose your major to go on.'), findsOneWidget);
     await tapKey(tester, 'major-Biology');

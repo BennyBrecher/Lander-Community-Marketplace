@@ -94,6 +94,8 @@ MyService serviceFromApi(api.MyServiceRow s) => MyService(
       reviewedAt: s.reviewedAt?.toLocal(),
       unlistedAt: s.unlistedAt?.toLocal(),
       deleteAfter: s.deleteAfter?.toLocal(),
+      // An older server does not say.
+      takenDownByStaff: s.status == api.ServiceStatus.unlisted && (s.takenDownByStaff ?? false),
       priceNote: s.priceNote,
       hours: s.hours,
       area: s.area,

@@ -34,8 +34,10 @@ String demoPeerNote(String peerId, String peerName, {required bool repliesOn, bo
       : 'Demo: $peerName is a simulated student; their answers are off in Settings.';
 }
 
-/// The line under the sheet's title: "Item · Desk lamp". A subject with no word of its own is its title alone.
+/// The line under the sheet's title: "Item · Desk lamp". A subject with no word of its own is its title alone, and
+/// one that is gone for good says what is gone ("Item no longer available").
 String subjectLine(ChatSubject subject) {
+  if (subject.gone) return subject.goneWords;
   final String label = subject.kindLabel;
   return label.isEmpty ? subject.title : '$label · ${subject.title}';
 }

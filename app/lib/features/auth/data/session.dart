@@ -10,6 +10,9 @@ import '../../../core/backend/backend.dart';
 import '../../../core/storage/preferences.dart';
 import 'account.dart';
 import 'accounts_repository.dart';
+import 'demo_major_store.dart';
+import 'major_providers.dart';
+import 'majors.dart';
 import 'people.dart';
 import 'server_session.dart';
 
@@ -84,19 +87,27 @@ final NotifierProvider<SessionNotifier, String?> sessionProvider =
 ///
 /// In the server build the account is the profile Serverpod keeps, and it counts as signed in only once the
 /// onboarding wizard is done (SDD 7.4); until then the router keeps the student in the wizard.
+///
+/// Their major shows under the name it has now ([majorCatalogProvider]). In the practice copy that is all a rename on
+/// the dashboard does to an account; the server rewrites the student, and the name here is right at once instead of
+/// after the profile is read again.
 final Provider<Account?> currentAccountProvider = Provider<Account?>((Ref ref) {
+  final MajorCatalog majors = ref.watch(majorCatalogProvider);
   if (usesServer) {
     final ServerSessionState session = ref.watch(serverSessionProvider);
-    return session.step == SignInStep.ready ? session.account : null;
+    final Account? me = session.step == SignInStep.ready ? session.account : null;
+    return me?.withMajor(majors.nowCalled(me.major));
   }
   final String? id = ref.watch(sessionProvider);
   if (id == null) return null;
+  final String? picked = ref.watch(practiceMajorPicksProvider)[id];
+  Account asNow(Account a) => a.withMajor(majors.nowCalled(picked ?? a.major));
   for (final StoredAccount stored in ref.watch(accountsProvider)) {
-    if (stored.account.id == id) return stored.account;
+    if (stored.account.id == id) return asNow(stored.account);
   }
   if (appIsDemo) {
     for (final Account person in demoPeople) {
-      if (person.id == id) return person;
+      if (person.id == id) return asNow(person);
     }
   }
   return null;

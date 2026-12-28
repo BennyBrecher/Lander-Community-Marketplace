@@ -57,6 +57,7 @@ class MyService {
     this.reviewedAt,
     this.unlistedAt,
     this.deleteAfter,
+    this.takenDownByStaff = false,
     this.priceNote,
     this.hours,
     this.area,
@@ -84,6 +85,9 @@ class MyService {
   /// When it was taken off the Service Hub, and when it will be deleted for good. Both null unless it is unlisted.
   final DateTime? unlistedAt;
   final DateTime? deleteAfter;
+
+  /// True when LCM staff unlisted it, not its owner; only ever true while it is unlisted.
+  final bool takenDownByStaff;
 
   /// Its details as students see them. Null or empty when the owner left one out.
   final String? priceNote;

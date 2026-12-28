@@ -10,6 +10,7 @@
 // Run with the command in README.md.
 import 'dart:async';
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -303,7 +304,13 @@ void main() {
       expect(find.text('2 students claimed it.'), findsOneWidget);
       expect(_keyed('bounty-claimer-31'), findsOneWidget);
       expect(_keyed('bounty-claimer-32'), findsOneWidget);
-      expect(find.textContaining('Renew it from your Account page'), findsOneWidget, reason: 'the owner\'s until line');
+      // Export F: the owner's until line no longer sends them to Account, because Renew is on this page.
+      expect(
+        find.text('On the Bounty Board until 14 Jan 2027. Renew it to keep it up longer.'),
+        findsOneWidget,
+        reason: 'the owner\'s until line',
+      );
+      expect(find.textContaining('from your Account page'), findsNothing);
       if (screen.laptop) _expectDeskButton(tester, 'bounty-claimer-chat-32');
       _expectInWindow(tester, 'bounty-claimer-32', screen);
       await _tap(tester, 'bounty-claimer-chat-32');
@@ -339,6 +346,134 @@ void main() {
       expect(_keyed('bounty-detail-until'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _toastGone(tester);
+    });
+  });
+
+  // FA (5.4): LCM warns the owner three days before a request runs out, and the notice opens this page.
+  group('Renew for an open request', () {
+    /// sara's own open request 8, which ends on [ends]; renewed, it ends 30 days after the server's now.
+    FakeLookingFor ownOpen({int claims = 0}) {
+      final DateTime ends = serverNow.add(const Duration(days: 3));
+      final FakeLookingFor lf = FakeLookingFor()
+        ..pages = <int, api.RequestDetail>{
+          8: requestDetail(
+            requestCard(8, 'Calc notes', requester: 12, claims: claims, expiresAt: ends),
+            claims: <api.RequestClaimView>[for (int i = 0; i < claims; i++) claimView(31 + i, 501 + i)],
+          ),
+        };
+      lf.onRenew = (int id) {
+        lf.pages[id] = requestDetail(requestCard(id, 'Calc notes', requester: 12, claims: claims));
+        return api.RequestResult(outcome: ok(), request: lf.pages[id]);
+      };
+      return lf;
+    }
+
+    _onEachScreen('M2, on its page: the owner renews it, is told it stays up, and the line says the new day',
+        (WidgetTester tester, _Screen screen) async {
+      final FakeLookingFor lf = ownOpen();
+      await _start(tester, lf, screen: screen);
+      await _open(tester, RoutePaths.bounty('8'));
+      expect(find.text('On the Bounty Board until 18 Dec 2026. Renew it to keep it up longer.'), findsOneWidget);
+      expect(find.descendant(of: _keyed('bounty-renew'), matching: find.text('Renew for 30 days')), findsOneWidget);
+      _expectInWindow(tester, 'bounty-renew', screen);
+      if (screen.laptop) {
+        // The laptop: a quiet button as wide as its words, on the sheet with the owner's other controls.
+        expect(find.ancestor(of: _keyed('bounty-renew'), matching: _keyed('bounty-side')), findsOneWidget);
+        _expectDeskButton(tester, 'bounty-renew');
+        final Rect renew = tester.getRect(_keyed('bounty-renew'));
+        expect(renew.top, greaterThan(tester.getRect(_keyed('bounty-settle')).bottom));
+        expect(renew.bottom, lessThan(tester.getRect(_keyed('bounty-edit')).top));
+      } else {
+        // A phone: under the line that speaks of it, a finger's height tall.
+        expect(find.ancestor(of: _keyed('bounty-renew'), matching: _keyed('bounty-detail')), findsOneWidget);
+        expect(tester.getSize(_keyed('bounty-renew')).height, greaterThanOrEqualTo(44));
+        expect(tester.getRect(_keyed('bounty-renew')).top,
+            greaterThanOrEqualTo(tester.getRect(_keyed('bounty-detail-until')).bottom));
+      }
+      await _tap(tester, 'bounty-renew');
+      expect(lf.asked, contains('renew 8'));
+      expect(find.text('Renewed. It stays on the Bounty Board for 30 days.'), findsOneWidget);
+      expect(find.text('On the Bounty Board until 14 Jan 2027. Renew it to keep it up longer.'), findsOneWidget);
+      expect(_keyed('bounty-renew'), findsOneWidget, reason: 'it can be renewed again');
+      expect(tester.takeException(), isNull);
+      await _toastGone(tester);
+    });
+
+    _onEachScreen('on its page, with claims: Renew beside Settle Bounty, which stays the main button',
+        (WidgetTester tester, _Screen screen) async {
+      final FakeLookingFor lf = ownOpen(claims: 2);
+      await _start(tester, lf, screen: screen);
+      await _open(tester, RoutePaths.bounty('8'));
+      expect(_keyed('bounty-settle'), findsOneWidget);
+      expect(_keyed('bounty-renew'), findsOneWidget);
+      _expectInWindow(tester, 'bounty-renew', screen);
+      await _tap(tester, 'bounty-renew');
+      expect(lf.asked, contains('renew 8'));
+      expect(tester.takeException(), isNull);
+      await _toastGone(tester);
+    });
+
+    _onEachScreen('refused: the toast says why, and nothing changes', (WidgetTester tester, _Screen screen) async {
+      final FakeLookingFor lf = ownOpen();
+      lf.onRenew = (int id) => api.RequestResult(outcome: no(api.OutcomeCode.temporary_failure, 'Down'));
+      await _start(tester, lf, screen: screen);
+      await _open(tester, RoutePaths.bounty('8'));
+      await _tap(tester, 'bounty-renew');
+      expect(find.text('Not renewed: LCM did not answer. Your entries are kept. Try again.'), findsOneWidget);
+      expect(find.text('On the Bounty Board until 18 Dec 2026. Renew it to keep it up longer.'), findsOneWidget);
+      await _toastGone(tester);
+    });
+
+    _onEachScreen('another student\'s open request has no Renew', (WidgetTester tester, _Screen screen) async {
+      final FakeLookingFor lf = FakeLookingFor()
+        ..pages = <int, api.RequestDetail>{7: requestDetail(requestCard(7, 'Mini fridge'))};
+      await _start(tester, lf, screen: screen);
+      await _open(tester, RoutePaths.bounty('7'));
+      expect(_keyed('bounty-claim'), findsOneWidget);
+      expect(_keyed('bounty-renew'), findsNothing);
+      expect(find.text('On the Bounty Board until 14 Jan 2027.'), findsOneWidget);
+    });
+
+    _onEachScreen('on its row in Account: Renew between Edit and Take down, and the row says the new day',
+        (WidgetTester tester, _Screen screen) async {
+      final DateTime ends = serverNow.add(const Duration(days: 3));
+      final FakeLookingFor lf = FakeLookingFor()
+        ..mine = <api.RequestCard>[requestCard(8, 'Calc notes', requester: 12, expiresAt: ends)];
+      lf.onRenew = (int id) {
+        lf.mine = <api.RequestCard>[requestCard(8, 'Calc notes', requester: 12)];
+        return api.RequestResult(outcome: ok(), request: requestDetail(lf.mine.single));
+      };
+      await _start(tester, lf, screen: screen);
+      await _open(tester, RoutePaths.account);
+      await _showOnAccount(tester, 'account-request-8');
+      expect(find.textContaining('On the Bounty Board until 18 Dec 2026.'), findsOneWidget);
+      expect(find.descendant(of: _keyed('account-request-renew-8'), matching: find.text('Renew')), findsOneWidget);
+      if (screen.laptop) _expectDeskButton(tester, 'account-request-renew-8');
+      const List<String> controls = <String>[
+        'account-request-edit-8',
+        'account-request-renew-8',
+        'account-request-take-down-8',
+      ];
+      for (final String key in controls) {
+        _expectInWindow(tester, key, screen);
+        expect(find.descendant(of: _keyed('account-request-8'), matching: _keyed(key)), findsOneWidget, reason: key);
+      }
+      // No word of a button is cut: each is as wide as its words need.
+      for (final String label in <String>['Edit', 'Renew', 'Take down']) {
+        final Finder words = find.descendant(of: _keyed('account-request-8'), matching: find.text(label));
+        expect(words, findsOneWidget, reason: label);
+        final RenderParagraph drawn = tester.renderObject<RenderParagraph>(
+          find.descendant(of: words, matching: find.byType(RichText), matchRoot: true).first,
+        );
+        expect(drawn.didExceedMaxLines, isFalse, reason: '"$label" is cut');
+      }
+      await _tap(tester, 'account-request-renew-8');
+      expect(lf.asked, contains('renew 8'));
+      expect(find.text('Renewed. It stays on the Bounty Board for 30 days.'), findsOneWidget);
+      await _toastGone(tester);
+      expect(find.textContaining('On the Bounty Board until 14 Jan 2027.'), findsOneWidget);
+      expect(_keyed('account-request-renew-8'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 

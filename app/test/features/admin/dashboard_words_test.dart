@@ -174,15 +174,16 @@ void main() {
       expect(stripWords(tester), strip);
     });
 
-    testOnDesktop('the rail: sixteen pages in four groups, Marketplace between Records and Tools', (
+    testOnDesktop('the rail: eighteen pages in four groups, Marketplace between Records and Tools', (
       WidgetTester tester,
     ) async {
-      // (That all fifteen show at once in a 1440 by 900 window was looked at in a browser: a test draws text in a
+      // (That fifteen show at once in a 1440 by 900 window was looked at in a browser: a test draws text in a
       // stand-in font far wider than the real one, so it cannot measure that.)
       await openDeveloperDesktop(tester);
       // The sixteenth, College staff (2026-12-20), was not looked at in a browser that way.
       // The seventeenth, Meal menu (2026-12-20), in Marketplace.
-      expect(DeskSection.forDevelopers, hasLength(17));
+      // The eighteenth, Majors (2026-12-28), beside Categories.
+      expect(DeskSection.forDevelopers, hasLength(18));
       // The groups' headings, in the rail. ("Records" is also a tile's label on the Overview.)
       final Finder rail = find.byKey(const Key('dash-rail'));
       for (final String group in <String>['SYSTEM', 'RECORDS', 'MARKETPLACE', 'TOOLS']) {
@@ -203,6 +204,7 @@ void main() {
         'logins',
         'staff',
         'categories',
+        'majors',
         'mealMenu',
         'rules',
         'demo',

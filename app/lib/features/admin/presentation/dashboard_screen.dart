@@ -5,7 +5,7 @@
 // - A developer: everything, in this order: Health (with Matching, the part of the system that compares meaning);
 //   AWS (database, email, machine, alarms, photo storage, queues, cost); Colleges and their figures; Students;
 //   Listings; Services; Looking For posts; the service review queue; Ratings; Sign-ins; College staff (their
-//   invitations, 2026-12-20); Categories; Rules; the demo college; the activity log.
+//   invitations, 2026-12-20); Categories; Majors; Rules; the demo college; the activity log.
 //
 // THE SERVER IS THE LOCK. Any signed-in student can type this page's address, so the page first asks the server
 // what they may open (data/admin_providers.dart, adminAccessProvider) and shows one plain sentence and a way Home
@@ -41,6 +41,7 @@ import '../../auth/data/session.dart';
 import 'admin_screen.dart';
 import 'dashboard_activity.dart';
 import 'dashboard_categories.dart';
+import 'dashboard_majors.dart';
 import 'dashboard_meal_menu.dart';
 import 'dashboard_demo_log.dart';
 import 'dashboard_desktop.dart';
@@ -95,6 +96,7 @@ enum DashSection {
   logins('Sign-ins'),
   staff('College staff'),
   categories('Categories'),
+  majors('Majors'),
   mealMenu('Meal menu'),
   rules('Rules'),
   demo('Test-data college'),
@@ -130,6 +132,7 @@ enum DashSection {
     DashSection.logins => const <Widget>[LoginsCard()],
     DashSection.staff => const <Widget>[StaffInvitesCard()],
     DashSection.categories => const <Widget>[CategoriesCard()],
+    DashSection.majors => const <Widget>[MajorsCard()],
     DashSection.mealMenu => const <Widget>[MealMenuCard()],
     DashSection.rules => const <Widget>[RulesCard()],
     DashSection.demo => const <Widget>[DemoCollegeCard()],

@@ -12,6 +12,9 @@
 //   - a bookmark on a listing       → the seller      (features/listings/data/listings_providers.dart)
 //   - a bookmark on a service       → the owner       (features/businesses/data/businesses_providers.dart)
 //   - a service approved or turned down → the owner   (features/businesses/data/service_writes.dart)
+//   - a Looking For post about to end   → its owner   (features/bounties/data/practice_expiry.dart)
+//   - the practice dashboard takes down or deletes a student's post, or decides a rating they reported → that student
+//     (core/router/app_router.dart, which hands the dashboard its way to the practice posts and ratings)
 // Each of those features imports this file; this file imports neither listings nor businesses.
 //
 // What the student sees: a calm banner at the top when one arrives for the student signed in now, a count on the
@@ -57,7 +60,8 @@ class NotificationsStore extends Notifier<List<AppNotification>> {
   /// Adds a notification for [recipientId] and, when that student is the one signed in now and has that kind
   /// switched on, shows it as the banner. [alreadyRead] is for a message that arrives in the conversation the student
   /// has open: it is delivered, but there is nothing new to point at. [banner] false delivers it to the bell only
-  /// (the ask to rate a service, which arrives by itself rather than because someone just did something).
+  /// (the ask to rate a service, which arrives by itself rather than because someone just did something). [hasReason]:
+  /// [body] holds the reason staff typed, so the bell shows it whole.
   AppNotification raise({
     required String recipientId,
     required NotificationKind kind,
@@ -66,6 +70,7 @@ class NotificationsStore extends Notifier<List<AppNotification>> {
     required String route,
     String? actorId,
     String? conversationId,
+    bool hasReason = false,
     bool alreadyRead = false,
     bool banner = true,
   }) {
@@ -80,6 +85,7 @@ class NotificationsStore extends Notifier<List<AppNotification>> {
       at: ref.read(demoClockProvider)(),
       actorId: actorId,
       conversationId: conversationId,
+      hasReason: hasReason,
       read: alreadyRead,
     );
     state = List<AppNotification>.unmodifiable(<AppNotification>[...state, note]);
@@ -151,6 +157,7 @@ class NotificationsStore extends Notifier<List<AppNotification>> {
                 at: n.at,
                 actorId: n.actorId,
                 conversationId: n.conversationId,
+                hasReason: n.hasReason,
                 read: n.read,
               )
             : n,
@@ -187,9 +194,9 @@ final Provider<List<AppNotification>> myNotificationsProvider = Provider<List<Ap
     final String? student = ref.watch(signedInStudentIdProvider);
     if (student == null) return const <AppNotification>[];
     final ServerNotificationsState held = ref.watch(serverNotificationsProvider);
+    final DateTime now = ref.watch(demoClockProvider)();
     return List<AppNotification>.unmodifiable(<AppNotification>[
-      for (final api.NotificationView v in held.views)
-        notificationFromServer(v, recipientId: student, role: held.roleOf(v)),
+      for (final api.NotificationView v in held.views) notificationFromServer(v, recipientId: student, now: now),
     ]);
   }
   final String? me = ref.watch(currentAccountProvider)?.id;
@@ -201,7 +208,8 @@ final Provider<List<AppNotification>> myNotificationsProvider = Provider<List<Ap
 });
 
 /// The number on the bell: the signed-in student's unread notifications, of the kinds switched on in Settings. In the
-/// server build, the server's own count of every unread one (it does not know the switches, which live on the phone).
+/// server build it is the server's own count, which leaves the switched-off kinds out too: the switches are saved
+/// there since export F (server_notification_switches.dart).
 final Provider<int> unreadNotificationCountProvider = Provider<int>((Ref ref) {
   if (usesServer) {
     if (ref.watch(signedInStudentIdProvider) == null) return 0;

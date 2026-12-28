@@ -120,18 +120,24 @@ abstract interface class AdminApi {
   /// both kinds.
   Future<AdminAnswer<AdminList<ListingRow>>> findListings({String? query, String? collegeId, bool? listed});
 
+  // THE REASON (export F, 2026-12-28). Whoever takes down, closes or deletes a student's post types why, in
+  // [reviewReasonMin] to [reviewReasonMax] characters, and the post's owner reads it in their notice. It is asked for
+  // by the six calls below that take a post away ([setListingListed] and [setServiceListed] with listed false,
+  // [closeRequest] and the three deletes); a refused one names the entry [reasonField]. Putting a post back needs none.
+
   /// Takes a listing off the board (it can be put back for 30 days), or puts it back.
-  Future<AdminProblem?> setListingListed(String listingId, {required bool listed});
+  Future<AdminProblem?> setListingListed(String listingId, {required bool listed, String? reason});
 
   /// Cancels the open auction of the listing [listingId], for good: its listing leaves the board, and its bidders and
   /// its seller are told. [reason] is [reviewReasonMin] to [reviewReasonMax] characters, kept in the activity log and
-  /// never shown to students; a refused one names the entry [reasonField].
-  Future<AdminProblem?> cancelAuction(String listingId, String reason);
+  /// never shown to bidders; a refused one names the entry [reasonField]. [sellerReadsReason] says that whoever typed
+  /// it was told the seller reads it: the seller's notice then holds it. False keeps it in the activity log alone.
+  Future<AdminProblem?> cancelAuction(String listingId, String reason, {required bool sellerReadsReason});
 
   Future<AdminAnswer<PurgeReport>> previewDeleteListing(String listingId);
 
   /// Deletes a listing for good. [confirm] must be its title, typed. Needs a fresh sign-in.
-  Future<AdminAnswer<PurgeReport>> deleteListing(String listingId, String confirm);
+  Future<AdminAnswer<PurgeReport>> deleteListing(String listingId, String confirm, {String? reason});
 
   // ─── Services (developers) ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -141,12 +147,12 @@ abstract interface class AdminApi {
 
   /// Takes an approved service off the Service Hub (it can be put back for a while), or puts it back. A service
   /// that is waiting for review or was turned down is refused.
-  Future<AdminProblem?> setServiceListed(String serviceId, {required bool listed});
+  Future<AdminProblem?> setServiceListed(String serviceId, {required bool listed, String? reason});
 
   Future<AdminAnswer<PurgeReport>> previewDeleteService(String serviceId);
 
   /// Deletes a service for good. [confirm] must be its name, typed. Needs a fresh sign-in.
-  Future<AdminAnswer<PurgeReport>> deleteService(String serviceId, String confirm);
+  Future<AdminAnswer<PurgeReport>> deleteService(String serviceId, String confirm, {String? reason});
 
   // ─── Looking For posts (developers) ─────────────────────────────────────────────────────────────────────────────
 
@@ -155,12 +161,12 @@ abstract interface class AdminApi {
   Future<AdminAnswer<AdminList<RequestRow>>> findRequests({String? query, String? collegeId, RequestState? state});
 
   /// Takes an open post off the board. One that is settled or closed already is refused.
-  Future<AdminProblem?> closeRequest(String requestId);
+  Future<AdminProblem?> closeRequest(String requestId, {String? reason});
 
   Future<AdminAnswer<PurgeReport>> previewDeleteRequest(String requestId);
 
   /// Deletes a Looking For post for good. [confirm] must be its title, typed. Needs a fresh sign-in.
-  Future<AdminAnswer<PurgeReport>> deleteRequest(String requestId, String confirm);
+  Future<AdminAnswer<PurgeReport>> deleteRequest(String requestId, String confirm, {String? reason});
 
   // ─── The service review queue (staff and developers) ────────────────────────────────────────────────────────────
 
@@ -259,6 +265,31 @@ abstract interface class AdminApi {
   /// Retires a category (people posting are no longer offered it; posts already in it keep it), or brings it back.
   /// A board's catch-all and its last open top-level category are refused.
   Future<AdminAnswer<List<CategoryRow>>> setCategoryRetired(String id, {required bool retired});
+
+  // ─── Majors (developers) ────────────────────────────────────────────────────────────────────────────────────────
+  //
+  // One list for every college. Each change answers with all of it as it is afterwards. A major is retired or merged
+  // into another; there is no delete.
+
+  /// Every major in order, retired ones included.
+  Future<AdminAnswer<List<MajorRow>>> majors();
+
+  /// Adds a major, last on the list. A refusal names "name".
+  Future<AdminAnswer<List<MajorRow>>> addMajor(String name);
+
+  /// Renames a major; the students and listings that have it follow. A refusal names "name".
+  Future<AdminAnswer<List<MajorRow>>> updateMajor(String id, {required String name});
+
+  /// Puts the list in the order of [orderedIds], which must name every major once.
+  Future<AdminAnswer<List<MajorRow>>> reorderMajors(List<String> orderedIds);
+
+  /// Retires a major (nobody is offered it any more; whoever has it keeps it), or brings it back. The last open major
+  /// is refused.
+  Future<AdminAnswer<List<MajorRow>>> setMajorRetired(String id, {required bool retired});
+
+  /// Moves every student and listing of the major [id] to [intoId], and takes [id] off the list for good. A refusal
+  /// names "intoId".
+  Future<AdminAnswer<List<MajorRow>>> mergeMajor(String id, {required String intoId});
 
   // ─── Meal menu (developers) ──────────────────────────────────────────────────────────────────────────────────────
   //

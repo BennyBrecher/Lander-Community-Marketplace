@@ -9,8 +9,9 @@
 //
 // The rules and sentences are the practice copy's (app/lib/features/bounties/data/bounty_writes.dart, claim and
 // settle). Notification kinds: the requester hears of a claim as bounty_claim (actor: the claimer); the student a
-// post was settled with hears it as bounty_claim too (actor: the requester; the post is not theirs, which is how
-// the app tells the two apart), plus student_rated from the Ratings module when a rating was written.
+// post was settled with hears it as bounty_settled (actor: the requester; rows saved before export F hold
+// bounty_claim, and the bell's endpoint sends each app the word it knows), plus student_rated from the Ratings
+// module when a rating was written.
 import 'package:serverpod/serverpod.dart' hide Message;
 
 import '../accounts/accounts_service.dart';
@@ -18,8 +19,10 @@ import '../generated/protocol.dart';
 import '../messaging/messaging_service.dart';
 import '../notifications/notifications_service.dart';
 import '../ratings/ratings_service.dart';
+import '../recommendations/recommendations_service.dart';
 import '../requests/requests_service.dart';
 import '../shared/rule_failure.dart';
+import '../shared/schema_extras.dart';
 import 'businesses_contexts.dart';
 import 'looking_for_rows.dart';
 import 'looking_for_service.dart';
@@ -31,6 +34,7 @@ class LookingForClaims {
   static const _messaging = MessagingService();
   static const _notifications = NotificationsService();
   static const _ratings = RatingsService();
+  static const _recommendations = RecommendationsService();
   static const _posts = LookingForService();
   static const _claimOperation = 'claimRequest';
 
@@ -86,6 +90,8 @@ class LookingForClaims {
       throw RuleFailure.forbidden(LookingForService.studentsOnly);
     }
     final body = _messaging.validText(text);
+    // Read before the transaction: no setting is read while one is open.
+    final newChatRules = await _recommendations.conversationRulesNow(session);
 
     final ({
       ClaimRequestResult result,
@@ -148,6 +154,7 @@ class LookingForClaims {
           contextId: post.id!,
           context: LookingForContexts.contextOf(post),
           body: body,
+          newChatRules: newChatRules,
         );
         Notification? claimNote;
         if (earlier == null) {
@@ -225,6 +232,8 @@ class LookingForClaims {
     required int? stars,
     String? body,
   }) async {
+    // bounty_settled is a new word: the database's list of words is brought up to date before it is saved.
+    await SchemaExtras.ensure(session);
     final done = await session.db.transaction((tx) async {
       final post = await LookingForPost.db.findById(
         session,
@@ -304,10 +313,11 @@ class LookingForClaims {
         tx,
         recipientId: claimantId,
         actorId: requester.id,
-        kind: NotificationKind.bounty_claim,
+        kind: NotificationKind.bounty_settled,
         subjectKind: NotificationSubjectKind.looking_for,
         subjectId: post.id!,
       );
+      await _posts.withdrawExpiryWarning(session, tx, post.id!);
       final detail = await _posts.detailOf(
         session,
         marked.single,

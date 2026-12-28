@@ -7,14 +7,23 @@
 // - Ids: Serverpod's are numbers; the app's are text, so "42" stands for 42.
 // - Categories: none. A listing is filed under the server's category slug as it is, and the app's category catalog
 //   (category_catalog.dart) is the server's own list, fetched with [categories].
-// - What Serverpod's listing does not carry (pickup spot, course, majors) is left empty, and the screens leave an
-//   empty one out. Photos are not connected yet, so no listing has one and LCM draws its picture.
+// - Majors: the names a seller ticked under "Useful for these majors", kept by the server as they are. A form always
+//   sends its whole list, so an empty one clears them; the server reads a list left out (an app from before export F)
+//   as "leave them as they are". An older server sends none.
+// - What Serverpod's listing does not carry (pickup spot, course) is left empty, and the screens leave an empty one
+//   out. Photos are not connected yet, so no listing has one and LCM draws its picture.
+// - A taken-down listing's days: the server says when it will delete it (deleteAfter, set by the Rules page's
+//   "Keeping an unlisted post"); the app counts [bookmarkWindow] days from Listing.removedAt. So removedAt is worked
+//   back from deleteAfter ([takenDownStart]), which makes the seller's count of days left the server's own, as a
+//   bookmark's already is (server_saved_listings.dart). A server one release behind sends no deleteAfter: the count
+//   then starts when the listing was taken down, as before.
 import 'package:lcm_client/lcm_client.dart' as api;
 
 import '../../../core/backend/server_outcome.dart';
 import '../../../core/demo/outcome.dart';
 import '../../auth/data/ratings.dart';
 import 'category_catalog.dart';
+import 'home_feed.dart';
 import 'listing.dart';
 import 'listing_draft.dart';
 import 'server_clock.dart';
@@ -31,6 +40,26 @@ const int _mostPages = homeListingsLimit ~/ _pageSize;
 /// A short listing row as the server's cards have it (the search, the bookmark list): no description, the seller by
 /// id only. [tenantId] is the college id the app files it under.
 Listing listingFromCard(api.ListingCard card, String tenantId) => ServerpodListingsApi._fromCard(card, tenantId);
+
+/// A listing in full as the server's own page of it has it. [tenantId] is the college id the app files it under.
+Listing listingFromDetail(api.ListingDetail detail, String tenantId) =>
+    ServerpodListingsApi._fromDetail(detail, tenantId);
+
+/// One of the student's own taken-down listings as the server lists it: unbrowsable, with its days counted from
+/// [takenDownStart], and marked when LCM staff took it down (an older server does not say, and it reads as before).
+Listing listingFromTakenDown(api.MyTakenDownListing row, String tenantId) =>
+    ServerpodListingsApi._fromCard(row.listing, tenantId).copyWith(
+      status: ListingStatus.unbrowsable,
+      removedAt: takenDownStart(takenDownAt: row.takenDownAt, deleteAfter: row.deleteAfter),
+      takenDownByStaff: row.takenDownByStaff ?? false,
+    );
+
+/// The start of a taken-down listing's [bookmarkWindow] days: worked back from when the server deletes it; the time
+/// it was taken down when the server did not say; null while it is up.
+DateTime? takenDownStart({DateTime? takenDownAt, DateTime? deleteAfter}) {
+  if (deleteAfter != null) return deleteAfter.toLocal().subtract(bookmarkWindow);
+  return takenDownAt?.toLocal();
+}
 
 class ServerpodListingsApi implements ListingsApi {
   /// [_noteClock] is told the server's time with every answer that carries it.
@@ -134,6 +163,24 @@ class ServerpodListingsApi implements ListingsApi {
   }
 
   @override
+  Future<RecommendedRow?> recommended({required int limit, required String tenantId}) async {
+    try {
+      final Stopwatch took = Stopwatch()..start();
+      final api.RecommendedListings row = await _client.listings.recommendedListings(limit: limit);
+      _noteClock(row.now, took: took.elapsed);
+      return RecommendedRow(
+        listings: <Listing>[for (final api.ListingCard card in row.cards) _fromCard(card, tenantId)],
+        personal: row.personal,
+      );
+    } on Object {
+      // On purpose not reported to the maintenance notice, as every other call's failure is: a server one release
+      // behind does not know this call, and its refusal would read as "blocked by this network". Home has a row of its
+      // own to show, so nothing is lost and nothing is said.
+      return null;
+    }
+  }
+
+  @override
   Future<List<TakenDownListing>?> mineTakenDown({required String tenantId}) async {
     try {
       final api.MyTakenDownListingsResult result = await _client.listings.listMyTakenDownListings();
@@ -143,11 +190,7 @@ class ServerpodListingsApi implements ListingsApi {
       }
       return <TakenDownListing>[
         for (final api.MyTakenDownListing t in result.listings)
-          TakenDownListing(
-            listing: _fromCard(t.listing, tenantId)
-                .copyWith(status: ListingStatus.unbrowsable, removedAt: t.takenDownAt.toLocal()),
-            sale: listingSaleFromApi(t.sale),
-          ),
+          TakenDownListing(listing: listingFromTakenDown(t, tenantId), sale: listingSaleFromApi(t.sale)),
       ];
     } on Object catch (error) {
       failureFromError(error); // reported to the maintenance notice
@@ -258,6 +301,7 @@ class ServerpodListingsApi implements ListingsApi {
         ListingCondition.likeNew => api.ListingCondition.like_new,
         ListingCondition.good => api.ListingCondition.good,
         ListingCondition.fair => api.ListingCondition.fair,
+        ListingCondition.worn => api.ListingCondition.worn,
       },
       saleFormat: _saleFormat(draft.format),
       priceCents: draft.format == SaleFormat.priced && dollars != null ? dollars * 100 : null,
@@ -266,6 +310,8 @@ class ServerpodListingsApi implements ListingsApi {
       auctionEndsAt: auction ? draft.endsAt!.toUtc() : null,
       // Photos are not connected yet (the contract asks for an empty list until they are).
       photoIds: const <int>[],
+      // Always a list, never left out: with none ticked it is empty, which takes the majors off (the top of this file).
+      majors: draft.majors.toList()..sort(),
     );
   }
 
@@ -282,8 +328,8 @@ class ServerpodListingsApi implements ListingsApi {
         api.ListingCondition.brand_new => ListingCondition.newItem,
         api.ListingCondition.like_new => ListingCondition.likeNew,
         api.ListingCondition.good => ListingCondition.good,
-        // The app's scale has four steps; the server's fifth, "worn", shows as the lowest of them.
-        api.ListingCondition.fair || api.ListingCondition.worn => ListingCondition.fair,
+        api.ListingCondition.fair => ListingCondition.fair,
+        api.ListingCondition.worn => ListingCondition.worn,
       };
 
   static ListingStatus _status(api.ListingStatus status) => switch (status) {
@@ -316,6 +362,7 @@ class ServerpodListingsApi implements ListingsApi {
               state: auctionStateFromApi(card.auctionStatus ?? api.AuctionStatus.open),
             )
           : null,
+      majors: card.majors ?? const <String>[],
       tenantId: tenantId,
       status: _status(card.status),
     );
@@ -323,6 +370,7 @@ class ServerpodListingsApi implements ListingsApi {
 
   static Listing _fromDetail(api.ListingDetail detail, String tenantId) {
     final api.AuctionView? auction = detail.auction;
+    final bool down = detail.status == api.ListingStatus.unbrowsable;
     return Listing(
       id: '${detail.id}',
       title: detail.title,
@@ -343,9 +391,12 @@ class ServerpodListingsApi implements ListingsApi {
       postedAt: detail.createdAt.toLocal(),
       photoCount: 0,
       auction: auction == null ? null : auctionFromView(auction),
+      majors: detail.majors ?? const <String>[],
       tenantId: tenantId,
       status: _status(detail.status),
-      removedAt: detail.unlistedAt?.toLocal(),
+      removedAt: takenDownStart(takenDownAt: detail.unlistedAt, deleteAfter: down ? detail.deleteAfter : null),
+      // Sent to the seller alone, and true only while a staff take-down stands (putting it back clears it).
+      takenDownByStaff: down && (detail.takenDownByStaff ?? false),
     );
   }
 }

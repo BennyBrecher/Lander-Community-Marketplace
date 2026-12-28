@@ -196,6 +196,7 @@ void main() {
               who.calls,
               service.id!,
               false,
+              reason: 'Not allowed here.',
             )).outcome,
             (await endpoints.admin.previewDeleteService(
               who.calls,
@@ -205,9 +206,14 @@ void main() {
               who.calls,
               service.id!,
               service.name,
+              reason: 'Not allowed here.',
             )).outcome,
             (await endpoints.admin.findRequests(who.calls)).outcome,
-            (await endpoints.admin.closeRequest(who.calls, post.id!)).outcome,
+            (await endpoints.admin.closeRequest(
+              who.calls,
+              post.id!,
+              reason: 'Not allowed here.',
+            )).outcome,
             (await endpoints.admin.previewDeleteRequest(
               who.calls,
               post.id!,
@@ -216,6 +222,7 @@ void main() {
               who.calls,
               post.id!,
               post.title,
+              reason: 'Not allowed here.',
             )).outcome,
           ];
           expect(answers.map((o) => o.code).toSet(), {OutcomeCode.forbidden});
@@ -260,6 +267,7 @@ void main() {
           developer.calls,
           service.id!,
           false,
+          reason: 'Not allowed here.',
         );
         expect(down.outcome.code, OutcomeCode.success);
         var row = (await Service.db.findById(session, service.id!))!;
@@ -293,6 +301,7 @@ void main() {
           developer.calls,
           pending.id!,
           false,
+          reason: 'Not allowed here.',
         );
         expect(refused.outcome.code, OutcomeCode.forbidden);
       });
@@ -313,6 +322,7 @@ void main() {
           developer.calls,
           service.id!,
           'not the name',
+          reason: 'Not allowed here.',
         );
         expect(wrong.outcome.code, OutcomeCode.invalid_input);
         expect(wrong.outcome.field, 'confirm');
@@ -323,6 +333,7 @@ void main() {
           developer.calls,
           service.id!,
           service.name,
+          reason: 'Not allowed here.',
         );
         expect(stale.outcome.field, AdminGate.freshSignInField);
         AdminGate.signInTimeForTests = (_) => now;
@@ -331,6 +342,7 @@ void main() {
           developer.calls,
           service.id!,
           service.name,
+          reason: 'Not allowed here.',
         );
         expect(done.outcome.code, OutcomeCode.success);
         expect(done.preview, isFalse);
@@ -402,6 +414,7 @@ void main() {
         final closed = await endpoints.admin.closeRequest(
           developer.calls,
           post.id!,
+          reason: 'Not allowed here.',
         );
         expect(closed.outcome.code, OutcomeCode.success);
         final after = (await LookingForPost.db.findById(session, post.id!))!;
@@ -419,6 +432,7 @@ void main() {
         final again = await endpoints.admin.closeRequest(
           developer.calls,
           post.id!,
+          reason: 'Not allowed here.',
         );
         expect(again.outcome.code, OutcomeCode.forbidden);
       });
@@ -437,6 +451,7 @@ void main() {
           developer.calls,
           post.id!,
           'Ride to somewhere',
+          reason: 'Not allowed here.',
         );
         expect(wrong.outcome.field, 'confirm');
 
@@ -445,6 +460,7 @@ void main() {
           developer.calls,
           post.id!,
           post.title,
+          reason: 'Not allowed here.',
         );
         expect(unsigned.outcome.field, AdminGate.freshSignInField);
         AdminGate.signInTimeForTests = (_) => now;
@@ -453,6 +469,7 @@ void main() {
           developer.calls,
           post.id!,
           post.title,
+          reason: 'Not allowed here.',
         );
         expect(done.outcome.code, OutcomeCode.success);
         final counts = countsOf(done);

@@ -2,6 +2,7 @@ account:
   - getMe:
   - completeOnboarding:
   - updateMyProfile:
+  - listMajors:
   - listMyPosts:
 admin:
   - getAccess:
@@ -56,6 +57,12 @@ admin:
   - updateCategory:
   - reorderCategories:
   - setCategoryRetired:
+  - listMajorsAdmin:
+  - addMajor:
+  - updateMajor:
+  - reorderMajors:
+  - setMajorRetired:
+  - mergeMajor:
   - listMealDishes:
   - addMealDish:
   - updateMealDish:
@@ -99,6 +106,7 @@ auction:
 listings:
   - listCategories:
   - searchListings:
+  - recommendedListings:
   - getListing:
   - createListing:
   - updateMyListing:
@@ -137,6 +145,7 @@ notifications:
   - markAllMyNotificationsRead:
   - registerPushSubscription:
   - setNotificationSetting:
+  - myNotificationKindsOff:
 operations:
   - getSystemStatus:
   - startDatabase:

@@ -5,9 +5,9 @@
 //
 // How the pieces fit:
 // - [ServerServices] holds the services the app has fetched: the Service Hub's (searchServices with no words, every
-//   page up to [servicesMostPages]; the server's pick of a spotlight service is not used), and every other service
-//   the app has seen: a search result, a bookmark, a service opened in full (getService), the student's own. It
-//   fetches the hub when a student signs in, after each write, and every [servicesRefreshEvery] while LCM is open.
+//   page up to [servicesMostPages]), and every other service the app has seen: a search result, a bookmark, a service
+//   opened in full (getService), the student's own. It fetches the hub when a student signs in, after each write, and
+//   every [servicesRefreshEvery] while LCM is open.
 // - A service's page calls getService ONCE PER OPENING ([serviceOpeningProvider]): that call is what records a view
 //   on the server, so it must not run on every redraw.
 // - [ServerServiceCategories] holds the server's categories of kind service (listings.listCategories): the chips,
@@ -85,6 +85,7 @@ class ServiceRecord {
     this.unlistedAt,
     this.reviewNote,
     this.full = false,
+    this.takenDownByStaff = false,
   });
 
   final String id;
@@ -113,6 +114,9 @@ class ServiceRecord {
   /// same words but no review note.
   final bool full;
 
+  /// True when LCM staff unlisted it, not its owner: getService tells the owner alone, and a card never says.
+  final bool takenDownByStaff;
+
   /// The app's [Business], filed under [category], in the college [tenantId].
   Business toBusiness(BusinessCategory category, String tenantId) => Business(
         id: id,
@@ -131,6 +135,7 @@ class ServiceRecord {
         createdAt: createdAt,
         unlistedAt: unlistedAt,
         reviewNote: reviewNote,
+        takenDownByStaff: takenDownByStaff,
       );
 
   @override
@@ -151,11 +156,12 @@ class ServiceRecord {
       other.rating?.count == rating?.count &&
       other.unlistedAt == unlistedAt &&
       other.reviewNote == reviewNote &&
-      other.full == full;
+      other.full == full &&
+      other.takenDownByStaff == takenDownByStaff;
 
   @override
   int get hashCode => Object.hash(id, name, categoryId, description, priceNote, hours, area, ownerId, ownerName,
-      status, createdAt, rating?.average, rating?.count, unlistedAt, reviewNote, full);
+      status, createdAt, rating?.average, rating?.count, unlistedAt, reviewNote, full, takenDownByStaff);
 
   @override
   String toString() => 'ServiceRecord($id, $name, ${status.name})';
@@ -536,6 +542,7 @@ class ServerServices extends Notifier<ServerServicesState> {
         unlistedAt: held.unlistedAt,
         reviewNote: held.reviewNote,
         full: held.full,
+        takenDownByStaff: held.takenDownByStaff,
       ),
     );
   }
@@ -575,6 +582,8 @@ class ServerServices extends Notifier<ServerServicesState> {
       unlistedAt: incoming.status == BusinessStatus.unlisted ? (incoming.unlistedAt ?? held.unlistedAt) : null,
       reviewNote: held.reviewNote,
       full: true,
+      // A card never says who unlisted it: what the full copy knew holds while it is still unlisted.
+      takenDownByStaff: incoming.status == BusinessStatus.unlisted && held.takenDownByStaff,
     );
   }
 }

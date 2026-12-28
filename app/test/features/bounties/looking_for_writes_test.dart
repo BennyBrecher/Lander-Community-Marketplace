@@ -78,11 +78,19 @@ void main() {
       expect(c.read(openBountiesProvider).first.id, id);
       expect(await writes.saveEdit(id, fridge.copyWith(budget: '70')), isA<Succeeded>());
       expect(_bounty(c, id).budgetWords, r'Up to $70');
-      expect(await writes.renew(id), isA<NotAllowed>());
-      expect(((await writes.renew(id)) as NotAllowed).reason, practiceHasNoExpiryWords);
+      expect(_bounty(c, id).expiresAt, testNow.add(const Duration(days: 30)));
       expect(await writes.takeDown(id), isA<Succeeded>());
       expect(_bounty(c, id).status, BountyStatus.takenDown);
-      expect(_bounty(c, id).canRenew, isFalse, reason: 'the practice copy has no expiry');
+      // Since export F a request written here ends after 30 days, as on the server, so it can be renewed.
+      expect(_bounty(c, id).canRenew, isTrue);
+      expect(await writes.renew(id), isA<Succeeded>());
+      expect(_bounty(c, id).isOpen, isTrue);
+      expect(_bounty(c, id).expiresAt, testNow.add(const Duration(days: 30)));
+      // The made-up ones have no end, and only the owner renews.
+      expect(c.read(allBountiesProvider).where((Bounty b) => b.id == 'lf-1').single.canRenew, isFalse);
+      _signIn(c, demoStudentId);
+      expect(((await c.read(lookingForWritesProvider).renew(id)) as NotAllowed).reason,
+          'Only the student who posted this request can renew it.');
       // Nothing of the server build was built.
       expect(c.exists(lookingForApiProvider), isFalse);
     });

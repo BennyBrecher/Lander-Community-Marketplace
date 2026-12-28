@@ -9,9 +9,23 @@
 // which other server code calls from inside its own transaction. A status line notifies nobody as a "message" and
 // never counts as someone having written: every rule that asks whether a student wrote in a chat (the ratings'
 // "both wrote", a business's "who wrote last", the dashboard's message counts) reads kind = 'text' only.
+//
+// LOCKS. A chat belongs to two students, so two writes can meet in it. Every transaction that locks more than one
+// of these rows takes them in this order, and so do the deletes (admin/purge.dart, lockConversations):
+//   1. the row of the thing the chat is about (listing, service, Looking For post, meal);
+//   2. the chat's row (conversation): everyone who adds a message, through [MessagingService.lockConversation];
+//   3. a participant row (conversation_participant): the read position, the pin and delete-for-me, each through
+//      [MessagingService.participant] with lock: true. The chat's notices are written after it.
+// A write may start further down (sending locks the chat only, a read mark the participant row only) but never
+// goes back up.
+//
+// THE END OF A CHAT. Delete-for-me hides a chat from one student and deletes nothing. Once both students have
+// deleted it nobody can see it, and the hourly clean-up deletes it for good ([MessagingService.sweepDeletedByBoth])
+// unless something still rests on it: the five holds listed there.
 import 'package:serverpod/serverpod.dart' hide Message;
 
 import '../accounts/accounts_service.dart';
+import '../admin/purge.dart';
 import '../businesses/businesses_contexts.dart';
 import '../generated/protocol.dart';
 import '../listings/listings_service.dart';
@@ -20,6 +34,8 @@ import '../notifications/notifications_service.dart';
 import '../recommendations/recommendations_service.dart';
 import '../requests/requests_service.dart';
 import '../shared/cursor.dart';
+import '../shared/guard.dart';
+import '../shared/housekeeping.dart';
 import '../shared/rule_failure.dart';
 import 'conversation_context.dart';
 
@@ -36,6 +52,7 @@ class MessagingService {
   static const _notifications = NotificationsService();
   static const _recommendations = RecommendationsService();
   static const _listings = ListingsService();
+  static const _purge = Purge();
   static const _startOperation = 'startConversation';
   static const _sendOperation = 'sendMessage';
 
@@ -76,6 +93,8 @@ class MessagingService {
     _requests.checkRequestId(requestId);
     final body = _validText(text);
     final source = contextSources[contextKind]!;
+    // Read before the transaction: no setting is read while one is open.
+    final newChatRules = await _recommendations.conversationRulesNow(session);
 
     final _Saved<StartConversationResult> saved;
     try {
@@ -106,6 +125,7 @@ class MessagingService {
           contextId: contextId,
           context: context,
           body: body,
+          newChatRules: newChatRules,
         );
         final result = StartConversationResult(
           outcome: successOutcome(),
@@ -144,7 +164,9 @@ class MessagingService {
   /// checked who may write (claimRequest is the other caller). Reuses the sender's conversation about this
   /// listing, service or post, or creates it with both participant rows and the sender's interest points;
   /// then saves [body] as a message. Interest points come only with a new conversation, so a later message
-  /// about the same thing never scores twice. Call [publishStarted] after the commit.
+  /// about the same thing never scores twice. [newChatRules] is what they are worth
+  /// (RecommendationsService.conversationRulesNow), which the caller read before it opened [tx].
+  /// Call [publishStarted] after the commit.
   Future<StartedConversation> startLocked(
     Session session,
     Transaction tx,
@@ -153,6 +175,7 @@ class MessagingService {
     required int contextId,
     required ConversationContext context,
     required String body,
+    required PointsRule newChatRules,
   }) async {
     var conversation = await _between(
       session,
@@ -190,12 +213,13 @@ class MessagingService {
       );
       final categoryId = context.interestCategoryId;
       if (categoryId != null) {
-        await _recommendations.addPoints(
+        await _recommendations.addPointsWith(
           session,
           tx,
           studentId: sender.id!,
           categoryId: categoryId,
-          points: await _recommendations.conversationPointsNow(session),
+          points: newChatRules.points,
+          halfLifeSeconds: newChatRules.halfLifeSeconds,
         );
       }
     }
@@ -238,7 +262,8 @@ class MessagingService {
   /// [causedById], one of the two, is the student whose action the line reports: the row keeps them as its
   /// sender so the line counts as unread for the other student only. Nobody typed it, so it earns no interest
   /// points and raises no "message" notification; the caller tells whoever should hear of it. [at] is the
-  /// caller's clock. Call [publishStatusLine] after the commit.
+  /// caller's clock. It was read before the wait for the chat's lock, so a message may have been saved since: the
+  /// chat keeps the later of the two times (see [_moveLastMessageAt]). Call [publishStatusLine] after the commit.
   Future<StatusLine> statusLineLocked(
     Session session,
     Transaction tx, {
@@ -297,12 +322,7 @@ class MessagingService {
       ),
       transaction: tx,
     );
-    await Conversation.db.updateRow(
-      session,
-      conversation.copyWith(lastMessageAt: message.createdAt),
-      columns: (t) => [t.lastMessageAt],
-      transaction: tx,
-    );
+    await _moveLastMessageAt(session, tx, conversation, message.createdAt);
     return StatusLine(
       conversationId: conversation.id!,
       message: _view(message),
@@ -345,10 +365,10 @@ class MessagingService {
           return _Saved.replay(SendMessageResult.fromJson(stored));
         }
 
-        final conversation = await Conversation.db.findById(
+        final conversation = await lockConversation(
           session,
+          tx,
           conversationId,
-          transaction: tx,
         );
         final others = await ConversationParticipant.db.find(
           session,
@@ -404,6 +424,10 @@ class MessagingService {
   /// The rows every message a student typed writes: the message (kind text, the column's default: this is the
   /// path of every call a student can make), the conversation's last-message time, and the recipient's
   /// notification (through the Notifications service).
+  ///
+  /// [conversation] is the chat's row as [lockConversation] read it, or one this transaction just made. The lock
+  /// comes first because the message gets its time when it is built, below: two messages that land together then
+  /// take turns, and the one saved later has the later time.
   Future<(MessageView, Notification)> _save(
     Session session,
     Transaction tx, {
@@ -421,11 +445,7 @@ class MessagingService {
       ),
       transaction: tx,
     );
-    await Conversation.db.updateRow(
-      session,
-      conversation.copyWith(lastMessageAt: message.createdAt),
-      transaction: tx,
-    );
+    await _moveLastMessageAt(session, tx, conversation, message.createdAt);
     final notification = await _notifications.addInTransaction(
       session,
       tx,
@@ -438,23 +458,59 @@ class MessagingService {
     return (_view(message), notification);
   }
 
-  /// What happens only after the commit: the stream event and, if the recipient turned message push on, the
+  /// Locks one chat's row for the rest of [tx] and returns it as it now is, or null when it is gone. Whoever adds
+  /// a message holds this lock before they build it, and holds the row of the thing the chat is about first, if
+  /// they lock that at all (see LOCKS at the top of this file). FOR NO KEY UPDATE, the lock an update of the row
+  /// takes itself: it makes two writers take turns and does not block the foreign key check of a message.
+  Future<Conversation?> lockConversation(
+    Session session,
+    Transaction tx,
+    int conversationId,
+  ) => Conversation.db.findById(
+    session,
+    conversationId,
+    transaction: tx,
+    lockMode: LockMode.forNoKeyUpdate,
+  );
+
+  /// Writes the time the Chats list sorts by, on a chat the caller has locked. Never an earlier time than the one
+  /// stored: [at] can be a clock read before the wait for the lock.
+  Future<void> _moveLastMessageAt(
+    Session session,
+    Transaction tx,
+    Conversation conversation,
+    DateTime at,
+  ) => Conversation.db.updateRow(
+    session,
+    conversation.copyWith(
+      lastMessageAt: at.isAfter(conversation.lastMessageAt)
+          ? at
+          : conversation.lastMessageAt,
+    ),
+    columns: (t) => [t.lastMessageAt],
+    transaction: tx,
+  );
+
+  /// What happens only after the commit: the stream event and, unless the recipient switched messages off, the
   /// push job. An event therefore always announces a saved record (SDD 3.4, publish and subscribe). A replayed
-  /// request publishes nothing, because its first run already did.
+  /// request publishes nothing, because its first run already did. A failure here is logged and never reaches the
+  /// student: the message is saved.
   Future<void> _afterCommit(Session session, _Saved<Object> saved) async {
     final message = saved.message;
     if (message == null) return;
-    await session.messages.postMessage(
-      conversationChannel(message.conversationId),
-      message,
-    );
-    final event = ConversationEvent(
-      conversationId: message.conversationId,
-      message: message,
-    );
-    for (final studentId in saved.participantIds) {
-      await session.messages.postMessage(studentChannel(studentId), event);
-    }
+    await afterCommit(session, 'Publishing message ${message.id}', () async {
+      await session.messages.postMessage(
+        conversationChannel(message.conversationId),
+        message,
+      );
+      final event = ConversationEvent(
+        conversationId: message.conversationId,
+        message: message,
+      );
+      for (final studentId in saved.participantIds) {
+        await session.messages.postMessage(studentChannel(studentId), event);
+      }
+    });
     final notification = saved.notification;
     if (notification != null) {
       await _notifications.queuePushIfWanted(session, notification);
@@ -478,7 +534,8 @@ class MessagingService {
     return body;
   }
 
-  /// The conversation this student already has about this listing, service or post, if any.
+  /// The conversation this student already has about this listing, service or post, if any, locked for a message
+  /// ([lockConversation]). The caller holds the lock on the thing's row.
   Future<Conversation?> _between(
     Session session,
     Transaction tx,
@@ -494,7 +551,7 @@ class MessagingService {
       tx: tx,
     );
     if (id == null) return null;
-    return Conversation.db.findById(session, id, transaction: tx);
+    return lockConversation(session, tx, id);
   }
 
   // ---------------------------------------------------------------------------------------------------------
@@ -503,18 +560,24 @@ class MessagingService {
 
   /// The caller's own row in a conversation. Anyone who is not one of its two participants is refused, and a
   /// conversation that does not exist looks the same as one that is someone else's.
+  ///
+  /// [lock] holds the row for the rest of [tx], for a caller about to change it: the read position, the pin and
+  /// the hidden mark share one row, so a change made from an older copy could undo another one.
   Future<ConversationParticipant> participant(
     Session session,
     int studentId,
     int conversationId, {
     Transaction? tx,
+    bool lock = false,
   }) async {
+    assert(!lock || tx != null, 'A lock lasts as long as its transaction.');
     final row = await ConversationParticipant.db.findFirstRow(
       session,
       where: (t) =>
           t.conversationId.equals(conversationId) &
           t.studentId.equals(studentId),
       transaction: tx,
+      lockMode: lock ? LockMode.forNoKeyUpdate : null,
     );
     if (row == null) throw RuleFailure.forbidden();
     return row;
@@ -593,19 +656,28 @@ class MessagingService {
   }
 
   /// Moves the reader's read position forward (never back) and marks this conversation's message alerts read.
+  /// One transaction, so the chat can never be read with its alerts still unread.
   Future<void> markRead(
     Session session,
     Student reader, {
     required int conversationId,
     required int lastReadMessageId,
-  }) async {
-    final mine = await participant(session, reader.id!, conversationId);
-    final newest = await _newestMessageId(session, conversationId);
+  }) => session.db.transaction((tx) async {
+    final mine = await participant(
+      session,
+      reader.id!,
+      conversationId,
+      tx: tx,
+      lock: true,
+    );
+    final newest = await _newestMessageId(session, tx, conversationId);
     final position = lastReadMessageId > newest ? newest : lastReadMessageId;
     if (position > (mine.lastReadMessageId ?? 0)) {
       await ConversationParticipant.db.updateRow(
         session,
         mine.copyWith(lastReadMessageId: position),
+        columns: (t) => [t.lastReadMessageId],
+        transaction: tx,
       );
     }
     await _notifications.markSubjectRead(
@@ -613,8 +685,9 @@ class MessagingService {
       recipientId: reader.id!,
       subjectKind: NotificationSubjectKind.conversation,
       subjectId: conversationId,
+      tx: tx,
     );
-  }
+  });
 
   /// Pins a conversation to the top of the caller's own Chats list, or unpins it.
   Future<void> pin(
@@ -622,24 +695,39 @@ class MessagingService {
     Student owner, {
     required int conversationId,
     required bool pinned,
-  }) async {
-    final mine = await participant(session, owner.id!, conversationId);
+  }) => session.db.transaction((tx) async {
+    final mine = await participant(
+      session,
+      owner.id!,
+      conversationId,
+      tx: tx,
+      lock: true,
+    );
     if (pinned == (mine.pinnedAt != null)) return;
     await ConversationParticipant.db.updateRow(
       session,
       mine.copyWith(pinnedAt: pinned ? DateTime.now().toUtc() : null),
+      columns: (t) => [t.pinnedAt],
+      transaction: tx,
     );
-  }
+  });
 
   /// Delete-for-me: hides every message so far from the caller only, and unpins. The other participant still
-  /// sees everything. The conversation returns to the caller's list if a new message arrives.
+  /// sees everything. The conversation returns to the caller's list if a new message arrives. One transaction,
+  /// so a deleted chat never leaves its alerts unread.
   Future<void> deleteForMe(
     Session session,
     Student owner, {
     required int conversationId,
-  }) async {
-    final mine = await participant(session, owner.id!, conversationId);
-    final newest = await _newestMessageId(session, conversationId);
+  }) => session.db.transaction((tx) async {
+    final mine = await participant(
+      session,
+      owner.id!,
+      conversationId,
+      tx: tx,
+      lock: true,
+    );
+    final newest = await _newestMessageId(session, tx, conversationId);
     await ConversationParticipant.db.updateRow(
       session,
       mine.copyWith(
@@ -647,20 +735,32 @@ class MessagingService {
         lastReadMessageId: newest,
         pinnedAt: null,
       ),
+      columns: (t) => [
+        t.hiddenBeforeMessageId,
+        t.lastReadMessageId,
+        t.pinnedAt,
+      ],
+      transaction: tx,
     );
     await _notifications.markSubjectRead(
       session,
       recipientId: owner.id!,
       subjectKind: NotificationSubjectKind.conversation,
       subjectId: conversationId,
+      tx: tx,
     );
-  }
+  });
 
-  Future<int> _newestMessageId(Session session, int conversationId) async {
+  Future<int> _newestMessageId(
+    Session session,
+    Transaction tx,
+    int conversationId,
+  ) async {
     final newest = await Message.db.findFirstRow(
       session,
       where: (t) => t.conversationId.equals(conversationId),
       orderBy: (t) => t.id.desc(),
+      transaction: tx,
     );
     return newest?.id ?? 0;
   }
@@ -867,6 +967,161 @@ LIMIT ${size + 1}
     createdAt: message.createdAt,
     kind: message.kind,
   );
+
+  // ---------------------------------------------------------------------------------------------------------
+  // The hourly clean-up (shared/housekeeper.dart)
+  // ---------------------------------------------------------------------------------------------------------
+
+  /// A chat both students deleted is left alone until its newest message is this old, for two reasons. A repeated
+  /// startConversation, sendMessage or claimRequest is answered from its request ID for [requestMemory], and that
+  /// answer names the chat. And the lifetime chart counts a day's messages from live rows until the day is
+  /// written down, which the clean-up does before this step runs.
+  static const deletedChatRests = requestMemory;
+
+  /// The chats the clean-up may delete, as `c`: SELECT ... WHERE with nothing after it, so the search adds its
+  /// order and limit and the check under lock adds "AND c.id = @chat". One piece of SQL for both, so the two can
+  /// never disagree. It reads @before, the moment [deletedChatRests] ago.
+  ///
+  /// BOTH DELETED is worked out, not stored: the chat's newest message is below the hidden mark of both its
+  /// participant rows ([deleteForMe] sets the mark to the newest message plus one). So a chat only one student
+  /// deleted, a chat a new message brought back, and a chat with a participant row that has no mark are never
+  /// here. Neither is a chat that does not have exactly two participant rows, or one about a kind of thing this
+  /// list does not name.
+  ///
+  /// THE HOLDS. A chat both students deleted still carries rights, so it stays, seen by nobody, while any of
+  /// these is true (SDD T-retention, the conversation row), in the order of the five NOT lines below:
+  ///   1. It is about a listing that still exists. The seller names a buyer from it, the buyer rates the seller
+  ///      and changes that rating with it, and an auction winner's answer in it stops "did not sell". It goes on
+  ///      the first run after the listing itself is gone.
+  ///   2. It is about a service that still exists. Rating the service and changing that rating ask for it, and
+  ///      the owner's all-time chat count reads its row.
+  ///   3. It is about a Looking For post that is not settled, and a claim on that post points at one of its
+  ///      messages. A post that ran out or was closed can be renewed, and the requester then settles with that
+  ///      student.
+  ///   4. It is about a Looking For post, and a listing that still exists names that post as the way its buyer
+  ///      was met (sale_via_post_id) and names one of the chat's two students as that buyer: the buyer rates the
+  ///      seller through this chat.
+  ///   5. It is about a meal whose row still exists.
+  /// The holds are part of the search itself, so a held chat never takes one of a run's places.
+  ///
+  /// This is the one query in Messaging that reads other modules' tables, and it asks each only whether a row
+  /// is still there. No comment is written inside the SQL: the statement's named parameters are found by reading
+  /// its text, and a stray quote in a comment would mislead that.
+  static const _deletedByBothSql = '''
+SELECT c.id, c.context_kind, c.context_id
+FROM conversation c
+JOIN LATERAL (
+  SELECT m.id, m.created_at FROM message m
+  WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1
+) newest ON TRUE
+WHERE newest.created_at < @before::timestamp
+  AND c.context_kind IN ('listing', 'service', 'looking_for', 'meal')
+  AND (SELECT count(*) FROM conversation_participant p
+       WHERE p.conversation_id = c.id) = 2
+  AND NOT EXISTS (
+    SELECT 1 FROM conversation_participant p
+    WHERE p.conversation_id = c.id
+      AND COALESCE(p.hidden_before_message_id, 0) <= newest.id)
+  AND NOT (c.context_kind = 'listing' AND EXISTS (
+    SELECT 1 FROM listing l WHERE l.id = c.context_id))
+  AND NOT (c.context_kind = 'service' AND EXISTS (
+    SELECT 1 FROM service s WHERE s.id = c.context_id))
+  AND NOT (c.context_kind = 'looking_for' AND EXISTS (
+    SELECT 1 FROM looking_for_post lp
+    JOIN bounty_claim bc ON bc.post_id = lp.id
+    JOIN message cm ON cm.id = bc.message_id
+    WHERE lp.id = c.context_id AND lp.status <> 'settled'
+      AND cm.conversation_id = c.id))
+  AND NOT (c.context_kind = 'looking_for' AND EXISTS (
+    SELECT 1 FROM listing sold
+    JOIN conversation_participant buyer
+      ON buyer.conversation_id = c.id AND buyer.student_id = sold.sold_to_id
+    WHERE sold.sale_via_post_id = c.context_id))
+  AND NOT (c.context_kind = 'meal' AND EXISTS (
+    SELECT 1 FROM meal_offer mo WHERE mo.id = c.context_id))
+''';
+
+  /// The table of the thing a chat of [kind] is about. A switch with no default on purpose: a new kind of chat
+  /// does not compile here until someone has decided what holds such a chat and named it in [_deletedByBothSql].
+  static String _thingTable(ConversationContextKind kind) => switch (kind) {
+    ConversationContextKind.listing => 'listing',
+    ConversationContextKind.service => 'service',
+    ConversationContextKind.looking_for => 'looking_for_post',
+    ConversationContextKind.meal => 'meal_offer',
+  };
+
+  /// Deletes for good the chats both students deleted, whose newest message is older than [deletedChatRests] and
+  /// that no hold covers ([_deletedByBothSql]), the oldest chat first, [limit] a call at most, and returns how
+  /// many went (SDD T-retention: "Conversation, deleted once both participants have deleted it"). A held chat is
+  /// looked at again on a later run.
+  ///
+  /// Each chat goes in a transaction of its own, so one that fails never stops the next. The list is read without
+  /// a lock, so each chat is asked about again under its locks before anything of it is deleted, and the locks
+  /// are taken in the order every write to a chat uses (LOCKS, at the top of this file): the row of the thing the
+  /// chat is about, the chat's row, then its two participant rows in id order. A message being sent at that
+  /// moment holds the chat's row, so this waits for it, then finds the chat brought back and leaves it. With
+  /// [countOnly] every lock, check and delete still happens and is then rolled back: nothing changes, and the
+  /// answer is how many would go.
+  Future<int> sweepDeletedByBoth(
+    Session session, {
+    bool countOnly = false,
+    int limit = 100,
+  }) async {
+    final before = Housekeeping.sqlTime(
+      DateTime.now().toUtc().subtract(deletedChatRests),
+    );
+    final found = await session.db.unsafeQuery(
+      '$_deletedByBothSql ORDER BY c.id LIMIT @limit',
+      parameters: QueryParameters.named({'before': before, 'limit': limit}),
+    );
+    var deleted = 0;
+    for (final row in found) {
+      final chatId = row[0] as int;
+      final kind = ConversationContextKind.fromJson(row[1] as String);
+      final contextId = row[2] as int;
+      try {
+        final went = await Housekeeping.inTransaction(
+          session,
+          countOnly: countOnly,
+          work: (tx) async {
+            // 1. The thing the chat is about, if it is still there. For a Looking For post this is the lock a
+            //    claim, a settle and a renew take first, so none of them can change a hold while this looks.
+            //    A meal also names the chat its status line went into (conversation_id), and the delete below
+            //    empties that; those meals are things too, so they are locked here and not after the chat.
+            await session.db.unsafeQuery(
+              'SELECT id FROM "${_thingTable(kind)}" WHERE id = @context '
+              '${kind == ConversationContextKind.meal ? 'OR conversation_id = @chat ' : ''}'
+              'ORDER BY id FOR UPDATE',
+              parameters: QueryParameters.named({
+                'context': contextId,
+                if (kind == ConversationContextKind.meal) 'chat': chatId,
+              }),
+              transaction: tx,
+            );
+            // 2 and 3. The chat's row, then its participant rows in id order.
+            await _purge.lockConversations(session, tx, {chatId});
+            // Asked again, in a statement of its own after the locks, so it sees what anyone did in between: a
+            // new message, a hidden mark that moved, a hold that came to be.
+            final still = await session.db.unsafeQuery(
+              '$_deletedByBothSql AND c.id = @chat',
+              parameters: QueryParameters.named({
+                'before': before,
+                'chat': chatId,
+              }),
+              transaction: tx,
+            );
+            if (still.isEmpty) return false;
+            await _purge.conversations(session, tx, {chatId});
+            return true;
+          },
+        );
+        if (went) deleted++;
+      } catch (error) {
+        Housekeeping.rowFailed('chat', chatId, error);
+      }
+    }
+    return deleted;
+  }
 }
 
 /// What a write hands from inside its transaction to the code that runs after the commit.

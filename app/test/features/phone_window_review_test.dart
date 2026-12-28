@@ -524,7 +524,10 @@ void main() {
       containerOf(tester).read(demoConnectionProvider.notifier).choose(DemoConnection.none);
       await tester.tap(_keyed('delete-confirm'));
       await tester.pumpAndSettle();
-      expect(tester.widget<ErrorLine>(_keyed('confirm-problem')).message, 'Not deleted: no connection. Try again.');
+      expect(
+        tester.widget<ErrorLine>(_keyed('confirm-problem')).message,
+        "Not deleted: LCM can't reach its server from this network. Try again.",
+      );
     });
 
     testOnPhone('the seller is told "You did not add a description."; anyone else, that the seller did not', (

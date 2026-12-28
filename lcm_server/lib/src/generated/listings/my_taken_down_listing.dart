@@ -21,12 +21,16 @@ abstract class MyTakenDownListing
     required this.listing,
     required this.takenDownAt,
     required this.sale,
+    this.deleteAfter,
+    this.takenDownByStaff,
   });
 
   factory MyTakenDownListing({
     required _ixp6yiou.ListingCard listing,
     required DateTime takenDownAt,
     required _ivrvkc0o.ListingSale sale,
+    DateTime? deleteAfter,
+    bool? takenDownByStaff,
   }) = _MyTakenDownListingImpl;
 
   factory MyTakenDownListing.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -40,6 +44,16 @@ abstract class MyTakenDownListing
       sale: _iayh4srm.Protocol().deserialize<_ivrvkc0o.ListingSale>(
         jsonSerialization['sale'],
       ),
+      deleteAfter: jsonSerialization['deleteAfter'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(
+              jsonSerialization['deleteAfter'],
+            ),
+      takenDownByStaff: jsonSerialization['takenDownByStaff'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(
+              jsonSerialization['takenDownByStaff'],
+            ),
     );
   }
 
@@ -49,6 +63,10 @@ abstract class MyTakenDownListing
 
   _ivrvkc0o.ListingSale sale;
 
+  DateTime? deleteAfter;
+
+  bool? takenDownByStaff;
+
   /// Returns a shallow copy of this [MyTakenDownListing]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
@@ -56,6 +74,8 @@ abstract class MyTakenDownListing
     _ixp6yiou.ListingCard? listing,
     DateTime? takenDownAt,
     _ivrvkc0o.ListingSale? sale,
+    DateTime? deleteAfter = const _is.$UndefinedDateTime(),
+    bool? takenDownByStaff,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -64,6 +84,8 @@ abstract class MyTakenDownListing
       'listing': listing.toJson(),
       'takenDownAt': takenDownAt.toJson(),
       'sale': sale.toJson(),
+      if (deleteAfter != null) 'deleteAfter': deleteAfter?.toJson(),
+      if (takenDownByStaff != null) 'takenDownByStaff': takenDownByStaff,
     };
   }
 
@@ -74,6 +96,8 @@ abstract class MyTakenDownListing
       'listing': listing.toJsonForProtocol(),
       'takenDownAt': takenDownAt.toJson(),
       'sale': sale.toJsonForProtocol(),
+      if (deleteAfter != null) 'deleteAfter': deleteAfter?.toJson(),
+      if (takenDownByStaff != null) 'takenDownByStaff': takenDownByStaff,
     };
   }
 
@@ -83,15 +107,21 @@ abstract class MyTakenDownListing
   }
 }
 
+class _Undefined {}
+
 class _MyTakenDownListingImpl extends MyTakenDownListing {
   _MyTakenDownListingImpl({
     required _ixp6yiou.ListingCard listing,
     required DateTime takenDownAt,
     required _ivrvkc0o.ListingSale sale,
+    DateTime? deleteAfter,
+    bool? takenDownByStaff,
   }) : super._(
          listing: listing,
          takenDownAt: takenDownAt,
          sale: sale,
+         deleteAfter: deleteAfter,
+         takenDownByStaff: takenDownByStaff,
        );
 
   /// Returns a shallow copy of this [MyTakenDownListing]
@@ -102,11 +132,19 @@ class _MyTakenDownListingImpl extends MyTakenDownListing {
     _ixp6yiou.ListingCard? listing,
     DateTime? takenDownAt,
     _ivrvkc0o.ListingSale? sale,
+    DateTime? deleteAfter = const _is.$UndefinedDateTime(),
+    Object? takenDownByStaff = _Undefined,
   }) {
     return MyTakenDownListing(
       listing: listing ?? this.listing.copyWith(),
       takenDownAt: takenDownAt ?? this.takenDownAt,
       sale: sale ?? this.sale.copyWith(),
+      deleteAfter: deleteAfter is _is.UndefinedSentinel
+          ? this.deleteAfter
+          : deleteAfter,
+      takenDownByStaff: takenDownByStaff is bool?
+          ? takenDownByStaff
+          : this.takenDownByStaff,
     );
   }
 }

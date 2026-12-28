@@ -31,6 +31,9 @@
 // and so does everything this page draws, so every box in a column shares its left and right edges, whichever world
 // built it.
 //
+// The MAJOR row has "Change" (change_major_sheet.dart). A student whose major has left the list keeps it, and the row
+// says so until they pick another.
+//
 // The page's WORDS at laptop width never call the device a phone: the sign-out question says the account stays "on
 // this device" there (a laptop, or a tablet held sideways), and keeps "on this phone" in the phone's sheet.
 import 'dart:async';
@@ -49,18 +52,25 @@ import '../../../core/widgets/account_avatar.dart';
 import '../../../core/widgets/confirm_sheet.dart';
 import '../../../core/widgets/dashboard/dashboard_desktop_parts.dart';
 import '../../../core/widgets/dashboard/dashboard_layout.dart';
+import '../../../core/widgets/dashboard/dashboard_parts.dart';
 import '../../../core/widgets/dashboard/dashboard_sheets.dart';
+import '../../../core/widgets/email_text.dart';
 import '../../../core/widgets/grouped_panel.dart';
 import '../../../core/widgets/main_button.dart';
 import '../../../core/widgets/pushed_page.dart';
 import '../../../core/widgets/rating_line.dart';
 import '../../../core/widgets/student_desk.dart';
 import '../../auth/data/account.dart';
+import '../../auth/data/major_providers.dart';
 import '../../auth/data/ratings.dart';
 import '../../auth/data/session.dart';
 import '../../auth/data/tenants.dart';
+import 'change_major_sheet.dart';
 import 'demo_person_switch.dart';
 import 'ratings_about_me_screen.dart' show myRatingsTitle;
+
+/// The line under a major that is not offered any more.
+const String majorLeftTheListWords = 'No longer on the list. Pick another one.';
 
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({
@@ -127,6 +137,12 @@ class AccountScreen extends ConsumerWidget {
     final RatingSummary? rating = ref.watch(ratingSummaryProvider(account.id));
     final int? classYear = account.classYear;
     final String studies = classYear == null ? account.major : '${account.major} · Class of $classYear';
+    // Everyone who has a major can change it. Staff have none, and nor does an account whose major is empty.
+    final VoidCallback? changeMajor = account.major.isEmpty || account.role.usesDashboardOnly
+        ? null
+        : () => unawaited(changeMyMajor(context, ref));
+    final String? majorNote =
+        changeMajor == null || ref.watch(majorCatalogProvider).offers(account.major) ? null : majorLeftTheListWords;
 
     // The laptop's two columns. See the top of this file.
     if (StudentDesk.of(context)) {
@@ -157,8 +173,16 @@ class AccountScreen extends ConsumerWidget {
                 icon: AppIcons.email,
                 label: 'School email',
                 value: account.email,
+                email: true,
               ),
-              _DeskFact(icon: AppIcons.major, label: 'Major', value: account.major),
+              _DeskFact(
+                key: const Key('account-major-row'),
+                icon: AppIcons.major,
+                label: 'Major',
+                value: account.major,
+                note: majorNote,
+                onChange: changeMajor,
+              ),
               if (classYear != null) _DeskFact(icon: AppIcons.classYear, label: 'Class year', value: '$classYear'),
             ],
           ),
@@ -349,8 +373,9 @@ class AccountScreen extends ConsumerWidget {
                 icon: AppIcons.email,
                 label: 'School email',
                 value: account.email,
+                email: true,
               ),
-              FactRow(icon: AppIcons.major, label: 'Major', value: account.major),
+              _MajorRow(major: account.major, note: majorNote, onChange: changeMajor),
               if (classYear != null) FactRow(icon: AppIcons.classYear, label: 'Class year', value: '$classYear'),
             ],
           ),
@@ -484,42 +509,126 @@ class _DeskProfile extends StatelessWidget {
   }
 }
 
+/// The Major row on a phone: the fact as every other row has it, then "Change" (under it at large text sizes, where
+/// the row has no room beside its value), and the line that says the major left the list.
+class _MajorRow extends StatelessWidget {
+  const _MajorRow({required this.major, required this.note, required this.onChange})
+      : super(key: const Key('account-major-row'));
+
+  final String major;
+  final String? note;
+
+  /// Null leaves "Change" out.
+  final VoidCallback? onChange;
+
+  @override
+  Widget build(BuildContext context) {
+    final Widget fact = FactRow(icon: AppIcons.major, label: 'Major', value: major);
+    final VoidCallback? onChange = this.onChange;
+    if (onChange == null) return fact;
+    final bool stacked = MediaQuery.textScalerOf(context).scale(1) > AppType.stackRowsAbove;
+    final Widget change = DashAction(
+      key: const Key('account-major-change'),
+      label: 'Change',
+      semantics: 'Change your major',
+      onTap: onChange,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        if (stacked)
+          fact
+        else
+          Row(
+            // From the top, so "Change" is on the line of the value's first line.
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[Expanded(child: fact), const SizedBox(width: AppSpace.s16), change],
+          ),
+        if (note != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpace.s12),
+            child: Text(note!, key: const Key('account-major-gone'), style: AppType.footnoteStrong),
+          ),
+        if (stacked) change,
+      ],
+    );
+  }
+}
+
 /// One fact on the laptop's left column: its small label over its value, so a long value (a school email) has the
-/// column's whole width and is never broken down one side of the row.
+/// column's whole width and is never broken down one side of the row. With [email] the value is an email address,
+/// broken after its "@" when even that is too narrow ([EmailText]). [note] is a line under the value, and [onChange]
+/// puts a "Change" button at the row's end (the major has both).
 class _DeskFact extends StatelessWidget {
-  const _DeskFact({required this.icon, required this.label, required this.value, super.key});
+  const _DeskFact({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.email = false,
+    this.note,
+    this.onChange,
+    super.key,
+  });
 
   final IconData icon;
   final String label;
   final String value;
+  final bool email;
+  final String? note;
+  final VoidCallback? onChange;
 
   @override
   Widget build(BuildContext context) {
-    // MergeSemantics: a screen reader says the label and its value as one line.
-    return MergeSemantics(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16, vertical: AppSpace.s12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpace.s2),
-              child: Icon(icon, size: AppMetrics.discIcon, color: AppColors.inkSecondary),
-            ),
-            const SizedBox(width: AppSpace.s12),
-            Expanded(
-              child: Column(
+    final VoidCallback? onChange = this.onChange;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16, vertical: AppSpace.s12),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            // MergeSemantics: a screen reader says the label and its value as one line.
+            child: MergeSemantics(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Text(label, style: AppType.footnote),
-                  const SizedBox(height: AppSpace.s2),
-                  Text(value, style: AppType.subheadStrong),
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.s2),
+                    child: Icon(icon, size: AppMetrics.discIcon, color: AppColors.inkSecondary),
+                  ),
+                  const SizedBox(width: AppSpace.s12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(label, style: AppType.footnote),
+                        const SizedBox(height: AppSpace.s2),
+                        if (email)
+                          EmailText(value, style: AppType.subheadStrong)
+                        else
+                          Text(value, style: AppType.subheadStrong),
+                        if (note != null) ...<Widget>[
+                          const SizedBox(height: AppSpace.s2),
+                          Text(note!, key: const Key('account-major-gone'), style: AppType.footnoteStrong),
+                        ],
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
+          ),
+          if (onChange != null) ...<Widget>[
+            const SizedBox(width: AppSpace.s12),
+            DeskButton(
+              key: const Key('account-major-change'),
+              label: 'Change',
+              semantics: 'Change your major',
+              height: AppDesk.rowControl,
+              onTap: onChange,
+            ),
           ],
-        ),
+        ],
       ),
     );
   }

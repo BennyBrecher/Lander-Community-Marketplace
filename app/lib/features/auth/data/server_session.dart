@@ -22,6 +22,7 @@ import '../../../core/backend/sign_in_gateway.dart';
 import '../../../core/demo/outcome.dart';
 import '../../../core/storage/preferences.dart';
 import 'account.dart';
+import 'majors.dart';
 import 'ratings.dart';
 
 /// Where "Sign in again" (the dashboards' button) keeps the address to come back to, and when it was pressed, as
@@ -115,7 +116,8 @@ final class ProfileUnavailable extends ProfileAnswer {
   final Failed failure;
 }
 
-/// The two calls the session makes to Serverpod's Accounts module (SDD table T-api: getMe, completeOnboarding).
+/// The calls the app makes to Serverpod's Accounts module (SDD table T-api: getMe, completeOnboarding,
+/// updateMyProfile, listMajors).
 /// An interface, so the session's rules can be tested with a fake that needs no server.
 abstract interface class ProfileService {
   /// The signed-in person's profile. [who] carries the names from Keycloak, which LCM's own table does not keep.
@@ -123,6 +125,13 @@ abstract interface class ProfileService {
 
   /// The wizard's Done: records the major and marks the profile onboarded, which unlocks listing and chat.
   Future<Outcome> completeOnboarding({required String major});
+
+  /// Changes the student's major after the wizard (Account's "Change").
+  Future<Outcome> changeMajor(String major);
+
+  /// Every major in order, retired ones included. Null: the request did not get through (major_providers.dart keeps
+  /// the list it has).
+  Future<List<Major>?> majors();
 }
 
 /// The app's one profile service. The server build's real one is handed in from main.dart; a test hands in a fake.
@@ -185,6 +194,10 @@ class ServerSession extends Notifier<ServerSessionState> {
 
   /// Counts profile fetches, so an answer that arrives after a newer question (a sign-out in between) is dropped.
   int _asked = 0;
+
+  /// Counts the quiet fetches ([refreshProfile]) and the changes of the major, so an answer read before a change does
+  /// not bring the old major back.
+  int _refreshed = 0;
 
   @override
   ServerSessionState build() {
@@ -284,9 +297,10 @@ class ServerSession extends Notifier<ServerSessionState> {
     final SignedIn? who = state.who;
     if (who == null || state.step != SignInStep.ready) return;
     final int asking = _asked;
+    final int refresh = ++_refreshed;
     final ProfileAnswer answer = await ref.read(profileServiceProvider).me(who);
     // A sign-out or another fetch in the meantime makes this answer stale.
-    if (!ref.mounted || asking != _asked || state.step != SignInStep.ready) return;
+    if (!ref.mounted || asking != _asked || refresh != _refreshed || state.step != SignInStep.ready) return;
     _hearRating(answer);
     if (answer case ProfileFound(
       :final Account account,
@@ -302,6 +316,24 @@ class ServerSession extends Notifier<ServerSessionState> {
         viewingCollegeName: viewingCollegeName,
       );
     }
+  }
+
+  /// Account's "Change": saves [major] on the server, and shows it at once.
+  Future<Outcome> changeMajor(String major) async {
+    final SignedIn? who = state.who;
+    if (who == null || state.step != SignInStep.ready) return const NotAllowed('Sign in first.');
+    final int asking = _asked;
+    final Outcome outcome = await ref.read(profileServiceProvider).changeMajor(major);
+    if (!ref.mounted || !outcome.succeeded || asking != _asked || state.step != SignInStep.ready) return outcome;
+    _refreshed += 1;
+    state = ServerSessionState(
+      step: SignInStep.ready,
+      who: who,
+      account: state.account?.withMajor(major),
+      collegeName: state.collegeName,
+      viewingCollegeName: state.viewingCollegeName,
+    );
+    return outcome;
   }
 
   /// Opens Keycloak's login page, or its sign-up page. The browser leaves LCM; when it comes back the app starts

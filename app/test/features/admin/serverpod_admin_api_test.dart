@@ -14,6 +14,24 @@ import 'package:lcm_client/lcm_client.dart' as api;
 api.Outcome _outcome(api.OutcomeCode code, {String? reason, String? field}) =>
     api.Outcome(code: code, reason: reason, field: field);
 
+/// A client that notes each call as it would leave for the server, and answers none.
+class _Sent extends api.Client {
+  _Sent() : super('http://api.test/');
+
+  final List<String> calls = <String>[];
+
+  @override
+  Future<T> callServerEndpoint<T>(
+    String endpoint,
+    String method,
+    Map<String, dynamic> args, {
+    bool authenticated = true,
+  }) async {
+    calls.add('$method $args');
+    throw StateError('no server here');
+  }
+}
+
 void main() {
   final DateTime utcNoon = DateTime.utc(2026, 12, 2, 12);
 
@@ -78,9 +96,15 @@ void main() {
     });
 
     test('a request that threw becomes a problem by what went wrong on the way', () {
-      expect(problemFromError(TimeoutException('slow')).sentence, 'No connection. Check the network, then try again.');
+      expect(
+        problemFromError(TimeoutException('slow')).sentence,
+        "LCM can't reach its server from this network. Try again.",
+      );
       // A filter's block page where LCM's reply should be cannot be read as one.
-      expect(problemFromError(const FormatException('<html>')).sentence, contains("this network's filter"));
+      expect(
+        problemFromError(const FormatException('<html>')).sentence,
+        startsWith('This network appears to block LCM.'),
+      );
       expect(problemFromError(StateError('anything else')).kind, AdminProblemKind.failed);
     });
   });
@@ -594,6 +618,32 @@ void main() {
     });
   });
 
+  group('the calls that carry a reason (A5)', () {
+    test('each of the six hands the server the reason beside what it always sent; a cancel says the seller reads it',
+        () async {
+      final _Sent sent = _Sent();
+      final ServerpodAdminApi admin = ServerpodAdminApi(sent);
+      await admin.setListingListed('1', listed: false, reason: 'Not yours.');
+      await admin.deleteListing('2', 'Desk lamp', reason: 'Not yours.');
+      await admin.setServiceListed('3', listed: false, reason: 'Not yours.');
+      await admin.deleteService('4', 'Haircuts', reason: 'Not yours.');
+      await admin.closeRequest('5', reason: 'Not yours.');
+      await admin.deleteRequest('6', 'Calc tutor', reason: 'Not yours.');
+      await admin.cancelAuction('7', 'The seller asked.', sellerReadsReason: true);
+      await admin.setListingListed('8', listed: true);
+      expect(sent.calls, <String>[
+        'setListingListed {listingId: 1, listed: false, reason: Not yours.}',
+        'deleteListing {listingId: 2, confirm: Desk lamp, reason: Not yours.}',
+        'setServiceListed {serviceId: 3, listed: false, reason: Not yours.}',
+        'deleteService {serviceId: 4, confirm: Haircuts, reason: Not yours.}',
+        'closeRequest {requestId: 5, reason: Not yours.}',
+        'deleteRequest {requestId: 6, confirm: Calc tutor, reason: Not yours.}',
+        'cancelAuction {listingId: 7, reason: The seller asked., sellerReadsReason: true}',
+        'setListingListed {listingId: 8, listed: true, reason: null}',
+      ]);
+    });
+  });
+
   group('the calls', () {
     // Never contacted: every call below is answered before a request would be made.
     final ServerpodAdminApi admin = ServerpodAdminApi(api.Client('http://api.test/'));
@@ -625,6 +675,10 @@ void main() {
           )).problemOrNull,
           noSuchRecord,
         );
+        expect((await admin.updateMajor('biology', name: 'Biology')).problemOrNull, noSuchRecord);
+        expect((await admin.setMajorRetired('biology', retired: true)).problemOrNull, noSuchRecord);
+        expect((await admin.reorderMajors(<String>['1', 'biology'])).problemOrNull, noSuchRecord);
+        expect((await admin.mergeMajor('1', intoId: 'biology')).problemOrNull, noSuchRecord);
       },
     );
   });

@@ -23,6 +23,7 @@ import '../../../../core/backend/backend.dart';
 import '../../../../core/storage/preferences.dart';
 import '../../data/account_rules.dart';
 import '../../data/lander_email.dart';
+import '../../data/major_providers.dart';
 import '../../data/server_session.dart';
 import '../../data/tenants.dart';
 
@@ -160,6 +161,8 @@ class OnboardingDraftNotifier extends Notifier<OnboardingDraft> {
     // Watching the student makes the draft start again, from that student's kept answers, when someone else signs
     // in on this browser.
     ref.watch(serverSessionProvider.select(_onboardingStudent));
+    // And again when the list of majors changes: the kept major may have a new name, or have left the list.
+    ref.watch(majorCatalogProvider);
     return _kept();
   }
 
@@ -173,10 +176,16 @@ class OnboardingDraftNotifier extends Notifier<OnboardingDraft> {
 
   SharedPreferences get _prefs => ref.read(sharedPreferencesProvider);
 
-  /// The answers the browser kept for this student, as a draft.
+  /// The answers the browser kept for this student, as a draft. The major is given by the name it has now. One that is
+  /// not on the list counts as not answered, so the wizard asks for it again; the browser still keeps it, for a list
+  /// that has it after all (the server's, when the built-in copy stood in until now).
   OnboardingDraft _kept() {
     final Map<String, Object?> saved = _saved();
-    return OnboardingDraft(tenantId: saved['tenant'] as String?, major: saved['major'] as String?);
+    final String? major = saved['major'] as String?;
+    return OnboardingDraft(
+      tenantId: saved['tenant'] as String?,
+      major: major == null ? null : ref.read(majorCatalogProvider).settled(major),
+    );
   }
 
   /// What the browser kept for this student, or an empty map (nothing kept, nobody onboarding, unreadable text).
@@ -191,22 +200,24 @@ class OnboardingDraftNotifier extends Notifier<OnboardingDraft> {
     }
   }
 
-  /// Keeps [answers] and the screen reached in the browser. (`setString` updates the in-memory copy at once and
+  /// Keeps [answers] in the browser, beside what is there already. (`setString` updates the in-memory copy at once and
   /// writes the file in the background.)
-  void _keep(OnboardingDraft answers, {required String? step}) {
+  void _keep(Map<String, Object?> answers) {
     final String? id = _studentId;
     if (!usesServer || id == null) return;
-    final Map<String, Object?> next = <String, Object?>{
-      'tenant': ?answers.tenantId,
-      'major': ?answers.major,
-      'step': ?step,
-    };
-    unawaited(_prefs.setString(onboardingProgressKeyFor(id), jsonEncode(next)));
+    unawaited(_prefs.setString(onboardingProgressKeyFor(id), jsonEncode(answers)));
   }
 
   void update(OnboardingDraft Function(OnboardingDraft draft) change) {
     state = change(state);
-    _keep(state, step: _saved()['step'] as String?);
+    _keep(<String, Object?>{..._saved(), 'tenant': ?state.tenantId, 'major': ?state.major});
+  }
+
+  /// Server build: LCM refused the major at Done. It counts as not answered from now on, whatever the app's own list
+  /// says of it.
+  void forgetMajor() {
+    _keep(_saved()..remove('major'));
+    state = OnboardingDraft(tenantId: state.tenantId);
   }
 
   void reset() {
@@ -217,7 +228,7 @@ class OnboardingDraftNotifier extends Notifier<OnboardingDraft> {
 
   /// Server build: notes that the student is on [step] now, so the next sign-in comes back to it. The answers kept
   /// so far are written back as they are.
-  void reached(OnboardingStep step) => _keep(_kept(), step: step.name);
+  void reached(OnboardingStep step) => _keep(<String, Object?>{..._saved(), 'step': step.name});
 
   /// Server build: the screen to open the wizard at. It is the one the student left, unless an earlier one is
   /// still unanswered (then that one), and the first screen for a student who never started.
@@ -236,3 +247,14 @@ class OnboardingDraftNotifier extends Notifier<OnboardingDraft> {
 
 final NotifierProvider<OnboardingDraftNotifier, OnboardingDraft> onboardingDraftProvider =
     NotifierProvider<OnboardingDraftNotifier, OnboardingDraft>(OnboardingDraftNotifier.new);
+
+/// Why LCM refused the major at Done, for the Major step to say, or null. Gone once another major is picked.
+class MajorRefusal extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void say(String? sentence) => state = sentence;
+}
+
+final NotifierProvider<MajorRefusal, String?> majorRefusalProvider =
+    NotifierProvider<MajorRefusal, String?>(MajorRefusal.new);

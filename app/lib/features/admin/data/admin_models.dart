@@ -1163,6 +1163,28 @@ class CategoryRow {
   bool get isTopLevel => parentId == null;
 }
 
+/// One major, as the Majors page lists it.
+@immutable
+class MajorRow {
+  const MajorRow({
+    required this.id,
+    required this.name,
+    required this.retired,
+    required this.students,
+    required this.listings,
+  });
+
+  final String id;
+  final String name;
+
+  /// True once it was retired: nobody is offered it any more, and whoever has it keeps it.
+  final bool retired;
+
+  /// How many students have it, and how many listings are marked as useful for it.
+  final int students;
+  final int listings;
+}
+
 /// What kind of number a rule takes.
 enum RuleKind { wholeNumber, decimal, days }
 

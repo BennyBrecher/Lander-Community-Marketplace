@@ -158,7 +158,7 @@ void main() {
     test('a listing taken off the board is no longer counted', () async {
       final DemoAdminApi stand = developer();
       final int before = (await stand.matchingStatus()).valueOrNull!.kinds.first.missing;
-      expect(await stand.setListingListed('item-1', listed: false), isNull);
+      expect(await stand.setListingListed('item-1', listed: false, reason: 'The photos are not of this item.'), isNull);
       expect((await stand.matchingStatus()).valueOrNull!.kinds.first.missing, before - 1);
     });
 

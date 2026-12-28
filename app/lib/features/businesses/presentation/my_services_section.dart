@@ -71,6 +71,10 @@ class MyServicesSection extends ConsumerWidget {
     final MyBusiness? business = ref.watch(myBusinessProvider)?.businessOrNull;
     final String? dashboardSummary =
         business != null && business.services.isNotEmpty ? dashboardSummaryWords(business, listed: mine.length) : null;
+    // This list hides an unlisted service, so with nothing else to show it must not say there is none.
+    final String quiet = (business?.services.any((MyService s) => s.status == BusinessStatus.unlisted) ?? false)
+        ? keepLastTwo(noListedServicesWords)
+        : noServicesWords;
     void openDashboard() {
       playHaptic(ref, Haptic.selection);
       context.push(RoutePaths.business);
@@ -98,7 +102,7 @@ class MyServicesSection extends ConsumerWidget {
         if (dashboardSummary != null) _BusinessDashboardRow(summary: dashboardSummary, onTap: openDashboard),
         _CreateServiceRow(onTap: create),
         if (mine.isEmpty)
-          const _QuietRow(key: Key('account-no-services'), text: noServicesWords)
+          _QuietRow(key: const Key('account-no-services'), text: quiet)
         else
           for (final Business b in mine)
             _MyServiceRow(
@@ -117,6 +121,7 @@ class MyServicesSection extends ConsumerWidget {
           ? list
           : _MyServicesTable(
               services: mine,
+              quiet: quiet,
               dashboardSummary: dashboardSummary,
               onDashboard: openDashboard,
               onCreate: create,
@@ -151,6 +156,10 @@ class MyServicesSection extends ConsumerWidget {
       'A new service waits for college staff to approve it, then goes on the Service Hub.';
   static const String noServicesWords = 'No services yet. Yours will show here.';
 
+  /// The same row once every service the student has is unlisted: they are on the dashboard, not in this list.
+  static const String noListedServicesWords =
+      'No listed services right now. The Business dashboard shows what is unlisted.';
+
   /// The narrowest room the table is drawn in: under it its columns would squeeze each other's words. (The Account
   /// page's column is about 600 wide in the narrowest laptop window.)
   static const double tableFrom = 520;
@@ -160,6 +169,7 @@ class MyServicesSection extends ConsumerWidget {
 class _MyServicesTable extends StatelessWidget {
   const _MyServicesTable({
     required this.services,
+    required this.quiet,
     required this.dashboardSummary,
     required this.onDashboard,
     required this.onCreate,
@@ -169,6 +179,9 @@ class _MyServicesTable extends StatelessWidget {
   });
 
   final List<Business> services;
+
+  /// What stands in the rows' place while there is none.
+  final String quiet;
 
   /// "3 services. 2 chats waiting for your reply.", or null while the student has no business dashboard to open.
   final String? dashboardSummary;
@@ -246,11 +259,11 @@ class _MyServicesTable extends StatelessWidget {
                 ),
               ),
             if (services.isEmpty)
-              const DeskGroupRow(
+              DeskGroupRow(
                 minHeight: AppDesk.tableRow,
                 child: Text(
-                  MyServicesSection.noServicesWords,
-                  key: Key('account-no-services'),
+                  quiet,
+                  key: const Key('account-no-services'),
                   style: AppType.footnote,
                 ),
               )

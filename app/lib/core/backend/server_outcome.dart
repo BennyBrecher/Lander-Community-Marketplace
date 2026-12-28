@@ -67,6 +67,10 @@ Failed failureFromError(Object error) {
   return failed;
 }
 
+/// True when a live stream ended because Serverpod refused the student's sign-in: the token ran out, and the client's
+/// one try to renew it did not work (api_client.dart). It is an answer from LCM, not a dropped connection.
+bool isSignInRefusal(Object error) => error is api.ServerpodClientUnauthorized;
+
 Failed _failureOf(Object error) => switch (error) {
       // The request never reached LCM, or its answer never came back.
       api.ServerpodClientNetworkException() || TimeoutException() => const Failed(FailureReason.noConnection),

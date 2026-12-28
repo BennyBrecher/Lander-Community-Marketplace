@@ -28,7 +28,11 @@ const String auctionHasBidsDashboard =
     'This auction has bids. Use Cancel auction, which tells its bidders.';
 const String auctionAlreadyEnded = 'This auction has already ended.';
 const String notAnAuction = 'This listing is not an auction.';
+// The rule for a dashboard that promised its reader the seller will read the reason, and the one for a dashboard that
+// has not reloaded and still promises that no student will.
 const String cancelReasonRule =
+    'Say in 3 to 300 characters why the auction is canceled. Its seller will read it; bidders are not shown it.';
+const String cancelPrivateReasonRule =
     'Say in 3 to 300 characters why the auction is canceled. Students are not shown it.';
 const String sellerAccountClosedReason = "The seller's account was closed.";
 const String saleAlreadyRecorded =

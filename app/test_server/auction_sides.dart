@@ -63,7 +63,10 @@ class FakeBell implements NotificationsApi {
   Future<Outcome> markAllRead() async => const Succeeded();
 
   @override
-  Future<Set<int>?> myRequestIds() async => <int>{};
+  Future<List<api.NotificationKind>?> kindsOff() async => const <api.NotificationKind>[];
+
+  @override
+  Future<Outcome> setSwitch(api.NotificationKind kind, {required bool on}) async => const Succeeded();
 }
 
 /// One notification about auction 7 (the oak desk's) as the server sends it: [kind], with the auction as sara may
@@ -171,7 +174,7 @@ class SellerListings extends VeiledListings {
 
 /// The app signed in as sara (student 12), on Home, with [listings] on the "server" and whichever other stand-ins a
 /// test hands in; each one left out answers as a test that does not look at it wants. In a laptop window with
-/// [laptop].
+/// [laptop]. [stored] is what the browser kept from before.
 Future<AuctionApp> startSidesApp(
   WidgetTester tester, {
   required VeiledListings listings,
@@ -179,16 +182,19 @@ Future<AuctionApp> startSidesApp(
   ListingSalesApi? sales,
   SellerRatingsApi? ratings,
   FakeChat? chat,
+  FakeProfiles? profiles,
   bool laptop = false,
+  Map<String, Object> stored = const <String, Object>{},
 }) async {
   final FakeAuctionApi auctions = FakeAuctionApi();
   final AuctionApp app = AuctionApp(tester, listings, auctions, laptop: laptop);
   await pumpApp(
     tester,
     clock: () => app.now,
+    stored: stored,
     overrides: <Override>[
       signInGatewayProvider.overrideWithValue(FakeGateway(remembered: sara)),
-      profileServiceProvider.overrideWithValue(FakeProfiles()),
+      profileServiceProvider.overrideWithValue(profiles ?? FakeProfiles()),
       listingsApiProvider.overrideWithValue(listings),
       listingSalesApiProvider.overrideWithValue(sales ?? FakeSales()),
       auctionApiProvider.overrideWithValue(auctions),

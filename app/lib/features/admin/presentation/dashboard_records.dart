@@ -631,7 +631,7 @@ abstract class StudentsCore<W extends ConsumerStatefulWidget> extends DashLoadSt
       ],
       confirmLabel: 'Change role',
       emailsDevelopers: true,
-      onConfirm: (String _) async => answerOf(await ref.read(adminApiProvider).setStudentRole(s.id, role)),
+      onConfirm: (String _, String _) async => answerOf(await ref.read(adminApiProvider).setStudentRole(s.id, role)),
     );
     if (done != true || !mounted) return;
     dashToast(context, ref, problem: null, done: '${s.username} is now ${roleInWords(role)}.');
@@ -654,7 +654,8 @@ abstract class StudentsCore<W extends ConsumerStatefulWidget> extends DashLoadSt
       confirmLabel: 'Close account',
       danger: true,
       emailsDevelopers: true,
-      onConfirm: (String _) async => answerOf(await ref.read(adminApiProvider).setStudentClosed(s.id, closed: true)),
+      onConfirm: (String _, String _) async =>
+          answerOf(await ref.read(adminApiProvider).setStudentClosed(s.id, closed: true)),
     );
     if (done != true || !mounted) return;
     dashToast(context, ref, problem: null, done: 'Closed the account of ${s.username}.');
@@ -697,7 +698,7 @@ abstract class StudentsCore<W extends ConsumerStatefulWidget> extends DashLoadSt
       permanent: true,
       emailsDevelopers: true,
       doneLines: purgeDoneLines,
-      onConfirm: (String typed) => ref.read(adminApiProvider).deleteStudent(s.id, typed),
+      onConfirm: (String typed, String _) => ref.read(adminApiProvider).deleteStudent(s.id, typed),
     );
     if (report != null && mounted) _changed();
   }
@@ -883,23 +884,25 @@ abstract class ListingsCore<W extends ConsumerStatefulWidget> extends DashLoadSt
   Future<void> _unlist(ListingRow l) async {
     playHaptic(ref, Haptic.selection);
     // An auction taken off the board is over for good, so its sheet and its toast do not promise the way back that
-    // every other listing has for 30 days.
+    // every other listing has until it is deleted.
     final bool auction = l.sale == AdminSaleKind.auction;
     final bool? done = await showDashActionSheet<bool>(
       context,
       keyPrefix: 'dash-unlist',
+      reasonReader: listingReasonReaderWords,
       title: 'Unlist "${l.title}"?',
       lines: <String>[
         'It leaves Home and search at once.',
         if (auction)
           '$unlistedAuctionStaysWords Students who bookmarked it still see it, marked as no longer available.'
         else
-          'It can be put back from here for 30 days. Students who bookmarked it still see it, marked as no longer '
-              'available.',
+          'It can be put back from here until it is deleted: 30 days from now, unless the Rules page says otherwise. '
+              'Students who bookmarked it still see it, marked as no longer available.',
       ],
       confirmLabel: 'Unlist',
       danger: true,
-      onConfirm: (String _) async => answerOf(await ref.read(adminApiProvider).setListingListed(l.id, listed: false)),
+      onConfirm: (String _, String reason) async =>
+          answerOf(await ref.read(adminApiProvider).setListingListed(l.id, listed: false, reason: reason)),
     );
     if (done != true || !mounted) return;
     dashToast(
@@ -908,7 +911,7 @@ abstract class ListingsCore<W extends ConsumerStatefulWidget> extends DashLoadSt
       problem: null,
       done: auction
           ? 'Unlisted "${l.title}". Its auction is over and cannot be put back.'
-          : 'Unlisted "${l.title}". It can be put back for 30 days.',
+          : 'Unlisted "${l.title}". It can be put back until it is deleted for\u00A0good.',
     );
     _changed();
   }
@@ -933,14 +936,16 @@ abstract class ListingsCore<W extends ConsumerStatefulWidget> extends DashLoadSt
     final PurgeReport? report = await showDashActionSheet<PurgeReport>(
       context,
       keyPrefix: 'dash-delete-listing',
+      reasonReader: listingReasonReaderWords,
       title: 'Delete "${l.title}" for good?',
       lines: <String>[
         'This removes the listing with its chats and everything else that points at it.',
-        // Unlisting an auction ends it for good, so the gentler choice is not offered as one that can be undone.
-        if (l.sale == AdminSaleKind.auction)
+        // The gentler choice, only for a listing still on the board. Unlisting an auction ends it for good, so there it
+        // is not offered as one that can be undone.
+        if (l.listed && l.sale == AdminSaleKind.auction)
           'To only take it off the board, unlist it instead. $unlistedAuctionStaysWords'
-        else
-          'To only take it off the board, unlist it instead: that can be put back for 30 days.',
+        else if (l.listed)
+          'To only take it off the board, unlist it instead: that can be put back.',
       ],
       preview: () => ref.read(adminApiProvider).previewDeleteListing(l.id),
       typeThis: l.title,
@@ -949,7 +954,8 @@ abstract class ListingsCore<W extends ConsumerStatefulWidget> extends DashLoadSt
       permanent: true,
       emailsDevelopers: true,
       doneLines: purgeDoneLines,
-      onConfirm: (String typed) => ref.read(adminApiProvider).deleteListing(l.id, typed),
+      onConfirm: (String typed, String reason) =>
+          ref.read(adminApiProvider).deleteListing(l.id, typed, reason: reason),
     );
     if (report != null && mounted) _changed();
   }
@@ -1274,7 +1280,7 @@ abstract class LoginsCore<W extends ConsumerStatefulWidget> extends DashLoadStat
       confirmLabel: 'Remove sign-in',
       permanent: true,
       emailsDevelopers: true,
-      onConfirm: (String _) async => answerOf(await ref.read(adminApiProvider).deleteLogin(l.id)),
+      onConfirm: (String _, String _) async => answerOf(await ref.read(adminApiProvider).deleteLogin(l.id)),
     );
     if (done != true || !mounted) return;
     dashToast(context, ref, problem: null, done: 'Removed the sign-in ${l.username}.');

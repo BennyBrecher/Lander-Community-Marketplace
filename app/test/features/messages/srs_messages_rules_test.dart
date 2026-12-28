@@ -159,7 +159,10 @@ void main() {
       await tester.pump(messageSendLatency);
       final Outcome failed = await first.outcome;
       expect(failed, isA<Failed>());
-      expect((failed as Failed).sentence('Not sent'), 'Not sent: no connection. Your entries are kept. Try again.');
+      expect(
+        (failed as Failed).sentence('Not sent'),
+        "Not sent: LCM can't reach its server from this network. Your entries are kept. Try again.",
+      );
       final ChatMessage kept = _copy(c, demoStudentId, first.conversationId!)!.messages.single;
       expect(kept.status, MessageStatus.failed);
       expect(kept.failure, FailureReason.noConnection);
@@ -193,7 +196,7 @@ void main() {
       final Outcome outcome = await _sendToMoshe(tester, c, 'Hello?');
       expect(
         (outcome as Failed).sentence('Not sent'),
-        "LCM looks blocked by this network's filter. Try mobile data, then try again.",
+        'Not sent: this network appears to block LCM. Try another network, such as mobile data.',
       );
       expect(c.read(chatArchiveProvider).all.single.latest!.failure, FailureReason.filtered);
     });

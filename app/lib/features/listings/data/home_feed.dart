@@ -5,7 +5,10 @@
 //
 // THE RECOMMENDATIONS ARE A SIMPLE RULE, NOT MACHINE LEARNING. "Based on history" means: look at what the student
 // opened, and show other listings that share a category or a major with those. That is easy to explain and easy
-// to test; a smarter rule can replace `recommendFromHistory` later without touching any screen.
+// to test. THE SERVER BUILD asks LCM's server for this row instead (server_recommendations.dart): the server keeps a
+// score of what each student looked at, saved and asked about, and hands the row over ready ([RecommendedRow]).
+// `recommendFromHistory` is then what the row falls back to while the server has not answered; it stays the practice
+// copy's own rule.
 import 'package:flutter/foundation.dart';
 
 import 'category_catalog.dart';
@@ -14,7 +17,8 @@ import 'listing_filters.dart';
 
 /// What kind of row this is. The screen picks a card shape from it.
 enum HomeRowKind {
-  /// Row 1: from what the student viewed (or the newest listings, until they have viewed something).
+  /// Row 1: from what the student viewed (or the newest listings, until they have viewed something). In the server
+  /// build, the row the server chose, whenever it has answered.
   history,
 
   /// Row 2: listings tagged with the student's major.
@@ -67,11 +71,42 @@ class HomeRow {
   int get hashCode => Object.hash(id, kind, title, kickerWords, Object.hashAll(listings));
 }
 
+/// Row 1's id, in its address and its keys, whoever chose what is in it.
+const String historyRowId = 'history';
+
 /// The most cards a recommendation row holds. Category rows hold everything in the category.
 const int recommendationLimit = 8;
 
-/// The longest the kicker's words may be, so that "03 · " plus the words never passes the header's 34
-/// characters (spec 4.4: a kicker is written whole, never cut).
+/// The first row as LCM's server chose it for the signed-in student (server build), best first.
+@immutable
+class RecommendedRow {
+  const RecommendedRow({required this.listings, required this.personal});
+
+  final List<Listing> listings;
+
+  /// True when the student's own interests chose it; false for a student LCM does not know yet, who is given what is
+  /// new and popular.
+  final bool personal;
+
+  /// The small line over the row, without its number.
+  String get kickerWords => personal ? historyKickerWords : newAndPopularWords;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RecommendedRow && other.personal == personal && listEquals(other.listings, listings);
+
+  @override
+  int get hashCode => Object.hash(personal, Object.hashAll(listings));
+}
+
+/// The small lines row 1 can have: chosen by the student's own interests; the app's own newest listings; and what the
+/// server gives a student it does not know yet.
+const String historyKickerWords = 'From what you viewed';
+const String newestKickerWords = 'Newest, until you browse';
+const String newAndPopularWords = 'New and popular, until you browse';
+
+/// The longest a major's name may be in the kicker, so that "02 · " plus the words keeps to one line of the header on
+/// a phone (spec 4.4: a kicker is written whole, never cut).
 const int kickerWordsMaxLength = 29;
 
 /// "1 listing", "4 listings".
@@ -163,6 +198,9 @@ List<Listing> newestListings(List<Listing> all, {required String ownSellerId, in
 /// every other top-level category offered, by the catalog's names and order. Other always has its row (at its place,
 /// or last if it is somehow missing from the list), because a listing whose top-level category was retired shows
 /// there.
+///
+/// [recommended] is row 1 as the server chose it, or null to work it out here (the practice copy always, and the
+/// server build until the server has answered). Row 2 leaves out what row 1 shows, whichever it is.
 List<HomeRow> buildHomeRows({
   required List<Listing> all,
   required List<String> historyIds,
@@ -170,9 +208,11 @@ List<HomeRow> buildHomeRows({
   required String ownSellerId,
   required DateTime now,
   required CategoryCatalog catalog,
+  RecommendedRow? recommended,
 }) {
-  final (List<Listing> firstRow, bool fromHistory) =
-      historyRowListings(all, historyIds, ownSellerId: ownSellerId, catalog: catalog);
+  final (List<Listing> firstRow, bool fromHistory) = recommended != null
+      ? (recommended.listings, recommended.personal)
+      : historyRowListings(all, historyIds, ownSellerId: ownSellerId, catalog: catalog);
   final List<Listing> forMajor = recommendForMajor(
     all,
     major,
@@ -195,10 +235,10 @@ List<HomeRow> buildHomeRows({
 
   final List<HomeRow> rows = <HomeRow>[
     HomeRow(
-      id: 'history',
+      id: historyRowId,
       kind: HomeRowKind.history,
       title: 'Recommended based on history',
-      kickerWords: fromHistory ? 'From what you viewed' : 'Newest, until you browse',
+      kickerWords: recommended?.kickerWords ?? (fromHistory ? historyKickerWords : newestKickerWords),
       listings: firstRow,
     ),
     HomeRow(

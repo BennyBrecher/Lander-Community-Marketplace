@@ -50,7 +50,7 @@
 // one that ended with no bid is told "Nobody bid. Take it down, then post it again to try once more.", and gets
 // "Take it down" there: the edit form's Delete, run from here ([deleteAndAsk]). In the server build the page keeps
 // the auction's live link open while it shows ([auctionLiveProvider]), so a new top bid, the end and a cancel arrive
-// with no press, and says "Reconnecting…" while that link is down. The words are in data/auction_words.dart; phone
+// with no press, and says so while that link is down. The words are in data/auction_words.dart; phone
 // and laptop draw the same panel and the same buttons. The countdown is redrawn at the moment its words change
 // ([nowFor]), so it never shows more time than is left.
 //
@@ -63,7 +63,13 @@
 // says nothing the row does not know. A row has no description, no seller's name and none of an auction's rules, and
 // on a slow connection a student would read the stand-ins as facts. So until the page's first read has answered,
 // the description's place holds the small loading sign and the seller's panel is empty at its own height; and while
-// the auction's copy is a row, the panel gives the bid count and the end time without a step or a next bid.
+// the auction's copy is a row, the panel gives the bid count and the end time without a step or a next bid. A buyer's
+// buttons are there but greyed, a greyed "Place bid" among them on a live auction: a message needs the seller's name
+// and a bid the auction's own rules, which only the full read brings. WHEN THAT READ DOES NOT GET THROUGH the row
+// stays, with everything it does not know still unsaid: where the description goes the page says why, in the words of
+// "This listing did not load", with "Try again" beside it. (An auction's panel already says its price may be out of
+// date and offers "Try again", so there the description's place has the sentence alone.) On a phone the sentence and
+// its link stand over the greyed buttons of a listing that is no auction instead, where they show without a scroll.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -71,6 +77,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/backend/backend.dart';
+import '../../../core/backend/live_link.dart';
 import '../../../core/backend/server_bookmarks.dart';
 import '../../../core/demo/outcome.dart';
 import '../../../core/glass/glass.dart';
@@ -338,15 +345,16 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     // Server build: only a card's short row of the auction is held (it carries no auction id) and this page's read of
     // the rest did not get through, so the auction's numbers are the card's. The panel says so and offers to read
     // again (not while a read is on its way).
-    final bool stale = usesServer &&
-        _readOnce &&
-        listing.auction != null &&
-        listing.auction!.id == null &&
-        ref.watch(listingAnswerProvider(widget.listingId))?.failure != null;
-    final VoidCallback? readAgain = !stale || _loads > 0 ? null : () => unawaited(_load());
+    final Failed? failure =
+        usesServer && _readOnce ? ref.watch(listingAnswerProvider(widget.listingId))?.failure : null;
+    final bool stale = failure != null && listing.auction != null && listing.auction!.id == null;
+    final VoidCallback? readAgain = failure == null || _loads > 0 ? null : () => unawaited(_load());
     // Server build: this page's first read has not answered yet, so what a card's short row leaves out (the
     // description, the seller's name) is not known to be missing. The practice copy holds every listing in full.
     final bool reading = usesServer && !_readOnce;
+    // Why the rest of a card's short row is missing, once the read of it did not get through; null in every other case
+    // (a listing already held in full keeps its words when a later read of it fails).
+    final Failed? notRead = _onlyRow(listing) ? failure : null;
 
     final TileLook look = TileLook.forId(listing.id, stockIndex: widget.stockIndex);
     // The seller's line about who may be looking for the listing, at [padding], or nothing: only for the student who
@@ -372,9 +380,14 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
         stale: stale,
         onReadAgain: readAgain,
         reading: reading,
+        notRead: notRead,
       );
     }
     final EdgeInsets safe = MediaQuery.paddingOf(context);
+    // Why the buttons are greyed stands right over them, in view without a scroll ([_whyOverBar]).
+    final bool whyOver = _whyOverBar(listing, notRead, own: own);
+    final double barHeight =
+        AppCards.actionBarHeight + AppCards.actionBarBottomGap + (whyOver ? _whyHeight(context, notRead!) : 0);
 
     return GlassSchemeScope(
       scheme: GlassScheme.light,
@@ -400,15 +413,30 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                   topStrength: strength,
                   // A deleted listing has no action bar, so only the home bar's strip is covered: no empty band is
                   // kept where the bar would be, over what is under it.
-                  bottomCover: listing.isAvailable ? AppCards.actionBarHeight + AppCards.actionBarBottomGap : null,
+                  bottomCover: listing.isAvailable ? barHeight : null,
                 ),
               ),
             ),
           ],
           appBar: _FloatingButtons(listing: listing),
           // A deleted listing has nothing to act on, so it has no action bar at all.
-          bottomBar: listing.isAvailable ? _ActionBar(listing: listing) : null,
-          bottomBarHeight: listing.isAvailable ? AppCards.actionBarHeight + AppCards.actionBarBottomGap : 0,
+          bottomBar: !listing.isAvailable ? null : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (whyOver)
+                MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: AppType.chromeMaxTextScale,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
+                    child: _Description(
+                        listing: listing, own: own, reading: reading, notRead: notRead, onReadAgain: readAgain),
+                  ),
+                ),
+              _ActionBar(listing: listing),
+            ],
+          ),
+          bottomBarHeight: listing.isAvailable ? barHeight : 0,
           body: page!,
         ),
         child: CustomScrollView(
@@ -462,6 +490,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                       stale: stale,
                       onReadAgain: readAgain,
                       reading: reading,
+                      notRead: notRead,
                     ),
                   ),
                 ],
@@ -472,7 +501,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
             SliverPadding(
               padding: EdgeInsets.only(
                 bottom: listing.isAvailable
-                    ? safe.bottom + AppCards.actionBarHeight + AppCards.actionBarBottomGap + AppMetrics.chromeFade
+                    ? safe.bottom + barHeight + AppMetrics.chromeFade
                     : safe.bottom + AppSpace.s40,
               ),
             ),
@@ -504,6 +533,7 @@ class _DeskListing extends ConsumerStatefulWidget {
     required this.stale,
     required this.onReadAgain,
     required this.reading,
+    required this.notRead,
   });
 
   final Listing listing;
@@ -512,12 +542,15 @@ class _DeskListing extends ConsumerStatefulWidget {
   /// The seller's line about who may be looking for the listing, at the padding given (nothing for anyone else).
   final Widget Function(EdgeInsets padding) requestsLine;
 
-  /// For the auction panel ([_AuctionPanel.stale], [_AuctionPanel.onReadAgain]).
+  /// For the auction panel and the description ([_AuctionPanel.stale], [_AuctionPanel.onReadAgain]).
   final bool stale;
   final VoidCallback? onReadAgain;
 
   /// True in the server build until the page's first read of the listing has answered ([_Description.reading]).
   final bool reading;
+
+  /// Why that read did not get through, while only a card's short row is held ([_Description.notRead]).
+  final Failed? notRead;
 
   /// The widest the two columns grow together, and the gap between them.
   static const double width = 1120;
@@ -609,7 +642,13 @@ class _DeskListingState extends ConsumerState<_DeskListing> {
             children: <Widget>[
               Semantics(header: true, child: const Text('ABOUT THIS ITEM', style: AppType.kicker)),
               const SizedBox(height: AppSpace.s8),
-              _Description(listing: listing, own: own, reading: widget.reading),
+              _Description(
+                listing: listing,
+                own: own,
+                reading: widget.reading,
+                notRead: widget.notRead,
+                onReadAgain: widget.onReadAgain,
+              ),
             ],
           ),
         ),
@@ -653,7 +692,7 @@ class _DeskListingState extends ConsumerState<_DeskListing> {
           widget.requestsLine(inPanelLine + const EdgeInsets.fromLTRB(AppSpace.s4, AppSpace.s12, AppSpace.s4, 0)),
         ],
         const SizedBox(height: AppSpace.s24),
-        _SellerPanel(seller: listing.seller, keepPairs: true, reading: widget.reading),
+        _SellerPanel(seller: listing.seller, keepPairs: true, unnamed: _onlyRow(listing)),
         if (sold)
           SellerRatingBanner(
             listingId: listing.id,
@@ -807,22 +846,31 @@ class _DeskActions extends ConsumerWidget {
     final ({String label, bool enabled})? bid = liveAuction ? _bidButton(auction!) : null;
     // The winner's chat with the seller holds the line that says they won: "Message seller" opens that chat.
     final String? chatId = auction?.chatId;
+    // Only a card's short row is held: every button stands greyed until the listing has been read in full.
+    final bool waiting = _onlyRow(listing);
     return Wrap(
       key: const Key('detail-action-bar'),
       spacing: AppSpace.s12,
       runSpacing: AppSpace.s8,
       children: <Widget>[
         if (liveAuction) ...<Widget>[
-          if (bid != null) button('detail-bid', bid.label, bid.enabled ? amount : null, solid: true),
-          button('detail-message', 'Message seller', message),
+          if (bid != null)
+            button('detail-bid', bid.label, bid.enabled ? amount : null, solid: true)
+          else
+            button(_bidWaitingKey, _placeBidLabel, null, solid: true),
+          button('detail-message', 'Message seller', waiting ? null : message),
         ] else ...<Widget>[
           button(
             'detail-message',
             'Message seller',
-            chatId == null ? message : () => openChat(chatId),
+            waiting
+                ? null
+                : chatId == null
+                    ? message
+                    : () => openChat(chatId),
             solid: true,
           ),
-          if (canOffer) button('detail-offer', 'Make offer', amount),
+          if (canOffer) button('detail-offer', 'Make offer', waiting ? null : amount),
         ],
       ],
     );
@@ -832,13 +880,19 @@ class _DeskActions extends ConsumerWidget {
 /// The bid button of a live auction, for a student who is not its seller: its words, and whether it can be pressed.
 /// The phone's bar and the laptop's buttons both go by it. Null: no bid button yet. That is the server build while
 /// only a card's short row is held: a bid needs the auction's id and its real minimum increase, and a card has
-/// neither. The button appears when the full read answers, usually within a moment.
+/// neither. A greyed "Place bid" stands in its place ([_bidWaitingKey]) until the full read answers, usually within a
+/// moment.
 ({String label, bool enabled})? _bidButton(Auction auction) {
   if (_shortRow(auction)) return null;
   // The leader cannot bid over their own top bid.
   if (auction.leading) return (label: topBidIsYoursLabel, enabled: false);
-  return (label: auction.bidByMe ? bidAgainLabel : 'Place bid', enabled: true);
+  return (label: auction.bidByMe ? bidAgainLabel : _placeBidLabel, enabled: true);
 }
+
+/// The greyed "Place bid" that stands where the bid button comes, while only a card's short row is held. A key of its
+/// own: it is not the bid button.
+const String _bidWaitingKey = 'detail-bid-waiting';
+const String _placeBidLabel = 'Place bid';
 
 /// Who won [auction] and the chat with them, for its seller once LCM has recorded the end; null for anyone else, and
 /// while there is no winner.
@@ -849,8 +903,29 @@ class _DeskActions extends ConsumerWidget {
   return (name: name, chatId: chatId);
 }
 
+/// True in the server build while only a card's short row of [listing] is held: its page's read has not answered, or
+/// did not get through. A row names its seller by id only, and every listing read in full has their name.
+bool _onlyRow(Listing listing) => usesServer && listing.seller.name.isEmpty;
+
+/// True on the phone when why the listing was not read, with "Try again", stands over the greyed buttons and not where
+/// the description goes. An auction says it in its own panel, and a seller's bar has nothing greyed.
+bool _whyOverBar(Listing listing, Failed? notRead, {required bool own}) =>
+    notRead != null && listing.isAvailable && listing.auction == null && !own;
+
+/// The height of that sentence and of the link under it. Its text stops growing where the bar's does.
+double _whyHeight(BuildContext context, Failed why) {
+  final TextPainter painter = TextPainter(
+    text: TextSpan(text: why.plainSentence, style: DefaultTextStyle.of(context).style.merge(AppType.bodyReading)),
+    textDirection: TextDirection.ltr,
+    textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: AppType.chromeMaxTextScale),
+  )..layout(maxWidth: MediaQuery.sizeOf(context).width - 2 * AppSpace.gutter);
+  final double height = painter.height + AppMetrics.minTapTarget;
+  painter.dispose();
+  return height;
+}
+
 /// True in the server build while only a card's short row of [auction] is held. A row carries no auction id, no
-/// minimum increase and no lowest next bid, and the app's stand-ins for them (steps of $5) are not the auction's own:
+/// minimum increase and no lowest next bid, and the app's stand-ins for them (steps of $1) are not the auction's own:
 /// the page shows none of them, and no bid button, until the listing has been read in full.
 bool _shortRow(Auction auction) => usesServer && auction.id == null;
 
@@ -962,6 +1037,7 @@ class _Panel extends ConsumerWidget {
     required this.stale,
     required this.onReadAgain,
     required this.reading,
+    required this.notRead,
   });
 
   final Listing listing;
@@ -969,12 +1045,15 @@ class _Panel extends ConsumerWidget {
   /// The seller's line about who may be looking for the listing, at the padding given (nothing for anyone else).
   final Widget Function(EdgeInsets padding) requestsLine;
 
-  /// For the auction panel ([_AuctionPanel.stale], [_AuctionPanel.onReadAgain]).
+  /// For the auction panel and the description ([_AuctionPanel.stale], [_AuctionPanel.onReadAgain]).
   final bool stale;
   final VoidCallback? onReadAgain;
 
   /// True in the server build until the page's first read of the listing has answered ([_Description.reading]).
   final bool reading;
+
+  /// Why that read did not get through, while only a card's short row is held ([_Description.notRead]).
+  final Failed? notRead;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1009,7 +1088,7 @@ class _Panel extends ConsumerWidget {
           // Under the price, for the student who posted it: who may be looking for it.
           requestsLine(const EdgeInsets.fromLTRB(AppSpace.gutter, AppSpace.s8, AppSpace.gutter, 0)),
           const SizedBox(height: AppSpace.s16),
-          _SellerPanel(seller: listing.seller, reading: reading),
+          _SellerPanel(seller: listing.seller, unnamed: _onlyRow(listing)),
           if (_mayHaveBuyer(listing, now) && listing.seller.id != ref.watch(currentStudentProvider).id)
             SellerRatingBanner(
               listingId: listing.id,
@@ -1022,10 +1101,16 @@ class _Panel extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.gutter),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
+              children: _whyOverBar(listing, notRead, own: own) ? const <Widget>[] : <Widget>[
                 Semantics(header: true, child: const Text('ABOUT THIS ITEM', style: AppType.kicker)),
                 const SizedBox(height: AppSpace.s8),
-                _Description(listing: listing, own: own, reading: reading),
+                _Description(
+                  listing: listing,
+                  own: own,
+                  reading: reading,
+                  notRead: notRead,
+                  onReadAgain: onReadAgain,
+                ),
               ],
             ),
           ),
@@ -1044,7 +1129,13 @@ class _Panel extends ConsumerWidget {
 /// What stands under "ABOUT THIS ITEM": the description, or the sentence that there is none. Shared by the phone's
 /// panel and the laptop's left column.
 class _Description extends StatelessWidget {
-  const _Description({required this.listing, required this.own, required this.reading});
+  const _Description({
+    required this.listing,
+    required this.own,
+    required this.reading,
+    required this.notRead,
+    required this.onReadAgain,
+  });
 
   final Listing listing;
 
@@ -1056,9 +1147,32 @@ class _Description extends StatelessWidget {
   /// "The seller did not add a description.", which would be false of a listing that has one.
   final bool reading;
 
+  /// Why the listing could not be read in full, while only a card's short row of it is held; null otherwise. Whether
+  /// it has a description is then still not known: the failure's own sentence stands here, and "Try again".
+  final Failed? notRead;
+
+  /// Reads the listing again, for that "Try again". Null greys it out: a read is on its way.
+  final VoidCallback? onReadAgain;
+
   @override
   Widget build(BuildContext context) {
     if (reading && listing.description.isEmpty) return const BrandSpinner(key: Key('detail-description-loading'));
+    final Failed? failure = notRead;
+    if (failure != null) {
+      final Widget why =
+          Text(failure.plainSentence, key: const Key('detail-description-failed'), style: AppType.bodyReading);
+      // An auction that is up has its own line about this in its panel, with a "Try again": one link is enough.
+      if (listing.auction != null && listing.isAvailable) return why;
+      // A Wrap, not a Row: the link goes under the sentence when the line is full.
+      return Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppSpace.s12,
+        children: <Widget>[
+          why,
+          _QuietLink(key: const Key('detail-description-retry'), label: 'Try again', onTap: onReadAgain),
+        ],
+      );
+    }
     return Text(
       listing.description.isEmpty ? noDescriptionWords(own: own) : listing.description,
       style: AppType.bodyReading,
@@ -1277,7 +1391,7 @@ class _AuctionPanel extends ConsumerWidget {
     final Duration left = auction.endsAt.difference(now);
     final bool mine = listing.seller.id == ref.watch(currentStudentProvider).id;
     final String? status = auctionStatusWords(mine: mine, auction: auction, now: now);
-    final bool reconnecting = ref.watch(auctionReconnectingProvider(listing.id));
+    final LiveTrouble? linkTrouble = ref.watch(auctionLinkTroubleProvider(listing.id));
     // Server build: only a card's short row is held, so the step and the lowest next bid are not known yet.
     final bool short = _shortRow(auction);
     return GroupedPanel(
@@ -1319,8 +1433,15 @@ class _AuctionPanel extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpace.s4),
         ],
-        if (reconnecting) ...<Widget>[
-          const Text(reconnectingWords, key: Key('detail-auction-reconnecting'), style: AppType.footnote),
+        if (linkTrouble != null) ...<Widget>[
+          Text(
+            switch (linkTrouble) {
+              LiveTrouble.reconnecting => reconnectingWords,
+              LiveTrouble.unavailable => liveUnavailableWords,
+            },
+            key: const Key('detail-auction-reconnecting'),
+            style: AppType.footnote,
+          ),
           const SizedBox(height: AppSpace.s4),
         ],
         if (stale)
@@ -1424,11 +1545,16 @@ enum UnavailableViewer {
 
 /// What the banner on a deleted listing's page says under "Item No Longer Available", to [viewer], with [daysLeft]
 /// whole days before it is gone for good. Never that it cannot be bought to the student the seller named as buyer.
-String unavailableWords(UnavailableViewer viewer, int daysLeft) {
+/// [byStaff]: LCM staff took it down, not its seller, who is the only one told so (export F; the notice that brings
+/// them here says the same). [whoKnown] false: the page holds only a card's short row, which does not say who took
+/// the listing down, so its seller is told how long it stays and nothing about who.
+String unavailableWords(UnavailableViewer viewer, int daysLeft, {bool byStaff = false, bool whoKnown = true}) {
   final String days = daysLeft == 1 ? '1 more day' : '$daysLeft more days';
+  final String goneIn = 'It is gone for good in ${daysLeft == 1 ? '1 day' : '$daysLeft days'}.';
   return switch (viewer) {
-    UnavailableViewer.seller =>
-      'You deleted this listing. It is gone for good in ${daysLeft == 1 ? '1 day' : '$daysLeft days'}.',
+    UnavailableViewer.seller when !whoKnown => goneIn,
+    UnavailableViewer.seller when byStaff => 'LCM staff took this listing down. $goneIn',
+    UnavailableViewer.seller => 'You deleted this listing. $goneIn',
     UnavailableViewer.bookmarked => 'The seller deleted this listing, so it cannot be messaged, bid on or bought. It '
         'stays in your bookmarks for $days, then it is gone for good.',
     UnavailableViewer.bookmarkedBuyer => 'The seller deleted this listing. It stays in your bookmarks and opens from '
@@ -1443,7 +1569,8 @@ String unavailableWords(UnavailableViewer viewer, int daysLeft) {
 /// The banner at the top of a deleted listing's page: what happened, in words, and how long the page can still be
 /// opened, said to whoever is looking (the seller, a student who bookmarked it, its buyer or a chat partner). Not
 /// red: nothing went wrong, the seller took it down. (To the seller of an auction that was canceled while it had bids
-/// it says LCM staff canceled it: a seller cannot take such an auction down themselves.)
+/// it says LCM staff canceled it: a seller cannot take such an auction down themselves. To the seller of any other
+/// listing LCM staff took down it says that, and never "You deleted this listing".)
 class _UnavailableBanner extends ConsumerStatefulWidget {
   const _UnavailableBanner({required this.listing, required this.daysLeft});
 
@@ -1490,6 +1617,10 @@ class _UnavailableBannerState extends ConsumerState<_UnavailableBanner> {
                 true => UnavailableViewer.bookmarkedBuyer,
                 false => UnavailableViewer.bookmarked,
               };
+    // Server build: a card's short row (it names no seller) is all the page holds until the listing's own read
+    // answers, and only that read says whether LCM staff took the listing down. Until then the seller is not told
+    // "You deleted this listing", which would be false of one staff took down; and it stays unsaid if the read fails.
+    final bool whoKnown = !usesServer || widget.listing.seller.name.isNotEmpty;
     // Inset as the seller's panel and the buyer's banner under it are, so the three share their left and right edges.
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.chromeInset),
@@ -1517,7 +1648,12 @@ class _UnavailableBannerState extends ConsumerState<_UnavailableBanner> {
                       // their account was closed), and the notice that brings them here says so.
                       mine && staffCanceled(widget.listing)
                           ? staffCanceledWords(widget.daysLeft)
-                          : unavailableWords(viewer, widget.daysLeft),
+                          : unavailableWords(
+                              viewer,
+                              widget.daysLeft,
+                              byStaff: widget.listing.takenDownByStaff,
+                              whoKnown: whoKnown,
+                            ),
                       key: const Key('detail-unavailable-words'),
                       style: AppType.subhead.copyWith(color: AppColors.inkSecondary),
                     ),
@@ -1536,14 +1672,14 @@ class _UnavailableBannerState extends ConsumerState<_UnavailableBanner> {
 /// slice 5, their rating from settled Looking For posts (SRS 3.7), when anyone has rated them. In the server build it
 /// is the number the listing's own answer carries for the seller.
 class _SellerPanel extends ConsumerWidget {
-  const _SellerPanel({required this.seller, required this.reading, this.keepPairs = false});
+  const _SellerPanel({required this.seller, required this.unnamed, this.keepPairs = false});
 
   final Seller seller;
 
-  /// True in the server build until the page's first read of the listing has answered. A card's short row names
-  /// nobody, so until then a seller with no name is not shown at all: the panel stands empty at the height its one
-  /// row has, and the page does not jump when the name comes.
-  final bool reading;
+  /// True in the server build while only a card's short row of the listing is held ([_onlyRow]): it names nobody. So
+  /// until the listing has been read in full, and still when that read did not get through, the seller is not shown at
+  /// all: the panel stands empty at the height its one row has, and the page does not jump when the name comes.
+  final bool unnamed;
 
   /// True (the laptop's narrow column) keeps "Class of 2029" on one line: when the major and the year do not fit
   /// together the whole of it goes down, never the year alone.
@@ -1552,7 +1688,7 @@ class _SellerPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     const BoxConstraints rowHeight = BoxConstraints(minHeight: AppSpace.s40 + AppSpace.s8);
-    if (reading && seller.name.isEmpty) {
+    if (unnamed) {
       return GroupedPanel(
         key: const Key('detail-seller'),
         children: <Widget>[
@@ -1643,9 +1779,10 @@ class _VerifiedChip extends StatelessWidget {
 /// quieter second action.
 ///
 ///   an auction still running   Message | Place bid   ("Bid again" once outbid; a greyed "Top bid is yours" while the
-///                              student leads; "Message" alone until the auction was read in full, see [_bidButton])
+///                              student leads)
 ///   a fixed price              Make offer | Message seller
 ///   free, or an ended auction  Message seller   (to the auction's winner it opens the chat that says they won)
+///   any of these, until the listing was read in full (server build)   the same buttons greyed: see [_onlyRow]
 ///   the student's own listing  no buttons: you cannot message or bid against yourself
 ///   the student's own auction, ended with a winner   Message | Did it sell?   (the winner's chat; taking it down)
 ///   the student's own auction, ended with no bid     Take it down   (the edit form's Delete, see [_takeDown])
@@ -1676,6 +1813,8 @@ class _ActionBar extends ConsumerWidget implements PreferredSizeWidget {
     void amount() => unawaited(showAmountSheet(context, listing: listing));
     void openChat(String chatId) => unawaited(context.push(RoutePaths.chat(chatId)));
 
+    // Only a card's short row is held: every button stands greyed until the listing has been read in full.
+    final bool waiting = _onlyRow(listing);
     final List<Widget> actions;
     if (own) {
       final ({String name, String chatId})? winner = _winnerOf(auction);
@@ -1714,31 +1853,35 @@ class _ActionBar extends ConsumerWidget implements PreferredSizeWidget {
     } else if (liveAuction) {
       final ({String label, bool enabled})? bid = _bidButton(auction!);
       actions = <Widget>[
-        _QuietButton(key: const Key('detail-message'), label: 'Message', onTap: message),
-        if (bid != null) ...<Widget>[
-          const SizedBox(width: AppCards.actionBarInnerGap),
-          Expanded(
-            child: MainButton(
-              key: const Key('detail-bid'),
-              label: bid.label,
-              onPressed: bid.enabled ? amount : null,
-            ),
-          ),
-        ],
+        _QuietButton(key: const Key('detail-message'), label: 'Message', onTap: waiting ? null : message),
+        const SizedBox(width: AppCards.actionBarInnerGap),
+        Expanded(
+          child: bid == null
+              ? const MainButton(key: Key(_bidWaitingKey), label: _placeBidLabel, onPressed: null)
+              : MainButton(
+                  key: const Key('detail-bid'),
+                  label: bid.label,
+                  onPressed: bid.enabled ? amount : null,
+                ),
+        ),
       ];
     } else {
       // The winner's chat with the seller holds the line that says they won: "Message seller" opens that chat.
       final String? chatId = auction?.chatId;
       actions = <Widget>[
         if (canOffer) ...<Widget>[
-          _QuietButton(key: const Key('detail-offer'), label: 'Make offer', onTap: amount),
+          _QuietButton(key: const Key('detail-offer'), label: 'Make offer', onTap: waiting ? null : amount),
           const SizedBox(width: AppCards.actionBarInnerGap),
         ],
         Expanded(
           child: MainButton(
             key: const Key('detail-message'),
             label: 'Message seller',
-            onPressed: chatId == null ? message : () => openChat(chatId),
+            onPressed: waiting
+                ? null
+                : chatId == null
+                    ? message
+                    : () => openChat(chatId),
           ),
         ),
       ];
@@ -1773,7 +1916,9 @@ class _QuietButton extends StatelessWidget {
   const _QuietButton({required this.label, required this.onTap, this.spoken, super.key});
 
   final String label;
-  final VoidCallback onTap;
+
+  /// Null greys it out: the words go quiet and it does nothing.
+  final VoidCallback? onTap;
 
   /// What a screen reader calls it, when the word alone would not say enough ("Message dov.brenner").
   final String? spoken;
@@ -1782,6 +1927,7 @@ class _QuietButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
+      enabled: onTap != null,
       label: spoken ?? label,
       excludeSemantics: true,
       child: GestureDetector(
@@ -1791,8 +1937,15 @@ class _QuietButton extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: AppCards.actionButton),
           padding: const EdgeInsets.symmetric(horizontal: AppSpace.s20),
           alignment: Alignment.center,
-          decoration: const ShapeDecoration(color: AppColors.quietFill, shape: StadiumBorder()),
-          child: Text(label, maxLines: 1, style: AppType.headline),
+          decoration: ShapeDecoration(
+            color: onTap == null ? AppColors.disabledFill : AppColors.quietFill,
+            shape: const StadiumBorder(),
+          ),
+          child: Text(
+            label,
+            maxLines: 1,
+            style: onTap == null ? AppType.headline.copyWith(color: AppColors.inkSecondary) : AppType.headline,
+          ),
         ),
       ),
     );

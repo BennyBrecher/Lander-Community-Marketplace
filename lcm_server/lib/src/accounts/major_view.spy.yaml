@@ -1,0 +1,9 @@
+# One major of the list, as the app sees it.
+class: MajorView
+fields:
+  id: int
+  name: String
+  # True when nobody new may pick it. A student or a listing that already has it keeps it.
+  retired: bool
+  # The names it had before, so the app can show a name it kept as the one in use now.
+  formerNames: List<String>

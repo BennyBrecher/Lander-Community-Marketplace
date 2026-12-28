@@ -88,7 +88,12 @@ void main() {
           'developer, saying what, who and when', () async {
         final id = await listing('Desk lamp to delete');
         final sent = await sentAfter(
-          endpoints.admin.deleteListing(first.calls, id, 'Desk lamp to delete'),
+          endpoints.admin.deleteListing(
+            first.calls,
+            id,
+            'Desk lamp to delete',
+            reason: 'Not allowed here.',
+          ),
         );
         expect(sent, hasLength(1));
         final email = sent.single;
@@ -108,10 +113,20 @@ void main() {
           'sent', () async {
         final id = await listing('Kept lamp');
         await sentAfter(
-          endpoints.admin.deleteListing(first.calls, id, 'wrong title'),
+          endpoints.admin.deleteListing(
+            first.calls,
+            id,
+            'wrong title',
+            reason: 'Not allowed here.',
+          ),
         );
         await sentAfter(
-          endpoints.admin.deleteListing(student.calls, id, 'Kept lamp'),
+          endpoints.admin.deleteListing(
+            student.calls,
+            id,
+            'Kept lamp',
+            reason: 'Not allowed here.',
+          ),
         );
         await sentAfter(
           endpoints.admin.resetLifetimeActivity(first.calls, 'reset'),
@@ -212,6 +227,7 @@ void main() {
             first.calls,
             service.id!,
             'Essay proofreading',
+            reason: 'Not allowed here.',
           ),
         );
         await sentAfter(
@@ -219,6 +235,7 @@ void main() {
             first.calls,
             post.id!,
             'Need a mini fridge',
+            reason: 'Not allowed here.',
           ),
         );
         await sentAfter(endpoints.admin.deleteLogin(first.calls, newUserId()));
@@ -279,6 +296,7 @@ void main() {
           first.calls,
           id,
           'Slow lamp',
+          reason: 'Not allowed here.',
         );
         expect(result.outcome.code, OutcomeCode.success);
         expect(mailer.sent, isEmpty);
@@ -297,6 +315,7 @@ void main() {
           first.calls,
           id,
           'Refused lamp',
+          reason: 'Not allowed here.',
         );
         expect(result.outcome.code, OutcomeCode.success);
         expect(await Listing.db.findById(session, id), isNull);
@@ -320,6 +339,7 @@ void main() {
           first.calls,
           id,
           'Quiet lamp',
+          reason: 'Not allowed here.',
         );
         expect(result.outcome.code, OutcomeCode.success);
         await DeveloperAlerts.settled();

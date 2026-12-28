@@ -42,15 +42,18 @@ enum ListingStatus {
 /// a bookmark used as a shopping list never empties silently).
 const Duration bookmarkWindow = Duration(days: 30);
 
-/// The smallest step between two bids when the seller does not choose one: $5, the step the demo always used.
-const int defaultBidIncrease = 5;
+/// The smallest step between two bids when the seller does not choose one: $1 (the owner's choice, 2026-12-28; it was
+/// $5). The auction form starts at it.
+const int defaultBidIncrease = 1;
 
-/// How worn the item is. The same four steps Facebook Marketplace uses, so buyers already know what they mean.
+/// How worn the item is, best first: the order the chips show in. The first four are the steps Facebook Marketplace
+/// uses, so buyers already know what they mean; the fifth is LCM's own (SDD 5.3).
 enum ListingCondition {
   newItem('New'),
   likeNew('Like new'),
   good('Good'),
-  fair('Fair');
+  fair('Fair'),
+  worn('Worn');
 
   const ListingCondition(this.label);
 
@@ -81,6 +84,10 @@ class Seller {
   /// where every screen reads a person's rating, features/auth/data/ratings.dart). Null when the answer carried
   /// none, or nobody rated them.
   final RatingSummary? rating;
+
+  /// The same seller with another major.
+  Seller withMajor(String major) =>
+      Seller(id: id, name: name, major: major, verified: verified, classYear: classYear, rating: rating);
 
   @override
   bool operator ==(Object other) =>
@@ -248,6 +255,7 @@ class Listing {
     this.tenantId = landerCollegeId,
     this.status = ListingStatus.available,
     this.removedAt,
+    this.takenDownByStaff = false,
   });
 
   final String id;
@@ -290,8 +298,13 @@ class Listing {
   /// Available, or Unbrowsable once the seller deleted it.
   final ListingStatus status;
 
-  /// When the seller deleted it, or null while it is up. The 30-day bookmark window counts from here.
+  /// When the seller deleted it, or null while it is up. The 30-day bookmark window counts from here. (The server
+  /// build works it back from the day the server says it deletes the listing, so the days left are the server's.)
   final DateTime? removedAt;
+
+  /// True when LCM staff took it down, not its seller. Only the seller is ever told (the server sends it to nobody
+  /// else), and only while it is down: its page then says so instead of "You deleted this listing".
+  final bool takenDownByStaff;
 
   bool get isFree => price == 0 && auction == null;
 
@@ -323,8 +336,38 @@ class Listing {
   int get currentPrice => auction?.currentBid ?? price;
 
   /// The same listing with the given parts changed. Used by the writes: a bid changes the auction, deleting
-  /// changes the status and stamps [removedAt].
-  Listing copyWith({Auction? auction, ListingStatus? status, DateTime? removedAt}) => Listing(
+  /// changes the status and stamps [removedAt]. [seller] and [majors] are for a major that has a new name.
+  Listing copyWith({
+    Auction? auction,
+    ListingStatus? status,
+    DateTime? removedAt,
+    bool? takenDownByStaff,
+    Seller? seller,
+    List<String>? majors,
+  }) =>
+      Listing(
+        id: id,
+        title: title,
+        price: price,
+        categorySlug: categorySlug,
+        condition: condition,
+        description: description,
+        seller: seller ?? this.seller,
+        pickupSpot: pickupSpot,
+        postedAt: postedAt,
+        photoCount: photoCount,
+        majors: majors ?? this.majors,
+        course: course,
+        auction: auction ?? this.auction,
+        photo: photo,
+        tenantId: tenantId,
+        status: status ?? this.status,
+        removedAt: removedAt ?? this.removedAt,
+        takenDownByStaff: takenDownByStaff ?? this.takenDownByStaff,
+      );
+
+  /// The same listing back on the board, as LCM staff put it back: nothing of its take-down is left on it.
+  Listing putBack() => Listing(
         id: id,
         title: title,
         price: price,
@@ -337,11 +380,9 @@ class Listing {
         photoCount: photoCount,
         majors: majors,
         course: course,
-        auction: auction ?? this.auction,
+        auction: auction,
         photo: photo,
         tenantId: tenantId,
-        status: status ?? this.status,
-        removedAt: removedAt ?? this.removedAt,
       );
 
   @override
@@ -363,7 +404,8 @@ class Listing {
       other.photo == photo &&
       other.tenantId == tenantId &&
       other.status == status &&
-      other.removedAt == removedAt;
+      other.removedAt == removedAt &&
+      other.takenDownByStaff == takenDownByStaff;
 
   @override
   int get hashCode => Object.hash(
@@ -384,6 +426,7 @@ class Listing {
         tenantId,
         status,
         removedAt,
+        takenDownByStaff,
       );
 
   @override

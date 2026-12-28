@@ -27,8 +27,7 @@ class BusinessEndpoint extends Endpoint {
 
   /// A page of the Service Hub: the available services of the caller's college. With [query], the services that
   /// hold every word, best match first; without, most ratings first, then newest. [categoryId] narrows to one
-  /// category. At most 50 a page. The first page of a browse with no words and no category also carries the
-  /// spotlight. At most 60 searches a minute per student, shared with the listings' search.
+  /// category. At most 50 a page. At most 60 searches a minute per student, shared with the listings' search.
   Future<ServiceSearchResult> searchServices(
     Session session, {
     String? query,

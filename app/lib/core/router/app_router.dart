@@ -40,8 +40,10 @@ import '../../features/account/presentation/ratings_about_me_screen.dart';
 import '../../features/admin/data/admin_models.dart';
 import '../../features/admin/data/admin_providers.dart';
 import '../../features/admin/data/category_port.dart';
+import '../../features/admin/data/major_port.dart';
 import '../../features/admin/data/meal_menu_port.dart';
 import '../../features/admin/data/ratings_port.dart';
+import '../../features/admin/data/student_posts_port.dart';
 import '../../features/admin/presentation/admin_screen.dart';
 import '../../features/admin/presentation/browsing_banner.dart';
 import '../../features/admin/presentation/dashboard_entry.dart';
@@ -49,6 +51,9 @@ import '../../features/admin/presentation/dashboard_screen.dart';
 import '../../features/admin/presentation/status_screen.dart';
 import '../../features/auth/data/account.dart';
 import '../../features/auth/data/accounts_repository.dart';
+import '../../features/auth/data/demo_major_store.dart';
+import '../../features/auth/data/major_providers.dart';
+import '../../features/auth/data/majors.dart';
 import '../../features/auth/data/people.dart';
 import '../../features/auth/data/ratings.dart';
 import '../../features/auth/data/server_session.dart';
@@ -66,7 +71,9 @@ import '../../features/bookmarks/presentation/bookmarks_screen.dart';
 import '../../features/bounties/data/bounties_providers.dart';
 import '../../features/bounties/data/bounty.dart';
 import '../../features/bounties/data/bounty_category.dart';
+import '../../features/bounties/data/bounty_writes.dart';
 import '../../features/bounties/data/match_words.dart';
+import '../../features/bounties/data/practice_expiry.dart';
 import '../../features/bounties/data/practice_match_alerts.dart';
 import '../../features/bounties/data/practice_world.dart';
 import '../../features/bounties/presentation/bounty_board_screen.dart';
@@ -98,8 +105,10 @@ import '../../features/listings/data/listing_suggestions.dart';
 import '../../features/listings/data/listing_sales.dart';
 import '../../features/listings/data/listing_words.dart';
 import '../../features/listings/data/listings_providers.dart';
+import '../../features/listings/data/practice_auctions.dart';
 import '../../features/listings/meals/data/meal.dart';
 import '../../features/listings/meals/data/meals_providers.dart';
+import '../../features/listings/meals/data/practice_meals.dart';
 import '../../features/listings/meals/data/practice_menu_store.dart';
 import '../../features/listings/meals/presentation/meal_actions.dart';
 import '../../features/listings/meals/presentation/meal_pass_screen.dart';
@@ -111,12 +120,18 @@ import '../../features/listings/presentation/listing_detail_screen.dart';
 import '../../features/listings/presentation/listing_row_screen.dart';
 import '../../features/listings/presentation/my_items_section.dart';
 import '../../features/listings/presentation/post_listing_screen.dart';
+import '../../features/messages/data/conversation.dart';
 import '../../features/messages/data/messages_repository.dart';
+import '../../features/messages/data/practice_subjects.dart';
 import '../../features/messages/presentation/chats_screen.dart';
 import '../../features/messages/presentation/conversation_screen.dart';
+import '../../features/notifications/data/app_notification.dart';
+import '../../features/notifications/data/auction_notifications.dart' show isStaffCanceled;
 import '../../features/notifications/data/notifications_repository.dart';
+import '../../features/notifications/data/post_notifications.dart';
 import '../../features/notifications/data/rating_notifications.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
+import '../../features/settings/data/notification_settings.dart' show NotificationKind;
 import '../../features/settings/presentation/settings_screen.dart';
 import '../backend/backend.dart';
 import '../demo/demo_clock.dart';
@@ -484,6 +499,9 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
   // this file hands its stand-in the way in. The server build has no such list: its categories are the server's.
   if (!usesServer) ref.read(demoAdminApiProvider).categoryPort = DemoCategoryDesk(ref.read);
 
+  // The list of majors is the accounts' own, but how many listings carry each is the listings world's to count.
+  if (!usesServer) ref.read(demoAdminApiProvider).majorPort = DemoMajorDesk(ref.read);
+
   // The same for the demo build's meal menu, which the meals keep (practice_menu_store.dart).
   if (!usesServer) ref.read(demoAdminApiProvider).mealMenuPort = DemoMealMenuDesk(ref.read);
 
@@ -494,6 +512,14 @@ final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((Ref ref) {
     ref.read(demoAdminApiProvider).ratingsPort = DemoRatingsDesk(ref.read);
     ref.read(demoServiceRatingsProvider);
   }
+
+  // The same for the posts of the students who can sign in to the demo build: the dashboard takes the real ones down
+  // (features/admin/data/student_posts_port.dart).
+  if (!usesServer) ref.read(demoAdminApiProvider).postsPort = DemoStudentPostsDesk(ref.read);
+
+  // A chat of the demo build whose listing, service or meal is gone for good says so in its title, and the messages
+  // feature may not ask those worlds itself.
+  if (!usesServer) ref.read(practiceSubjectsProvider).isGone = _practiceSubjectIsGone;
 
   // "Did it sell?" in the demo build lists the students whose Looking For request the listing answers too, and the
   // rule for "answers" is the Bounty Board's, which the listings world may not import: this file hands it over.
@@ -1088,6 +1114,42 @@ class DemoMealMenuDesk implements DemoMealMenuPort {
   }
 }
 
+/// The practice copy's listings, services and meals that are gone for good, by id: past the 30 days one is kept after
+/// it was taken down (a meal: after its release time), which is when the server deletes it. A post LCM staff delete
+/// takes its chats with it, and a Looking For post is kept, as on the server.
+final Provider<Set<String>> _goneListingIds = Provider<Set<String>>((Ref ref) {
+  final DateTime now = ref.watch(listingsNowProvider);
+  return <String>{
+    for (final Listing l in ref.watch(allListingsProvider))
+      if (l.isPurgedAt(now)) l.id,
+  };
+});
+final Provider<Set<String>> _goneServiceIds = Provider<Set<String>>((Ref ref) {
+  final DateTime now = ref.watch(servicesNowProvider);
+  return <String>{
+    for (final Business b in ref.watch(allBusinessesProvider))
+      if (b.isPurgedAt(now)) b.id,
+  };
+});
+final Provider<Set<String>> _goneMealIds = Provider<Set<String>>((Ref ref) {
+  final DateTime now = ref.watch(listingsNowProvider);
+  // Not the meals the store holds now: it starts empty when the practice clock is moved, which is the one way a day
+  // 30 days on is ever reached here.
+  ref.watch(practiceMealsProvider);
+  return <String>{
+    for (final MapEntry<String, DateTime> m in ref.read(practiceMealsProvider.notifier).releases.entries)
+      if (!now.isBefore(m.value.add(bookmarkWindow))) m.key,
+  };
+});
+
+bool _practiceSubjectIsGone(Ref chats, ChatSubject subject) => switch (subject.kind) {
+      ChatSubjectKind.item => chats.watch(_goneListingIds).contains(subject.id),
+      ChatSubjectKind.service => chats.watch(_goneServiceIds).contains(subject.id),
+      ChatSubjectKind.lookingFor => false,
+      // Only the meals begin such a chat.
+      ChatSubjectKind.other => chats.watch(_goneMealIds).contains(subject.id),
+    };
+
 class DemoCategoryDesk implements DemoCategoryPort {
   const DemoCategoryDesk(this._read);
 
@@ -1163,10 +1225,302 @@ class DemoCategoryDesk implements DemoCategoryPort {
   CategoryPortAnswer setRetired(String slug, {required bool retired}) => _answer(_store.setRetired(slug, retired));
 }
 
+/// The practice dashboard's way to the practice copy's majors (features/admin/data/major_port.dart): the accounts' own
+/// list, with the students and the listings counted under each name as it is now.
+class DemoMajorDesk implements DemoMajorPort {
+  const DemoMajorDesk(this._read);
+
+  final T Function<T>(ProviderListenable<T> provider) _read;
+
+  @override
+  DemoMajorStore get list => _read(demoMajorStoreProvider.notifier);
+
+  @override
+  List<MajorRow> rows({required Set<String> deleted}) {
+    final MajorCatalog catalog = _read(majorCatalogProvider);
+    final Map<String, String> picks = _read(practiceMajorPicksProvider);
+    final DateTime now = _read(demoClockProvider)();
+    final Map<String, int> students = <String, int>{};
+    for (final Account a in <Account>[
+      ...demoPeople,
+      for (final StoredAccount s in _read(accountsProvider)) s.account,
+    ]) {
+      if (deleted.contains(a.id)) continue;
+      students.update(catalog.nowCalled(picks[a.id] ?? a.major), (int n) => n + 1, ifAbsent: () => 1);
+    }
+    final Map<String, int> listings = <String, int>{};
+    for (final Listing l in _read(allListingsProvider)) {
+      if (l.isPurgedAt(now)) continue;
+      for (final String major in l.majors) {
+        listings.update(major, (int n) => n + 1, ifAbsent: () => 1);
+      }
+    }
+    return <MajorRow>[
+      for (final PracticeMajor m in _read(demoMajorStoreProvider))
+        MajorRow(
+          id: m.id,
+          name: m.name,
+          retired: m.major.retired,
+          students: students[m.name] ?? 0,
+          listings: listings[m.name] ?? 0,
+        ),
+    ];
+  }
+}
+
+/// The practice dashboard's way to the posts of the students who can sign in to the demo build
+/// (features/admin/data/student_posts_port.dart). It changes them in their own worlds, and tells their owner in the
+/// bell in the words the server build uses (features/notifications/data/post_notifications.dart).
+///
+/// [read] reads a provider: the router's own `ref.read`, or a test's `container.read`.
+class DemoStudentPostsDesk implements DemoStudentPostsPort {
+  const DemoStudentPostsDesk(this._read);
+
+  final T Function<T>(ProviderListenable<T> provider) _read;
+
+  NotificationsStore get _notes => _read(notificationsStoreProvider.notifier);
+
+  DateTime get _now => _read(demoClockProvider)();
+
+  String _username(String id) {
+    for (final StoredAccount stored in _read(accountsProvider)) {
+      if (stored.account.id == id) return stored.account.username;
+    }
+    return demoPersonById(id)?.username ?? id;
+  }
+
+  int _chatsAbout(ChatSubjectKind kind, String id) => <String>{
+        for (final Conversation c in _read(messagesStoreProvider))
+          if (c.subject.kind == kind && c.subject.id == id) c.id,
+      }.length;
+
+  Iterable<Listing> get _listings => _read(allListingsProvider)
+      .where((Listing l) => !isSimulatedPerson(l.seller.id) && !l.isPurgedAt(_now));
+
+  Iterable<Business> get _services => _read(allBusinessesProvider).where(
+        (Business b) =>
+            !isSimulatedPerson(b.ownerId) &&
+            !b.isPurgedAt(_now) &&
+            (b.isAvailable || b.status == BusinessStatus.unlisted),
+      );
+
+  Iterable<Bounty> get _requests =>
+      _read(allBountiesProvider).where((Bounty b) => !isSimulatedPerson(b.ownerId));
+
+  @override
+  List<StudentListing> listings() => <StudentListing>[
+        for (final Listing l in _listings)
+          (
+            id: l.id,
+            title: l.title,
+            sellerId: l.seller.id,
+            sellerUsername: _username(l.seller.id),
+            collegeId: l.tenantId,
+            sale: switch (l.format) {
+              SaleFormat.auction => AdminSaleKind.auction,
+              SaleFormat.free => AdminSaleKind.free,
+              SaleFormat.priced => AdminSaleKind.priced,
+            },
+            priceCents: l.format == SaleFormat.priced ? l.price * 100 : null,
+            conversations: _chatsAbout(ChatSubjectKind.item, l.id),
+            createdAt: l.postedAt,
+            unlistedAt: l.removedAt,
+            bidCount: l.auction?.bidCount,
+            auctionOpen: l.isAvailable && (l.auction?.isLiveAt(_now) ?? false),
+          ),
+      ];
+
+  @override
+  List<StudentService> services() => <StudentService>[
+        for (final Business b in _services)
+          (
+            id: b.id,
+            name: b.name,
+            ownerId: b.ownerId,
+            ownerUsername: _username(b.ownerId),
+            collegeId: b.tenantId,
+            categorySlug: sharedCategoryOf(b) ?? '',
+            categoryName: b.category.label,
+            state: b.isAvailable ? ServiceState.available : ServiceState.unlisted,
+            conversations: _chatsAbout(ChatSubjectKind.service, b.id),
+            // As the owner's business dashboard counts them.
+            bookmarks: _read(notificationsStoreProvider)
+                .where(
+                  (AppNotification n) =>
+                      n.recipientId == b.ownerId &&
+                      n.kind == NotificationKind.bookmarks &&
+                      n.route == RoutePaths.service(b.id),
+                )
+                .length,
+            ratings: _read(demoServiceRatingsProvider).where((DemoServiceRating r) => r.serviceId == b.id).length,
+            createdAt: b.createdAt ?? _now,
+            unlistedAt: b.unlistedAt,
+          ),
+      ];
+
+  @override
+  List<StudentRequest> requests() => <StudentRequest>[
+        for (final Bounty b in _requests)
+          (
+            id: b.id,
+            title: b.title,
+            requesterId: b.ownerId,
+            requesterUsername: _username(b.ownerId),
+            collegeId: b.tenantId,
+            categorySlug: b.categoryId ?? '',
+            categoryName: bountyCategoryById(_read(allBountyCategoriesProvider), b.categoryId)?.label ?? '',
+            budgetCents: b.budget * 100,
+            state: switch (b.status) {
+              BountyStatus.open => RequestState.open,
+              BountyStatus.settled => RequestState.settled,
+              BountyStatus.takenDown => RequestState.expired,
+            },
+            claims: b.claimCount,
+            conversations: _chatsAbout(ChatSubjectKind.lookingFor, b.id),
+            createdAt: b.postedAt,
+            expiresAt: b.expiresAt ?? b.postedAt.add(practiceRequestLife),
+          ),
+      ];
+
+  /// What the bell needs of the post [id]: whose it is, its title, its page, and whether students can find it now.
+  ({String ownerId, String title, String route, NoticePost post, ChatSubjectKind chats, bool up})? _post(
+    StudentPostKind kind,
+    String id,
+  ) {
+    switch (kind) {
+      case StudentPostKind.listing:
+        for (final Listing l in _listings) {
+          if (l.id != id) continue;
+          return (
+            ownerId: l.seller.id,
+            title: l.title,
+            route: RoutePaths.listing(id),
+            post: NoticePost.listing,
+            chats: ChatSubjectKind.item,
+            up: l.isAvailable,
+          );
+        }
+      case StudentPostKind.service:
+        for (final Business b in _services) {
+          if (b.id != id) continue;
+          return (
+            ownerId: b.ownerId,
+            title: b.name,
+            route: RoutePaths.service(id),
+            post: NoticePost.service,
+            chats: ChatSubjectKind.service,
+            up: b.isAvailable,
+          );
+        }
+      case StudentPostKind.request:
+        for (final Bounty b in _requests) {
+          if (b.id != id) continue;
+          return (
+            ownerId: b.ownerId,
+            title: b.title,
+            route: RoutePaths.bounty(id),
+            post: NoticePost.lookingFor,
+            chats: ChatSubjectKind.lookingFor,
+            up: b.isOpen,
+          );
+        }
+    }
+    return null;
+  }
+
+  @override
+  void takeDown(StudentPostKind kind, String id, {required String byId, required String reason}) {
+    final ({String ownerId, String title, String route, NoticePost post, ChatSubjectKind chats, bool up})? it =
+        _post(kind, id);
+    if (it == null || !it.up) return;
+    // A developer who takes down a post of their own knows who did it.
+    final bool byOther = it.ownerId != byId;
+    switch (kind) {
+      case StudentPostKind.listing:
+        final Listing l = _listings.firstWhere((Listing l) => l.id == id);
+        if (l.auction?.isLiveAt(_now) ?? false) {
+          // Nobody bid on it (the dashboard has asked): its auction ends with it.
+          _read(practiceAuctionsProvider.notifier).cancelByStaff(id, tellSeller: false, byOther: byOther);
+        } else {
+          _read(postedListingsProvider.notifier).add(
+            l.copyWith(status: ListingStatus.unbrowsable, removedAt: _now, takenDownByStaff: byOther),
+          );
+        }
+      case StudentPostKind.service:
+        final Business b = _services.firstWhere((Business b) => b.id == id);
+        _read(serviceStoreProvider.notifier).add(
+          b.copyWith(status: BusinessStatus.unlisted, unlistedAt: _now, takenDownByStaff: byOther),
+        );
+      case StudentPostKind.request:
+        _read(bountyWritesProvider).closeAsStaff(id);
+    }
+    if (byOther) {
+      _notes.staffTookDown(ownerId: it.ownerId, post: it.post, title: it.title, route: it.route, reason: reason);
+    }
+  }
+
+  @override
+  void putBack(StudentPostKind kind, String id) {
+    final String? route = _post(kind, id)?.route;
+    if (route == null) return;
+    switch (kind) {
+      case StudentPostKind.listing:
+        _read(postedListingsProvider.notifier).add(_listings.firstWhere((Listing l) => l.id == id).putBack());
+      case StudentPostKind.service:
+        _read(serviceStoreProvider.notifier).add(
+          _services
+              .firstWhere((Business b) => b.id == id)
+              .copyWith(status: BusinessStatus.available, clearUnlisted: true),
+        );
+      case StudentPostKind.request:
+        return; // the dashboard has no such button: its owner renews it
+    }
+    _notes.dropStaffTookDown(route);
+  }
+
+  @override
+  void delete(StudentPostKind kind, String id, {required String byId, String? reason}) {
+    final ({String ownerId, String title, String route, NoticePost post, ChatSubjectKind chats, bool up})? it =
+        _post(kind, id);
+    if (it == null) return;
+    // Asked before the notices about the post go with it. The seller of an auction staff canceled knows too: this
+    // notice, with its own reason, stands in for the one that goes.
+    final bool knew = _read(notificationsStoreProvider).any(
+      (AppNotification n) =>
+          n.recipientId == it.ownerId && (isStaffTookDown(n, it.route) || isStaffCanceled(n, it.route)),
+    );
+    switch (kind) {
+      case StudentPostKind.listing:
+        _read(postedListingsProvider.notifier).remove(id);
+      case StudentPostKind.service:
+        _read(serviceStoreProvider.notifier).remove(id);
+        _read(demoServiceRatingsProvider.notifier).dropService(id);
+      case StudentPostKind.request:
+        _read(bountyStoreProvider.notifier).remove(id);
+    }
+    final Set<String> pages = <String>{
+      it.route,
+      ..._read(messagesStoreProvider.notifier).removeAbout(it.chats, id).map(RoutePaths.chat),
+    };
+    _notes.drop((AppNotification n) => n.route.isNotEmpty && pages.contains(Uri.parse(n.route).path));
+    if ((it.up || knew) && it.ownerId != byId) {
+      _notes.staffDeleted(ownerId: it.ownerId, post: it.post, title: it.title, reason: reason);
+    }
+  }
+
+  @override
+  void cancelAuction(String id, {String? sellerReason}) => _read(practiceAuctionsProvider.notifier)
+      .cancelByStaff(id, tellSeller: true, sellerReason: sellerReason);
+
+  @override
+  void expiryWarningChanged(int days) => _read(practiceExpiryProvider.notifier).warnDaysBefore(days);
+}
+
 /// The practice dashboard's way to the demo build's ratings (features/admin/data/ratings_port.dart): a service's from
 /// the businesses world (features/businesses/data/demo_service_ratings.dart), a person's from the accounts
 /// (features/auth/data/ratings.dart). It translates between their shapes and the dashboard's, and tells a rater when
-/// staff removed their rating, with the reason (rule 7, approved 2026-12-14).
+/// staff removed their rating, with the reason (rule 7, approved 2026-12-14), and the student who reported a rating
+/// what staff decided (export F, 2026-12-28): the owner of the rated service, or the rated student.
 ///
 /// [read] reads a provider: the router's own `ref.read`, or a test's `container.read`.
 class DemoRatingsDesk implements DemoRatingsPort {
@@ -1256,6 +1610,7 @@ class DemoRatingsDesk implements DemoRatingsPort {
         reason: reason,
         route: RoutePaths.serviceRatings(service.serviceId),
       );
+      if (service.reportedBy != null) _tellServiceReporter(service, kept: false);
       return;
     }
     final RatingsStore people = _read(ratingsStoreProvider.notifier);
@@ -1266,30 +1621,70 @@ class DemoRatingsDesk implements DemoRatingsPort {
       raterId: person.raterId,
       what: _person(person.ratedId)?.displayName ?? 'a student',
       reason: reason,
-      // A sale's rating was about the listing bought; any other about the Looking For post settled.
-      route: person.basis == RatingBasis.sale
-          ? RoutePaths.listing(person.bountyId)
-          : RoutePaths.bounty(person.bountyId),
+      route: _ratedPage(person),
     );
+    if (person.reportedAt != null) notes.ratingReportDecided(reporterId: person.ratedId, kept: false);
   }
+
+  /// The page a rating of a person is about: a sale's, the listing bought; any other, the Looking For post settled.
+  static String _ratedPage(Rating r) =>
+      r.basis == RatingBasis.sale ? RoutePaths.listing(r.bountyId) : RoutePaths.bounty(r.bountyId);
+
+  void _tellServiceReporter(DemoServiceRating r, {required bool kept}) =>
+      _read(notificationsStoreProvider.notifier).ratingReportDecided(
+        reporterId: r.reportedBy!,
+        kept: kept,
+        serviceId: r.serviceId,
+        serviceName: _service(r.serviceId)?.name,
+      );
 
   @override
   void restore(String id) {
     final DemoServiceRatingsStore services = _read(demoServiceRatingsProvider.notifier);
-    if (services.byId(id) != null) {
+    final NotificationsStore notes = _read(notificationsStoreProvider.notifier);
+    final DemoServiceRating? service = services.byId(id);
+    // Both read before the restore, which clears the report: its reporter reads "kept" in place of "removed".
+    if (service != null) {
       services.restore(id);
-    } else {
-      _read(ratingsStoreProvider.notifier).restore(id);
+      if (service.removedAt == null) return;
+      notes.takeBackRatingRemoved(
+        raterId: service.raterId,
+        route: RoutePaths.serviceRatings(service.serviceId),
+      );
+      if (service.reportedBy == null) return;
+      notes.takeBackReportRemoved(
+        reporterId: service.reportedBy!,
+        removedAt: service.removedAt!,
+        serviceId: service.serviceId,
+      );
+      _tellServiceReporter(service, kept: true);
+      return;
     }
+    final RatingsStore people = _read(ratingsStoreProvider.notifier);
+    final Rating? person = people.byId(id);
+    people.restore(id);
+    if (person == null || person.removedAt == null) return;
+    notes.takeBackRatingRemoved(raterId: person.raterId, route: _ratedPage(person));
+    if (person.reportedAt == null) return;
+    notes
+      ..takeBackReportRemoved(reporterId: person.ratedId, removedAt: person.removedAt!)
+      ..ratingReportDecided(reporterId: person.ratedId, kept: true);
   }
 
   @override
   void keep(String id) {
     final DemoServiceRatingsStore services = _read(demoServiceRatingsProvider.notifier);
-    if (services.byId(id) != null) {
+    final DemoServiceRating? service = services.byId(id);
+    if (service != null) {
       services.keep(id);
-    } else {
-      _read(ratingsStoreProvider.notifier).keep(id);
+      if (service.reportedBy != null) _tellServiceReporter(service, kept: true);
+      return;
+    }
+    final RatingsStore people = _read(ratingsStoreProvider.notifier);
+    final Rating? person = people.byId(id);
+    people.keep(id);
+    if (person?.reportedAt != null) {
+      _read(notificationsStoreProvider.notifier).ratingReportDecided(reporterId: person!.ratedId, kept: true);
     }
   }
 

@@ -19,10 +19,12 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/app_info.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/demo/demo_simulation.dart';
+import '../../../core/storage/preferences.dart';
 import '../../../core/util/seed.dart';
 import '../../auth/data/account.dart';
 import '../../auth/data/accounts_repository.dart';
@@ -259,16 +261,75 @@ class PracticeAuctions extends Notifier<Map<String, PracticeBids>> {
     _tell(seller.id, AuctionNotice.closed, listing, ended, after);
   }
 
-  /// Tells [recipientId] about [listing]'s auction, in the words that fit what they may know of it. A simulated student
+  /// LCM staff end the open auction of the listing [listingId] on the practice dashboard, by canceling it or by taking
+  /// down one nobody bid on: nobody wins, the listing leaves the board for good, and everyone who bid on it or
+  /// bookmarked it is told. [tellSeller]: its seller too (a take-down has a notice of its own). [byOther] false when
+  /// the developer who pressed it is the seller: the page then says nothing about staff. [sellerReason] is why, for the
+  /// seller's notice alone: nobody else is told that staff gave one.
+  void cancelByStaff(String listingId, {required bool tellSeller, bool byOther = true, String? sellerReason}) {
+    final Listing? listing = _listing(listingId);
+    final Auction? auction = listing?.auction;
+    if (listing == null || auction == null || !listing.isAvailable) return;
+    final PracticeBids before = _bidsOn(listing);
+    final PracticeBids after = PracticeBids(bidderIds: before.bidderIds);
+    final Auction canceled = _seenBy(
+      _me,
+      auction.copyWith(state: AuctionState.canceled),
+      sellerId: listing.seller.id,
+      bids: after,
+    );
+    _keep(listing.id, after);
+    ref.read(postedListingsProvider.notifier).add(
+          listing.copyWith(
+            auction: canceled,
+            status: ListingStatus.unbrowsable,
+            removedAt: ref.read(listingsClockProvider)(),
+            takenDownByStaff: byOther,
+          ),
+        );
+    for (final String student in <String>{...after.bidderIds, ..._followersOf(listing)}) {
+      _tell(student, AuctionNotice.canceled, listing, canceled, after);
+    }
+    if (tellSeller) {
+      _tell(listing.seller.id, AuctionNotice.canceled, listing, canceled, after, sellerReason: sellerReason);
+    }
+  }
+
+  /// The students of this phone who bookmarked [listing], its seller aside.
+  Set<String> _followersOf(Listing listing) {
+    final SharedPreferences prefs = ref.read(sharedPreferencesProvider);
+    final Set<String> here = <String>{
+      for (final StoredAccount stored in ref.read(accountsProvider)) stored.account.id,
+      if (appIsDemo)
+        for (final Account a in demoPeople)
+          if (!isSimulatedPerson(a.id)) a.id,
+    };
+    return <String>{
+      for (final String id in here)
+        if (id != listing.seller.id &&
+            (prefs.getStringList(savedListingIdsKeyFor(id)) ?? const <String>[]).contains(listing.id))
+          id,
+    };
+  }
+
+  /// Tells [recipientId] about [listing]'s auction, in the words that fit what they may know of it. [sellerReason] is
+  /// given for its seller only. A simulated student
   /// has no bell.
-  void _tell(String recipientId, AuctionNotice kind, Listing listing, Auction auction, PracticeBids bids) {
+  void _tell(
+    String recipientId,
+    AuctionNotice kind,
+    Listing listing,
+    Auction auction,
+    PracticeBids bids, {
+    String? sellerReason,
+  }) {
     if (isSimulatedPerson(recipientId)) return;
     final Auction seen = _seenBy(recipientId, auction, sellerId: listing.seller.id, bids: bids);
     ref.read(notificationsStoreProvider.notifier).auctionNotice(
           recipientId: recipientId,
           kind: kind,
           facts: (
-            open: !seen.recorded,
+            open: !seen.recorded && seen.state == AuctionState.open,
             mine: recipientId == listing.seller.id,
             bidByMe: seen.bidByMe,
             wonByMe: seen.wonByMe,
@@ -279,6 +340,7 @@ class PracticeAuctions extends Notifier<Map<String, PracticeBids>> {
             chatId: seen.chatId,
           ),
           itemTitle: displayTitle(listing),
+          sellerReason: sellerReason,
         );
   }
 }

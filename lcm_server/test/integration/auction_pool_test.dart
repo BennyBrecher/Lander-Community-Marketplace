@@ -1,10 +1,16 @@
 // Bidding and the connection pool: a transaction of bidding uses one connection from its first statement to its
 // commit and never asks for a second. P1 walks every path with one connection left and the settings cache off; P2
 // sends more bidders than there are connections, and they only take turns.
+//
+// Since export F (spec 4.1) P1 also walks the other actions that earn interest points: a bookmark, a posted request
+// and a new chat, by a message and by a claim. They read the points and the half-life inside their transactions
+// before, which is why P1 left them out until then. The search (spec 4.2) and the recommended row (4.3) read the
+// half-life too, and P1 asks for both.
 import 'package:lcm_server/src/admin/admin_gate.dart';
 import 'package:lcm_server/src/generated/protocol.dart';
 import 'package:lcm_server/src/listings/auction_service.dart';
 import 'package:lcm_server/src/listings/auction_words.dart';
+import 'package:lcm_server/src/recommendations/recommendations_service.dart';
 import 'package:lcm_server/src/settings/settings_service.dart';
 import 'package:lcm_server/src/shared/lcm_env.dart';
 import 'package:serverpod/serverpod.dart';
@@ -44,7 +50,8 @@ void main() {
       });
 
       test(
-        'P1: when every path of an auction is walked '
+        'P1: when every path of an auction, a bookmark, a request and a chat '
+        'are walked '
         'then each answers as it should, so no transaction asks for a second '
         'connection',
         () async {
@@ -286,6 +293,119 @@ void main() {
             buyerId: w.id,
           );
           await mark(ListingSaleOutcome.did_not_sell, OutcomeCode.success);
+
+          // 6. The other actions that earn interest points: a bookmark, a posted request, and a new chat, once
+          // by a message and once by a claim; then the writes a student makes in the chat.
+          final reader = await makeStudent(sessionBuilder);
+          final category = (await Category.db.findFirstRow(
+            session,
+            where: (t) => t.slug.equals('textbooks'),
+          ))!;
+          Future<double> interestOf(TestStudent who) async =>
+              (await UserCategoryInterest.db.findFirstRow(
+                session,
+                where: (t) =>
+                    t.studentId.equals(who.id) &
+                    t.categoryId.equals(category.id!),
+              ))?.score ??
+              0;
+          final sale = await endpoints.listings.createListing(
+            s.calls,
+            fixedDraft(),
+            requestId(),
+          );
+          answered(sale.outcome, OutcomeCode.success);
+          answered(
+            (await endpoints.bookmarks.setBookmark(
+              reader.calls,
+              BookmarkTargetKind.listing,
+              sale.listingId!,
+              true,
+            )).outcome,
+            OutcomeCode.success,
+          );
+          expect(await interestOf(reader), closeTo(bookmarkPoints, 0.01));
+          final chat = await endpoints.chat.startConversation(
+            reader.calls,
+            ConversationContextKind.listing,
+            sale.listingId!,
+            'Is it still available?',
+            requestId(),
+          );
+          answered(chat.outcome, OutcomeCode.success);
+          expect(
+            await interestOf(reader),
+            closeTo(bookmarkPoints + conversationPoints, 0.01),
+          );
+          final asked = await endpoints.lookingFor.createRequest(
+            reader.calls,
+            RequestDraft(
+              title: 'Graphing calculator',
+              categoryId: category.id,
+              details: 'TI-84 for calculus this term.',
+              budgetCents: 4000,
+            ),
+            requestId(),
+          );
+          answered(asked.outcome, OutcomeCode.success);
+          expect(
+            await interestOf(reader),
+            closeTo(
+              bookmarkPoints + conversationPoints + requestPostPoints,
+              0.01,
+            ),
+          );
+          final helper = await makeStudent(sessionBuilder);
+          answered(
+            (await endpoints.lookingFor.claimRequest(
+              helper.calls,
+              asked.postId!,
+              'I have one you can have.',
+              requestId(),
+            )).outcome,
+            OutcomeCode.success,
+          );
+          expect(await interestOf(helper), closeTo(conversationPoints, 0.01));
+          final reply = await endpoints.chat.sendMessage(
+            s.calls,
+            chat.conversationId!,
+            'Yes, it is.',
+            requestId(),
+          );
+          answered(reply.outcome, OutcomeCode.success);
+          for (final write in [
+            () => endpoints.chat.markConversationRead(
+              reader.calls,
+              chat.conversationId!,
+              reply.message!.id,
+            ),
+            () => endpoints.chat.pinConversation(
+              reader.calls,
+              chat.conversationId!,
+              true,
+            ),
+            () => endpoints.chat.deleteMyConversation(
+              reader.calls,
+              chat.conversationId!,
+            ),
+          ]) {
+            answered((await write()).outcome, OutcomeCode.success);
+          }
+
+          // 7. The two reads that fade a student's interests: a search by words and the recommended row (FS13).
+          final found = await endpoints.listings.searchListings(
+            helper.calls,
+            query: 'calculus',
+            sort: ListingSort.relevance,
+            pageSize: 20,
+          );
+          answered(found.outcome, OutcomeCode.success);
+          expect([for (final c in found.items) c.id], [sale.listingId]);
+          final row = await endpoints.listings.recommendedListings(
+            helper.calls,
+          );
+          expect(row.personal, isTrue);
+          expect([for (final c in row.cards) c.id], contains(sale.listingId));
 
           // A read that waits in vain for a second connection takes 15 seconds, and the whole walk about one. So
           // even one such wait shows here, also where the code swallowed its failure and answered well.

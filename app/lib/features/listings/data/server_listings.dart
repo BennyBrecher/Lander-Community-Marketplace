@@ -23,13 +23,17 @@
 //   results. Until the server answers, and if it does not, the page shows what matches among the listings held
 //   here. With no words and no filters Home shows the listings held here, as before.
 //
+// - Home's first row is the server's own choice for the student (server_recommendations.dart says when it is asked for
+//   and what happens when it does not come). Its cards are held with the others, so one that is older than Home's
+//   newest still shows and opens.
+//
 // What is NOT connected yet, and what the server build does about it (nothing here pretends):
 // - Photos: uploading needs the server's Photos part. The post form offers no photo, and LCM draws each listing's
 //   picture, as it does for any listing without one.
-// - Pickup spot, course and "useful for these majors": the listing table of the design (SDD 5.3) has no column for
-//   them, so the post form does not ask and a listing's page does not show them.
-// - Filtering by condition: the server's search has no such filter, so the app applies it to the rows the server
-//   returns (server_search.dart). The major filter has no chips in this build, because no listing carries a major.
+// - Pickup spot and course: the listing table of the design (SDD 5.3) has no column for them, so the post form does
+//   not ask and a listing's page does not show them. ("Useful for these majors" is asked and kept since export F.)
+// - Filtering by condition or major: the server's search has no such filter, so the app applies them to the rows the
+//   server returns (server_search.dart).
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -38,12 +42,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/backend/backend.dart';
 import '../../../core/backend/request_id.dart';
 import '../../../core/demo/outcome.dart';
+import '../../auth/data/major_providers.dart';
 import '../../auth/data/session.dart';
 import 'auction_api.dart';
 import 'auction_merge.dart';
 import 'auction_words.dart';
 import 'category_catalog.dart';
 import 'category_providers.dart';
+import 'home_feed.dart';
 import 'listing.dart';
 import 'listing_draft.dart';
 import 'listing_sales.dart';
@@ -58,6 +64,9 @@ const Duration listingsRefreshEvery = Duration(seconds: 30);
 /// The most listings Home's fetch holds: the newest 200. A college with more up than that has listings the app
 /// never fetched, which is one reason the search box asks the server (server_search.dart).
 const int homeListingsLimit = 200;
+
+/// How many cards "See all" on Home's first row asks for: the most the server gives.
+const int recommendationsInFull = 40;
 
 /// The sale formats the post form offers, the same three in both builds. In the server build a bid goes to
 /// Serverpod (auction_api.dart); the practice copy plays the server's part (practice_auctions.dart).
@@ -129,6 +138,11 @@ abstract interface class ListingsApi {
   /// order, and where the next page starts. [cursor] is that marker from the page before; null asks for the first.
   Future<ListingSearchAnswer> search(ListingSearchRequest request, {String? cursor, required String tenantId});
 
+  /// recommendedListings: the first row of Home as the server chooses it for the signed-in student, at most [limit]
+  /// cards, best first. Null for ANY reason it did not come (no connection, a server too old to know the call, too many
+  /// asks): nobody is told, and Home works the row out itself.
+  Future<RecommendedRow?> recommended({required int limit, required String tenantId});
+
   /// listMyTakenDownListings: the signed-in student's own taken-down listings that still exist, the latest taken down
   /// first, each with its sale. Null: the request did not get through.
   Future<List<TakenDownListing>?> mineTakenDown({required String tenantId});
@@ -169,6 +183,8 @@ class ServerListingsState {
     this.reachedLimit = false,
     this.takenDownSales = const <String, ListingSale>{},
     this.answers = const <String, ListingAnswer>{},
+    this.recommended,
+    this.recommendedInFull,
   });
 
   /// Every listing the app holds, newest first.
@@ -190,6 +206,11 @@ class ServerListingsState {
   /// The last answer about each listing the app asked for in full, by listing id ([listingAnswerProvider]).
   final Map<String, ListingAnswer> answers;
 
+  /// Home's first row as the server last chose it, and the longer one behind its "See all". Null: not asked yet, or the
+  /// last ask did not come back with a card. (Read through shownRow, server_recommendations.dart.)
+  final RecommendedRow? recommended;
+  final RecommendedRow? recommendedInFull;
+
   @override
   bool operator ==(Object other) =>
       other is ServerListingsState &&
@@ -198,7 +219,9 @@ class ServerListingsState {
       other.failure == failure &&
       other.reachedLimit == reachedLimit &&
       mapEquals(other.takenDownSales, takenDownSales) &&
-      mapEquals(other.answers, answers);
+      mapEquals(other.answers, answers) &&
+      other.recommended == recommended &&
+      other.recommendedInFull == recommendedInFull;
 
   @override
   int get hashCode => Object.hash(
@@ -208,6 +231,8 @@ class ServerListingsState {
         reachedLimit,
         Object.hashAllUnordered(takenDownSales.values),
         Object.hashAllUnordered(answers.values),
+        recommended,
+        recommendedInFull,
       );
 }
 
@@ -220,6 +245,18 @@ class ServerListings extends Notifier<ServerListingsState> {
   /// Short rows the app came across elsewhere: the student's bookmarked listings (server_saved_listings.dart), which
   /// can be older than Home's newest, or taken down. Home's rows and full copies win over them.
   final Map<String, Listing> _held = <String, Listing>{};
+
+  /// Home's first row, and the longer one behind its "See all", as the server last chose them. Home's rows, full copies
+  /// and every other list win over their cards; [_rows] also says when one of them is gone ([_stillUp]). The counters
+  /// drop an answer that arrives after a newer ask.
+  RecommendedRow? _recommended;
+  RecommendedRow? _recommendedInFull;
+  int _recommendedAsks = 0;
+  int _recommendedInFullAsks = 0;
+
+  /// True once Home's list has answered for this student. Until then the recommended cards wait: on their own they
+  /// would be shown, and counted in the category rows, as if they were all there is.
+  bool _rowsRead = false;
 
   /// The student's own taken-down listings, as the last fetch of them answered.
   List<TakenDownListing> _takenDown = const <TakenDownListing>[];
@@ -251,6 +288,9 @@ class ServerListings extends Notifier<ServerListingsState> {
     ref.onDispose(() => _poll?.cancel());
     _full.clear();
     _held.clear();
+    _recommended = null;
+    _recommendedInFull = null;
+    _rowsRead = false;
     _rows = const <Listing>[];
     _takenDown = const <TakenDownListing>[];
     _takenDownReads += 1;
@@ -274,10 +314,12 @@ class ServerListings extends Notifier<ServerListingsState> {
 
   String get _tenant => ref.read(currentTenantIdProvider);
 
-  /// Fetches Home's listings again, and the category list with them (a developer may have changed it).
+  /// Fetches Home's listings again, and the lists of categories and majors with them (a developer may have changed
+  /// one).
   Future<void> refresh() async {
     if (!ref.mounted) return;
     if (usesServer) unawaited(ref.read(serverCategoriesProvider.notifier).refresh());
+    if (usesServer) unawaited(ref.read(serverMajorsProvider.notifier).refresh());
     unawaited(refreshTakenDown());
     unawaited(_refreshMine());
     final int round = _round;
@@ -290,11 +332,67 @@ class ServerListings extends Notifier<ServerListingsState> {
         reachedLimit: state.reachedLimit,
         takenDownSales: state.takenDownSales,
         answers: state.answers,
+        recommended: state.recommended,
+        recommendedInFull: state.recommendedInFull,
       );
       return;
     }
     _rows = rows;
+    _rowsRead = true;
+    _eachRecommended(_stillUp);
     _publish();
+  }
+
+  /// Asks for Home's first row; for the longer one behind "See all" with [inFull] ([recommendationsInFull] cards, the
+  /// most the server gives). Whatever keeps the answer from coming, nothing is said: the row is then null, and Home
+  /// works its own out. The row before stays until the answer is here.
+  Future<void> askRecommended({bool inFull = false}) async {
+    if (!ref.mounted || ref.read(signedInStudentIdProvider) == null) return;
+    final int round = _round;
+    final int ask = inFull ? ++_recommendedInFullAsks : ++_recommendedAsks;
+    final RecommendedRow? answer = await _api.recommended(
+      limit: inFull ? recommendationsInFull : recommendationLimit,
+      tenantId: _tenant,
+    );
+    if (!ref.mounted || round != _round || ask != (inFull ? _recommendedInFullAsks : _recommendedAsks)) return;
+    final RecommendedRow? row = answer == null || answer.listings.isEmpty ? null : answer;
+    if (inFull) {
+      _recommendedInFull = row;
+    } else {
+      _recommended = row;
+    }
+    _publish(keepStatus: true);
+  }
+
+  /// The page behind "See all" closed: its longer row goes, and so does an answer still on its way to it.
+  void dropRecommendedInFull() {
+    if (!ref.mounted) return;
+    _recommendedInFullAsks += 1;
+    if (_recommendedInFull == null) return;
+    _recommendedInFull = null;
+    _publish(keepStatus: true);
+  }
+
+  /// Runs the cards of both recommended rows through [change].
+  void _eachRecommended(List<Listing> Function(List<Listing> cards) change) {
+    RecommendedRow? changed(RecommendedRow? row) =>
+        row == null ? null : RecommendedRow(listings: change(row.listings), personal: row.personal);
+    _recommended = changed(_recommended);
+    _recommendedInFull = changed(_recommendedInFull);
+  }
+
+  /// [cards] without those that Home's list shows to be gone. It holds the newest listings, so it holds every one
+  /// posted since its oldest: a recommended card from that time that is not in it was taken down (or its auction
+  /// ended) after the server chose the row. An older card is kept; only the next answer about the row knows.
+  List<Listing> _stillUp(List<Listing> cards) {
+    if (_rows.isEmpty) return const <Listing>[];
+    final Set<String> up = <String>{for (final Listing l in _rows) l.id};
+    final DateTime oldest =
+        _rows.map((Listing l) => l.postedAt).reduce((DateTime a, DateTime b) => a.isBefore(b) ? a : b);
+    return <Listing>[
+      for (final Listing l in cards)
+        if (up.contains(l.id) || l.postedAt.isBefore(oldest)) l,
+    ];
   }
 
   /// Fetches the student's own taken-down listings again, with their sales. When the request does not get through,
@@ -353,6 +451,7 @@ class ServerListings extends Notifier<ServerListingsState> {
     if (!answer.unavailable || (_held[id]?.isAvailable ?? false)) _held.remove(id);
     _rows = _without(id, _rows);
     _mine = _without(id, _mine);
+    _eachRecommended((List<Listing> cards) => _without(id, cards));
     _publish();
     ref.read(serverSearchProvider.notifier).forget(id);
     return answer;
@@ -383,6 +482,7 @@ class ServerListings extends Notifier<ServerListingsState> {
         <Listing>[for (final Listing l in rows) l.id == id ? l.learning(now) : l];
     _rows = taught(_rows);
     _mine = taught(_mine);
+    _eachRecommended(taught);
     ref.read(serverSearchProvider.notifier).learn(id, now);
   }
 
@@ -416,6 +516,11 @@ class ServerListings extends Notifier<ServerListingsState> {
       for (final Listing row in _mine)
         if (listed.add(row.id)) row,
     ];
+    final List<Listing> recommendedOnly = <Listing>[
+      if (_rowsRead)
+        for (final Listing row in <Listing>[...?_recommended?.listings, ...?_recommendedInFull?.listings])
+          if (!_full.containsKey(row.id) && !_held.containsKey(row.id) && listed.add(row.id)) row,
+    ];
     final List<Listing> all = <Listing>[
       for (final Listing row in _rows)
         if (!down.containsKey(row.id)) _best(row),
@@ -428,6 +533,8 @@ class ServerListings extends Notifier<ServerListingsState> {
       // Bookmarked listings held from the bookmark list and found nowhere else.
       for (final Listing row in _held.values)
         if (!listed.contains(row.id) && !_full.containsKey(row.id)) row,
+      // Cards of Home's first row that nothing above holds: listings older than Home's newest.
+      for (final Listing row in recommendedOnly) row,
     ]..sort((Listing a, Listing b) => b.postedAt.compareTo(a.postedAt));
     state = ServerListingsState(
       listings: List<Listing>.unmodifiable(all),
@@ -438,6 +545,8 @@ class ServerListings extends Notifier<ServerListingsState> {
         for (final TakenDownListing t in _takenDown) t.listing.id: t.sale,
       }),
       answers: Map<String, ListingAnswer>.unmodifiable(_answers),
+      recommended: _recommended,
+      recommendedInFull: _recommendedInFull,
     );
   }
 }

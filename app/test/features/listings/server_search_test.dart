@@ -15,6 +15,7 @@ import 'package:lcm/features/auth/data/people.dart';
 import 'package:lcm/features/auth/data/session.dart';
 import 'package:lcm/features/auth/data/tenants.dart';
 import 'package:lcm/features/listings/data/category_catalog.dart';
+import 'package:lcm/features/listings/data/home_feed.dart';
 import 'package:lcm/features/listings/data/listing.dart';
 import 'package:lcm/features/listings/data/listing_draft.dart';
 import 'package:lcm/features/listings/data/listing_filters.dart';
@@ -91,6 +92,9 @@ class _FakeApi implements ListingsApi {
 
   @override
   Future<List<Listing>?> newest({required String tenantId}) async => const <Listing>[];
+
+  @override
+  Future<RecommendedRow?> recommended({required int limit, required String tenantId}) async => null;
 
   @override
   Future<List<TakenDownListing>?> mineTakenDown({required String tenantId}) async => const <TakenDownListing>[];

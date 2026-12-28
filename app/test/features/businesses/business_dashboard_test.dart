@@ -508,7 +508,7 @@ void main() {
       await tapInSheet(tester, 'service-delete-confirm');
       expect(
         tester.widget<ErrorLine>(find.byKey(const Key('confirm-problem'))).message,
-        'No connection. Check the network, then try again.',
+        "LCM can't reach its server from this network. Try again.",
       );
       expect(find.text('Try again'), findsOneWidget);
       containerOf(tester).read(demoConnectionProvider.notifier).choose(DemoConnection.normal);

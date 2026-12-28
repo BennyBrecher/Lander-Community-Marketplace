@@ -32,6 +32,7 @@ import 'package:lcm/features/businesses/data/serverpod_my_business.dart';
 import 'package:lcm/features/businesses/data/serverpod_services.dart';
 import 'package:lcm/features/businesses/data/service_ratings.dart';
 import 'package:lcm/features/businesses/data/service_ratings_providers.dart';
+import 'package:lcm/features/businesses/presentation/business_dashboard_cards.dart' show BizSection;
 import 'package:lcm/features/businesses/presentation/business_dashboard_screen.dart';
 import 'package:lcm/features/businesses/presentation/service_form_screen.dart';
 import 'package:lcm/features/businesses/presentation/services_screen.dart';
@@ -46,6 +47,8 @@ import 'package:lcm/features/listings/meals/data/meals_providers.dart';
 import 'package:lcm/features/notifications/data/server_notifications.dart';
 import 'package:lcm_client/lcm_client.dart' as api;
 
+import '../test/support/dashboard_driver.dart'
+    show goBiz, laptopWindow, openBizSection, testOnDesktop, useWindow;
 import '../test/support/pump_app.dart';
 import 'connected_fakes.dart';
 import 'fakes.dart';
@@ -405,6 +408,30 @@ void main() {
     expect(find.byType(BusinessDashboardScreen), findsOneWidget);
     expect(business.asked, contains('mine'));
   });
+
+  for (final bool laptop in <bool>[false, true]) {
+    (laptop ? testOnDesktop : testOnPhone)(
+        'M5: the business dashboard says LCM staff took a service down; one she unlisted reads as before, '
+        '${laptop ? 'in a laptop window' : 'on the phone'}', (WidgetTester tester) async {
+      api.MyServiceRow off(int id, String name, {bool? byStaff}) => _row(id, name).copyWith(
+            status: api.ServiceStatus.unlisted,
+            unlistedAt: _utc.subtract(const Duration(days: 2)),
+            deleteAfter: _deleteAfter,
+            takenDownByStaff: byStaff,
+          );
+      final _Business business = _Business()
+        ..mine = <api.MyServiceRow>[off(9, 'Quick Trim', byStaff: true), off(10, 'Tie Knots')];
+      await pumpApp(tester, now: _now, overrides: _fakes(business: business, bookmarks: _Bookmarks()));
+      if (laptop) await useWindow(tester, laptopWindow);
+      await _open(tester, RoutePaths.business);
+      laptop ? await goBiz(tester, BizSection.services) : await openBizSection(tester, BizSection.services);
+      String words(int id) =>
+          tester.widget<Text>(find.byKey(Key('biz-service-means-$id'), skipOffstage: false)).data!;
+      expect(words(9), startsWith('LCM staff took this service down. Students who bookmarked it can open it for '));
+      expect(words(10), startsWith('Unlisted since 13 Dec 2026. Students who bookmarked it can open it for '));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testOnPhone('the Bookmarks tab lists a bookmarked listing and a bookmarked service, the gone ones marked so',
       (WidgetTester tester) async {

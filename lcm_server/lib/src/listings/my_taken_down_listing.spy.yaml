@@ -5,3 +5,7 @@ fields:
   listing: ListingCard
   takenDownAt: DateTime
   sale: ListingSale
+  # When it will be deleted for good.
+  deleteAfter: DateTime?
+  # True when LCM staff took it down, not its seller.
+  takenDownByStaff: bool?

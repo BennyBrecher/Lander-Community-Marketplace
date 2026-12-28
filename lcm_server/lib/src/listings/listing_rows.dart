@@ -4,14 +4,14 @@ import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
 
-/// Selects the columns of a card: the listing, its category's slug and, for an auction, its price, deadline, number
-/// of bids and stored status. looking_for_answers.dart adds its own columns after these ([listingCardColumnCount]).
-/// A caller appends its own WHERE, ORDER BY and LIMIT. listing_search is joined so a caller can filter and rank
+/// Selects the columns of a card: the listing, its category's slug, for an auction its price, deadline, number of
+/// bids and stored status, and the majors it is marked as useful for. looking_for_answers.dart and
+/// recommendations/interest_strategy.dart add their own columns after these ([listingCardColumnCount]). A caller appends its own WHERE, ORDER BY and LIMIT. listing_search is joined so a caller can filter and rank
 /// on it; every listing has exactly one row there (kept by a trigger).
 const listingCardSelect = '''
 SELECT l.id, l.title, c.slug, l.condition, l.sale_format, l.status, l.price_cents,
        a.starting_price_cents, a.current_bid_cents, a.ends_at, l.seller_id, l.created_at,
-       a.last_bid_seq, a.status
+       a.last_bid_seq, a.status, l.majors
 FROM listing l
 JOIN category c ON c.id = l.category_id
 JOIN listing_search s ON s.listing_id = l.id
@@ -19,7 +19,7 @@ LEFT JOIN auction a ON a.listing_id = l.id
 ''';
 
 /// How many columns [listingCardSelect] has, so a query that adds its own after them knows where they start.
-const listingCardColumnCount = 14;
+const listingCardColumnCount = 15;
 
 /// Leaves out auctions that no longer take bids. For a query that joins `auction a`, as every
 /// [listingCardSelect] query does. Its @now is auctionSqlTime(AuctionClock.now()); a query that does not use
@@ -58,6 +58,8 @@ ListingCard listingCardFromRow(
   createdAt: (row[11] as DateTime).toUtc(),
   bidCount: row[12] as int?,
   auctionStatus: _statusAt(row[13] as String?, row[9] as DateTime?, now),
+  // A json column: the driver hands over the list it holds, already read.
+  majors: (row[14] as List?)?.cast<String>().toList(),
 );
 
 /// What a card says of its auction, by the rule of auctionStatusAt: stored open but past the deadline reads

@@ -38,6 +38,9 @@ abstract class ListingDetail
     this.unlistedAt,
     required this.createdAt,
     required this.updatedAt,
+    this.majors,
+    this.deleteAfter,
+    this.takenDownByStaff,
   });
 
   factory ListingDetail({
@@ -59,6 +62,9 @@ abstract class ListingDetail
     DateTime? unlistedAt,
     required DateTime createdAt,
     required DateTime updatedAt,
+    List<String>? majors,
+    DateTime? deleteAfter,
+    bool? takenDownByStaff,
   }) = _ListingDetailImpl;
 
   factory ListingDetail.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -99,6 +105,21 @@ abstract class ListingDetail
       updatedAt: _is.DateTimeJsonExtension.fromJson(
         jsonSerialization['updatedAt'],
       ),
+      majors: jsonSerialization['majors'] == null
+          ? null
+          : _iayh4srm.Protocol().deserialize<List<String>>(
+              jsonSerialization['majors'],
+            ),
+      deleteAfter: jsonSerialization['deleteAfter'] == null
+          ? null
+          : _is.DateTimeJsonExtension.fromJson(
+              jsonSerialization['deleteAfter'],
+            ),
+      takenDownByStaff: jsonSerialization['takenDownByStaff'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(
+              jsonSerialization['takenDownByStaff'],
+            ),
     );
   }
 
@@ -138,6 +159,12 @@ abstract class ListingDetail
 
   DateTime updatedAt;
 
+  List<String>? majors;
+
+  DateTime? deleteAfter;
+
+  bool? takenDownByStaff;
+
   /// Returns a shallow copy of this [ListingDetail]
   /// with some or all fields replaced by the given arguments.
   @_is.useResult
@@ -160,6 +187,9 @@ abstract class ListingDetail
     DateTime? unlistedAt = const _is.$UndefinedDateTime(),
     DateTime? createdAt,
     DateTime? updatedAt,
+    List<String>? majors = const _is.$UndefinedList<String>(),
+    DateTime? deleteAfter = const _is.$UndefinedDateTime(),
+    bool? takenDownByStaff,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -183,6 +213,9 @@ abstract class ListingDetail
       if (unlistedAt != null) 'unlistedAt': unlistedAt?.toJson(),
       'createdAt': createdAt.toJson(),
       'updatedAt': updatedAt.toJson(),
+      if (majors != null) 'majors': majors?.toJson(),
+      if (deleteAfter != null) 'deleteAfter': deleteAfter?.toJson(),
+      if (takenDownByStaff != null) 'takenDownByStaff': takenDownByStaff,
     };
   }
 
@@ -208,6 +241,9 @@ abstract class ListingDetail
       if (unlistedAt != null) 'unlistedAt': unlistedAt?.toJson(),
       'createdAt': createdAt.toJson(),
       'updatedAt': updatedAt.toJson(),
+      if (majors != null) 'majors': majors?.toJson(),
+      if (deleteAfter != null) 'deleteAfter': deleteAfter?.toJson(),
+      if (takenDownByStaff != null) 'takenDownByStaff': takenDownByStaff,
     };
   }
 
@@ -244,6 +280,9 @@ class _ListingDetailImpl extends ListingDetail {
     DateTime? unlistedAt,
     required DateTime createdAt,
     required DateTime updatedAt,
+    List<String>? majors,
+    DateTime? deleteAfter,
+    bool? takenDownByStaff,
   }) : super._(
          id: id,
          title: title,
@@ -263,6 +302,9 @@ class _ListingDetailImpl extends ListingDetail {
          unlistedAt: unlistedAt,
          createdAt: createdAt,
          updatedAt: updatedAt,
+         majors: majors,
+         deleteAfter: deleteAfter,
+         takenDownByStaff: takenDownByStaff,
        );
 
   /// Returns a shallow copy of this [ListingDetail]
@@ -288,6 +330,9 @@ class _ListingDetailImpl extends ListingDetail {
     DateTime? unlistedAt = const _is.$UndefinedDateTime(),
     DateTime? createdAt,
     DateTime? updatedAt,
+    List<String>? majors = const _is.$UndefinedList<String>(),
+    DateTime? deleteAfter = const _is.$UndefinedDateTime(),
+    Object? takenDownByStaff = _Undefined,
   }) {
     return ListingDetail(
       id: id ?? this.id,
@@ -312,6 +357,15 @@ class _ListingDetailImpl extends ListingDetail {
           : unlistedAt,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      majors: majors is _is.UndefinedSentinel
+          ? this.majors?.map((e0) => e0).toList()
+          : majors,
+      deleteAfter: deleteAfter is _is.UndefinedSentinel
+          ? this.deleteAfter
+          : deleteAfter,
+      takenDownByStaff: takenDownByStaff is bool?
+          ? takenDownByStaff
+          : this.takenDownByStaff,
     );
   }
 }

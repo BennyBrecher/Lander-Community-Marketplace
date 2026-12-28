@@ -20,3 +20,5 @@ fields:
   coverThumbUrl: String?
   sellerId: int
   createdAt: DateTime
+  # The majors the seller marked it as useful for, by name; null when none were marked.
+  majors: List<String>?

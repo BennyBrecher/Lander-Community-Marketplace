@@ -60,10 +60,11 @@ final class Failed extends Outcome {
   final FailureReason reason;
 
   /// The sentence for a request that only FETCHES something, or that a dashboard made: nothing was typed, so there
-  /// are no entries to speak of. Both builds use it, so the demo's pretend connection reads like the real thing.
+  /// are no entries to speak of. Both builds use it, so the demo's pretend connection reads like the real thing. The
+  /// words for an unreachable LCM and for a filter are the SDD's (table T-cc1, "Filtered networks").
   String get plainSentence => switch (reason) {
-        FailureReason.noConnection => 'No connection. Check the network, then try again.',
-        FailureReason.filtered => "LCM looks blocked by this network's filter. Try mobile data, then try again.",
+        FailureReason.noConnection => "LCM can't reach its server from this network. Try again.",
+        FailureReason.filtered => 'This network appears to block LCM. Try another network, such as mobile data.',
         FailureReason.serviceDown => 'LCM did not answer. Try again in a moment.',
         FailureReason.tooManyRequests => 'Too many requests. Try again in a minute.',
       };
@@ -71,8 +72,10 @@ final class Failed extends Outcome {
   /// The sentence to show. [notDone] says what did not happen, at the start of a sentence: "Not posted",
   /// "Not saved", "Bid not placed".
   String sentence(String notDone) => switch (reason) {
-        FailureReason.noConnection => '$notDone: no connection. Your entries are kept. Try again.',
-        FailureReason.filtered => "LCM looks blocked by this network's filter. Try mobile data, then try again.",
+        FailureReason.noConnection =>
+          "$notDone: LCM can't reach its server from this network. Your entries are kept. Try again.",
+        FailureReason.filtered =>
+          '$notDone: this network appears to block LCM. Try another network, such as mobile data.',
         FailureReason.serviceDown => '$notDone: LCM did not answer. Your entries are kept. Try again.',
         FailureReason.tooManyRequests => '$notDone: too many requests. Try again in a minute.',
       };
@@ -80,7 +83,7 @@ final class Failed extends Outcome {
   /// The sentence for a question answered with one button (delete, unlist, take down, sign out), where nothing was
   /// typed: what did not happen, and to try again. ([sentence] speaks of the entries a form keeps.)
   String confirmSentence(String notDone) => switch (reason) {
-        FailureReason.noConnection => '$notDone: no connection. Try again.',
+        FailureReason.noConnection => "$notDone: LCM can't reach its server from this network. Try again.",
         FailureReason.serviceDown => '$notDone: LCM did not answer. Try again.',
         FailureReason.filtered || FailureReason.tooManyRequests => sentence(notDone),
       };

@@ -28,6 +28,7 @@ abstract class ListingDraft
     this.minIncrementCents,
     this.auctionEndsAt,
     required this.photoIds,
+    this.majors,
   });
 
   factory ListingDraft({
@@ -41,6 +42,7 @@ abstract class ListingDraft
     int? minIncrementCents,
     DateTime? auctionEndsAt,
     required List<int> photoIds,
+    List<String>? majors,
   }) = _ListingDraftImpl;
 
   factory ListingDraft.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -65,6 +67,11 @@ abstract class ListingDraft
       photoIds: _iuvmid2z.Protocol().deserialize<List<int>>(
         jsonSerialization['photoIds'],
       ),
+      majors: jsonSerialization['majors'] == null
+          ? null
+          : _iuvmid2z.Protocol().deserialize<List<String>>(
+              jsonSerialization['majors'],
+            ),
     );
   }
 
@@ -88,6 +95,8 @@ abstract class ListingDraft
 
   List<int> photoIds;
 
+  List<String>? majors;
+
   /// Returns a shallow copy of this [ListingDraft]
   /// with some or all fields replaced by the given arguments.
   @_isc.useResult
@@ -102,6 +111,7 @@ abstract class ListingDraft
     int? minIncrementCents,
     DateTime? auctionEndsAt = const _isc.$UndefinedDateTime(),
     List<int>? photoIds,
+    List<String>? majors = const _isc.$UndefinedList<String>(),
   });
   @override
   Map<String, dynamic> toJson() {
@@ -117,6 +127,7 @@ abstract class ListingDraft
       if (minIncrementCents != null) 'minIncrementCents': minIncrementCents,
       if (auctionEndsAt != null) 'auctionEndsAt': auctionEndsAt?.toJson(),
       'photoIds': photoIds.toJson(),
+      if (majors != null) 'majors': majors?.toJson(),
     };
   }
 
@@ -134,6 +145,7 @@ abstract class ListingDraft
       if (minIncrementCents != null) 'minIncrementCents': minIncrementCents,
       if (auctionEndsAt != null) 'auctionEndsAt': auctionEndsAt?.toJson(),
       'photoIds': photoIds.toJson(),
+      if (majors != null) 'majors': majors?.toJson(),
     };
   }
 
@@ -157,6 +169,7 @@ class _ListingDraftImpl extends ListingDraft {
     int? minIncrementCents,
     DateTime? auctionEndsAt,
     required List<int> photoIds,
+    List<String>? majors,
   }) : super._(
          title: title,
          description: description,
@@ -168,6 +181,7 @@ class _ListingDraftImpl extends ListingDraft {
          minIncrementCents: minIncrementCents,
          auctionEndsAt: auctionEndsAt,
          photoIds: photoIds,
+         majors: majors,
        );
 
   /// Returns a shallow copy of this [ListingDraft]
@@ -185,6 +199,7 @@ class _ListingDraftImpl extends ListingDraft {
     Object? minIncrementCents = _Undefined,
     DateTime? auctionEndsAt = const _isc.$UndefinedDateTime(),
     List<int>? photoIds,
+    List<String>? majors = const _isc.$UndefinedList<String>(),
   }) {
     return ListingDraft(
       title: title ?? this.title,
@@ -203,6 +218,9 @@ class _ListingDraftImpl extends ListingDraft {
           ? this.auctionEndsAt
           : auctionEndsAt,
       photoIds: photoIds ?? this.photoIds.map((e0) => e0).toList(),
+      majors: majors is _isc.UndefinedSentinel
+          ? this.majors?.map((e0) => e0).toList()
+          : majors,
     );
   }
 }

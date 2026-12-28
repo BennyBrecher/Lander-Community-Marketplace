@@ -4,6 +4,7 @@ import 'package:serverpod/serverpod.dart';
 
 import '../accounts/accounts_service.dart';
 import '../generated/protocol.dart';
+import '../recommendations/recommendations_service.dart';
 import '../shared/cursor.dart';
 import '../shared/rule_failure.dart';
 import '../shared/schema_extras.dart';
@@ -20,6 +21,8 @@ const maxQueryLength = 100;
 
 class ListingSearch {
   const ListingSearch();
+
+  static const _recommendations = RecommendationsService();
 
   /// One page of the available listings of the caller's college that match the query and the filters.
   ///
@@ -101,6 +104,14 @@ class ListingSearch {
     }
     final where = filters.join(' AND ');
 
+    // Equally good matches go to the category this student cares about more (SDD UC-2 step 5). Only a ranked search
+    // has such ties to break; browsing with no words stays newest first. The half-life is a setting, so it is read
+    // here: no setting is read while the transaction below is open.
+    final byInterest = words.isNotEmpty && sort == ListingSort.relevance;
+    final halfLifeSeconds = byInterest
+        ? await _recommendations.halfLifeSecondsNow(session)
+        : null;
+
     final rows = await session.db.transaction((tx) async {
       if (words.isEmpty) {
         // Browsing: no words to rank by, so "relevance" means newest first.
@@ -135,10 +146,19 @@ class ListingSearch {
       }
       final matches = fuzzy ? '($matchesWords OR @q <% s.title)' : matchesWords;
       return session.db.unsafeQuery(
-        '$listingCardSelect WHERE $where AND $matches '
+        '$listingCardSelect${byInterest ? _interestJoin : ''}'
+        'WHERE $where AND $matches '
         'ORDER BY ${_orderBy(sort, ranked: true)} '
         'LIMIT ${size + 1} OFFSET $offset',
-        parameters: QueryParameters.named(parameters),
+        // The student and the half-life go to this query only. The count above does not name them, and the driver
+        // refuses a value the SQL does not name.
+        parameters: QueryParameters.named({
+          ...parameters,
+          if (byInterest) ...{
+            'student': caller.id,
+            'halfLifeSeconds': halfLifeSeconds,
+          },
+        }),
         transaction: tx,
       );
     });
@@ -166,13 +186,22 @@ class ListingSearch {
     return {...picked, ...children};
   }
 
+  /// The caller's interest in each listing's category: at most one row, and none for a category they never touched.
+  static const _interestJoin =
+      'LEFT JOIN user_category_interest '
+      'ON user_category_interest.student_id = @student '
+      'AND user_category_interest.category_id = l.category_id ';
+
   /// The ORDER BY for each sort. A ranked search puts word matches first (ts_rank weighs title above
-  /// description), then near-misses by how alike they are. Every order ends on the ID so it is always the same.
+  /// description), then near-misses by how alike they are, and only between equals the student's own interest in the
+  /// category (it needs [_interestJoin]). Every order ends on the ID so it is always the same.
   String _orderBy(ListingSort sort, {required bool ranked}) => switch (sort) {
     ListingSort.relevance when ranked =>
       "(s.search_vector @@ websearch_to_tsquery('english', @q)) DESC, "
           "ts_rank(s.search_vector, websearch_to_tsquery('english', @q)) DESC, "
-          'word_similarity(@q, s.title) DESC, l.created_at DESC, l.id DESC',
+          'word_similarity(@q, s.title) DESC, '
+          'COALESCE($fadedScoreSql, 0) DESC, '
+          'l.created_at DESC, l.id DESC',
     ListingSort.relevance ||
     ListingSort.newest => 'l.created_at DESC, l.id DESC',
     ListingSort.price_low_to_high => '$listingPriceSql ASC, l.id DESC',

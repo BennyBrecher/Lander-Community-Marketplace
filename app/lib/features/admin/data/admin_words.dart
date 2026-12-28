@@ -64,6 +64,16 @@ String dollarsFromCents(int cents) {
 const String unlistedAuctionStaysWords =
     'An unlisted auction cannot be put back: its auction is over. The seller can post it again.';
 
+/// Why an auction with bids is not unlisted, and not deleted: the sentences LCM refuses with, word for word.
+const String auctionHasBidsDashboardWords = 'This auction has bids. Use Cancel auction, which tells its bidders.';
+const String openAuctionHasBidsWords =
+    'This auction has bids. Cancel it first, which tells its bidders, or wait until it has closed.';
+
+/// Why a student whose auction has bids is not deleted: the sentence LCM refuses with, word for word.
+const String studentHasOpenAuctionWords =
+    'This student has an open auction with bids. Cancel it first, which tells its bidders, or wait until it has '
+    'closed.';
+
 /// What a listing costs, in words.
 String priceWords(ListingRow listing) => switch (listing.sale) {
   AdminSaleKind.free => 'Free',
@@ -289,6 +299,17 @@ const List<String> turnDownReasons = <String>[
   'This is not allowed on LCM.',
 ];
 
+// ─── Majors ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/// The activity log's words for the six changes of the list of majors, the server's own (majors_service.dart). The
+/// practice copy writes the same ones, through these names.
+const String majorAddAction = 'major.add';
+const String majorUpdateAction = 'major.update';
+const String majorReorderAction = 'major.reorder';
+const String majorRetireAction = 'major.retire';
+const String majorReopenAction = 'major.reopen';
+const String majorMergeAction = 'major.merge';
+
 // ─── College staff invitations ────────────────────────────────────────────────────────────────────────────────────
 
 /// The activity log's words for the four invitation actions, the server's own (staff_invite_service.dart). The
@@ -341,6 +362,9 @@ String auditActionWords(String action) => switch (action) {
   'service.delete' => 'Deleted a service',
   'request.close' => 'Closed a Looking For post',
   'request.delete' => 'Deleted a Looking For post',
+  'rating.remove' => 'Removed a rating',
+  'rating.restore' => 'Restored a rating',
+  'rating.keep' => 'Kept a reported rating',
   'login.delete' => 'Removed a sign-in',
   'login.resend_verification' => 'Sent a verification email again',
   staffInviteAction => 'Invited a staff member',
@@ -352,6 +376,12 @@ String auditActionWords(String action) => switch (action) {
   'category.reorder' => 'Reordered categories',
   'category.retire' => 'Retired a category',
   'category.reopen' => 'Brought a category back',
+  majorAddAction => 'Added a major',
+  majorUpdateAction => 'Renamed a major',
+  majorReorderAction => 'Reordered majors',
+  majorRetireAction => 'Retired a major',
+  majorReopenAction => 'Brought a major back',
+  majorMergeAction => 'Merged two majors',
   'meal_dish.add' => 'Added a dish to the meal menu',
   'meal_dish.update' => 'Changed a dish on the meal menu',
   'meal_dish.on' => 'Switched a dish on',

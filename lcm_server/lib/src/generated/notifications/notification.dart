@@ -24,6 +24,8 @@ abstract class Notification
     required this.kind,
     required this.subjectKind,
     required this.subjectId,
+    this.subjectTitle,
+    this.staffReason,
     this.readAt,
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime.now();
@@ -35,6 +37,8 @@ abstract class Notification
     required _i3vvuwh4.NotificationKind kind,
     required _ihhhn8yx.NotificationSubjectKind subjectKind,
     required int subjectId,
+    String? subjectTitle,
+    String? staffReason,
     DateTime? readAt,
     DateTime? createdAt,
   }) = _NotificationImpl;
@@ -51,6 +55,8 @@ abstract class Notification
         (jsonSerialization['subjectKind'] as String),
       ),
       subjectId: jsonSerialization['subjectId'] as int,
+      subjectTitle: jsonSerialization['subjectTitle'] as String?,
+      staffReason: jsonSerialization['staffReason'] as String?,
       readAt: jsonSerialization['readAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['readAt']),
@@ -77,6 +83,10 @@ abstract class Notification
 
   int subjectId;
 
+  String? subjectTitle;
+
+  String? staffReason;
+
   DateTime? readAt;
 
   DateTime createdAt;
@@ -94,6 +104,8 @@ abstract class Notification
     _i3vvuwh4.NotificationKind? kind,
     _ihhhn8yx.NotificationSubjectKind? subjectKind,
     int? subjectId,
+    String? subjectTitle,
+    String? staffReason,
     DateTime? readAt = const _is.$UndefinedDateTime(),
     DateTime? createdAt,
   });
@@ -107,6 +119,8 @@ abstract class Notification
       'kind': kind.toJson(),
       'subjectKind': subjectKind.toJson(),
       'subjectId': subjectId,
+      if (subjectTitle != null) 'subjectTitle': subjectTitle,
+      if (staffReason != null) 'staffReason': staffReason,
       if (readAt != null) 'readAt': readAt?.toJson(),
       'createdAt': createdAt.toJson(),
     };
@@ -155,6 +169,8 @@ class _NotificationImpl extends Notification {
     required _i3vvuwh4.NotificationKind kind,
     required _ihhhn8yx.NotificationSubjectKind subjectKind,
     required int subjectId,
+    String? subjectTitle,
+    String? staffReason,
     DateTime? readAt,
     DateTime? createdAt,
   }) : super._(
@@ -164,6 +180,8 @@ class _NotificationImpl extends Notification {
          kind: kind,
          subjectKind: subjectKind,
          subjectId: subjectId,
+         subjectTitle: subjectTitle,
+         staffReason: staffReason,
          readAt: readAt,
          createdAt: createdAt,
        );
@@ -179,6 +197,8 @@ class _NotificationImpl extends Notification {
     _i3vvuwh4.NotificationKind? kind,
     _ihhhn8yx.NotificationSubjectKind? subjectKind,
     int? subjectId,
+    Object? subjectTitle = _Undefined,
+    Object? staffReason = _Undefined,
     DateTime? readAt = const _is.$UndefinedDateTime(),
     DateTime? createdAt,
   }) {
@@ -189,6 +209,8 @@ class _NotificationImpl extends Notification {
       kind: kind ?? this.kind,
       subjectKind: subjectKind ?? this.subjectKind,
       subjectId: subjectId ?? this.subjectId,
+      subjectTitle: subjectTitle is String? ? subjectTitle : this.subjectTitle,
+      staffReason: staffReason is String? ? staffReason : this.staffReason,
       readAt: readAt is _is.UndefinedSentinel ? this.readAt : readAt,
       createdAt: createdAt ?? this.createdAt,
     );
@@ -226,6 +248,17 @@ class NotificationUpdateTable extends _is.UpdateTable<NotificationTable> {
 
   _is.ColumnValue<int, int> subjectId(int value) => _is.ColumnValue(
     table.subjectId,
+    value,
+  );
+
+  _is.ColumnValue<String, String> subjectTitle(String? value) =>
+      _is.ColumnValue(
+        table.subjectTitle,
+        value,
+      );
+
+  _is.ColumnValue<String, String> staffReason(String? value) => _is.ColumnValue(
+    table.staffReason,
     value,
   );
 
@@ -271,6 +304,16 @@ class NotificationTable extends _is.Table<int?> {
       this,
       fieldName: 'subjectId',
     );
+    subjectTitle = _is.ColumnString(
+      'subject_title',
+      this,
+      fieldName: 'subjectTitle',
+    );
+    staffReason = _is.ColumnString(
+      'staff_reason',
+      this,
+      fieldName: 'staffReason',
+    );
     readAt = _is.ColumnDateTime(
       'read_at',
       this,
@@ -296,6 +339,10 @@ class NotificationTable extends _is.Table<int?> {
 
   late final _is.ColumnInt subjectId;
 
+  late final _is.ColumnString subjectTitle;
+
+  late final _is.ColumnString staffReason;
+
   late final _is.ColumnDateTime readAt;
 
   late final _is.ColumnDateTime createdAt;
@@ -308,6 +355,8 @@ class NotificationTable extends _is.Table<int?> {
     kind,
     subjectKind,
     subjectId,
+    subjectTitle,
+    staffReason,
     readAt,
     createdAt,
   ];

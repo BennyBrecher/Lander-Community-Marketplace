@@ -227,6 +227,11 @@ class PracticeMeal {
 class PracticeMeals extends Notifier<List<PracticeMeal>> {
   int _made = 0;
 
+  /// The release time of every meal that was ever in this store, by the meal's id. The store itself starts empty when
+  /// the practice clock is moved (below), but the chat about a meal stays, and once the meal is 30 days past this time
+  /// the chat's title says it is gone (app_router.dart).
+  final Map<String, DateTime> releases = <String, DateTime>{};
+
   // Set afresh whenever Demo controls move the clock: the day is then played again up to the new moment, so a clock
   // set back shows none of what came later (2026-12-21: dinner cards at "Sunday 12:10 PM" after an evening start).
   @override
@@ -251,6 +256,7 @@ class PracticeMeals extends Notifier<List<PracticeMeal>> {
   void put(PracticeMeal meal) {
     final PracticeMeal? before = byId(meal.id);
     if (before == meal) return;
+    releases[meal.id] = meal.releaseAt;
     state = List<PracticeMeal>.unmodifiable(<PracticeMeal>[
       for (final PracticeMeal m in state)
         if (m.id == meal.id) meal else m,

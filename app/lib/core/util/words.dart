@@ -107,6 +107,12 @@ String emailBreaks(String email) => email.replaceAllMapped(RegExp(r'[@.]'), (Mat
 /// Whether [words] already end a sentence: with ".", "!" or "?" (a closing quote after it allowed).
 bool endsSentence(String words) => RegExp('[.!?]["\u201D\']?\$').hasMatch(words.trimRight());
 
+/// [words] ending in one full stop: none is added to words that already end a sentence.
+String asSentence(String words) {
+  final String said = words.trimRight();
+  return endsSentence(said) ? said : '$said.';
+}
+
 /// What a screen reader says for a row made of [parts] ("Dana. About the desk lamp. 2 unread"): each part a sentence,
 /// with no "." added after a part that already ends in ".", "!" or "?" (round 4 R14: "Is it still free?." was read).
 /// Empty parts are left out; [closed] ends the last part with "." too, when it has no ending of its own.

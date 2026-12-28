@@ -190,7 +190,7 @@ void main() {
         late TestStudent owner;
         late TestStudent viewer;
         late List<Service> available;
-        late Service spotlight;
+        late Service bestRated;
         late Service tutor;
 
         setUpAll(() async {
@@ -211,8 +211,8 @@ void main() {
                 createdAt: base.add(Duration(minutes: i)),
               ),
           ]);
-          // Rated ones lead the browse: most ratings first. The 5-star one with 3 ratings is the spotlight.
-          spotlight = await service(
+          // Rated ones lead the browse: most ratings first. The 5-star one with 3 ratings has the best average.
+          bestRated = await service(
             owner,
             name: 'Five star fades',
             ratingSum: 15,
@@ -299,26 +299,24 @@ void main() {
           },
         );
 
-        test('then the spotlight comes on the first page of a plain browse '
-            'only', () async {
-          final plain = await search(viewer, pageSize: 10);
-          expect(plain.spotlight?.id, spotlight.id);
-          expect(plain.spotlight?.ratingAverage, 5.0);
-
-          expect((await search(viewer, query: 'cuts')).spotlight, isNull);
-          expect(
-            (await search(viewer, categoryId: barbers.id)).spotlight,
-            isNull,
-          );
-          expect(
-            (await search(
-              viewer,
-              cursor: plain.nextCursor,
-              pageSize: 10,
-            )).spotlight,
-            isNull,
-          );
-        });
+        // The hub's spotlight card was withdrawn, so the answer names no best service; the best-rated one is an
+        // ordinary card in the list. The rule about averages still travels with every answer.
+        test(
+          'FS33: then no answer of the hub names a spotlight service',
+          () async {
+            final plain = await search(viewer, pageSize: 10);
+            expect(plain.items.map((card) => card.id), contains(bestRated.id));
+            for (final page in [
+              plain,
+              await search(viewer, query: 'cuts'),
+              await search(viewer, categoryId: barbers.id),
+              await search(viewer, cursor: plain.nextCursor, pageSize: 10),
+            ]) {
+              expect(page.toJson().containsKey('spotlight'), isFalse);
+              expect(page.spotlightMinRatings, 3);
+            }
+          },
+        );
 
         test('then a category narrows the hub to it', () async {
           final page = await search(

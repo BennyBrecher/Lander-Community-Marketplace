@@ -21,7 +21,6 @@ abstract class ServiceSearchResult
     required this.outcome,
     required this.items,
     this.nextCursor,
-    this.spotlight,
     this.spotlightMinRatings,
   });
 
@@ -29,7 +28,6 @@ abstract class ServiceSearchResult
     required _iwtswu9h.Outcome outcome,
     required List<_ibvzqxhp.ServiceCard> items,
     String? nextCursor,
-    _ibvzqxhp.ServiceCard? spotlight,
     int? spotlightMinRatings,
   }) = _ServiceSearchResultImpl;
 
@@ -42,11 +40,6 @@ abstract class ServiceSearchResult
         jsonSerialization['items'],
       ),
       nextCursor: jsonSerialization['nextCursor'] as String?,
-      spotlight: jsonSerialization['spotlight'] == null
-          ? null
-          : _iayh4srm.Protocol().deserialize<_ibvzqxhp.ServiceCard>(
-              jsonSerialization['spotlight'],
-            ),
       spotlightMinRatings: jsonSerialization['spotlightMinRatings'] as int?,
     );
   }
@@ -57,8 +50,6 @@ abstract class ServiceSearchResult
 
   String? nextCursor;
 
-  _ibvzqxhp.ServiceCard? spotlight;
-
   int? spotlightMinRatings;
 
   /// Returns a shallow copy of this [ServiceSearchResult]
@@ -68,8 +59,6 @@ abstract class ServiceSearchResult
     _iwtswu9h.Outcome? outcome,
     List<_ibvzqxhp.ServiceCard>? items,
     String? nextCursor,
-    _ibvzqxhp.ServiceCard? spotlight =
-        const _UndefinedServiceSearchResult$spotlight(),
     int? spotlightMinRatings,
   });
   @override
@@ -79,7 +68,6 @@ abstract class ServiceSearchResult
       'outcome': outcome.toJson(),
       'items': items.toJson(valueToJson: (v) => v.toJson()),
       if (nextCursor != null) 'nextCursor': nextCursor,
-      if (spotlight != null) 'spotlight': spotlight?.toJson(),
       if (spotlightMinRatings != null)
         'spotlightMinRatings': spotlightMinRatings,
     };
@@ -92,7 +80,6 @@ abstract class ServiceSearchResult
       'outcome': outcome.toJsonForProtocol(),
       'items': items.toJson(valueToJson: (v) => v.toJsonForProtocol()),
       if (nextCursor != null) 'nextCursor': nextCursor,
-      if (spotlight != null) 'spotlight': spotlight?.toJsonForProtocol(),
       if (spotlightMinRatings != null)
         'spotlightMinRatings': spotlightMinRatings,
     };
@@ -106,23 +93,16 @@ abstract class ServiceSearchResult
 
 class _Undefined {}
 
-class _UndefinedServiceSearchResult$spotlight extends _is.UndefinedSentinel
-    implements _ibvzqxhp.ServiceCard {
-  const _UndefinedServiceSearchResult$spotlight();
-}
-
 class _ServiceSearchResultImpl extends ServiceSearchResult {
   _ServiceSearchResultImpl({
     required _iwtswu9h.Outcome outcome,
     required List<_ibvzqxhp.ServiceCard> items,
     String? nextCursor,
-    _ibvzqxhp.ServiceCard? spotlight,
     int? spotlightMinRatings,
   }) : super._(
          outcome: outcome,
          items: items,
          nextCursor: nextCursor,
-         spotlight: spotlight,
          spotlightMinRatings: spotlightMinRatings,
        );
 
@@ -134,17 +114,12 @@ class _ServiceSearchResultImpl extends ServiceSearchResult {
     _iwtswu9h.Outcome? outcome,
     List<_ibvzqxhp.ServiceCard>? items,
     Object? nextCursor = _Undefined,
-    _ibvzqxhp.ServiceCard? spotlight =
-        const _UndefinedServiceSearchResult$spotlight(),
     Object? spotlightMinRatings = _Undefined,
   }) {
     return ServiceSearchResult(
       outcome: outcome ?? this.outcome.copyWith(),
       items: items ?? this.items.map((e0) => e0.copyWith()).toList(),
       nextCursor: nextCursor is String? ? nextCursor : this.nextCursor,
-      spotlight: spotlight is _is.UndefinedSentinel
-          ? this.spotlight?.copyWith()
-          : spotlight,
       spotlightMinRatings: spotlightMinRatings is int?
           ? spotlightMinRatings
           : this.spotlightMinRatings,

@@ -128,7 +128,7 @@ abstract class StaffInvitesCore<W extends ConsumerStatefulWidget> extends DashLo
       confirmLabel: 'Withdraw',
       cancelLabel: 'Keep it',
       danger: true,
-      onConfirm: (String _) => ref.read(adminApiProvider).withdrawStaffInvite(i.id),
+      onConfirm: (String _, String _) => ref.read(adminApiProvider).withdrawStaffInvite(i.id),
     );
     if (done == null || !mounted) return;
     dashToast(context, ref, problem: null, done: done.note ?? 'Withdrew the invitation of ${i.name}.');

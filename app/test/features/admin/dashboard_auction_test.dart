@@ -17,6 +17,9 @@ import 'package:lcm/features/admin/presentation/dashboard_desktop.dart';
 import 'package:lcm/features/admin/presentation/dashboard_screen.dart';
 import 'package:lcm/features/auth/data/account.dart';
 import 'package:lcm/features/auth/data/people.dart';
+import 'package:lcm/features/listings/data/demo_listings.dart';
+import 'package:lcm/features/listings/data/listing.dart';
+import 'package:lcm/features/listings/data/listings_providers.dart';
 
 import '../../support/dashboard_driver.dart';
 import '../../support/developer_entry.dart';
@@ -67,8 +70,28 @@ class _LongCollege extends DemoAdminApi {
       );
 }
 
+/// An auction of the demo student's that nobody has bid on: the only kind "Unlist" takes (one with bids is canceled,
+/// which tells its bidders).
+const String quietRow = 'student-new-1';
+
+void putQuietAuction(WidgetTester tester) => containerOf(tester).read(postedListingsProvider.notifier).add(
+      Listing(
+        id: 'new-1',
+        title: 'Quiet auction lamp',
+        price: 20,
+        categorySlug: 'other',
+        condition: ListingCondition.good,
+        description: 'Nobody has bid on it.',
+        seller: currentStudent,
+        pickupSpot: '',
+        postedAt: dashNow,
+        photoCount: 1,
+        auction: Auction(currentBid: 20, bidCount: 0, endsAt: dashNow.add(const Duration(days: 1))),
+      ),
+    );
+
 /// An unlisted auction offers no "Put back"; an unlisted listing with a price still does.
-void expectNoWayBack(WidgetTester tester) {
+void expectNoWayBack(WidgetTester tester, String auctionRow) {
   expect(chipWords(tester, 'dash-listing-status-$auctionRow'), 'Unlisted');
   expect(keyed('dash-listing-restore-$auctionRow'), findsNothing);
   expect(keyed('dash-listing-unlist-$auctionRow'), findsNothing);
@@ -83,10 +106,12 @@ void main() {
 
   group('an auction off the board is not offered "Put back"', () {
     for (final (String who, bool staff) in <(String, bool)>[('canceled by staff', true), ('unlisted', false)]) {
+      final String row = staff ? auctionRow : quietRow;
       Future<void> takeOff(WidgetTester tester) async {
+        if (!staff) putQuietAuction(tester);
         final AdminProblem? problem = staff
-            ? await demoApi(tester).cancelAuction(auctionRow, 'The seller asked for it')
-            : await demoApi(tester).setListingListed(auctionRow, listed: false);
+            ? await demoApi(tester).cancelAuction(auctionRow, 'The seller asked for it', sellerReadsReason: true)
+            : await demoApi(tester).setListingListed(row, listed: false, reason: 'The seller asked for it');
         expect(problem, isNull);
       }
 
@@ -98,14 +123,14 @@ void main() {
         await scrollTo(tester, more);
         await tester.tap(more);
         await tester.pumpAndSettle();
-        expectNoWayBack(tester);
+        expectNoWayBack(tester, row);
       });
 
       testOnDesktop('$who, in the laptop\'s table', (WidgetTester tester) async {
         await openDeveloperDesktop(tester);
         await takeOff(tester);
         await go(tester, DeskSection.listings);
-        expectNoWayBack(tester);
+        expectNoWayBack(tester, row);
       });
     }
   });
@@ -127,18 +152,78 @@ void main() {
       expect(find.textContaining('can be put back'), findsNothing);
       await click(tester, 'dash-delete-listing-cancel');
 
+      // One with bids is not unlisted at all: LCM points to "Cancel auction…".
       await click(tester, 'dash-listing-unlist-$auctionRow');
+      await typeIn(tester, 'dash-unlist-reason', 'The seller asked for it');
+      await click(tester, 'dash-unlist-confirm');
+      expect(find.text('This auction has bids. Use Cancel auction, which tells its\u00A0bidders.'), findsOneWidget);
+      await click(tester, 'dash-unlist-cancel');
+
+      putQuietAuction(tester);
+      await click(tester, 'dash-listings-search-go');
+      await click(tester, 'dash-listing-unlist-$quietRow');
       expect(find.textContaining(noWayBack), findsOneWidget);
       expect(find.textContaining('can be put back'), findsNothing);
+      await typeIn(tester, 'dash-unlist-reason', 'The seller asked for it');
       await click(tester, 'dash-unlist-confirm');
       expect(find.textContaining('Its auction is over and cannot be put back.'), findsOneWidget);
       expect(find.textContaining('can be put back'), findsNothing);
       await toastGone(tester);
 
       await click(tester, 'dash-listing-unlist-item-1');
-      expect(find.textContaining('It can be put back from here for 30 days.'), findsOneWidget);
+      expect(
+        find.textContaining(
+          'It can be put back from here until it is deleted: 30 days from now, unless the Rules page says otherwise.',
+        ),
+        findsOneWidget,
+      );
       expect(find.textContaining(noWayBack), findsNothing);
       await click(tester, 'dash-unlist-cancel');
+    });
+
+    testOnDesktop("Unlist's toast says the way back, its last two words on one line", (WidgetTester tester) async {
+      await openDeveloperDesktop(tester);
+      await go(tester, DeskSection.listings);
+      await click(tester, 'dash-listing-unlist-item-1');
+      await typeIn(tester, 'dash-unlist-reason', 'The seller asked for it');
+      await click(tester, 'dash-unlist-confirm');
+      expect(
+        find.textContaining(RegExp('^Unlisted ".+"\\. It can be put back until it is deleted for\u00A0good\\.\$')),
+        findsOneWidget,
+      );
+      await toastGone(tester);
+    });
+
+    testOnDesktop('"Delete for good" names Unlist only for a listing still on the board', (WidgetTester tester) async {
+      await openDeveloperDesktop(tester);
+      await go(tester, DeskSection.listings);
+      final Finder advice = find.textContaining('To only take it off the board');
+
+      await click(tester, 'dash-listing-delete-item-1');
+      expect(find.text('To only take it off the board, unlist it instead: that can be put back.'), findsOneWidget);
+      await click(tester, 'dash-delete-listing-cancel');
+
+      expect(chipWords(tester, 'dash-listing-status-$unlistedRow'), 'Unlisted');
+      await click(tester, 'dash-listing-delete-$unlistedRow');
+      expect(keyed('dash-delete-listing-confirm'), findsOneWidget);
+      expect(advice, findsNothing);
+      await click(tester, 'dash-delete-listing-cancel');
+
+      // An auction the same: advised while it is up, not once it is off the board.
+      putQuietAuction(tester);
+      await click(tester, 'dash-listings-search-go');
+      await click(tester, 'dash-listing-delete-$quietRow');
+      expect(advice, findsOneWidget);
+      await click(tester, 'dash-delete-listing-cancel');
+      final AdminProblem? problem =
+          await demoApi(tester).setListingListed(quietRow, listed: false, reason: 'The seller asked for it');
+      expect(problem, isNull);
+      await click(tester, 'dash-listings-search-go');
+      expect(chipWords(tester, 'dash-listing-status-$quietRow'), 'Unlisted');
+      await click(tester, 'dash-listing-delete-$quietRow');
+      expect(keyed('dash-delete-listing-confirm'), findsOneWidget);
+      expect(advice, findsNothing);
+      await click(tester, 'dash-delete-listing-cancel');
     });
   });
 
@@ -154,7 +239,7 @@ void main() {
         expect(tester.takeException(), isNull);
         // Every college is read to its last letter ("Sample College (demo)" may take two lines), Lander's on one line.
         final Finder colleges = inTable(find.textContaining(RegExp(r'^(Lander College|Sample College \(demo\))$')));
-        expect(colleges, findsNWidgets(13));
+        expect(colleges, findsNWidgets(16));
         for (final Element e in find.descendant(of: colleges, matching: find.byType(RichText)).evaluate()) {
           final RenderParagraph drawn = e.renderObject! as RenderParagraph;
           expect(drawn.didExceedMaxLines, isFalse);
@@ -217,10 +302,11 @@ void main() {
         await tester.enterText(keyed('dash-cancel-auction-reason'), 'Seller asked us to cancel');
         await tester.pumpAndSettle();
 
-        // What shows: the sheet's scrolling part under the 16 points its words fade out over, down to the keyboard.
+        // What shows: the sheet's scrolling part under the points its words fade out over (16, and 8 where the keyboard
+        // leaves little room), and under it the two buttons, which stay, down to the keyboard.
         final Rect whole = tester.getRect(keyed('dash-sheet-fade'));
-        final Rect area = Rect.fromLTRB(whole.left, whole.top + AppSpace.s16, whole.right, whole.bottom);
-        final double floor = area.bottom < 667 - keyboard ? area.bottom : 667 - keyboard;
+        final double fade = keyboard == 300 && mode == GlassMode.solid ? AppSpace.s16 : AppSpace.s8;
+        final Rect area = Rect.fromLTRB(whole.left, whole.top + fade, whole.right, whole.bottom);
         for (final String key in <String>[
           'dash-cancel-auction-reason',
           'dash-cancel-auction-count',
@@ -228,6 +314,8 @@ void main() {
           'dash-cancel-auction-cancel',
         ]) {
           final Rect it = tester.getRect(keyed(key));
+          final bool button = key.endsWith('confirm') || key.endsWith('cancel');
+          final double floor = button || area.bottom > 667 - keyboard ? 667 - keyboard : area.bottom;
           expect(it.top, greaterThanOrEqualTo(area.top - 0.5), reason: key);
           expect(it.bottom, lessThanOrEqualTo(floor + 0.5), reason: key);
         }

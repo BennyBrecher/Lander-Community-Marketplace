@@ -92,6 +92,8 @@ ServiceRecord serviceFromDetail(api.ServiceDetail d) {
         : null,
     reviewNote: d.reviewNote,
     full: true,
+    // Sent to the owner alone, and true only while a staff take-down stands (putting it back clears it).
+    takenDownByStaff: status == BusinessStatus.unlisted && (d.takenDownByStaff ?? false),
   );
 }
 

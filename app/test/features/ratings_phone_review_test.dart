@@ -295,8 +295,8 @@ void main() {
       });
     }
 
-    testOnPhone('the Remove sheet in glass at 375 x 667: it rises; the box and its count show above the keyboard, '
-        'and both buttons are a scroll away', (WidgetTester tester) async {
+    testOnPhone('the Remove sheet in glass at 375 x 667: it rises; the box, its count '
+        'and both buttons show above the keyboard', (WidgetTester tester) async {
       await pumpApp(tester, sessionId: demoStaffId, clock: () => dashNow, mode: GlassMode.frosted);
       await tapKey(tester, 'admin-open-staff');
       await usePhone(tester, shortPhone);
@@ -305,19 +305,15 @@ void main() {
       await keyboard(tester, shortPhone);
       final double keyboardTop = shortPhone.size.height - shortPhone.keyboard;
       final double sheetTop = tester.getRect(keyed('dash-sheet-fade')).top;
-      // Its reason (three lines under the box) leaves no room for all of it: the box's top shows, not its bottom.
-      for (final String key in <String>['dash-remove-rating-reason', 'dash-remove-rating-count']) {
+      for (final String key in <String>[
+        'dash-remove-rating-reason',
+        'dash-remove-rating-count',
+        'dash-remove-rating-confirm',
+        'dash-remove-rating-cancel',
+      ]) {
         final Rect it = tester.getRect(keyed(key));
         expect(it.top, greaterThanOrEqualTo(sheetTop - 0.5), reason: key);
         expect(it.bottom, lessThanOrEqualTo(keyboardTop + 0.5), reason: key);
-      }
-      final ScrollPosition scroll = sheetScroll(tester);
-      scroll.jumpTo(scroll.maxScrollExtent);
-      await tester.pumpAndSettle();
-      for (final String key in <String>['dash-remove-rating-confirm', 'dash-remove-rating-cancel']) {
-        final Rect it = tester.getRect(keyed(key));
-        expect(it.top, greaterThanOrEqualTo(sheetTop - 0.5), reason: key);
-        expect(it.bottom, lessThanOrEqualTo(keyboardTop + 0.5), reason: '$key above the keyboard, scrolled to');
       }
     });
 

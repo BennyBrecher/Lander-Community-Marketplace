@@ -39,6 +39,11 @@
 // asks whether it was handed over (did_it_sell_sheet.dart, `takeDownAndAsk`). Delete on an auction with bids is not
 // hidden: LCM refuses it, and its sentence shows in the question. A taken-down auction that LCM staff canceled over
 // its bids reads "Canceled", not "Deleted", and is not asked whether it sold.
+//
+// A LISTING LCM STAFF TOOK DOWN (2026-12-28) reads "Taken down by LCM staff", not "Deleted", and is not asked whether
+// it sold: its seller did not take it down. The laptop's State column widens for those words while a row has them.
+// Only then, and only where the wider column would squeeze the titles (`_Table.leastTitleByStaff`), every row's buttons
+// go on a line of their own under its title. With no such row the buttons are always at the rows' end.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -210,12 +215,24 @@ class _MyItemsSectionState extends ConsumerState<MyItemsSection> {
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.chromeInset),
             child: LayoutBuilder(
               builder: (BuildContext context, BoxConstraints room) {
-                final List<DeskGroupColumn> columns = _Table.columns(dated: room.maxWidth >= _Table.datedFrom);
+                // "Taken down by LCM staff" needs more room than the other states: the column widens for every row
+                // while a row says it, and the day posted waits for a table that much wider.
+                final bool byStaff = down.any((Listing l) => l.takenDownByStaff);
+                final double state = byStaff ? _Table.stateByStaff : _Table.state;
+                final List<DeskGroupColumn> columns = _Table.columns(
+                  state: state,
+                  dated: room.maxWidth >= _Table.datedFrom + state - _Table.state,
+                );
                 // "Did it sell?" beside Delete needs more room than Edit does: the column widens for every row
                 // while a row has it, so the table's columns still line up.
-                final double actions = mine.any((Listing l) => endedWithBids(l.auction, now))
+                final double atTheEnd = mine.any((Listing l) => endedWithBids(l.auction, now))
                     ? _Table.actionsWithAsk
                     : _Table.actions;
+                // Beside that wider column the titles come first: where they would be squeezed, the buttons leave the
+                // rows' end for a line of their own under each title, as My Looking For posts has them.
+                final bool squeezed = byStaff &&
+                    _Table.titleRoom(room.maxWidth, columns: columns, actions: atTheEnd) < _Table.leastTitleByStaff;
+                final double actions = squeezed ? 0 : atTheEnd;
                 return ClipRSuperellipse(
                   key: const Key('account-listings-table'),
                   borderRadius: const BorderRadius.all(Radius.circular(AppRadius.panel)),
@@ -463,7 +480,7 @@ class _MyListingRow extends ConsumerWidget {
   /// "Did it sell?", which stands where Edit is on an auction that ended with bids.
   final VoidCallback onDidItSell;
 
-  /// The laptop's table: the room kept at the row's end for its buttons.
+  /// The laptop's table: the room kept at the row's end for its buttons; 0 puts them under the row's words.
   final double actionsWidth;
 
   /// The laptop's table only: Delete in the row. (On the phone Delete is on the edit form.)
@@ -486,6 +503,37 @@ class _MyListingRow extends ConsumerWidget {
     final List<DeskGroupColumn>? columns = this.columns;
     if (columns != null) {
       final VoidCallback? onDelete = this.onDelete;
+      // The same two buttons a service's row has, drawn the same way.
+      final Widget actions = DeskRowActions(
+        soft: <Widget>[
+          if (asks)
+            DeskButton(
+              key: Key('account-did-it-sell-${listing.id}'),
+              label: didItSellTitle,
+              semantics: askSpoken,
+              height: AppDesk.rowControl,
+              onTap: onDidItSell,
+            )
+          else
+            DeskButton(
+              key: Key('account-edit-${listing.id}'),
+              label: 'Edit',
+              semantics: 'Edit ${displayTitle(listing)}',
+              height: AppDesk.rowControl,
+              onTap: onEdit,
+            ),
+        ],
+        danger: onDelete == null
+            ? null
+            : DeskButton(
+                key: Key('account-delete-${listing.id}'),
+                label: 'Delete',
+                semantics: 'Delete ${displayTitle(listing)}',
+                colour: AppColors.danger,
+                height: AppDesk.rowControl,
+                onTap: onDelete,
+              ),
+      );
       return DeskGroupTableRow(
         key: Key('account-listing-${listing.id}'),
         columns: columns,
@@ -506,37 +554,9 @@ class _MyListingRow extends ConsumerWidget {
           LcmBadge(label: status, tone: tone),
           if (_Table.dated(columns)) _PostedCell(listing.postedAt),
         ],
-        // The same two buttons a service's row has, drawn the same way.
-        actions: DeskRowActions(
-          soft: <Widget>[
-            if (asks)
-              DeskButton(
-                key: Key('account-did-it-sell-${listing.id}'),
-                label: didItSellTitle,
-                semantics: askSpoken,
-                height: AppDesk.rowControl,
-                onTap: onDidItSell,
-              )
-            else
-              DeskButton(
-                key: Key('account-edit-${listing.id}'),
-                label: 'Edit',
-                semantics: 'Edit ${displayTitle(listing)}',
-                height: AppDesk.rowControl,
-                onTap: onEdit,
-              ),
-          ],
-          danger: onDelete == null
-              ? null
-              : DeskButton(
-                  key: Key('account-delete-${listing.id}'),
-                  label: 'Delete',
-                  semantics: 'Delete ${displayTitle(listing)}',
-                  colour: AppColors.danger,
-                  height: AppDesk.rowControl,
-                  onTap: onDelete,
-                ),
-        ),
+        underInset: _Table.underInset,
+        under: <Widget>[if (actionsWidth == 0) _Table.actionsLine(actions)],
+        actions: actionsWidth == 0 ? null : actions,
       );
     }
 
@@ -630,9 +650,10 @@ class _MyListingRow extends ConsumerWidget {
 }
 
 /// One of the student's taken-down listings: its small picture, title and "Deleted" (the word of the Delete button
-/// that took it down), and under them the one line about its sale, read from LCM ([ListingSalesApi]): what was said,
-/// with Change at the row's right end until locked; or, while nothing was said, "Did it sell?" at that place. While
-/// the line is being read, or could not be, it is left out: the row is still there.
+/// that took it down; "Taken down by LCM staff" when they did), and under them the one line about its sale, read from
+/// LCM ([ListingSalesApi]): what was said, with Change at the row's right end until locked; or, while nothing was said,
+/// "Did it sell?" at that place (not for a listing LCM staff took down). While the line is being read, or could not be,
+/// it is left out: the row is still there.
 class _TakenDownRow extends ConsumerStatefulWidget {
   const _TakenDownRow({
     required this.listing,
@@ -649,7 +670,7 @@ class _TakenDownRow extends ConsumerStatefulWidget {
   /// The laptop's table: the row is drawn as one of its rows. Null: the phone's row.
   final List<DeskGroupColumn>? columns;
 
-  /// The laptop's table: the room kept at the row's end for its buttons.
+  /// The laptop's table: the room kept at the row's end for its buttons; 0 puts them under the row's words.
   final double actionsWidth;
 
   /// The sale as the fetch of the taken-down rows gave it (server build), so the row need not read it alone. Null:
@@ -723,6 +744,9 @@ class _TakenDownRowState extends ConsumerState<_TakenDownRow> {
     // An auction LCM staff canceled over its bids: nobody won it, so there is nothing to ask its seller, and they
     // did not delete it.
     final bool canceled = staffCanceled(listing);
+    // One they took down is not its seller's to answer for either.
+    final bool byStaff = listing.takenDownByStaff;
+    final bool notAsked = canceled || byStaff;
 
     final List<DeskGroupColumn>? columns = widget.columns;
     if (columns != null) {
@@ -731,9 +755,20 @@ class _TakenDownRowState extends ConsumerState<_TakenDownRow> {
       final bool asking = sale != null && sale.outcome == null;
       // The state says what became of it, so it never disagrees with the line under the title: "Sold", "Did not
       // sell", or "Deleted" while the seller has said nothing (or the sale is still being read).
-      final String state = takenDownStateWord(sale, canceled: canceled);
+      final String state = takenDownStateWord(sale, canceled: canceled, byStaff: byStaff);
       // That line is left out where the state has already said all of it ("Did not sell" under "Did not sell").
       final bool says = sale != null && sale.outcome != null && saleLineWords(sale) != state;
+      final Widget? actions = sale == null || sale.locked || (notAsked && asking)
+          ? null
+          : DeskButton(
+              key: Key(asking ? 'account-sale-ask-$id' : 'account-sale-change-$id'),
+              label: asking ? saleLineWords(sale) : 'Change',
+              semantics: asking
+                  ? 'Did ${displayTitle(listing)} sell? Say who bought it.'
+                  : 'Change what became of ${displayTitle(listing)}',
+              height: AppDesk.rowControl,
+              onTap: () => _ask(sale),
+            );
       return DeskGroupTableRow(
         columns: columns,
         actionsWidth: widget.actionsWidth,
@@ -742,7 +777,7 @@ class _TakenDownRowState extends ConsumerState<_TakenDownRow> {
         cells: <Widget>[
           _TableItem(
             listing: listing,
-            spoken: '${displayTitle(listing)}, ${state.toLowerCase()}. Opens it.',
+            spoken: '${displayTitle(listing)}, ${_inASentence(state)}. Opens it.',
             onOpen: widget.onOpen,
           ),
           PriceTag(
@@ -754,7 +789,7 @@ class _TakenDownRowState extends ConsumerState<_TakenDownRow> {
           if (_Table.dated(columns)) _PostedCell(listing.postedAt),
         ],
         // Who it was sold to, under the title and as wide as the row has room for, so a sentence stays a line.
-        underInset: _Table.thumbWidth + AppSpace.s12,
+        underInset: _Table.underInset,
         under: <Widget>[
           if (says) Text(saleLineWords(sale), key: Key('account-sale-$id'), style: AppType.footnote),
           if (sale != null && sale.outcome != null && sale.locked)
@@ -763,24 +798,15 @@ class _TakenDownRowState extends ConsumerState<_TakenDownRow> {
               key: Key('account-sale-locked-$id'),
               style: AppType.footnote.copyWith(color: AppColors.inkSecondary),
             ),
+          if (widget.actionsWidth == 0 && actions != null) _Table.actionsLine(actions),
         ],
-        actions: sale == null || sale.locked || (canceled && asking)
-            ? null
-            : DeskButton(
-                key: Key(asking ? 'account-sale-ask-$id' : 'account-sale-change-$id'),
-                label: asking ? saleLineWords(sale) : 'Change',
-                semantics: asking
-                    ? 'Did ${displayTitle(listing)} sell? Say who bought it.'
-                    : 'Change what became of ${displayTitle(listing)}',
-                height: AppDesk.rowControl,
-                onTap: () => _ask(sale),
-              ),
+        actions: widget.actionsWidth == 0 ? null : actions,
       );
     }
 
     // Change sits at the row's right end, where the rows above have Edit (under the words at large text sizes); so
     // does "Did it sell?" while nothing was said, in the same style.
-    final Widget? change = sale == null || sale.locked || (canceled && sale.outcome == null)
+    final Widget? change = sale == null || sale.locked || (notAsked && sale.outcome == null)
         ? null
         : sale.outcome == null
             ? _EditButton(
@@ -809,7 +835,7 @@ class _TakenDownRowState extends ConsumerState<_TakenDownRow> {
               button: true,
               // Spoken as its chip says it ("Sold", "Did not sell", "Deleted"), C19 of round 3.
               label: '${displayTitle(listing)}, '
-                  '${takenDownStateWord(sale, canceled: canceled).toLowerCase()}. Opens it.',
+                  '${_inASentence(takenDownStateWord(sale, canceled: canceled, byStaff: byStaff))}. Opens it.',
               excludeSemantics: true,
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -843,7 +869,7 @@ class _TakenDownRowState extends ConsumerState<_TakenDownRow> {
                   // The same word as the laptop's State column ("Sold", "Did not sell", "Deleted"): P18, 2026-12-20.
                   LcmBadge(
                     key: Key('account-down-state-$id'),
-                    label: takenDownStateWord(sale, canceled: canceled),
+                    label: takenDownStateWord(sale, canceled: canceled, byStaff: byStaff),
                     tone: BadgeTone.sold,
                   ),
                   if (sale != null && sale.outcome != null) ...<Widget>[
@@ -953,12 +979,18 @@ class _QuietRow extends StatelessWidget {
 /// The word in the State column of the laptop's table for a taken-down listing whose [sale] says what became of it:
 /// "Sold" (to a student or to someone else), "Did not sell", or "Deleted" while the seller has said nothing (and
 /// while the sale is not read yet). [canceled]: its auction was canceled by LCM staff while it had bids
-/// (auction_words.dart, `staffCanceled`), so "Canceled" stands where "Deleted" would.
-String takenDownStateWord(ListingSale? sale, {bool canceled = false}) => switch (sale?.outcome) {
+/// (auction_words.dart, `staffCanceled`), so "Canceled" stands where "Deleted" would. [byStaff]: LCM staff took it
+/// down, so its seller did not delete it.
+String takenDownStateWord(ListingSale? sale, {bool canceled = false, bool byStaff = false}) => switch (sale?.outcome) {
       SaleOutcome.soldToStudent || SaleOutcome.soldToSomeoneElse => 'Sold',
       SaleOutcome.didNotSell => 'Did not sell',
-      null => canceled ? canceledStateWord : 'Deleted',
+      null => canceled ? canceledStateWord : (byStaff ? takenDownByStaffWord : 'Deleted'),
     };
+
+const String takenDownByStaffWord = 'Taken down by LCM staff';
+
+/// A state's [word] inside a sentence a screen reader says: "taken down by LCM staff".
+String _inASentence(String word) => '${word[0].toLowerCase()}${word.substring(1)}';
 
 /// The sizes and the columns of the laptop's MY LISTINGS table. The item takes the room the others leave.
 abstract final class _Table {
@@ -966,14 +998,26 @@ abstract final class _Table {
   /// some hundred points, which breaks it into three or four short lines.
   static const double datedFrom = 720;
 
+  /// The least room the titles keep while a row reads "Taken down by LCM staff": with less, the buttons go under the
+  /// titles. (Without such a row this does not count: the titles then have 124 in a window 1024 wide.) In a window
+  /// 1280 wide such a table leaves the titles 148, and it was looked at and judged right so on 2026-12-28: the buttons
+  /// stay at the rows' end there, as on every other day.
+  static const double leastTitleByStaff = 140;
+
   /// The picture at the start of a row.
   static const double thumbWidth = 56;
   static const double thumbHeight = 46;
+
+  /// Where a title starts in its cell, and what is said under it.
+  static const double underInset = thumbWidth + AppSpace.s12;
 
   static const double price = 72;
 
   /// As wide as "Did not sell" needs as a status word.
   static const double state = 92;
+
+  /// As wide as "Taken down by LCM staff" needs.
+  static const double stateByStaff = 164;
 
   /// As wide as "29 Sep 2026" needs.
   static const double posted = 84;
@@ -985,12 +1029,23 @@ abstract final class _Table {
   /// auction that ended with bids.
   static const double actionsWithAsk = 184;
 
-  static List<DeskGroupColumn> columns({required bool dated}) => <DeskGroupColumn>[
+  static List<DeskGroupColumn> columns({required double state, required bool dated}) => <DeskGroupColumn>[
         const DeskGroupColumn('Item'),
         const DeskGroupColumn('Price', width: price),
-        const DeskGroupColumn('State', width: state),
+        DeskGroupColumn('State', width: state),
         if (dated) const DeskGroupColumn('Posted', width: posted),
       ];
+
+  /// The room a title has in a table [width] wide with these [columns], and [actions] at the rows' end.
+  static double titleRoom(double width, {required List<DeskGroupColumn> columns, required double actions}) =>
+      columns.fold(
+        width - 2 * AppDesk.tableSide - underInset - actions,
+        (double room, DeskGroupColumn c) => room - (c.width ?? 0) - AppDesk.tableGap,
+      );
+
+  /// A row's buttons on a line of their own under its words.
+  static Widget actionsLine(Widget actions) =>
+      Padding(padding: const EdgeInsets.only(top: AppSpace.s8), child: actions);
 
   /// True when [columns] has the day a listing was posted.
   static bool dated(List<DeskGroupColumn> columns) => columns.length > 3;

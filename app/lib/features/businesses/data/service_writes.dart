@@ -21,6 +21,7 @@ import '../../../core/demo/demo_clock.dart';
 import '../../../core/demo/demo_network.dart';
 import '../../../core/demo/outcome.dart';
 import '../../../core/router/route_paths.dart';
+import '../../../core/util/words.dart' show asSentence;
 import '../../auth/data/account.dart';
 import '../../auth/data/session.dart';
 import '../../notifications/data/app_notification.dart';
@@ -214,8 +215,9 @@ class DemoServiceWrites implements ServiceWrites {
           recipientId: b.ownerId,
           kind: NotificationKind.approvals,
           title: serviceNotApprovedTitle,
-          body: '${b.name}: $why',
+          body: '${b.name}: ${asSentence(why)}',
           route: RoutePaths.service(b.id),
+          hasReason: true,
           actorId: _me?.id,
         );
     return const Succeeded();

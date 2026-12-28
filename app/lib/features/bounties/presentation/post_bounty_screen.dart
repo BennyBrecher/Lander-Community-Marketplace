@@ -70,6 +70,7 @@ import '../../../core/widgets/inset_chip.dart';
 import '../../../core/widgets/pushed_page.dart';
 import '../../../core/widgets/student_desk.dart';
 import '../../../core/widgets/toast.dart';
+import '../../../core/widgets/whole_dollars.dart';
 import '../../../core/widgets/whole_word_text.dart';
 import '../../auth/data/session.dart';
 import '../data/bounties_providers.dart';
@@ -240,8 +241,11 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
         _serverProblems = const <BountyField, String>{};
       });
 
+  /// The sentences shown under fields right now. Until the button is pressed, only the one about a dot in the box for
+  /// dollars: it answers what was just typed (core/widgets/whole_dollars.dart).
   Map<BountyField, String> get _shownProblems => <BountyField, String>{
-        if (_tried) ..._draft.problems(),
+        for (final MapEntry<BountyField, String> found in _draft.problems().entries)
+          if (_tried || found.value == wholeDollarsWords) found.key: found.value,
         ..._serverProblems,
       };
 
@@ -703,7 +707,8 @@ class _PostBountyScreenState extends ConsumerState<PostBountyScreen> {
               prefix: r'$',
               keyboard: TextInputType.number,
               formatters: <TextInputFormatter>[
-                FilteringTextInputFormatter.digitsOnly,
+                // Digits, and a dot so that it is not dropped unseen: the sentence under the box answers it.
+                FilteringTextInputFormatter.allow(dollarKeys),
                 LengthLimitingTextInputFormatter(5),
               ],
               error: problems.containsKey(BountyField.budget),
@@ -844,7 +849,7 @@ class BountyNotePreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final BountyDraft d = draft;
     final BountyKind? kind = d.kind;
-    final int? budget = int.tryParse(d.budget.trim());
+    final int? budget = d.budgetDollars;
     // The request as it stands, so the note's own words ("Up to $40", "Your request · No claims yet") are the
     // board's, not a second copy of them.
     final Bounty shown = Bounty(

@@ -11,6 +11,8 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/backend/backend.dart';
+import '../../../core/backend/live_link.dart';
+import '../../../core/backend/server_outcome.dart';
 import '../../auth/data/session.dart';
 import '../../messages/data/server_chat.dart' show reconnectWaits;
 import 'auction_api.dart';
@@ -22,27 +24,16 @@ import 'server_listings.dart';
 /// The waits before each read of an auction whose end LCM has not stored yet: at once, then 2 and 10 seconds after.
 const List<Duration> _resultWaits = <Duration>[Duration.zero, Duration(seconds: 2), Duration(seconds: 8)];
 
-/// The listings whose auction's link is down right now.
-class ReconnectingAuctions extends Notifier<Set<String>> {
-  @override
-  Set<String> build() => const <String>{};
+/// The listings whose auction's link is down right now, and what the page of each says.
+final NotifierProvider<LiveTroubles, Map<String, LiveTrouble>> auctionLinkTroublesProvider =
+    NotifierProvider<LiveTroubles, Map<String, LiveTrouble>>(LiveTroubles.new);
 
-  void set(String listingId, {required bool reconnecting}) {
-    if (state.contains(listingId) == reconnecting) return;
-    state = Set<String>.unmodifiable(
-      reconnecting ? <String>{...state, listingId} : (Set<String>.of(state)..remove(listingId)),
-    );
-  }
-}
-
-final NotifierProvider<ReconnectingAuctions, Set<String>> reconnectingAuctionsProvider =
-    NotifierProvider<ReconnectingAuctions, Set<String>>(ReconnectingAuctions.new);
-
-/// True from the first failure of an auction's link until the next event: the page shows "Reconnecting…". Always
-/// false in the practice copy.
-final auctionReconnectingProvider = Provider.family<bool, String>(
-  (Ref ref, String listingId) =>
-      usesServer && ref.watch(reconnectingAuctionsProvider.select((Set<String> down) => down.contains(listingId))),
+/// What the page says from the first failure of an auction's link until the next event: "Reconnecting…", or that this
+/// network blocks live updates. Null while the link is up, and always in the practice copy.
+final auctionLinkTroubleProvider = Provider.family<LiveTrouble?, String>(
+  (Ref ref, String listingId) => usesServer
+      ? ref.watch(auctionLinkTroublesProvider.select((Map<String, LiveTrouble> down) => down[listingId]))
+      : null,
 );
 
 /// What a listing's page watches while it is open. In the server build it opens the auction's live link as soon as
@@ -71,8 +62,8 @@ class _Link {
   StreamSubscription<Auction>? stream;
   Timer? retry;
 
-  /// How many times in a row the stream has failed; picks the wait from [reconnectWaits].
-  int failures = 0;
+  /// The failures in a row: picks the wait from [reconnectWaits], and what the page says.
+  final LiveLinkCount count = LiveLinkCount();
 
   /// Fires at the auction's end. [countedTo] is the end it was set for, also after it fired.
   Timer? countdown;
@@ -152,7 +143,7 @@ class AuctionWatch {
     // Changing a provider may not happen while the page is being torn down: so just after. (Unless the page opened
     // another link meanwhile, whose own word stands.)
     unawaited(Future<void>.microtask(() {
-      if (!_disposed && !_links.containsKey(listingId)) _setReconnecting(listingId, false);
+      if (!_disposed && !_links.containsKey(listingId)) _say(listingId, null);
     }));
   }
 
@@ -166,8 +157,14 @@ class AuctionWatch {
 
   bool _isOpen(_Link link) => !_disposed && _links[link.listingId] == link;
 
-  void _setReconnecting(String listingId, bool down) =>
-      _ref.read(reconnectingAuctionsProvider.notifier).set(listingId, reconnecting: down);
+  void _say(String listingId, LiveTrouble? trouble) =>
+      _ref.read(auctionLinkTroublesProvider.notifier).set(listingId, trouble);
+
+  /// The link is back, or it is no longer needed: nothing is held against it, and the page says nothing about it.
+  void _clear(_Link link) {
+    link.count.returned();
+    _say(link.listingId, null);
+  }
 
   /// The copy the app shows, or null when it is gone or belongs to a newer auction on the same listing (then
   /// [auctionLiveProvider] is about to close this link).
@@ -187,20 +184,25 @@ class AuctionWatch {
     // The stream first, the read second: a bid saved between the two then arrives on the stream.
     link.stream = _api.watch(link.auctionId).listen(
           (Auction event) => _arrived(link, event),
-          onError: (Object error) => error is AuctionWatchRefused ? _finishAndReadListing(link) : _dropped(link),
+          onError: (Object error) => error is AuctionWatchRefused
+              ? _finishAndReadListing(link)
+              : _dropped(link, forSignIn: isSignInRefusal(error)),
           onDone: () => _dropped(link),
           cancelOnError: true,
         );
     final Auction? now = await _api.auction(link.auctionId);
     if (now == null || !_isOpen(link)) return;
+    // An ordinary call got through. While the stream has not failed this time, its first event may be on its way, so
+    // what the page says waits for one or the other.
+    link.count.callSucceeded();
+    if (link.stream == null) _say(link.listingId, link.count.trouble);
     _apply(link, now, from: AuctionSource.full);
     _follow(link);
   }
 
   void _arrived(_Link link, Auction event) {
     if (!_isOpen(link)) return;
-    link.failures = 0;
-    _setReconnecting(link.listingId, false);
+    _clear(link);
     // The close's own event: LCM has stored the end, so the result is asked for again at once.
     if (event.state == AuctionState.ended) link.endSeen = false;
     _apply(link, event, from: AuctionSource.event);
@@ -211,14 +213,15 @@ class AuctionWatch {
     }
   }
 
-  /// The stream ended or failed: the page says so, and the link connects again after a wait that grows.
-  void _dropped(_Link link) {
+  /// The stream ended or failed: the page says so, and the link connects again after a wait that grows. [forSignIn]:
+  /// LCM refused it because the student's sign-in ran out.
+  void _dropped(_Link link, {bool forSignIn = false}) {
     if (!_isOpen(link) || link.stream == null) return;
     unawaited(link.stream?.cancel());
     link.stream = null;
-    _setReconnecting(link.listingId, true);
-    final Duration wait = reconnectWaits[min(link.failures, reconnectWaits.length - 1)];
-    link.failures += 1;
+    final Duration wait = reconnectWaits[min(link.count.failures, reconnectWaits.length - 1)];
+    forSignIn ? link.count.refusedForSignIn() : link.count.failed();
+    _say(link.listingId, link.count.trouble);
     link.retry?.cancel();
     link.retry = Timer(wait, () => unawaited(_connect(link)));
   }
@@ -229,7 +232,7 @@ class AuctionWatch {
   void _finishAndReadListing(_Link link) {
     if (!_isOpen(link) || link.follows.isEmpty) return;
     link.dispose();
-    _setReconnecting(link.listingId, false);
+    _clear(link);
     unawaited(_store.load(link.listingId));
   }
 
@@ -249,7 +252,7 @@ class AuctionWatch {
       link
         ..stopListening()
         ..endSeen = false; // an older answer that arrives late can still say "not recorded": it is asked again then
-      _setReconnecting(link.listingId, false);
+      _clear(link);
       return;
     }
     if (held.state == AuctionState.ended) {
